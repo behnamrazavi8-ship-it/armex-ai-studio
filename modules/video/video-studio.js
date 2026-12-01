@@ -28,6 +28,40 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     status.classList.toggle("error", error);
   };
 
+  const readPending = () => {
+    try {
+      const raw = localStorage.getItem(PENDING_KEY);
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : null;
+      } catch {
+        return { job_id: raw };
+      }
+    } catch { return null; }
+  };
+
+  const savePending = (pending) => {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch {}
+  };
+
+  const submitPending = async (session, pending) => {
+    const result = await callArmexApi(session, "", {
+      action: "create_alpha_video",
+      request_id: pending.request_id,
+      conversation_id: pending.conversation_id,
+      attachment_id: pending.attachment_id,
+      prompt: pending.prompt,
+      cinematic: pending.cinematic,
+    });
+    if (!result.success || !result.job?.id) {
+      throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود؛ برای جلوگیری از هزینه تکراری، شناسه درخواست حفظ شد.");
+    }
+    pending.job_id = result.job.id;
+    savePending(pending);
+    return result;
+  };
+
   const currentSession = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error("برای ساخت ویدئو ابتدا وارد حساب کاربری شو.");
@@ -201,32 +235,52 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     event.preventDefault();
     if (submit?.disabled) return;
     const text = prompt?.value?.trim() || "";
-    if (!selectedFile) return setStatus("ابتدا تصویر شروع ویدئو را انتخاب کن.", true);
+    const useCinematic = cinematic?.checked !== false;
     if (!text || text.length > 1800) return setStatus("توضیح حرکت باید بین ۱ تا ۱۸۰۰ نویسه باشد.", true);
+    let pending = readPending();
+    if (pending?.job_id) {
+      return setStatus("یک درخواست ویدئو هنوز در حال پیگیری است؛ ابتدا وضعیت همان درخواست را مشخص کن.", true);
+    }
+    if (pending && (pending.prompt !== text || pending.cinematic !== useCinematic)) {
+      return setStatus("یک درخواست قبلی هنوز تعیین تکلیف نشده است. همان توضیح را دوباره ارسال کن تا از رزرو اعتبار تکراری جلوگیری شود.", true);
+    }
+    if (!pending && !selectedFile) return setStatus("ابتدا تصویر شروع ویدئو را انتخاب کن.", true);
     submit.disabled = true;
     try {
       const session = await currentSession();
-      setStatus("مرحله ۱ از ۳ · ساخت گفتگوی خصوصی…");
-      const conversationId = await createConversation(session);
-      setStatus("مرحله ۲ از ۳ · آپلود و تأیید امن تصویر…");
-      const attachmentId = await uploadReference(session, conversationId, selectedFile);
+      if (!pending) {
+        setStatus("مرحله ۱ از ۳ · ساخت گفتگوی خصوصی…");
+        const conversationId = await createConversation(session);
+        setStatus("مرحله ۲ از ۳ · آپلود و تأیید امن تصویر…");
+        const attachmentId = await uploadReference(session, conversationId, selectedFile);
+        pending = {
+          request_id: crypto.randomUUID(),
+          conversation_id: conversationId,
+          attachment_id: attachmentId,
+          prompt: text,
+          cinematic: useCinematic,
+          file_name: selectedFile.name,
+          file_size: selectedFile.size,
+          file_last_modified: selectedFile.lastModified,
+          job_id: null,
+        };
+        // Persist the idempotency key and exact payload before the debit/enqueue request.
+        savePending(pending);
+      } else if (selectedFile && (
+        pending.file_name !== selectedFile.name ||
+        pending.file_size !== selectedFile.size ||
+        pending.file_last_modified !== selectedFile.lastModified
+      )) {
+        throw new Error("برای تکرار امن درخواست قبلی، همان تصویر ورودی را انتخاب کن.");
+      }
       setStatus("مرحله ۳ از ۳ · ثبت درخواست و رزرو اعتبار…");
-      const result = await callArmexApi(session, "", {
-        action: "create_alpha_video",
-        request_id: crypto.randomUUID(),
-        conversation_id: conversationId,
-        attachment_id: attachmentId,
-        prompt: text,
-        cinematic: cinematic?.checked !== false,
-      });
-      if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
-      try { localStorage.setItem(PENDING_KEY, result.job.id); } catch {}
+      const result = await submitPending(session, pending);
       setStatus("درخواست ثبت شد؛ " + Number(result.credits_reserved || 0).toLocaleString("fa-IR") + " اعتبار رزرو شد. Worker پردازش را در پس‌زمینه ادامه می‌دهد.");
       await loadWalletBalance(session);
       await loadHistory(session);
       void pollJob(session, result.job.id);
     } catch (error) {
-      setStatus(String(error?.message || "ساخت ویدئو آغاز نشد."), true);
+      setStatus(String(error?.message || "ساخت ویدئو آغاز نشد. شناسه درخواست برای تلاش امن بعدی حفظ شد."), true);
     } finally {
       submit.disabled = false;
     }
@@ -236,9 +290,20 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     try {
       const session = await currentSession();
       await loadHistory(session);
-      let pending = "";
-      try { pending = localStorage.getItem(PENDING_KEY) || ""; } catch {}
-      if (pending) void pollJob(session, pending);
+      const pending = readPending();
+      if (pending?.job_id) {
+        void pollJob(session, pending.job_id);
+      } else if (pending?.request_id && pending?.attachment_id) {
+        // If the enqueue response was lost, retry the same idempotent request (never a new debit).
+        try {
+          const result = await submitPending(session, pending);
+          await loadWalletBalance(session);
+          await loadHistory(session);
+          void pollJob(session, result.job.id);
+        } catch (error) {
+          setStatus(String(error?.message || "درخواست قبلی هنوز قابل تأیید نیست؛ شناسه آن حفظ شده است."), true);
+        }
+      }
     } catch (error) {
       setStatus(String(error?.message || "برای استفاده از استودیوی ویدئو وارد حساب شو."), true);
     }
