@@ -5,7 +5,15 @@ on:
     paths:
       - "index.html"
       - "modules/chat/**"
+      - "modules/video/**"
+      - "supabase/functions/alpha-video-worker/**"
+      - "tests/alpha-video-contract.test.mjs"
+      - "docs/alpha-video/**"
       - "modules/prompt-lab/**"
+      - "modules/video/**"
+      - "supabase/functions/alpha-video-worker/**"
+      - "tests/alpha-video-contract.test.mjs"
+      - "docs/alpha-video/**"
       - "tests/prompt-lab-ui.test.mjs"
       - "tests/chat-image-edit-intent.test.mjs"
       - ".github/workflows/edge-function-check.yml"
@@ -99,6 +107,12 @@ jobs:
 
       - name: Type-check armex-api
         run: deno check supabase/functions/armex-api/index.ts
+
+      - name: Type-check Alpha video worker
+        run: deno check supabase/functions/alpha-video-worker/index.ts
+
+      - name: Test Alpha video integration contracts
+        run: node --test tests/alpha-video-contract.test.mjs
 
       - name: Test Prompt Factory integration contracts
         run: node --test tests/prompt-lab-ui.test.mjs
