@@ -43,14 +43,9 @@ A read-only check of the Production project `ARMEX-CORE` confirmed:
 
 The feature branch contains an earlier timestamped draft migration (`20261124054554`) which does not match the recorded Production versions. It is intentionally not copied into `supabase/migrations/` during this frontend/API integration. Before a future migration push, reconcile the two recorded versions and capture the exact applied SQL in source control. No Production database changes were made during this integration.
 
-## Database preparation required before deployment
+## Database status and migration safety
 
-The SQL file in this folder is a review draft, not an applied migration. Before it can be used:
-
-1. On a local checkout, create the migration through the Supabase CLI (`supabase migration new alpha_video_jobs`).
-2. Move the reviewed SQL into the generated timestamped migration.
-3. Review it against the live Production schema and Supabase security advisors. Confirm the migration role owns the `SECURITY DEFINER` functions and that only `service_role` can execute them.
-4. Obtain explicit approval before applying the migration to Production.
+Production already contains the Alpha video table and RPC functions (read-only verification is recorded above). Do not apply the draft SQL or add another migration yet: Production migration history contains two `alpha_video_jobs` versions, but the exact applied SQL has not been reconciled into this branch. Before any future schema deployment, first recover and compare both applied migration definitions, then create a source-controlled migration plan that does not reapply existing objects. Production changes still require explicit approval.
 
 The draft adds `public.armex_video_generations` with RLS enabled and service-role-only table access, API-enforced owner scoping, and a unique per-user request ID. It uses the existing private `lokal-chat-media` bucket (50 MB limit) and does not create or modify buckets. Job creation serializes duplicate `(user_id, request_id)` submissions with a transaction-scoped advisory lock, verifies that the ready image attachment belongs to the exact selected conversation, and checks conversation ownership. It performs the wallet debit before inserting the user message and job. Because all operations run in one PostgreSQL transaction, a later insert failure rolls back the debit as well; insufficient balance leaves no new message or conversation-side mutation. Worker leases, safe terminal refunds, and chat-message/attachment persistence are included.
 
