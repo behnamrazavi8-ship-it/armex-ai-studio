@@ -291,6 +291,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       const session = await currentSession();
       await loadHistory(session);
       const pending = readPending();
+      if (pending?.prompt && prompt && !prompt.value) prompt.value = pending.prompt;
       if (pending?.job_id) {
         void pollJob(session, pending.job_id);
       } else if (pending?.request_id && pending?.attachment_id) {
