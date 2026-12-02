@@ -51,6 +51,7 @@
 <link rel="stylesheet" href="./styles/lokal-luxe-theme.css?v=lokal-ai-assets-1">
 <link rel="stylesheet" href="./modules/prompt-lab/prompt-lab.css?v=1">
 
+<link rel="stylesheet" href="./modules/dashboard-studio/dashboard-studio.css?v=1">
 </head>
 <body>
 <div id="public-site">
@@ -263,6 +264,7 @@
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderPromptFromIR } from "./prompt-intelligence/render-prompt.mjs";
+import { initDashboardStudio } from "./modules/dashboard-studio/dashboard-studio.js";
 const config=window.LOKAL_CONFIG||{},message=document.getElementById("auth-message"),formCard=document.getElementById("auth-form-card"),sessionCard=document.getElementById("auth-session-card"),publicSite=document.getElementById("public-site"),workspace=document.getElementById("workspace-app"),emailInput=document.getElementById("auth-email"),passwordInput=document.getElementById("auth-password");
 let landingView=!location.hash.startsWith('#workspace-');let activeSession=null;let routeInitialized=false;
 const setMessage=(text,isError=false)=>{if(!message)return;message.textContent=text;message.style.borderColor=isError?"#8a3545":"#31574e";message.style.background=isError?"#28131a":"#10251f";message.style.color=isError?"#ffc0ca":"#c8ead8"};
@@ -284,6 +286,7 @@ else{
  document.getElementById("clearPrompt")?.addEventListener("click",()=>{window.LOKAL_PROMPT_REFERENCE_IMAGE=null;window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];if(promptReferenceInput)promptReferenceInput.value="";if(promptReferenceStatus)promptReferenceStatus.textContent="تصویر مرجع پاک شد."});
  const setWalletBalance=balance=>{const f=balance==="—"?"—":Number(balance||0).toLocaleString("fa-IR");if(creditCount)creditCount.textContent=f;if(walletStat)walletStat.textContent=f;const accountBalance=document.getElementById("accountWalletBalance");if(accountBalance)accountBalance.textContent=f==="—"?"در دسترس نیست":f+" اعتبار"};
  const callArmexApi=async(session,path,body)=>{const response=await fetch(config.supabaseUrl.replace(/\/$/,"")+"/functions/v1/armex-api"+path,{method:body?"POST":"GET",headers:{"apikey":config.supabaseAnonKey,"Authorization":"Bearer "+session.access_token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||("HTTP "+response.status));return payload};
+ initDashboardStudio({supabase,callArmexApi});
  const ensureSecureApi=async session=>{const h=await callArmexApi(session,"?action=health");if(h.api_version!=="5.0"||h.secure_api!==true)throw new Error("نسخه امن سرویس هنوز منتشر نشده است.")};
  let walletLoadSequence=0;
  const loadWalletBalance=async session=>{
