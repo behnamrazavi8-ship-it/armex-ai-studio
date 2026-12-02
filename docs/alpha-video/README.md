@@ -73,6 +73,35 @@ Each invocation claims at most one due job and exits quickly. Repeated invocatio
 - A successful provider output is downloaded, checked for MP4 signature and size, stored privately, and attached to an assistant message in the related conversation. Failed HTTP responses and rejected content types cancel their socket streams immediately.
 - The provider's temporary output URL is never returned to the browser; the API issues a short-lived signed URL from LOKAL Storage. Output downloads require an exact `ALPHA_OUTPUT_HOSTS` hostname allowlist and revalidate every redirect against the same list. The dedicated `pinned-http.ts` transport resolves A records only, rejects missing or non-public IPv4 answers, never opens an IPv6 connection, and opens TCP directly to one validated IPv4 literal, verifies the connected peer IP, then performs TLS using the original hostname for SNI and certificate hostname verification. It sends a minimal HTTPS GET with `Accept-Encoding: identity`, rejects unsupported transfer/content encodings, and streams a bounded response body. Redirects are handled manually and each new host goes through the same allowlist and pinned-connection process. Do not populate `ALPHA_OUTPUT_HOSTS` from a job response or user input. The transport intentionally fails closed for chunked responses; those require a separately reviewed decoder before support is enabled. The dedicated header parser rejects interim/invalid status lines, folded or malformed headers, duplicate framing headers, invalid Content-Length values, transfer encoding, and compressed responses. The video pipeline accepts only a complete HTTP 200 response with an explicit MP4 or generic binary content type (not partial 206 responses or missing content types). The public IPv4 filter includes special-use, private, link-local, documentation, benchmarking, multicast, and reserved ranges; malformed/non-canonical IPv4 strings are rejected.
 
+## Output download retry and recovery
+
+After Alpha reports a generation as ready, output transfer failures are handled separately from provider submission:
+
+- Only clearly transient download/transport failures are retried: temporary DNS resolution failures, TCP connect/read/write failures, incomplete response/body reads, and HTTP 408, 425, 429, or 5xx responses.
+- There are at most three download attempts in total. After the first and second transient failures, the job is released for another worker tick after 5 and 15 seconds respectively.
+- The retry counter is stored on the job row and updated atomically by `armex_retry_video_download`. The third transient failure marks the job failed and refunds the reserved LOKAL credits using the same idempotent refund key as other terminal failures.
+- Security and content-validation failures are terminal and are never retried: unapproved hosts/redirects, private or special-use IPs, TLS certificate/SNI failures, malformed HTTP framing, unsupported encodings, invalid content type, oversized output, or an invalid MP4 signature.
+- This retry policy applies only to downloading an already completed Alpha output. It never retries `POST /generations`; an ambiguous provider submission remains `submission_unknown` to avoid a duplicate paid generation.
+
+The schema/RPC additions are included only in `alpha-video-schema-draft.sql`. Production already has a separately applied Alpha schema whose exact migration source is still being reconciled. Do not apply this draft or assume Production has the new retry column/function until that reconciliation is complete.
+
+## Runtime verification preparation (not yet executed)
+
+Static/contract checks for the new retry policy are in `tests/alpha-video-contract.test.mjs`. Run them with:
+
+```sh
+node --test tests/alpha-video-contract.test.mjs
+deno check supabase/functions/alpha-video-worker/index.ts
+```
+
+These checks do not prove that Supabase Edge Runtime supports the raw `Deno.resolveDns` → pinned `Deno.connect` → `Deno.startTls` transport in the deployed runtime. Before enabling the worker, run a separate integration smoke test in a dedicated isolated Supabase project (not the existing Prompt Lab staging project and not Production). The smoke test must use a controlled HTTPS test host with an exact allowlist entry and verify DNS resolution, pinned peer-IP matching, TLS SNI/certificate validation, HTTP header parsing, bounded body streaming, timeout cleanup, and redirect rejection. Record the deployed Edge Runtime version and results. Do not use Alpha credentials or issue a paid Alpha request for this transport-only test.
+
+No isolated video test project is currently provisioned, so this runtime integration test is a release gate, not a claimed pass.
+
+## Scheduler preparation (not configured)
+
+The worker still requires a trusted scheduler to invoke it about every five seconds. The scheduler must keep the Supabase service-role key and `ALPHA_VIDEO_WORKER_SECRET` in its server-side secret store and send the documented POST request. No scheduler, secret, deployment, or worker activation is created by this branch change. Configure it only after an isolated project is approved and the runtime smoke test passes.
+
 ## Not performed
 
 No Production migration, Edge Function deployment, secret creation, scheduler setup, Worker activation, payment, Alpha request, credit consumption, PR creation, or merge was performed by this implementation.
