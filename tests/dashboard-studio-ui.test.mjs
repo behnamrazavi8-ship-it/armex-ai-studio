@@ -8,44 +8,40 @@ const [html, moduleSource, styles] = await Promise.all([
   readFile("modules/dashboard-studio/dashboard-studio.css", "utf8"),
 ]);
 
-test("dashboard loads its own themed creative studio module", () => {
+test("dashboard loads its themed creative studio module", () => {
   assert.match(html, /dashboard-studio\.css/);
   assert.match(html, /initDashboardStudio\(\{supabase,callArmexApi\}\)/);
-  assert.match(moduleSource, /lokal-creative-hub/);
+  assert.match(moduleSource, /lokal-video-wall/);
 });
 
-test("dashboard exposes four internal studio windows", () => {
-  for (const windowName of ["templates", "inspiration", "director", "recent"]) {
-    assert.ok(moduleSource.includes('data-open-studio="' + windowName + '"') ||
-      moduleSource.includes('kind==="' + windowName + '"') ||
-      moduleSource.includes('kind === "' + windowName + '"'),
-      "missing dashboard window: " + windowName);
-  }
-  assert.match(moduleSource, /role="dialog"/);
+test("dashboard uses an AI video wall instead of icon navigation cards", () => {
+  assert.match(moduleSource, /lokal-video-grid/);
+  assert.match(moduleSource, /lokal-video-tile/);
+  assert.doesNotMatch(moduleSource, /lokal-hub-card|data-open-studio|lokal-studio-icon/);
+  assert.match(moduleSource, /\?action=alpha_video_history/);
+});
+
+test("video tiles use both rectangular and square aspect ratios", () => {
+  assert.match(styles, /\.lokal-video-tile\.is-wide\{grid-column:span 8;aspect-ratio:16\/9\}/);
+  assert.match(styles, /\.lokal-video-tile\.is-square\{grid-column:span 4;aspect-ratio:1\/1\}/);
+  assert.match(styles, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+test("video wall displays completed private history and opens a playable viewer", () => {
+  assert.match(moduleSource, /supabase\.auth\.getSession/);
+  assert.match(moduleSource, /item\.video_url/);
+  assert.match(moduleSource, /item\.status/);
+  assert.match(moduleSource, /controls/);
+  assert.match(moduleSource, /playsInline/);
   assert.match(moduleSource, /aria-modal="true"/);
 });
 
-test("templates route into the existing image prompt and video studio controls", () => {
-  assert.match(moduleSource, /#idea/);
-  assert.match(moduleSource, /#contentType/);
-  assert.match(moduleSource, /#video-prompt/);
-  assert.match(moduleSource, /lokalShowPage/);
+test("video URLs are restricted to HTTPS or same-origin sources", () => {
+  assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
 });
 
-test("director controls are disclosed as prompt guidance, not unsupported API parameters", () => {
-  assert.match(moduleSource, /پارامتر مستقل دوربین یا لنز در API نیستند/);
-  assert.match(moduleSource, /#video-prompt/);
-});
-
-test("recent window reads authenticated private image and video history plus cloud projects", () => {
-  assert.match(moduleSource, /lokal_user_projects/);
-  assert.match(moduleSource, /\?action=images/);
-  assert.match(moduleSource, /\?action=alpha_video_history/);
-  assert.match(moduleSource, /supabase\.auth\.getSession/);
-});
-
-test("dashboard window styling follows the existing charcoal and copper theme responsively", () => {
-  assert.match(styles, /#171c22/);
+test("dashboard video wall keeps the charcoal and copper theme and supports mobile", () => {
+  assert.match(styles, /#171c22|#090d11/);
   assert.match(styles, /#ff9a74/);
   assert.match(styles, /@media\(max-width:760px\)/);
   assert.match(styles, /backdrop-filter:blur/);
