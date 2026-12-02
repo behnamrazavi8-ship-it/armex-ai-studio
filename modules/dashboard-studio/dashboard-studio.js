@@ -93,6 +93,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   try{
    const {data:{session}}=await supabase.auth.getSession();
    if(session){
+    const cloudProjects=await supabase.from("lokal_user_projects").select("id,title,prompt,created_at").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(8);
+    if(!cloudProjects.error&&Array.isArray(cloudProjects.data))cloudProjects.data.forEach(x=>records.push({kind:"project",title:x.title||"پروژه ذخیره‌شده",description:x.prompt||"",page:"projects"}));
     const results=await Promise.allSettled([callArmexApi(session,"?action=images"),callArmexApi(session,"?action=alpha_video_history")]);
     if(results[0].status==="fulfilled"&&Array.isArray(results[0].value.images))results[0].value.images.slice(0,6).forEach(x=>records.push({kind:"image",title:"تصویر تولیدشده",description:x.prompt||"خروجی Image Studio",url:x.image_url,page:"image"}));
     if(results[1].status==="fulfilled"&&Array.isArray(results[1].value.jobs))results[1].value.jobs.slice(0,6).forEach(x=>records.push({kind:"video",title:"ویدئوی Wan 2.2",description:x.prompt||"خروجی Video Studio",url:x.video_url,page:"video"}));
