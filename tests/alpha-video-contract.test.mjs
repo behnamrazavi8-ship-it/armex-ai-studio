@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { isPublicIpv4 } from "../supabase/functions/alpha-video-worker/ip-safety.mjs";
 import { parsePinnedHttpHeaders } from "../supabase/functions/alpha-video-worker/http-headers.mjs";
-import { isTransientOutputDownloadFailure, outputDownloadRetryDelaySeconds, MAX_OUTPUT_DOWNLOAD_ATTEMPTS } from "../supabase/functions/alpha-video-worker/retry-policy.mjs";
+import { isTransientOutputDownloadFailure } from "../supabase/functions/alpha-video-worker/retry-policy.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -68,11 +68,6 @@ test("worker never retries an ambiguous Alpha create request", async () => {
 
 
 test("Alpha output download retries are bounded and exclude terminal/security failures", async () => {
-  assert.equal(MAX_OUTPUT_DOWNLOAD_ATTEMPTS, 3);
-  assert.equal(outputDownloadRetryDelaySeconds(1), 5);
-  assert.equal(outputDownloadRetryDelaySeconds(2), 15);
-  assert.equal(outputDownloadRetryDelaySeconds(3), 0);
-
   for (const code of [
     "output_download_http_408",
     "output_download_http_425",
@@ -106,6 +101,9 @@ test("worker delegates transient output failures to a DB-bounded retry RPC, neve
   assert.match(worker, /isTransientOutputDownloadFailure/);
   assert.match(worker, /armex_retry_video_download/);
   assert.match(sql, /output_download_attempts integer not null default 0/);
+  assert.match(sql, /v_attempt < 3/);
+  assert.match(sql, /interval '5 seconds'/);
+  assert.match(sql, /interval '15 seconds'/);
   assert.match(sql, /armex_retry_video_download/);
   assert.match(sql, /return 'retry_scheduled'/);
   assert.match(sql, /return 'failed'/);
