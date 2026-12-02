@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { fetchPinnedHttps } from "./pinned-http.ts";
+import { isTransientOutputDownloadFailure } from "./retry-policy.mjs";
 
 const BASE = "https://api.appalpha.ir/v1";
 const BUCKET = "lokal-chat-media";
@@ -279,7 +280,23 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       return { worked: true, status: "finalization_unknown" };
     }
     if (outputPath) await db.storage.from(BUCKET).remove([outputPath]);
-    await markFailed(db, jobId, String(error instanceof Error ? error.message : "video_output_invalid"));
+    const errorCode = String(error instanceof Error ? error.message : "video_output_invalid");
+    if (isTransientOutputDownloadFailure(error)) {
+      const { data: retryState, error: retryError } = await db.rpc("armex_retry_video_download", {
+        p_job_id: jobId,
+        p_worker_id: workerId,
+        p_error_code: errorCode.slice(0, 80),
+      });
+      if (retryError) throw new Error("VIDEO_DOWNLOAD_RETRY_RPC_" + retryError.code);
+      if (retryState === "retry_scheduled") {
+        return { worked: true, status: "download_retry_scheduled", error: errorCode.slice(0, 80) };
+      }
+      if (retryState === "failed") {
+        return { worked: true, status: "failed", error: errorCode.slice(0, 80) };
+      }
+      return { worked: true, status: "download_retry_not_applied" };
+    }
+    await markFailed(db, jobId, errorCode);
     return { worked: true, status: "failed" };
   }
 }
