@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { isPublicIpv4 } from "../supabase/functions/alpha-video-worker/ip-safety.mjs";
 import { parsePinnedHttpHeaders } from "../supabase/functions/alpha-video-worker/http-headers.mjs";
+import { isTransientOutputDownloadFailure, outputDownloadRetryDelaySeconds, MAX_OUTPUT_DOWNLOAD_ATTEMPTS } from "../supabase/functions/alpha-video-worker/retry-policy.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
@@ -63,6 +64,54 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(headers, /pinned_http_transfer_encoding_unsupported/);
   assert.match(pinned, /pinned_http_body_length_mismatch/);
   assert.doesNotMatch(worker, /fetch\(url, \{ redirect: "manual" \}\)/);
+});
+
+
+test("Alpha output download retries are bounded and exclude terminal/security failures", async () => {
+  assert.equal(MAX_OUTPUT_DOWNLOAD_ATTEMPTS, 3);
+  assert.equal(outputDownloadRetryDelaySeconds(1), 5);
+  assert.equal(outputDownloadRetryDelaySeconds(2), 15);
+  assert.equal(outputDownloadRetryDelaySeconds(3), 0);
+
+  for (const code of [
+    "output_download_http_408",
+    "output_download_http_425",
+    "output_download_http_429",
+    "output_download_http_500",
+    "output_download_http_503",
+    "provider_output_dns_resolution_failed",
+    "provider_output_connect_timeout",
+    "provider_output_transport_read_failed",
+    "provider_output_transport_stream_error",
+    "pinned_http_headers_incomplete",
+    "pinned_http_body_length_mismatch",
+  ]) assert.equal(isTransientOutputDownloadFailure(new Error(code)), true, code);
+
+  for (const code of [
+    "provider_output_url_rejected",
+    "provider_output_dns_not_public_ipv4",
+    "provider_output_tls_handshake_failed",
+    "provider_output_redirect_limit",
+    "video_output_too_large",
+    "invalid_video_output_content_type",
+    "video_mp4_signature_invalid",
+    "output_download_http_403",
+    "output_download_http_404",
+  ]) assert.equal(isTransientOutputDownloadFailure(new Error(code)), false, code);
+});
+
+test("worker delegates transient output failures to a DB-bounded retry RPC, never to provider resubmission", async () => {
+  const worker = await read("supabase/functions/alpha-video-worker/index.ts");
+  const sql = await read("docs/alpha-video/alpha-video-schema-draft.sql");
+  assert.match(worker, /isTransientOutputDownloadFailure/);
+  assert.match(worker, /armex_retry_video_download/);
+  assert.match(sql, /output_download_attempts integer not null default 0/);
+  assert.match(sql, /armex_retry_video_download/);
+  assert.match(sql, /return 'retry_scheduled'/);
+  assert.match(sql, /return 'failed'/);
+  assert.match(sql, /alpha_video_refund:/);
+  assert.match(sql, /grant execute on function public\.armex_retry_video_download\(uuid,uuid,text\) to service_role/);
+  assert.match(worker, /Once POST starts[\s\S]*?Never retry automatically/);
 });
 
 test("schema draft reserves credits atomically and protects user-owned jobs", async () => {
