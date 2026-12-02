@@ -76,6 +76,7 @@ test("Alpha output download retries are bounded and exclude terminal/security fa
     "output_download_http_503",
     "provider_output_dns_resolution_failed",
     "provider_output_connect_timeout",
+    "provider_output_tls_timeout",
     "provider_output_transport_read_failed",
     "provider_output_transport_stream_error",
     "pinned_http_headers_incomplete",
