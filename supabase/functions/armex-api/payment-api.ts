@@ -41,12 +41,12 @@ export const handlePaymentApi = async (
       return json({
         success: true,
         bank_transfer: {
-          enabled: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME")),
+          enabled: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME") && Deno.env.get("PAYMENT_IRR_PER_CREDIT")),
           card_number: Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || null,
           account_name: Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME") || null,
         },
         crypto: {
-          enabled: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS")),
+          enabled: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS") && Deno.env.get("PAYMENT_USD_PER_CREDIT") && Deno.env.get("PAYMENT_BNB_USDT_RATE")),
           network: "BEP20",
           address: Deno.env.get("PAYMENT_BEP20_ADDRESS") || null,
           assets: ["BNB", "USDT"],
@@ -162,6 +162,23 @@ export const handlePaymentApi = async (
       const decision = body.decision === "approve" ? "approve" : body.decision === "reject" ? "reject" : "";
       const reason = typeof body.reason === "string" ? body.reason.slice(0, 500) : null;
       if (!/^[0-9a-f-]{36}$/i.test(orderId) || !decision) return fail("Invalid payment review request", 400, cors);
+      if (decision === "approve") {
+        const { data: pendingOrder, error: pendingError } = await db.from("armex_payment_orders")
+          .select("id,payment_method,receipt_path,submitted_txid")
+          .eq("id", orderId).eq("status", "pending").maybeSingle();
+        if (pendingError || !pendingOrder) return fail("Pending payment order not found", 404, cors);
+        if (pendingOrder.payment_method === "bank_transfer") {
+          if (typeof pendingOrder.receipt_path !== "string" || !pendingOrder.receipt_path) {
+            return fail("Bank receipt is missing", 409, cors);
+          }
+          const { data: receipt, error: receiptError } = await db.storage.from(BUCKET).download(pendingOrder.receipt_path);
+          if (receiptError || !receipt || receipt.size <= 0) return fail("Uploaded receipt could not be verified", 409, cors);
+        }
+        if (pendingOrder.payment_method === "crypto" &&
+            (typeof pendingOrder.submitted_txid !== "string" || !pendingOrder.submitted_txid)) {
+          return fail("Crypto transaction ID is missing", 409, cors);
+        }
+      }
       const { data, error } = await db.rpc("armex_review_payment_order", {
         p_order_id: orderId,
         p_decision: decision,
