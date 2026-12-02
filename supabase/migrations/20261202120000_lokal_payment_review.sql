@@ -23,6 +23,13 @@ alter table public.armex_payment_orders
   add constraint armex_payment_orders_crypto_network_check
   check (network is null or network = 'BEP20');
 
+-- Extend the existing provider lifecycle without removing its legacy states.
+alter table public.armex_payment_orders
+  drop constraint if exists armex_payment_orders_status_check;
+alter table public.armex_payment_orders
+  add constraint armex_payment_orders_status_check
+  check (status in ('pending', 'paid', 'failed', 'cancelled', 'refunded', 'approved', 'rejected'));
+
 create unique index if not exists armex_payment_orders_txid_unique
   on public.armex_payment_orders (lower(submitted_txid))
   where submitted_txid is not null and length(trim(submitted_txid)) > 0;
