@@ -12,7 +12,6 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   {id:"sora-birds-river",prompt:"پرواز پرندگان بر فراز رودخانه",video_url:"https://cdn.openai.com/sora/videos/birds-over-river.mp4"},
   {id:"sora-art-museum",prompt:"حرکت دوربین در یک موزه هنری",video_url:"https://cdn.openai.com/sora/videos/art-museum.mp4"},
   {id:"sora-man-cloud",prompt:"مردی در میان ابرها؛ صحنه‌ای خیال‌انگیز",video_url:"https://cdn.openai.com/sora/videos/man-on-the-cloud.mp4"},
-  {id:"sora-italian-pup",prompt:"سگ کوچکی در خیابان‌های ایتالیا",video_url:"https://cdn.openai.com/sora/videos/italian-pup.mp4"}
  ];
  const hub=document.createElement("section");
  hub.className="lokal-video-wall panel";
