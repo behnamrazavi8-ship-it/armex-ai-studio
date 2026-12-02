@@ -1,0 +1,36 @@
+# LOKAL AI manual payment setup (draft)
+
+This payment flow is intentionally not enabled by default. It must be configured and tested in an isolated Supabase project before any production rollout.
+
+## Server-side secrets
+
+Configure these only as Supabase Edge Function secrets for `armex-api`. Never place them in `lokal-config.js`, browser JavaScript, GitHub source, or client storage.
+
+- `PAYMENT_ADMIN_USER_ID`: the UUID of the single LOKAL AI owner account authorized to review payments.
+- `PAYMENT_BANK_CARD_NUMBER`: bank card destination.
+- `PAYMENT_BANK_ACCOUNT_NAME`: account holder name.
+- `PAYMENT_IRR_PER_CREDIT`: number of Iranian rials required for one credit. The bank API accepts toman and converts to rials by multiplying by 10.
+- `PAYMENT_BEP20_ADDRESS`: receiving address on BNB Smart Chain (BEP20).
+- `PAYMENT_USD_PER_CREDIT`: USD value required for one credit.
+- `PAYMENT_BNB_USDT_RATE`: configured USD value of one BNB. This is a fixed operator-maintained rate; do not enable BNB submissions unless it is refreshed and disclosed appropriately.
+
+If a required destination or pricing secret is missing, the corresponding payment method must remain unavailable. No default conversion rates are embedded in the code.
+
+## Payment flow
+
+1. A signed-in user creates a bank transfer request in toman or submits a BNB/USDT BEP20 transaction hash and amount.
+2. Bank receipt uploads use short-lived signed upload tokens and the private `payment-receipts` bucket. The object path is scoped to the authenticated user ID.
+3. Crypto transaction hashes are unique across orders; submitting the same hash twice is rejected.
+4. Only the configured `PAYMENT_ADMIN_USER_ID` can list pending requests or approve/reject them.
+5. Approval calls `armex_review_payment_order`. The order status change and `armex_grant_credits` run in one database transaction. A stable per-order idempotency key prevents duplicate credit grants.
+6. Crypto transfers are not automatically verified on-chain in this first version. The administrator must independently confirm the transaction, destination address, network, token, amount, and confirmations before approving.
+
+## Required release gates
+
+- Reconcile this draft migration against the exact Production schema and migration history.
+- Apply and test it only in an isolated Supabase project first.
+- Add the wallet page forms and authenticated upload flow; the existing wallet page is still a visual placeholder.
+- Verify that the configured owner UUID is the intended account.
+- Set payment secrets only after the user explicitly authorizes the target environment.
+- Test bank upload, duplicate TXID, non-admin denial, concurrent approval, rejection, and one-time credit grant.
+- Keep PR #53 Draft and Production untouched until explicit release approval.
