@@ -23,10 +23,6 @@ alter table public.armex_payment_orders
   add constraint armex_payment_orders_crypto_network_check
   check (network is null or network = 'BEP20');
 
-alter table public.armex_payment_orders
-  add constraint armex_payment_orders_review_status_check
-  check (status in ('pending', 'approved', 'rejected', 'cancelled'));
-
 create unique index if not exists armex_payment_orders_txid_unique
   on public.armex_payment_orders (lower(submitted_txid))
   where submitted_txid is not null and length(trim(submitted_txid)) > 0;
