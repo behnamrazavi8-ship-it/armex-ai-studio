@@ -15,6 +15,7 @@ create table if not exists public.armex_video_generations (
   credits_reserved bigint not null check (credits_reserved > 0),
   alpha_generation_id text unique,
   alpha_cost_toman bigint,
+  output_download_attempts integer not null default 0 check (output_download_attempts between 0 and 3),
   provider_status text,
   status text not null default 'queued' check (status in
     ('queued','submitting','processing','submission_unknown','completed','failed')),
@@ -37,6 +38,10 @@ create index if not exists armex_video_generations_queue_idx
   where status in ('queued','processing');
 create index if not exists armex_video_generations_user_history_idx
   on public.armex_video_generations(user_id, created_at desc);
+
+alter table public.armex_video_generations
+  add column if not exists output_download_attempts integer not null default 0
+  check (output_download_attempts between 0 and 3);
 
 alter table public.armex_video_generations enable row level security;
 revoke all on public.armex_video_generations from anon, authenticated;
@@ -301,6 +306,52 @@ begin
 end;
 $function$;
 
+create or replace function public.armex_retry_video_download(
+  p_job_id uuid,p_worker_id uuid,p_error_code text
+) returns text
+language plpgsql security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_job public.armex_video_generations%rowtype;
+  v_attempt integer;
+begin
+  if p_worker_id is null then
+    raise exception 'Worker ID required' using errcode='22023';
+  end if;
+  select * into v_job from public.armex_video_generations
+    where id=p_job_id and status='processing' and locked_by=p_worker_id
+    for update;
+  if not found then return 'stale'; end if;
+
+  v_attempt := v_job.output_download_attempts + 1;
+  if v_attempt < 3 then
+    update public.armex_video_generations
+      set output_download_attempts=v_attempt,
+          next_poll_at=now()+case when v_attempt=1
+            then interval '5 seconds' else interval '15 seconds' end,
+          error_code=left(coalesce(p_error_code,'output_download_transient'),80),
+          locked_by=null,lease_expires_at=null,updated_at=now()
+      where id=p_job_id;
+    return 'retry_scheduled';
+  end if;
+
+  update public.armex_video_generations
+    set output_download_attempts=v_attempt,status='failed',
+        error_code=left(coalesce(p_error_code,'output_download_failed'),80),
+        locked_by=null,lease_expires_at=null,completed_at=now(),updated_at=now()
+    where id=p_job_id;
+  perform public.armex_grant_credits(
+    v_job.user_id,v_job.credits_reserved,'refund',
+    'alpha_video_refund:'||v_job.id::text,
+    'بازگشت اعتبار ساخت ویدئوی ناموفق',
+    jsonb_build_object('job_id',v_job.id,'request_id',v_job.request_id,
+      'provider','alpha','model','video-wan22')
+  );
+  return 'failed';
+end;
+$function$;
+
 revoke all on function public.armex_create_video_job(uuid,uuid,uuid,uuid,text,boolean,bigint) from public,anon,authenticated;
 revoke all on function public.armex_claim_video_job(uuid) from public,anon,authenticated;
 revoke all on function public.armex_video_submission_result(uuid,uuid,text,bigint) from public,anon,authenticated;
@@ -308,6 +359,7 @@ revoke all on function public.armex_video_submission_unknown(uuid,uuid) from pub
 revoke all on function public.armex_video_update_progress(uuid,uuid,text,integer) from public,anon,authenticated;
 revoke all on function public.armex_finish_video_job(uuid,uuid,text,bigint,text) from public,anon,authenticated;
 revoke all on function public.armex_fail_video_job(uuid,uuid,text) from public,anon,authenticated;
+revoke all on function public.armex_retry_video_download(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.armex_create_video_job(uuid,uuid,uuid,uuid,text,boolean,bigint) to service_role;
 grant execute on function public.armex_claim_video_job(uuid) to service_role;
 grant execute on function public.armex_video_submission_result(uuid,uuid,text,bigint) to service_role;
@@ -315,3 +367,4 @@ grant execute on function public.armex_video_submission_unknown(uuid,uuid) to se
 grant execute on function public.armex_video_update_progress(uuid,uuid,text,integer) to service_role;
 grant execute on function public.armex_finish_video_job(uuid,uuid,text,bigint,text) to service_role;
 grant execute on function public.armex_fail_video_job(uuid,uuid,text) to service_role;
+grant execute on function public.armex_retry_video_download(uuid,uuid,text) to service_role;
