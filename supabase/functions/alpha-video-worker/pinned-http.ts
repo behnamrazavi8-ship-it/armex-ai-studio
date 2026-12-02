@@ -58,7 +58,9 @@ async function resolvePinnedIpv4(host: string): Promise<string[]> {
 }
 
 async function connectPinned(ip: string, host: string): Promise<Deno.TlsConn> {
-  const pendingTcp = Deno.connect({ hostname: ip, port: 443, transport: "tcp" });
+  const pendingTcp = Deno.connect({ hostname: ip, port: 443, transport: "tcp" }).catch(() => {
+    throw new Error("provider_output_connect_failed");
+  });
   const tcp = await withTimeout(
     pendingTcp,
     10000,
@@ -72,7 +74,10 @@ async function connectPinned(ip: string, host: string): Promise<Deno.TlsConn> {
     }
     // TCP is opened to the already-validated literal IP. TLS still uses the
     // original hostname for SNI and certificate hostname verification.
-    const pendingTls = Deno.startTls(tcp, { hostname: host });
+    const pendingTls = Deno.startTls(tcp, { hostname: host }).catch(() => {
+      // Certificate/SNI failures are terminal; do not disguise them as transient network errors.
+      throw new Error("provider_output_tls_handshake_failed");
+    });
     return await withTimeout(
       pendingTls,
       10000,
@@ -112,8 +117,13 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
         "",
         "",
       ].join("\r\n");
-      await writer.write(new TextEncoder().encode(request));
-      writer.releaseLock();
+      try {
+        await writer.write(new TextEncoder().encode(request));
+      } catch {
+        throw new Error("provider_output_transport_write_failed");
+      } finally {
+        writer.releaseLock();
+      }
 
       const reader = socket.readable.getReader();
       const headerParts: Uint8Array[] = [];
@@ -121,7 +131,13 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
       let headerEnd = -1;
       let initialBody = new Uint8Array();
       while (headerEnd < 0) {
-        const { done, value } = await reader.read();
+        let headerRead;
+        try {
+          headerRead = await reader.read();
+        } catch {
+          throw new Error("provider_output_transport_read_failed");
+        }
+        const { done, value } = headerRead;
         if (done || !value) throw new Error("pinned_http_headers_incomplete");
         headerParts.push(value);
         headerBytes += value.byteLength;
@@ -194,7 +210,12 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                   if (timer !== undefined) clearTimeout(timer);
                 }
               } catch (error) {
-                controller.error(error);
+                const message = error instanceof Error ? error.message : "";
+                const safeError = message === "video_output_too_large" ||
+                    message === "pinned_http_body_length_mismatch"
+                  ? error
+                  : new Error("provider_output_transport_stream_error");
+                controller.error(safeError);
                 socket.close();
                 if (timer !== undefined) clearTimeout(timer);
               }
