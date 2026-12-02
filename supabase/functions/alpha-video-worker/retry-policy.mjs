@@ -1,13 +1,5 @@
 // Bounded retries apply only after Alpha has confirmed the generation is ready.
 // Never use this policy for POST /generations: an ambiguous POST can be billable.
-export const MAX_OUTPUT_DOWNLOAD_ATTEMPTS = 3;
-
-export function outputDownloadRetryDelaySeconds(attempt) {
-  if (attempt === 1) return 5;
-  if (attempt === 2) return 15;
-  return 0;
-}
-
 export function isTransientOutputDownloadFailure(error) {
   const message = error instanceof Error ? error.message : String(error ?? "");
   if (/^output_download_http_(408|425|429|5\d\d)$/.test(message)) return true;
