@@ -1,40 +1,20 @@
-
 #page-home .lokal-video-wall{margin-top:18px;overflow:hidden}
-#page-home .lokal-video-wall-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
-#page-home .lokal-video-wall-head h2{margin:7px 0;color:var(--text);font-size:clamp(18px,2.5vw,24px)}
-#page-home .lokal-video-wall-head p{margin:0;color:var(--muted);font-size:10px;line-height:1.9}
-#page-home .lokal-video-refresh{flex:none;padding:9px 14px;border:1px solid #ffffff20;border-radius:999px;background:#ffffff09;color:#e9e5df;font-size:10px}
-#page-home .lokal-video-refresh:disabled{opacity:.55}
 #page-home .lokal-video-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;gap:12px}
 #page-home .lokal-video-tile{position:relative;display:block;min-width:0;overflow:hidden;padding:0;border:1px solid #ffffff1b;border-radius:16px;background:#090d11;cursor:pointer;isolation:isolate;box-shadow:0 12px 32px #0003;transition:border-color .2s,transform .2s,box-shadow .2s}
 #page-home .lokal-video-tile.is-wide{grid-column:span 8;aspect-ratio:16/9}
 #page-home .lokal-video-tile.is-square{grid-column:span 4;aspect-ratio:1/1}
+#page-home .lokal-video-tile.is-tall{grid-column:span 4;aspect-ratio:9/16}
 #page-home .lokal-video-tile:hover{transform:translateY(-2px);border-color:#ff9a7488;box-shadow:0 18px 42px #0007}
 #page-home .lokal-video-tile:focus-visible{outline:2px solid #ff9a74;outline-offset:3px}
 #page-home .lokal-video-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#090d11}
-#page-home .lokal-video-tile:after{content:"";position:absolute;inset:35% 0 0;z-index:1;background:linear-gradient(transparent,#05080bd9);pointer-events:none}
-#page-home .lokal-video-tile-caption{position:absolute;z-index:2;right:13px;bottom:12px;left:13px;display:-webkit-box;overflow:hidden;color:#fff;font-size:10px;line-height:1.8;text-align:right;text-shadow:0 1px 5px #000; -webkit-line-clamp:2;-webkit-box-orient:vertical}
-#page-home .lokal-video-state{grid-column:1/-1;display:grid;min-height:180px;place-items:center;padding:24px;border:1px dashed #46515b;border-radius:15px;background:#ffffff05;color:#aab4bc;font-size:11px;line-height:2;text-align:center}
-.lokal-video-viewer{position:fixed;inset:0;z-index:1250;display:grid;place-items:center;padding:22px;background:#020406e8;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
-.lokal-video-viewer[hidden]{display:none}
-.lokal-video-viewer-panel{position:relative;width:min(1120px,100%);max-height:92dvh;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #ffffff25;border-radius:18px;background:linear-gradient(145deg,#1a2026,#0b1015);box-shadow:0 32px 100px #000b}
-.lokal-video-viewer-panel video{display:block;width:100%;max-height:78dvh;aspect-ratio:16/9;object-fit:contain;border-radius:10px;background:#000}
-.lokal-video-viewer-caption{margin:0;padding:0 4px;color:#d9dfe3;font-size:11px;line-height:1.9}
-.lokal-video-viewer-close{position:absolute;z-index:2;top:21px;left:21px;width:36px;height:36px;border:1px solid #ffffff35;border-radius:50%;background:#080b0fbb;color:#fff;font-size:22px}
+.lokal-video-viewer{position:fixed;inset:0;z-index:1250;display:grid;place-items:center;padding:12px;background:#020406e8;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
+.lokal-video-viewer video{display:block;width:100%;height:100%;max-width:1200px;max-height:94dvh;object-fit:contain;background:#000}
 @media(max-width:760px){
- #page-home .lokal-video-wall-head{align-items:flex-start}
  #page-home .lokal-video-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  #page-home .lokal-video-tile.is-wide{grid-column:span 2;aspect-ratio:16/9}
  #page-home .lokal-video-tile.is-square{grid-column:span 1;aspect-ratio:1/1}
+ #page-home .lokal-video-tile.is-tall{grid-column:span 1;aspect-ratio:9/16}
  #page-home .lokal-video-tile{border-radius:13px}
- #page-home .lokal-video-tile-caption{right:9px;bottom:8px;left:9px;font-size:9px}
- .lokal-video-viewer{padding:8px}
- .lokal-video-viewer-panel{padding:9px;border-radius:13px}
- .lokal-video-viewer-panel video{max-height:75dvh}
- .lokal-video-viewer-close{top:14px;left:14px}
+ .lokal-video-viewer{padding:0}
 }
-@media(prefers-reduced-motion:reduce){
- #page-home .lokal-video-tile{transition:none}
-}
-
-#page-home .lokal-video-credit{margin:12px 2px 0;color:var(--muted);font-size:9px;line-height:1.8;text-align:left}
+@media(prefers-reduced-motion:reduce){#page-home .lokal-video-tile{transition:none}}
