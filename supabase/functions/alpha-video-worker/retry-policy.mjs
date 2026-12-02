@@ -9,6 +9,7 @@ export function isTransientOutputDownloadFailure(error) {
     "provider_output_dns_resolution_failed",
     "provider_output_connect_timeout",
     "provider_output_connect_failed",
+    "provider_output_tls_timeout",
     "provider_output_transport_read_failed",
     "provider_output_transport_write_failed",
     "provider_output_transport_stream_error",
