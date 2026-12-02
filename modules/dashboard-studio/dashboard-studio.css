@@ -36,3 +36,5 @@
 @media(prefers-reduced-motion:reduce){
  #page-home .lokal-video-tile{transition:none}
 }
+
+#page-home .lokal-video-credit{margin:12px 2px 0;color:var(--muted);font-size:9px;line-height:1.8;text-align:left}
