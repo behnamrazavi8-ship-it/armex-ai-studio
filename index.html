@@ -52,6 +52,7 @@
 <link rel="stylesheet" href="./modules/prompt-lab/prompt-lab.css?v=1">
 
 <link rel="stylesheet" href="./modules/dashboard-studio/dashboard-studio.css?v=1">
+<link rel="stylesheet" href="./modules/wallet/wallet.css?v=1">
 </head>
 <body>
 <div id="public-site">
@@ -88,7 +89,7 @@
 </main><footer class="public-footer">LOKAL AI · CREATE · IMAGINE · INNOVATE · © 2026</footer>
 </div>
 <div id="workspace-app" hidden>
-<header class="app-top"><a class="brand" href="#"><span class="brand-mark">LA</span><span>LOKAL AI<small>CREATIVE WORKSPACE</small></span></a><div class="top-actions"><button class="btn btn-ghost btn-small" id="workspace-home" type="button">خانه</button><span class="tag workspace-credit">اعتبار <b id="creditCount">—</b></span><button class="menu-toggle" type="button" aria-label="باز کردن منو" aria-controls="account-menu" aria-expanded="false"><i></i><i></i><i></i></button><button class="btn btn-ghost btn-small" id="workspace-signout" hidden>خروج</button></div></header>
+<header class="app-top"><a class="brand" href="#"><span class="brand-mark">LA</span><span>LOKAL AI<small>CREATIVE WORKSPACE</small></span></a><div class="top-actions"><button class="btn btn-ghost btn-small wallet-shortcut" data-page="wallet" type="button" aria-label="کیف پول و افزایش موجودی" title="کیف پول و افزایش موجودی"><span aria-hidden="true">◈</span><span class="wallet-shortcut-label">کیف پول</span></button><button class="btn btn-ghost btn-small" id="workspace-home" type="button">خانه</button><span class="tag workspace-credit">اعتبار <b id="creditCount">—</b></span><button class="menu-toggle" type="button" aria-label="باز کردن منو" aria-controls="account-menu" aria-expanded="false"><i></i><i></i><i></i></button><button class="btn btn-ghost btn-small" id="workspace-signout" hidden>خروج</button></div></header>
 <div class="app-layout">
 <aside class="sidebar"><div class="side-label">WORKSPACE</div><button class="nav-btn active" data-page="home">⌂　Dashboard</button><button class="nav-btn" data-page="chat">💬　چت هوشمند</button><button class="nav-btn" data-page="prompt">✍️　Prompt Lab</button><button class="nav-btn" data-page="projects">▤　My Projects</button><button class="nav-btn" data-page="account">◉　Account & Wallet</button><div class="side-label">STUDIOS</div><button class="nav-btn" data-page="image">🎨　Image Studio</button><button class="nav-btn" data-page="image-editor">✦　ویرایشگر تصویر</button><button class="nav-btn" data-page="video">🎬　Video Studio</button></aside>
 <main class="main">
@@ -124,6 +125,16 @@
 </section>
 
 <section class="page" id="page-projects"><div class="welcome"><h1>پروژه‌های من</h1></div><div id="projectsList" class="empty">هنوز پروژه‌ای ذخیره نشده است.</div><div class="notice" id="projectsSyncStatus">پروژه‌های جدید پس از فعال‌سازی جدول امن پروژه‌ها در حساب ذخیره و بین دستگاه‌ها همگام می‌شوند. تا آن زمان نسخه محلی حفظ می‌شود.</div></section>
+<section class="page" id="page-wallet">
+ <div class="welcome"><div class="eyebrow">LOKAL AI · WALLET</div><h1>کیف پول و افزایش موجودی</h1><p class="muted-copy">موجودی، درخواست‌های شارژ و روش‌های پرداخت در یک فضای مستقل.</p></div>
+ <div class="wallet-overview panel"><div><span class="muted-copy">موجودی فعلی</span><strong id="walletPageBalance">در حال دریافت…</strong></div><button class="btn btn-ghost btn-small" type="button" data-page="account">جزئیات حساب</button></div>
+ <div class="wallet-methods">
+  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">▤</div><div class="eyebrow">IRAN · BANK TRANSFER</div><h2>پرداخت ریالی</h2><p class="muted-copy">کارت‌به‌کارت از طریق بانک ملت و ارسال تصویر رسید برای بررسی مدیر.</p><div class="wallet-destination" id="wallet-bank-destination"><span class="wallet-destination-label">اطلاعات کارت مقصد</span><strong>پس از اتصال تنظیمات امن پرداخت نمایش داده می‌شود</strong></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
+  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">◇</div><div class="eyebrow">CRYPTO · BEP20</div><h2>پرداخت رمزارزی</h2><p class="muted-copy">واریز BNB یا USDT فقط روی شبکهٔ BNB Smart Chain (BEP20).</p><div class="wallet-destination" id="wallet-crypto-destination"><span class="wallet-destination-label">آدرس کیف پول مقصد</span><strong>پس از اتصال تنظیمات امن پرداخت نمایش داده می‌شود</strong></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
+ </div>
+ <div class="panel wallet-safety"><h3>تأیید و شارژ اعتبار</h3><p class="muted-copy">پس از ثبت پرداخت، درخواست بررسی می‌شود. اعتبار فقط بعد از تأیید مدیر و ثبت امن در دفتر کل کیف پول اضافه خواهد شد. ارسال رسید یا شناسهٔ تراکنش به‌تنهایی به معنی شارژ نیست.</p></div>
+ <div class="panel"><h3>تاریخچه درخواست‌های شارژ</h3><div class="empty">هنوز درخواستی ثبت نشده است.</div></div>
+</section>
 <section class="page" id="page-account"><div class="welcome"><h1>حساب و کیف پول</h1></div><div class="account-card" id="auth-session-card" hidden><div class="account-profile"><img id="auth-user-avatar" alt="" hidden><div><h3 id="auth-user-name">حساب شخصی LOKAL AI</h3><p id="auth-user-email"></p><span class="tag" id="auth-provider">روش ورود</span></div></div><div class="account-details"><div><span>موجودی فعلی</span><b id="accountWalletBalance">در حال دریافت…</b></div><div><span>شناسه حساب</span><b id="auth-user-id">—</b></div></div><p class="muted-copy" id="wallet-help">اعتبار از کیف پول امن سرور خوانده می‌شود؛ این صفحه امکان تغییر مستقیم موجودی را ندارد.</p><div class="panel"><h3>تنظیم رمز عبور برای حساب فعلی</h3><p class="muted-copy">اگر با Google ثبت‌نام کرده‌ای، می‌توانی بدون ساخت حساب تکراری برای همین حساب رمز عبور تعیین کنی.</p><label class="field-label" for="account-new-password">رمز عبور جدید</label><input class="input" id="account-new-password" type="password" minlength="8" autocomplete="new-password" placeholder="حداقل ۸ کاراکتر"><div class="workspace-actions"><button class="btn btn-ghost" id="account-set-password" type="button">ثبت رمز برای همین حساب</button></div></div><div class="workspace-actions"><button class="btn btn-ghost" id="auth-signout" type="button">خروج از حساب</button></div></div></section>
 <section class="page" id="page-image"><div class="welcome"><div class="eyebrow">LOKAL AI IMAGE ENGINE</div><h1>استودیوی تصویر</h1><p class="muted-copy">ایده‌ات را بنویس و تصویر واقعی بساز؛ خروجی‌ها در گالری خصوصی حساب تو ذخیره می‌شوند.</p></div>
 <div class="panel image-studio-panel"><h3>ساخت تصویر جدید</h3><label class="field-label" for="imagePrompt">توضیح تصویر</label><textarea class="textarea" id="imagePrompt" maxlength="2048" placeholder="مثلاً: یک خودروی اسپرت مشکی در خیابان خیس توکیو، نورهای نئونی آبی، عکاسی سینمایی و واقع‌گرایانه..."></textarea>
@@ -168,7 +179,7 @@
  const copyText=async text=>{try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return true}}catch{}const field=document.createElement('textarea');field.value=String(text||'');field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';field.style.pointerEvents='none';document.body.append(field);field.focus();field.select();field.setSelectionRange(0,field.value.length);let copied=false;try{copied=document.execCommand('copy')}catch{}field.remove();return copied};
  const readProjects=()=>{try{return JSON.parse(localStorage.getItem(storeKey)||'[]')}catch{return []}};
  const writeProjects=p=>{try{localStorage.setItem(storeKey,JSON.stringify(p));return true}catch{return false}};
- const workspacePages=new Set(['home','prompt','projects','account','image','video','chat','image-editor']);
+ const workspacePages=new Set(['home','prompt','projects','account','image','video','chat','image-editor','wallet']);
  const workspaceRoot=document.getElementById('workspace-app');
  function showPage(name,options={}){
   const target=workspacePages.has(name)?name:'home';
@@ -284,7 +295,7 @@ else{
  promptIdeaInput?.addEventListener("dragover",event=>event.preventDefault());
  promptIdeaInput?.addEventListener("drop",event=>{const file=Array.from(event.dataTransfer?.files||[]).find(item=>item.type.startsWith("image/"));if(file){event.preventDefault();void acceptPromptReferenceImage(file)}});
  document.getElementById("clearPrompt")?.addEventListener("click",()=>{window.LOKAL_PROMPT_REFERENCE_IMAGE=null;window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];if(promptReferenceInput)promptReferenceInput.value="";if(promptReferenceStatus)promptReferenceStatus.textContent="تصویر مرجع پاک شد."});
- const setWalletBalance=balance=>{const f=balance==="—"?"—":Number(balance||0).toLocaleString("fa-IR");if(creditCount)creditCount.textContent=f;if(walletStat)walletStat.textContent=f;const accountBalance=document.getElementById("accountWalletBalance");if(accountBalance)accountBalance.textContent=f==="—"?"در دسترس نیست":f+" اعتبار"};
+ const setWalletBalance=balance=>{const f=balance==="—"?"—":Number(balance||0).toLocaleString("fa-IR");if(creditCount)creditCount.textContent=f;if(walletStat)walletStat.textContent=f;const accountBalance=document.getElementById("accountWalletBalance");if(accountBalance)accountBalance.textContent=f==="—"?"در دسترس نیست":f+" اعتبار";const walletPageBalance=document.getElementById("walletPageBalance");if(walletPageBalance)walletPageBalance.textContent=f==="—"?"در دسترس نیست":f+" اعتبار"};
  const callArmexApi=async(session,path,body)=>{const response=await fetch(config.supabaseUrl.replace(/\/$/,"")+"/functions/v1/armex-api"+path,{method:body?"POST":"GET",headers:{"apikey":config.supabaseAnonKey,"Authorization":"Bearer "+session.access_token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||("HTTP "+response.status));return payload};
  initDashboardStudio({supabase,callArmexApi});
  const ensureSecureApi=async session=>{const h=await callArmexApi(session,"?action=health");if(h.api_version!=="5.0"||h.secure_api!==true)throw new Error("نسخه امن سرویس هنوز منتشر نشده است.")};
