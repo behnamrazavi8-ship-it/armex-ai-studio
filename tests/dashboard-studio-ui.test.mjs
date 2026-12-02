@@ -19,6 +19,9 @@ test("dashboard uses an AI video wall instead of icon navigation cards", () => {
   assert.match(moduleSource, /lokal-video-tile/);
   assert.doesNotMatch(moduleSource, /lokal-hub-card|data-open-studio|lokal-studio-icon/);
   assert.match(moduleSource, /\?action=alpha_video_history/);
+  assert.match(moduleSource, /showcaseVideos/);
+  assert.match(moduleSource, /cdn\\.openai\\.com\\/sora\\/videos/);
+  assert.match(moduleSource, /renderVideos\(showcaseVideos\)/);
 });
 
 test("video tiles use both rectangular and square aspect ratios", () => {
