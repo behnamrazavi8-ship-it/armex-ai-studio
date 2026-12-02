@@ -75,5 +75,6 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    // Keep the visual-only wall empty if the private video feed is unavailable.
   }
  };
+ window.addEventListener("lokal:video-generation-completed",()=>{void loadVideos()});
  void loadVideos();
 }
