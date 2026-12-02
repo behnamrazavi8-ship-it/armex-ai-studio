@@ -6,10 +6,18 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  if(!toolsPanel)return;
  home.dataset.studioReady="true";
 
+ const showcaseVideos=[
+  {id:"sora-mitten-astronaut",prompt:"فضانوردی با دستکش‌های بافتنی در فضایی سوررئال",video_url:"https://cdn.openai.com/sora/videos/mitten-astronaut.mp4"},
+  {id:"sora-train-window",prompt:"منظره سینمایی از پنجره قطار در حرکت",video_url:"https://cdn.openai.com/sora/videos/train-window.mp4"},
+  {id:"sora-birds-river",prompt:"پرواز پرندگان بر فراز رودخانه",video_url:"https://cdn.openai.com/sora/videos/birds-over-river.mp4"},
+  {id:"sora-art-museum",prompt:"حرکت دوربین در یک موزه هنری",video_url:"https://cdn.openai.com/sora/videos/art-museum.mp4"},
+  {id:"sora-man-cloud",prompt:"مردی در میان ابرها؛ صحنه‌ای خیال‌انگیز",video_url:"https://cdn.openai.com/sora/videos/man-on-the-cloud.mp4"},
+  {id:"sora-italian-pup",prompt:"سگ کوچکی در خیابان‌های ایتالیا",video_url:"https://cdn.openai.com/sora/videos/italian-pup.mp4"}
+ ];
  const hub=document.createElement("section");
  hub.className="lokal-video-wall panel";
  hub.setAttribute("aria-labelledby","lokalVideoWallTitle");
- hub.innerHTML='<div class="lokal-video-wall-head"><div><span class="eyebrow">LOKAL AI · VIDEO GALLERY</span><h2 id="lokalVideoWallTitle">دنیای ویدئوهای هوش مصنوعی</h2><p>ویدئوهای ساخته‌شده با هوش مصنوعی، در قاب‌های مستطیلی و مربعی</p></div><button class="lokal-video-refresh" type="button">به‌روزرسانی</button></div><div class="lokal-video-grid" aria-live="polite"><div class="lokal-video-state">در حال دریافت ویدئوهای ساخته‌شده…</div></div>';
+ hub.innerHTML='<div class="lokal-video-wall-head"><div><span class="eyebrow">LOKAL AI · VIDEO GALLERY</span><h2 id="lokalVideoWallTitle">دنیای ویدئوهای هوش مصنوعی</h2><p>نمونه‌های ویدئویی هوش مصنوعی در قاب‌های مستطیلی و مربعی</p></div><button class="lokal-video-refresh" type="button">به‌روزرسانی</button></div><div class="lokal-video-grid" aria-live="polite"></div><p class="lokal-video-credit">نمونه‌های نمایشی ساخته‌شده با Sora · منبع: OpenAI</p>';
  toolsPanel.insertAdjacentElement("afterend",hub);
 
  const grid=hub.querySelector(".lokal-video-grid");
@@ -46,16 +54,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
  };
- const renderEmpty=message=>{
-  grid.replaceChildren();
-  const state=document.createElement("div");
-  state.className="lokal-video-state";
-  state.textContent=message;
-  grid.append(state);
- };
  const renderVideos=videos=>{
   grid.replaceChildren();
-  if(!videos.length){renderEmpty("هنوز ویدئوی آماده‌ای در تاریخچه حساب وجود ندارد. پس از ساخت اولین ویدئو، اینجا به‌صورت خودکار نمایش داده می‌شود.");return}
   videos.forEach((item,index)=>{
    const url=safeVideoUrl(item.video_url||item.output_url||item.url);
    if(!url)return;
@@ -80,24 +80,30 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    const play=video.play();
    if(play&&typeof play.catch==="function")play.catch(()=>{});
   });
-  if(!grid.children.length)renderEmpty("ویدئوی قابل‌نمایشی در تاریخچه پیدا نشد.");
+  if(!grid.children.length){
+   const state=document.createElement("div");
+   state.className="lokal-video-state";
+   state.textContent="فعلاً امکان بارگذاری ویدئوها وجود ندارد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.";
+   grid.append(state);
+  }
  };
  const loadVideos=async()=>{
   refresh.disabled=true;
   refresh.textContent="در حال بارگذاری…";
-  renderEmpty("در حال دریافت ویدئوهای ساخته‌شده…");
+  renderVideos(showcaseVideos);
   try{
    const {data:{session}}=await supabase.auth.getSession();
-   if(!session){renderEmpty("برای دیدن ویدئوهای ساخته‌شده، ابتدا وارد حساب LOKAL AI شو.");return}
-   const result=await callArmexApi(session,"?action=alpha_video_history");
-   const jobs=Array.isArray(result?.jobs)?result.jobs:[];
-   const completed=jobs.filter(item=>{
-    const status=String(item.status||"").toLowerCase();
-    return !status||["completed","complete","success","succeeded","done"].includes(status);
-   });
-   renderVideos(completed);
+   if(session){
+    const result=await callArmexApi(session,"?action=alpha_video_history");
+    const jobs=Array.isArray(result?.jobs)?result.jobs:[];
+    const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
+    const own=completed.map(item=>({...item,prompt:item.prompt||"ویدئوی ساخته‌شده در LOKAL AI"}));
+    const seen=new Set(showcaseVideos.map(item=>item.id));
+    const unique=own.filter(item=>!seen.has(item.id));
+    renderVideos([...showcaseVideos,...unique]);
+   }
   }catch(error){
-   renderEmpty("دریافت ویدئوها انجام نشد. اتصال را بررسی کن و دوباره به‌روزرسانی را بزن.");
+   // The public showcase remains visible if private history is unavailable.
   }finally{
    refresh.disabled=false;
    refresh.textContent="به‌روزرسانی";
