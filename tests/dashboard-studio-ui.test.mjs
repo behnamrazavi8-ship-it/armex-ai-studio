@@ -37,6 +37,8 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /muted=true/);
   assert.match(moduleSource, /loop=true/);
   assert.match(moduleSource, /controls autoplay playsinline/);
+  assert.match(moduleSource, /lokal:video-generation-completed/);
+  assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
 });
 
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
