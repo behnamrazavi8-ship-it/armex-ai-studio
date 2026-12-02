@@ -188,6 +188,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           try { localStorage.removeItem(PENDING_KEY); } catch {}
           await loadHistory(session);
           await loadWalletBalance(session);
+          window.dispatchEvent(new CustomEvent("lokal:video-generation-completed", {
+            detail: { job_id: job.id },
+          }));
           return;
         }
         if (job.status === "failed") {
