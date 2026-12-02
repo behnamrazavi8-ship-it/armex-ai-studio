@@ -88,6 +88,9 @@ export const handlePaymentApi = async (
     }
 
     if (action === "create_bank_payment" && body) {
+      if (!Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || !Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME")) {
+        return fail("Bank transfer is not configured", 503, cors);
+      }
       const amountToman = Number(body.amount_toman);
       if (!Number.isSafeInteger(amountToman) || amountToman < 1000 || amountToman > 100000000) {
         return fail("Invalid bank transfer amount", 400, cors);
@@ -127,6 +130,7 @@ export const handlePaymentApi = async (
     }
 
     if (action === "submit_crypto_payment" && body) {
+      if (!Deno.env.get("PAYMENT_BEP20_ADDRESS")) return fail("Crypto payments are not configured", 503, cors);
       const asset = body.asset === "BNB" ? "BNB" : body.asset === "USDT" ? "USDT" : "";
       const txid = typeof body.txid === "string" ? body.txid.trim() : "";
       const amount = Number(body.amount);
