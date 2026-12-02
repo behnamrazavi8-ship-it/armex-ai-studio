@@ -2,6 +2,7 @@ import { createSupabaseContext } from "npm:@supabase/server@1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { handleImageEditApi } from "./image-edit-api.ts";
 import { handleAlphaVideoApi } from "./alpha-video-api.ts";
+import { handlePaymentApi } from "./payment-api.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
@@ -679,6 +680,11 @@ const handle = async (request: Request): Promise<Response> => {
     return json({ success: true, conversation, messages: (rows ?? []).reverse(), attachments }, 200, cors);
   }
 
+  const paymentGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["payment_config", "payment_history", "payment_admin_queue"].includes(paymentGetAction)) {
+    return await handlePaymentApi(db, userId, paymentGetAction, null, cors);
+  }
+
   const alphaVideoGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["alpha_video_status", "alpha_video_history"].includes(alphaVideoGetAction)) {
     return await handleAlphaVideoApi(db, userId, alphaVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
@@ -712,6 +718,9 @@ const handle = async (request: Request): Promise<Response> => {
     return fail("Invalid JSON", 400, cors);
   }
 
+  if (["create_bank_payment", "create_receipt_upload", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
+    return await handlePaymentApi(db, userId, String(body.action), body, cors);
+  }
   if (body.action === "create_alpha_video") {
     return await handleAlphaVideoApi(db, userId, "create_alpha_video", body, "", cors);
   }
