@@ -338,13 +338,13 @@ else{
    const bankNumber=document.getElementById("wallet-bank-card-number");
    const bankName=document.getElementById("wallet-bank-account-name");
    const cryptoAddress=document.getElementById("wallet-crypto-address");
-   if(bankNumber)bankNumber.textContent=bank.enabled&&/^\d{16,19}$/.test(card)?card.replace(/(.{4})/g,"$1 ").trim():"تنظیمات پرداخت ریالی هنوز روی سرور فعال نشده است.";
-   if(bankName)bankName.textContent=bank.enabled&&account?account:"—";
-   if(cryptoAddress)cryptoAddress.textContent=crypto.enabled&&/^0x[a-fA-F0-9]{40}$/.test(address)?address:"تنظیمات پرداخت رمزارزی هنوز روی سرور فعال نشده است.";
+   if(bankNumber)bankNumber.textContent=bank.configured&&/^\d{16,19}$/.test(card)?card.replace(/(.{4})/g,"$1 ").trim():"تنظیمات پرداخت ریالی هنوز روی سرور فعال نشده است.";
+   if(bankName)bankName.textContent=bank.configured&&account?account:"—";
+   if(cryptoAddress)cryptoAddress.textContent=crypto.configured&&/^0x[a-fA-F0-9]{40}$/.test(address)?address:"تنظیمات پرداخت رمزارزی هنوز روی سرور فعال نشده است.";
    const bankCopy=document.getElementById("wallet-copy-bank-card");
    const cryptoCopy=document.getElementById("wallet-copy-crypto-address");
-   if(bankCopy)bankCopy.hidden=!(bank.enabled&&/^\d{16,19}$/.test(card));
-   if(cryptoCopy)cryptoCopy.hidden=!(crypto.enabled&&/^0x[a-fA-F0-9]{40}$/.test(address));
+   if(bankCopy)bankCopy.hidden=!(bank.configured&&/^\d{16,19}$/.test(card));
+   if(cryptoCopy)cryptoCopy.hidden=!(crypto.configured&&/^0x[a-fA-F0-9]{40}$/.test(address));
   }catch(error){
    if(sequence!==paymentConfigSequence)return;
    setPaymentDestinationState("bank","اتصال تنظیمات پرداخت هنوز روی سرور فعال نشده است.");
