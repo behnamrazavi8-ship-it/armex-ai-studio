@@ -129,8 +129,8 @@
  <div class="welcome"><div class="eyebrow">LOKAL AI · WALLET</div><h1>کیف پول و افزایش موجودی</h1><p class="muted-copy">موجودی، درخواست‌های شارژ و روش‌های پرداخت در یک فضای مستقل.</p></div>
  <div class="wallet-overview panel"><div><span class="muted-copy">موجودی فعلی</span><strong id="walletPageBalance">در حال دریافت…</strong></div><button class="btn btn-ghost btn-small" type="button" data-page="account">جزئیات حساب</button></div>
  <div class="wallet-methods">
-  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">▤</div><div class="eyebrow">IRAN · BANK TRANSFER</div><h2>پرداخت ریالی</h2><p class="muted-copy">کارت‌به‌کارت از طریق بانک ملت و ارسال تصویر رسید برای بررسی مدیر.</p><div class="wallet-destination" id="wallet-bank-destination"><span class="wallet-destination-label">اطلاعات کارت مقصد</span><strong>پس از اتصال تنظیمات امن پرداخت نمایش داده می‌شود</strong></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
-  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">◇</div><div class="eyebrow">CRYPTO · BEP20</div><h2>پرداخت رمزارزی</h2><p class="muted-copy">واریز BNB یا USDT فقط روی شبکهٔ BNB Smart Chain (BEP20).</p><div class="wallet-destination" id="wallet-crypto-destination"><span class="wallet-destination-label">آدرس کیف پول مقصد</span><strong>پس از اتصال تنظیمات امن پرداخت نمایش داده می‌شود</strong></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
+  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">▤</div><div class="eyebrow">IRAN · BANK TRANSFER</div><h2>پرداخت ریالی</h2><p class="muted-copy">کارت‌به‌کارت از طریق بانک ملت و ارسال تصویر رسید برای بررسی مدیر.</p><div class="wallet-destination" id="wallet-bank-destination"><span class="wallet-destination-label">شماره کارت بانک ملت</span><div class="wallet-destination-value"><strong id="wallet-bank-card-number">در حال دریافت اطلاعات امن…</strong><button class="wallet-copy" id="wallet-copy-bank-card" type="button" aria-label="کپی شماره کارت" title="کپی شماره کارت" hidden>⧉ کپی</button></div><span class="wallet-destination-label">به نام</span><strong id="wallet-bank-account-name">—</strong><span class="wallet-copy-status" id="wallet-bank-copy-status" role="status" aria-live="polite"></span></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
+  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">◇</div><div class="eyebrow">CRYPTO · BEP20</div><h2>پرداخت رمزارزی</h2><p class="muted-copy">واریز BNB یا USDT فقط روی شبکهٔ BNB Smart Chain (BEP20).</p><div class="wallet-destination" id="wallet-crypto-destination"><span class="wallet-destination-label">آدرس کیف پول مقصد · BNB Smart Chain (BEP20)</span><div class="wallet-destination-value"><strong id="wallet-crypto-address">در حال دریافت اطلاعات امن…</strong><button class="wallet-copy" id="wallet-copy-crypto-address" type="button" aria-label="کپی آدرس کیف پول" title="کپی آدرس کیف پول" hidden>⧉ کپی</button></div><span class="wallet-copy-status" id="wallet-crypto-copy-status" role="status" aria-live="polite"></span></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
  </div>
  <div class="panel wallet-safety"><h3>تأیید و شارژ اعتبار</h3><p class="muted-copy">پس از ثبت پرداخت، درخواست بررسی می‌شود. اعتبار فقط بعد از تأیید مدیر و ثبت امن در دفتر کل کیف پول اضافه خواهد شد. ارسال رسید یا شناسهٔ تراکنش به‌تنهایی به معنی شارژ نیست.</p></div>
  <div class="panel"><h3>تاریخچه درخواست‌های شارژ</h3><div class="empty">هنوز درخواستی ثبت نشده است.</div></div>
@@ -316,6 +316,52 @@ else{
    console.warn("Wallet balance unavailable",error);
   }
  };
+ let paymentConfigSequence=0;
+ const setPaymentDestinationState=(kind,message)=>{
+  const ids=kind==="bank"?["wallet-bank-card-number","wallet-bank-account-name"]:["wallet-crypto-address"];
+  ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=message});
+  const copy=document.getElementById(kind==="bank"?"wallet-copy-bank-card":"wallet-copy-crypto-address");
+  if(copy)copy.hidden=true;
+ };
+ const loadPaymentDestinations=async session=>{
+  const sequence=++paymentConfigSequence;
+  if(!session){setPaymentDestinationState("bank","—");setPaymentDestinationState("crypto","—");return}
+  setPaymentDestinationState("bank","در حال دریافت اطلاعات امن…");
+  setPaymentDestinationState("crypto","در حال دریافت اطلاعات امن…");
+  try{
+   const result=await callArmexApi(session,"?action=payment_config");
+   if(sequence!==paymentConfigSequence)return;
+   const bank=result?.bank_transfer||{},crypto=result?.crypto||{};
+   const card=typeof bank.card_number==="string"?bank.card_number.replace(/\s+/g,""):"";
+   const account=typeof bank.account_name==="string"?bank.account_name.trim():"";
+   const address=typeof crypto.address==="string"?crypto.address.trim():"";
+   const bankNumber=document.getElementById("wallet-bank-card-number");
+   const bankName=document.getElementById("wallet-bank-account-name");
+   const cryptoAddress=document.getElementById("wallet-crypto-address");
+   if(bankNumber)bankNumber.textContent=bank.enabled&&/^\d{16,19}$/.test(card)?card.replace(/(.{4})/g,"$1 ").trim():"تنظیمات پرداخت ریالی هنوز روی سرور فعال نشده است.";
+   if(bankName)bankName.textContent=bank.enabled&&account?account:"—";
+   if(cryptoAddress)cryptoAddress.textContent=crypto.enabled&&/^0x[a-fA-F0-9]{40}$/.test(address)?address:"تنظیمات پرداخت رمزارزی هنوز روی سرور فعال نشده است.";
+   const bankCopy=document.getElementById("wallet-copy-bank-card");
+   const cryptoCopy=document.getElementById("wallet-copy-crypto-address");
+   if(bankCopy)bankCopy.hidden=!(bank.enabled&&/^\d{16,19}$/.test(card));
+   if(cryptoCopy)cryptoCopy.hidden=!(crypto.enabled&&/^0x[a-fA-F0-9]{40}$/.test(address));
+  }catch(error){
+   if(sequence!==paymentConfigSequence)return;
+   setPaymentDestinationState("bank","اتصال تنظیمات پرداخت هنوز روی سرور فعال نشده است.");
+   setPaymentDestinationState("crypto","اتصال تنظیمات پرداخت هنوز روی سرور فعال نشده است.");
+   console.warn("Payment destination configuration unavailable",error);
+  }
+ };
+ const copyWalletValue=async(kind)=>{
+  const value=document.getElementById(kind==="bank"?"wallet-bank-card-number":"wallet-crypto-address")?.textContent?.replace(/\s+/g,"").trim()||"";
+  const valid=kind==="bank"?/^\d{16,19}$/.test(value):/^0x[a-fA-F0-9]{40}$/.test(value);
+  if(!valid)return;
+  const status=document.getElementById(kind==="bank"?"wallet-bank-copy-status":"wallet-crypto-copy-status");
+  try{await navigator.clipboard.writeText(value);if(status)status.textContent="کپی شد."}
+  catch{if(status)status.textContent="کپی خودکار در این مرورگر در دسترس نیست."}
+ };
+ document.getElementById("wallet-copy-bank-card")?.addEventListener("click",()=>void copyWalletValue("bank"));
+ document.getElementById("wallet-copy-crypto-address")?.addEventListener("click",()=>void copyWalletValue("crypto"));
  const renderSession=session=>{
   activeSession=session||null;const user=session?.user;
   if(user&&!routeInitialized){
@@ -332,6 +378,7 @@ else{
   if(user){const metadata=user.user_metadata||{};document.getElementById("auth-user-email").textContent=user.email||"ایمیل ثبت نشده";document.getElementById("auth-user-name").textContent=metadata.full_name||metadata.name||metadata.user_name||"حساب شخصی LOKAL AI";document.getElementById("auth-user-id").textContent=user.id;const provider=(user.app_metadata?.provider||"email").toLowerCase();document.getElementById("auth-provider").textContent=provider==="google"?"ورود با Google":"ورود با ایمیل";const avatar=document.getElementById("auth-user-avatar"),avatarUrl=metadata.avatar_url||metadata.picture||"";if(avatarUrl&&/^https:\/\//i.test(avatarUrl)){avatar.src=avatarUrl;avatar.hidden=false}else{avatar.removeAttribute("src");avatar.hidden=true}setMessage("با موفقیت وارد شدی.");void loadCloudProjects(session);}
   else{walletLoadSequence++;setWalletBalance("—");}
   void loadWalletBalance(session);
+  void loadPaymentDestinations(session);
  };
 
 
