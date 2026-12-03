@@ -41,11 +41,13 @@ export const handlePaymentApi = async (
       return json({
         success: true,
         bank_transfer: {
+          configured: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME")),
           enabled: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME") && Deno.env.get("PAYMENT_IRR_PER_CREDIT")),
           card_number: Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || null,
           account_name: Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME") || null,
         },
         crypto: {
+          configured: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS")),
           enabled: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS") && Deno.env.get("PAYMENT_USD_PER_CREDIT") && Deno.env.get("PAYMENT_BNB_USDT_RATE")),
           network: "BEP20",
           address: Deno.env.get("PAYMENT_BEP20_ADDRESS") || null,
