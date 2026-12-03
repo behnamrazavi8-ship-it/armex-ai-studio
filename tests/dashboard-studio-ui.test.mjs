@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const [html, moduleSource, styles] = await Promise.all([
+  readFile("index.html", "utf8"),
+  readFile("modules/dashboard-studio/dashboard-studio.js", "utf8"),
+  readFile("modules/dashboard-studio/dashboard-studio.css", "utf8"),
+]);
+
+test("dashboard loads its visual-only video wall module", () => {
+  assert.match(html, /dashboard-studio\.css/);
+  assert.match(html, /initDashboardStudio\(\{supabase,callArmexApi\}\)/);
+  assert.match(moduleSource, /lokal-video-wall/);
+});
+
+test("video wall contains only video tiles with no visible copy or Sora showcase", () => {
+  assert.match(moduleSource, /lokal-video-grid/);
+  assert.match(moduleSource, /lokal-video-tile/);
+  assert.match(moduleSource, /\?action=alpha_video_history/);
+  assert.doesNotMatch(moduleSource, /showcaseVideos|cdn\.openai\.com|sora|caption|eyebrow|به‌روزرسانی|نمونه‌های/);
+  assert.doesNotMatch(styles, /lokal-video-tile-caption|lokal-video-credit|lokal-video-wall-head/);
+});
+
+test("video wall supports vertical, horizontal and square windows", () => {
+  assert.match(styles, /\.lokal-video-tile\.is-wide\{grid-column:span 8;aspect-ratio:16\/9\}/);
+  assert.match(styles, /\.lokal-video-tile\.is-square\{grid-column:span 4;aspect-ratio:1\/1\}/);
+  assert.match(styles, /\.lokal-video-tile\.is-tall\{grid-column:span 4;aspect-ratio:9\/16\}/);
+  assert.match(styles, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+test("completed AI video jobs render as autoplaying muted looping previews", () => {
+  assert.match(moduleSource, /supabase\.auth\.getSession/);
+  assert.match(moduleSource, /item\.video_url/);
+  assert.match(moduleSource, /item\.status/);
+  assert.match(moduleSource, /autoplay=true/);
+  assert.match(moduleSource, /muted=true/);
+  assert.match(moduleSource, /loop=true/);
+  assert.match(moduleSource, /controls autoplay playsinline/);
+  assert.match(moduleSource, /lokal:video-generation-completed/);
+  assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
+});
+
+test("video URLs are restricted to HTTPS or same-origin sources", () => {
+  assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
+});
+
+test("video wall keeps the charcoal and copper theme and supports mobile", () => {
+  assert.match(styles, /#090d11/);
+  assert.match(styles, /#ff9a74/);
+  assert.match(styles, /@media\(max-width:760px\)/);
+  assert.match(styles, /backdrop-filter:blur/);
+});
