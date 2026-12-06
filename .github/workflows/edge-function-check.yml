@@ -20,6 +20,8 @@ on:
       - "tests/chat-image-edit-intent.test.mjs"
       - "supabase/staging/**"
       - "supabase/migrations/**"
+      - "tests/fixtures/**"
+      - "tests/alpha-video-postgres.integration.sql"
   push:
     branches: [main, feat/lokal-popcorn-visual-only]
     paths:
@@ -34,6 +36,9 @@ on:
       - "tests/prompt-lab-ui.test.mjs"
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
+      - "supabase/migrations/**"
+      - "tests/fixtures/**"
+      - "tests/alpha-video-postgres.integration.sql"
 
 permissions:
   contents: read
@@ -168,3 +173,41 @@ jobs:
           PY
           node --check /tmp/lokal-inline-0.js
           node --check /tmp/lokal-inline-1.mjs
+
+  alpha-video-postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lokal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lokal_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Bootstrap disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/alpha-video-postgres-bootstrap.sql
+      - name: Apply recovered schema reference (test fixture only)
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/alpha-video-schema-reference.sql
+      - name: Apply additive retry migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_alpha_video_download_retry.sql
+      - name: Verify retry state machine, refund idempotency, and ACLs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/alpha-video-postgres.integration.sql
