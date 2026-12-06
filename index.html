@@ -183,7 +183,7 @@
 
 <section class="page" id="page-projects"><div class="welcome"><h1>پروژه‌های من</h1></div><div id="projectsList" class="empty">هنوز پروژه‌ای ذخیره نشده است.</div><div class="notice" id="projectsSyncStatus">پروژه‌های جدید پس از فعال‌سازی جدول امن پروژه‌ها در حساب ذخیره و بین دستگاه‌ها همگام می‌شوند. تا آن زمان نسخه محلی حفظ می‌شود.</div></section>
 <section class="page" id="page-wallet">
- <div class="welcome"><div class="eyebrow">LOKAL AI · WALLET</div><h1>کیف پول و افزایش موجودی</h1><p class="muted-copy">شارژ ریالی از طریق کارت‌به‌کارت و پیگیری شفاف درخواست‌ها.</p></div>
+ <div class="welcome"><div class="eyebrow">LOKAL AI · WALLET</div><h1>کیف پول و افزایش موجودی</h1><p class="muted-copy">شارژ ریالی از طریق کارت‌به‌کارت و پرداخت رمزارزی روی شبکه BEP20.</p></div>
  <div class="wallet-overview panel"><div><span class="muted-copy">موجودی فعلی</span><strong id="walletPageBalance">در حال دریافت…</strong></div><button class="btn btn-ghost btn-small" type="button" data-page="account">جزئیات حساب</button></div>
  <div class="notice wallet-video-topup-notice" id="wallet-video-topup-notice" role="status" aria-live="polite" hidden>اعتبار کیف پول برای ساخت ویدئو کافی نیست. کیف پول را شارژ کن و پس از تأیید رسید دوباره درخواست ساخت ویدئو را ادامه بده.</div>
  <div class="wallet-transfer-layout">
@@ -454,7 +454,7 @@ else{
    const cryptoAddress=document.getElementById("wallet-crypto-address");
    if(bankNumber)bankNumber.textContent=bank.configured&&/^\d{16,19}$/.test(card)?card.replace(/(.{4})/g,"$1 ").trim():"تنظیمات پرداخت ریالی هنوز روی سرور فعال نشده است.";
    if(bankName)bankName.textContent=bank.configured&&account?account:"—";
-   if(bankLabel)bankLabel.textContent=bank.configured?(bank.bank_name||"ملت"):"—";
+   if(bankLabel)bankLabel.textContent=bank.configured?(bank.bank_name||"بانک ملت"):"—";
    const topupButton=document.getElementById("wallet-send-receipt");
    if(topupButton)topupButton.disabled=!bank.enabled;
    if(cryptoAddress)cryptoAddress.textContent=crypto.configured&&/^0x[a-fA-F0-9]{40}$/.test(address)?address:"تنظیمات پرداخت رمزارزی هنوز روی سرور فعال نشده است.";
