@@ -113,7 +113,7 @@ test("worker delegates transient output failures to a DB-bounded retry RPC, neve
   assert.match(sql, /v_attempt<3/);
   assert.match(sql, /interval '5 seconds'/);
   assert.match(sql, /interval '15 seconds'/);
-  assert.match(sql, /armex_retry_video_download/);
+  assert.match(sql, /alpha_worker_retry_download/);
   assert.match(sql, /return 'retry_scheduled'/);
   assert.match(sql, /return 'failed'/);
   assert.match(sql, /alpha_video_worker_jobs/);
@@ -264,4 +264,18 @@ test("additive Alpha retry migration matches the reconciled Production schema", 
   assert.match(migration, /revoke all on function public\.armex_retry_video_download\(uuid, uuid, text\)[\s\S]*?from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.armex_retry_video_download\(uuid, uuid, text\)[\s\S]*?to service_role/i);
   assert.doesNotMatch(migration, /drop table|truncate|delete from public\.armex_video_generations/i);
+});
+
+test("Staging worker schema is isolated from legacy RunPod and app wallet/chat tables", async () => {
+  const sql = await read("supabase/staging/alpha-video-worker-schema.sql");
+  const worker = await read("supabase/functions/alpha-video-worker/index.ts");
+  assert.match(sql, /create table if not exists public\.alpha_video_worker_jobs/);
+  assert.match(sql, /enable row level security/i);
+  assert.match(sql, /revoke all on public\.alpha_video_worker_jobs from anon,authenticated/i);
+  assert.match(sql, /grant all on public\.alpha_video_worker_jobs to service_role/i);
+  assert.match(sql, /lokal-alpha-video-staging/);
+  assert.match(sql, /alpha_worker_claim_job/);
+  assert.doesNotMatch(sql, /armex_video_generations|armex_debit_credits|armex_chat_attachments/);
+  assert.match(worker, /alpha_video_worker_jobs/);
+  assert.doesNotMatch(worker, /armex_video_generations|lokal-chat-media/);
 });
