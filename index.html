@@ -338,7 +338,7 @@ else{
    const accountCodepoints=document.getElementById("wallet-account-name-codepoints");
    const isPaymentPreviewHost=location.hostname.endsWith(".pages.dev")||location.hostname==="preview.lokal-ai.net";
    if(accountDiagnostic)accountDiagnostic.hidden=!isPaymentPreviewHost;
-   if(accountCodepoints){const points=Array.from(account,char=>"U+"+char.codePointAt(0).toString(16).toUpperCase().padStart(4,"0"));accountCodepoints.textContent="API value: "+JSON.stringify(account)+"\\nCode points: "+(points.join(" ")||"(empty)")}
+   if(accountCodepoints){const points=Array.from(account,char=>"U+"+char.codePointAt(0).toString(16).toUpperCase().padStart(4,"0"));accountCodepoints.textContent="API value: "+JSON.stringify(account)+"\nCode points: "+(points.join(" ")||"(empty)")}
    const address=typeof crypto.address==="string"?crypto.address.trim():"";
    const bankNumber=document.getElementById("wallet-bank-card-number");
    const bankName=document.getElementById("wallet-bank-account-name");
