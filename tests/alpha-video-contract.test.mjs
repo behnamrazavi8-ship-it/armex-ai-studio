@@ -235,3 +235,19 @@ test("Alpha provider request deadline covers response body parsing", async () =>
   assert.match(worker, /providerFetchJson\("\/generations\/" \+ encodeURIComponent\(alphaId\), apiKey/);
   assert.match(worker, /providerFetchJson\("\/generations\/" \+ encodeURIComponent\(alphaId\) \+ "\/progress", apiKey/);
 });
+
+
+test("additive Alpha retry migration matches the reconciled Production schema", async () => {
+  const migration = await read("supabase/migrations/20261206120000_alpha_video_download_retry.sql");
+  assert.match(migration, /add column if not exists output_download_attempts integer not null default 0/i);
+  assert.match(migration, /output_download_attempts between 0 and 3/i);
+  assert.match(migration, /create or replace function public\.armex_retry_video_download/i);
+  assert.match(migration, /where id = p_job_id[\s\S]*?status = 'processing'[\s\S]*?locked_by = p_worker_id/i);
+  assert.match(migration, /interval '5 seconds'/);
+  assert.match(migration, /interval '15 seconds'/);
+  assert.match(migration, /v_attempt < 3/);
+  assert.match(migration, /alpha_video_refund:/);
+  assert.match(migration, /revoke all on function public\.armex_retry_video_download\(uuid, uuid, text\)[\s\S]*?from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.armex_retry_video_download\(uuid, uuid, text\)[\s\S]*?to service_role/i);
+  assert.doesNotMatch(migration, /drop table|truncate|delete from public\.armex_video_generations/i);
+});
