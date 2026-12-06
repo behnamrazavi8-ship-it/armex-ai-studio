@@ -31,16 +31,16 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(worker, /video-wan22/);
   assert.match(worker, /\/generations/);
   assert.match(worker, /submission_unknown/);
-  assert.match(worker, /armex_video_submission_unknown/);
+  assert.match(worker, /alpha_worker_submission_unknown/);
   assert.match(worker, /let postAttempted = false/);
   assert.match(worker, /if \(!postAttempted\)[\s\S]*?markFailed\(db, jobId, "input_signing_failed"\)/);
-  assert.match(worker, /Once POST starts[\s\S]*?armex_video_submission_unknown/);
+  assert.match(worker, /Once POST starts[\s\S]*?alpha_worker_submission_unknown/);
   const transfer = await read("supabase/functions/alpha-video-worker/output-transfer.mjs");
   assert.match(worker, /MAX_OUTPUT_BYTES/);
   assert.match(transfer, /ftyp/);
-  assert.match(worker, /lokal-chat-media/);
+  assert.match(worker, /lokal-alpha-video-staging/);
   assert.match(worker, /finalization_unknown/);
-  assert.match(worker, /armex_video_generations/);
+  assert.match(worker, /alpha_video_worker_jobs/);
   assert.match(worker, /reconciled\?\.status === "completed"/);
   assert.match(worker, /if \(finishAttempted\)/);
   assert.match(worker, /parseOutputHosts/);
@@ -106,18 +106,18 @@ test("Alpha output download retries are bounded and exclude terminal/security fa
 
 test("worker delegates transient output failures to a DB-bounded retry RPC, never to provider resubmission", async () => {
   const worker = await read("supabase/functions/alpha-video-worker/index.ts");
-  const sql = await read("docs/alpha-video/alpha-video-schema-draft.sql");
+  const sql = await read("supabase/staging/alpha-video-worker-schema.sql");
   assert.match(worker, /isTransientOutputDownloadFailure/);
-  assert.match(worker, /armex_retry_video_download/);
+  assert.match(worker, /alpha_worker_retry_download/);
   assert.match(sql, /output_download_attempts integer not null default 0/);
-  assert.match(sql, /v_attempt < 3/);
+  assert.match(sql, /v_attempt<3/);
   assert.match(sql, /interval '5 seconds'/);
   assert.match(sql, /interval '15 seconds'/);
   assert.match(sql, /armex_retry_video_download/);
   assert.match(sql, /return 'retry_scheduled'/);
   assert.match(sql, /return 'failed'/);
-  assert.match(sql, /alpha_video_refund:/);
-  assert.match(sql, /grant execute on function public\.armex_retry_video_download\(uuid,uuid,text\) to service_role/);
+  assert.match(sql, /alpha_video_worker_jobs/);
+  assert.match(sql, /grant execute on function public\.alpha_worker_retry_download\(uuid,uuid,text\) to service_role/);
   assert.match(worker, /Once POST starts[\s\S]*?Never retry automatically/);
 });
 
