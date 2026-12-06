@@ -290,3 +290,17 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(ui, /در حال دریافت فایل ویدئو/);
   assert.match(ui, /در حال ذخیرهٔ ویدئو/);
 });
+
+test("Production Alpha video stays fail-closed until scheduler activation", async () => {
+  const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
+  const worker = await read("supabase/functions/alpha-video-worker/index.ts");
+  const createStart = api.indexOf('action === "create_alpha_video"');
+  const createEnd = api.indexOf('action === "alpha_video_status"', createStart);
+  const createHandler = api.slice(createStart, createEnd);
+  assert.match(createHandler, /ALPHA_VIDEO_WORKER_ENABLED/);
+  assert.match(createHandler, /ALPHA_VIDEO_WORKER_SECRET/);
+  assert.match(createHandler, /ALPHA_OUTPUT_HOSTS/);
+  assert.ok(createHandler.indexOf("ALPHA_VIDEO_WORKER_ENABLED") < createHandler.indexOf("armex_create_video_job"));
+  assert.match(worker, /ALPHA_VIDEO_WORKER_ENABLED/);
+  assert.match(worker, /return new Response\(null, \{ status: 204 \}\)/);
+});
