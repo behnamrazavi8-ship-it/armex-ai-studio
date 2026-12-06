@@ -1,0 +1,20 @@
+project_id = "lokal-ai-storage-ci"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+
+[studio]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[storage.buckets.lokal-chat-media]
+public = false
+file_size_limit = "50MiB"
+allowed_mime_types = ["video/mp4"]
