@@ -411,7 +411,7 @@ else{
  };
  let paymentConfigSequence=0;
  const setPaymentDestinationState=(kind,message)=>{
-  const ids=kind==="bank"?["wallet-bank-card-number","wallet-bank-account-name"]:["wallet-crypto-address"];
+  const ids=kind==="bank"?["wallet-bank-card-number","wallet-bank-account-name","wallet-bank-name"]:["wallet-crypto-address"];
   ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=message});
   const copy=document.getElementById(kind==="bank"?"wallet-copy-bank-card":"wallet-copy-crypto-address");
   if(copy)copy.hidden=true;
