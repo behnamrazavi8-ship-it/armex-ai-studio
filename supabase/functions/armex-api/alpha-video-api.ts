@@ -58,6 +58,15 @@ export async function handleAlphaVideoApi(
 ): Promise<Response> {
   if (action === "create_alpha_video") {
     if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
+    const workerEnabled = Deno.env.get("ALPHA_VIDEO_WORKER_ENABLED")?.trim().toLowerCase() === "true";
+    const workerConfigured = Boolean(
+      Deno.env.get("ALPHA_API_KEY")?.trim() &&
+      Deno.env.get("ALPHA_VIDEO_WORKER_SECRET")?.trim() &&
+      Deno.env.get("ALPHA_OUTPUT_HOSTS")?.trim()
+    );
+    if (!workerEnabled || !workerConfigured) {
+      return fail("سرویس ویدئو هنوز در Production فعال نشده است؛ هیچ اعتباری رزرو نشد.", 503, cors);
+    }
     const requestId = validUuid(body.request_id) ? body.request_id : "";
     const attachmentId = validUuid(body.attachment_id) ? body.attachment_id : "";
     const conversationId = validUuid(body.conversation_id) ? body.conversation_id : "";
