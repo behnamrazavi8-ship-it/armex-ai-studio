@@ -141,7 +141,11 @@ test("Production schema reconciliation is documented and the draft stays service
   const sql = await read("docs/alpha-video/alpha-video-schema-draft.sql");
   assert.ok(docs.includes("20261125150647"));
   assert.ok(docs.includes("20261125150739"));
-  assert.ok(docs.includes("not copied into"));
+  assert.ok(docs.includes("not installed as a deployable migration"));
+  assert.ok(docs.includes("exact SQL associated with Production versions"));
+  const recoveredFixture = await read("tests/fixtures/alpha-video-schema-reference.sql");
+  assert.ok(recoveredFixture.includes("TEST FIXTURE ONLY"));
+  assert.ok(recoveredFixture.includes("armex_create_video_job"));
   assert.ok(sql.includes("revoke all on function public.armex_create_video_job"));
   assert.ok(sql.includes("grant execute on function public.armex_create_video_job"));
   assert.ok(sql.includes("armex_debit_credits"));
