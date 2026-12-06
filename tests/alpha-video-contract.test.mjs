@@ -46,7 +46,8 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(worker, /parseOutputHosts/);
   assert.match(worker, /required\("ALPHA_OUTPUT_HOSTS"\)/);
   assert.match(transfer, /allowedHosts\.has\(host\)/);
-  assert.match(worker, /safeOutputUrl\(next\.toString\(\), allowedHosts\)/);
+  assert.match(worker, /fetchProviderOutput/);
+  assert.match(transfer, /safeOutputUrl\(next\.toString\(\), allowedHosts\)/);
   assert.match(transfer, /isIpLiteral/);
   assert.match(worker, /fetchPinnedHttps/);
   assert.match(transfer, /download\.status !== 200/);
