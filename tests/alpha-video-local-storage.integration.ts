@@ -1,13 +1,19 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fetchAndStoreVerifiedMp4 } from "../supabase/functions/alpha-video-worker/output-transfer.mjs";
+import { fetchPinnedHttps } from "../supabase/functions/alpha-video-worker/pinned-http.ts";
 
 const apiUrl = Deno.env.get("API_URL");
 const serviceRoleKey = Deno.env.get("SERVICE_ROLE_KEY");
-if (!apiUrl || !serviceRoleKey) {
-  throw new Error("Missing local Supabase test environment");
+const alphaApiKey = Deno.env.get("ALPHA_API_KEY");
+if (!apiUrl || !serviceRoleKey || !alphaApiKey) {
+  throw new Error("Missing isolated local Storage or Alpha API test secret");
 }
 
 const BUCKET = "lokal-chat-media";
+const GENERATION_ID = "e2ed630e-5163-40e8-8e5c-de5f0b878218";
+const ALPHA_API_BASE = "https://api.appalpha.ir/v1";
+const OUTPUT_HOST = "api.appalpha.ir";
+const MAX_BYTES = 50 * 1024 * 1024;
 const admin = createClient(apiUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -16,51 +22,88 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-function fixtureMp4(): Uint8Array {
-  const bytes = new Uint8Array(32);
-  bytes.set([0, 0, 0, 32], 0);
-  bytes.set(new TextEncoder().encode("ftyp"), 4);
-  bytes.set(new TextEncoder().encode("isom"), 8);
-  bytes.set([0, 0, 2, 0], 12);
-  bytes.set(new TextEncoder().encode("isomiso2"), 16);
-  bytes.set(new TextEncoder().encode("lokal-ci"), 24);
-  return bytes;
+async function loadExistingGeneration(): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(ALPHA_API_BASE + "/generations/" + GENERATION_ID, {
+      method: "GET",
+      headers: { Authorization: "Bearer " + alphaApiKey, Accept: "application/json" },
+      redirect: "error",
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("Alpha GET generation failed with HTTP " + response.status);
+    }
+    const payload = await response.json();
+    const record = payload?.data ?? payload?.generation ?? payload;
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
+      throw new Error("Alpha GET generation returned an unexpected response shape");
+    }
+    return record as Record<string, unknown>;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-const path = "ci/" + crypto.randomUUID() + ".mp4";
-const expectedBytes = fixtureMp4();
-const expectedHash = Array.from(
-  new Uint8Array(await crypto.subtle.digest("SHA-256", expectedBytes)),
-).map((value) => value.toString(16).padStart(2, "0")).join("");
+function getVerifiedOutputUrl(record: Record<string, unknown>): string {
+  const output = record.output;
+  const rawUrl = (output && typeof output === "object" ? output.url : null) ??
+    record.output_url ?? record.video_url ??
+    (typeof output === "string" ? output : null);
+  if (typeof rawUrl !== "string" || !rawUrl) {
+    throw new Error("Existing Alpha generation has no output URL");
+  }
+  const parsed = new URL(rawUrl);
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname.toLowerCase() !== OUTPUT_HOST ||
+    (parsed.port && parsed.port !== "443") ||
+    parsed.username || parsed.password
+  ) {
+    throw new Error("Existing Alpha output URL failed the exact-host HTTPS guard");
+  }
+  return rawUrl;
+}
+
+const path = "ci/alpha-" + GENERATION_ID + "-" + crypto.randomUUID() + ".mp4";
+let stored = false;
 
 try {
   const { data: bucket, error: bucketError } = await admin.storage.getBucket(BUCKET);
   if (bucketError) throw new Error("Local bucket lookup failed: " + bucketError.message);
   assert(bucket?.public === false, "Storage bucket must be private");
-  assert(bucket?.file_size_limit === 52428800, "Storage bucket must enforce 50 MiB limit");
+  assert(bucket?.file_size_limit === MAX_BYTES, "Storage bucket must enforce 50 MiB limit");
   assert(
     Array.isArray(bucket?.allowed_mime_types) && bucket.allowed_mime_types.includes("video/mp4"),
     "Storage bucket must allow video/mp4",
   );
 
+  console.log("Loading the already completed Alpha generation with GET only.");
+  const generation = await loadExistingGeneration();
+  assert(generation.status === "ready", "Existing Alpha generation is not ready");
+  assert(generation.model === "video-wan22", "Existing Alpha generation model mismatch");
+  const rawUrl = getVerifiedOutputUrl(generation);
+
+  console.log("Transferring the existing MP4 through the production worker helper into disposable local Supabase Storage.");
   const transferred = await fetchAndStoreVerifiedMp4({
-    rawUrl: "https://alpha-output.test/fixture.mp4",
-    allowedHosts: new Set(["alpha-output.test"]),
-    fetchOutput: async () => new Response(expectedBytes, {
-      status: 200,
-      headers: {
-        "content-type": "video/mp4",
-        "content-length": String(expectedBytes.byteLength),
-      },
-    }),
+    rawUrl,
+    allowedHosts: new Set([OUTPUT_HOST]),
+    fetchOutput: (validatedUrl: string) => fetchPinnedHttps(validatedUrl),
     storage: admin.storage,
     bucket: BUCKET,
     storagePath: path,
-    maxBytes: 50 * 1024 * 1024,
+    maxBytes: MAX_BYTES,
   });
-
-  assert(transferred.bytes === expectedBytes.byteLength, "Transfer byte count mismatch");
-  assert(transferred.sha256 === expectedHash, "Transfer SHA-256 mismatch");
+  stored = true;
+  assert(transferred.bytes > 0, "Transfer returned an empty MP4");
+  console.log("Private local Storage upload completed:", JSON.stringify({
+    bytes: transferred.bytes,
+    sha256: transferred.sha256,
+    bucket: BUCKET,
+    object_path_redacted: true,
+  }));
 
   const { data: signed, error: signedError } = await admin.storage
     .from(BUCKET).createSignedUrl(path, 60);
@@ -68,26 +111,44 @@ try {
     throw new Error("Could not create private signed URL: " + (signedError?.message || "missing URL"));
   }
   const signedUrl = new URL(signed.signedUrl, apiUrl).toString();
-  const signedResponse = await fetch(signedUrl);
+  const signedResponse = await fetch(signedUrl, { redirect: "error" });
   assert(signedResponse.ok, "Signed URL could not retrieve stored MP4");
+  assert(
+    (signedResponse.headers.get("content-type") || "").split(";")[0].toLowerCase() === "video/mp4",
+    "Stored object content type mismatch",
+  );
   const downloaded = new Uint8Array(await signedResponse.arrayBuffer());
-  assert(downloaded.byteLength === expectedBytes.byteLength, "Signed download byte count mismatch");
-  assert(downloaded.every((value, index) => value === expectedBytes[index]), "Signed download bytes differ");
+  assert(downloaded.byteLength === transferred.bytes, "Signed download byte count mismatch");
+  assert(downloaded.byteLength <= MAX_BYTES, "Signed download exceeded safety limit");
+  assert(
+    downloaded.length >= 12 && String.fromCharCode(...downloaded.slice(4, 8)) === "ftyp",
+    "Signed download is not a valid MP4 container",
+  );
+  const downloadedDigest = await crypto.subtle.digest("SHA-256", downloaded);
+  const downloadedHash = Array.from(new Uint8Array(downloadedDigest))
+    .map((value) => value.toString(16).padStart(2, "0")).join("");
+  assert(downloadedHash === transferred.sha256, "Stored MP4 SHA-256 does not match Alpha source");
 
   const publicUrl = admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  const publicResponse = await fetch(publicUrl);
+  const publicResponse = await fetch(publicUrl, { redirect: "error" });
   assert(!publicResponse.ok, "Private bucket unexpectedly served a public object URL");
 
-  console.log(JSON.stringify({
-    ok: true,
-    bucket: BUCKET,
-    private: true,
+  console.log("REAL_ALPHA_TO_PRIVATE_LOCAL_STORAGE_TEST_PASSED", JSON.stringify({
+    generation_id: GENERATION_ID,
+    provider_status: generation.status,
+    model: generation.model,
     bytes: transferred.bytes,
-    sha256: transferred.sha256,
-    signedUrlDownload: "passed",
-    publicUrlDenied: true,
+    sha256_match: true,
+    signed_url_readback: "passed",
+    public_url_denied: true,
+    storage_target: "disposable local Supabase only",
+    production_touched: false,
+    generation_post_sent: false,
   }));
 } finally {
-  const { error } = await admin.storage.from(BUCKET).remove([path]);
-  if (error) throw new Error("Local test object cleanup failed: " + error.message);
+  if (stored) {
+    const { error } = await admin.storage.from(BUCKET).remove([path]);
+    if (error) throw new Error("Local test object cleanup failed: " + error.message);
+    console.log("Disposable local Storage test object removed.");
+  }
 }
