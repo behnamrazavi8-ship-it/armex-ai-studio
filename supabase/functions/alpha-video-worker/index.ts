@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { fetchPinnedHttps } from "./pinned-http.ts";
 import { isTransientOutputDownloadFailure } from "./retry-policy.mjs";
-import { fetchAndStoreVerifiedMp4, safeOutputUrl } from "./output-transfer.mjs";
+import { fetchAndStoreVerifiedMp4, fetchProviderOutput } from "./output-transfer.mjs";
 
 const BASE = "https://api.appalpha.ir/v1";
 const BUCKET = "lokal-chat-media";
@@ -54,18 +54,6 @@ async function providerFetchJson(path: string, apiKey: string, init: RequestInit
   } finally {
     clearTimeout(timeout);
   }
-}
-
-async function fetchProviderOutput(raw: unknown, allowedHosts: Set<string>): Promise<Response> {
-  let url = safeOutputUrl(raw, allowedHosts);
-  for (let hop = 0; hop < 4; hop++) {
-    const response = await fetchPinnedHttps(url);
-    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
-    const location = response.headers.get("location");
-    if (!location) throw new Error("provider_output_redirect_missing_location");
-    url = safeOutputUrl(new URL(location, url).toString(), allowedHosts);
-  }
-  throw new Error("provider_output_redirect_limit");
 }
 
 async function markFailed(db: WorkerDb, jobId: string, code: string) {
@@ -206,7 +194,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
     const transfer = await fetchAndStoreVerifiedMp4({
       rawUrl: statusData?.output?.url,
       allowedHosts: allowedOutputHosts,
-      fetchOutput: fetchProviderOutput,
+      fetchOutput: (url: string, hosts: Set<string>) => fetchProviderOutput(url, hosts, fetchPinnedHttps),
       storage: db.storage,
       bucket: BUCKET,
       storagePath: outputPath,
