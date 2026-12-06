@@ -742,8 +742,8 @@ else{
    }
    else if(imageUrls.length===1)requestBody.image_url=imageUrls[0];
    else if(imageUrls.length>1)requestBody.image_urls=imageUrls;
-   const response=await fetch(config.promptIntelligenceUrl.replace(/\/$/,"")+"/functions/v1/prompt-understanding",{
-    method:"POST",headers:{"apikey":config.promptIntelligenceAnonKey,"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},
+   const response=await fetch(config.supabaseUrl.replace(/\/$/,"")+"/functions/v1/prompt-understanding",{
+    method:"POST",headers:{"apikey":config.supabaseAnonKey,"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},
     body:JSON.stringify(requestBody)
    });
    const result=await response.json().catch(()=>({}));
