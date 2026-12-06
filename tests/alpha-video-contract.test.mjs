@@ -221,17 +221,17 @@ test("pinned HTTP parser rejects ambiguous or malformed response framing", () =>
 
 test("Alpha provider request deadline covers response body parsing", async () => {
   const worker = await read("supabase/functions/alpha-video-worker/index.ts");
-  const helper = worker.match(/async function providerFetchJson[\\s\\S]*?\\n}\\n/);
+  const helper = worker.match(/async function providerFetchJson[\s\S]*?\n}\n/);
   assert.ok(helper, "provider JSON helper exists");
-  assert.match(helper[0], /setTimeout\\(\\(\\) => controller\\.abort\\(\\), 25000\\)/);
-  assert.match(helper[0], /await fetch\\(BASE \\+ path/);
-  assert.match(helper[0], /await response\\.json\\(\\)/);
-  assert.match(helper[0], /controller\\.signal\\.aborted/);
+  assert.match(helper[0], /setTimeout\(\(\) => controller\.abort\(\), 25000\)/);
+  assert.match(helper[0], /await fetch\(BASE \+ path/);
+  assert.match(helper[0], /await response\.json\(\)/);
+  assert.match(helper[0], /controller\.signal\.aborted/);
   assert.ok(
     helper[0].indexOf("await response.json()") < helper[0].indexOf("clearTimeout(timeout)"),
     "timeout must remain active until response body parsing completes"
   );
-  assert.match(worker, /providerFetchJson\\("\\/generations", apiKey/);
-  assert.match(worker, /providerFetchJson\\("\\/generations\\/" \\+ encodeURIComponent\\(alphaId\\), apiKey/);
-  assert.match(worker, /providerFetchJson\\("\\/generations\\/" \\+ encodeURIComponent\\(alphaId\\) \\+ "\\/progress", apiKey/);
+  assert.match(worker, /providerFetchJson\("\/generations", apiKey/);
+  assert.match(worker, /providerFetchJson\("\/generations\/" \+ encodeURIComponent\(alphaId\), apiKey/);
+  assert.match(worker, /providerFetchJson\("\/generations\/" \+ encodeURIComponent\(alphaId\) \+ "\/progress", apiKey/);
 });
