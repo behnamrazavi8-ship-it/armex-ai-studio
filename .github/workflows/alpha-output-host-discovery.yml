@@ -1,7 +1,11 @@
 name: Alpha output host discovery
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - feat/lokal-popcorn-visual-only
+    paths:
+      - "tests/alpha-output-host-discovery.trigger"
 
 permissions:
   contents: read
