@@ -38,12 +38,12 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(worker, /if \(finishAttempted\)/);
   assert.match(worker, /parseOutputHosts/);
   assert.match(worker, /required\("ALPHA_OUTPUT_HOSTS"\)/);
-  assert.match(worker, /allowedHosts\.has\(host\)/);
+  assert.match(transfer, /allowedHosts\.has\(host\)/);
   assert.match(worker, /safeOutputUrl\(new URL\(location, url\)\.toString\(\), allowedHosts\)/);
   assert.match(transfer, /isIpLiteral/);
   assert.match(worker, /fetchPinnedHttps/);
-  assert.match(worker, /download\.status !== 200/);
-  assert.match(worker, /contentType !== "video\/mp4" && contentType !== "application\/octet-stream"/);
+  assert.match(transfer, /download\.status !== 200/);
+  assert.match(transfer, /contentType !== "video\/mp4" && contentType !== "application\/octet-stream"/);
   const pinned = await read("supabase/functions/alpha-video-worker/pinned-http.ts");
   assert.match(pinned, /Deno\.resolveDns\(host, "A"\)/);
   assert.doesNotMatch(pinned, /Deno\.resolveDns\(host, "AAAA"\)/);
