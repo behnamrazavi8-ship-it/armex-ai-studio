@@ -37,6 +37,8 @@ function safeJob(job: Record<string, unknown>, videoUrl: string | null = null) {
     model: job.model || VIDEO_MODEL,
     cinematic: job.cinematic,
     progress_percent: job.progress_percent ?? null,
+    download_stage: job.download_stage ?? null,
+    download_progress_percent: job.download_progress_percent ?? null,
     credits_reserved: job.credits_reserved,
     error_code: job.error_code,
     created_at: job.created_at,
@@ -112,7 +114,7 @@ export async function handleAlphaVideoApi(
 
   if (action === "alpha_video_status" || action === "alpha_video_history") {
     let query = db.from("armex_video_generations")
-      .select("id,user_id,conversation_id,prompt,model,cinematic,status,progress_percent,credits_reserved,error_code,output_storage_path,created_at,completed_at")
+      .select("id,user_id,conversation_id,prompt,model,cinematic,status,progress_percent,download_stage,download_progress_percent,credits_reserved,error_code,output_storage_path,created_at,completed_at")
       .eq("user_id", userId);
     if (action === "alpha_video_status") {
       if (!validUuid(jobId)) return fail("شناسه درخواست معتبر نیست.", 400, cors);
