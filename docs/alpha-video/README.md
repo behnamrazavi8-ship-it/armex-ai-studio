@@ -29,7 +29,7 @@ Official docs: https://api.appalpha.ir/docs
 
 1. `ALPHA_API_KEY`: Alpha provider key. Worker-only secret.
 2. `ALPHA_VIDEO_WORKER_SECRET`: independent random secret checked by the worker.
-3. `ALPHA_VIDEO_CREDIT_COST`: positive integer in LOKAL AI credits. There is deliberately no default: Alpha's 5,000-toman provider price is not automatically equal to 5,000 LOKAL credits.
+3. `PAYMENT_IRR_PER_CREDIT`: the same positive rial-per-credit conversion used by the existing bank top-up flow. The video API calculates the fixed 10,000-toman retail price as `floor(10000 * 10 / PAYMENT_IRR_PER_CREDIT)`. The browser cannot supply or override the credit amount. If the official conversion is missing or invalid, video enqueue fails closed without reserving credits.
 4. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: standard server-side Supabase environment values for the worker. Never expose either secret to the browser.
 5. `ALPHA_OUTPUT_HOSTS`: comma-separated exact hostnames approved for Alpha's temporary output files (only after Alpha confirms the official CDN hostname). Wildcards, IP literals, and unlisted redirect hosts are rejected. This setting is mandatory; if it is missing or empty, the worker fails closed before claiming a job.
 
@@ -66,7 +66,7 @@ Each invocation claims at most one due job and exits quickly. Repeated invocatio
 
 ## Billing and failure safety
 
-- LOKAL AI credit cost is a required server setting; no rate conversion is assumed.
+- LOKAL AI retail price is fixed at 10,000 toman per video. Credits are calculated server-side from the existing `PAYMENT_IRR_PER_CREDIT` bank top-up conversion (toman is converted to rial first); the browser cannot set the debit amount. Missing/invalid conversion fails closed before reservation.
 - Job creation and LOKAL wallet debit occur in one database transaction through `armex_create_video_job`; duplicate user/request pairs are serialized before the idempotency check, and image/conversation ownership is enforced inside the database function.
 - A definite provider rejection or invalid output marks the job failed and refunds the reserved LOKAL credits through an idempotent ledger key.
 - A timeout or ambiguous response to Alpha's POST is marked `submission_unknown`. The worker does not submit again because the provider docs do not establish an idempotency-key contract. Reconcile against Alpha's request list before any manual retry.
