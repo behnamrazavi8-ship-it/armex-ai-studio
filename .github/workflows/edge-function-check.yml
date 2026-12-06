@@ -99,28 +99,30 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          fn = Path("supabase/staging/functions/prompt-understanding/index.ts").read_text(encoding="utf-8")
+          fn = Path("supabase/functions/prompt-understanding/index.ts").read_text(encoding="utf-8")
           html = Path("index.html").read_text(encoding="utf-8")
           config = Path("lokal-config.js").read_text(encoding="utf-8")
+          prompt_ui = html[html.find('window.addEventListener("lokal:generate-ai-prompt"'):]
           checks = {
-              "Production token verification": "verifyProductionUser",
-              "Staging quota only": "consume_prompt_intelligence_quota",
-              "base64 image input": "image_base64",
-              "multimodal signed image URLs": "imageUrls.map((url)",
-              "signed URL host restriction": "znendbwkmcldttugvwnr.supabase.co",
-              "private chat bucket restriction": "lokal-chat-media",
-              "frontend Staging endpoint": "config.promptIntelligenceUrl",
-              "Staging public key": "promptIntelligenceAnonKey",
-              "no Production prompt endpoint": "config.supabaseUrl.replace" not in html[html.find('window.addEventListener("lokal:generate-ai-prompt"'):],
-              "no wallet charge after analysis": "از اعتبار کیف پول مصرف نشد" in html,
-              "Staging project URL": "https://pismnyrbbdrreugpxjcj.supabase.co" in config,
+              "Production token verification": 'createSupabaseContext(request, { auth: "user" })' in fn,
+              "private chat attachment lookup": 'from("armex_chat_attachments")' in fn,
+              "private chat bucket restriction": 'from("lokal-chat-media")' in fn,
+              "request idempotency": 'armex_prompt_intelligence_requests' in fn,
+              "server-side credit reservation": 'armex_debit_credits' in fn,
+              "multimodal image input": 'imageUrls.map((url)' in fn,
+              "Production endpoint": 'config.supabaseUrl.replace' in prompt_ui,
+              "Production public key": 'config.supabaseAnonKey' in prompt_ui,
+              "no legacy Staging endpoint": 'promptIntelligenceUrl' not in prompt_ui,
+              "no Staging project config": 'pismnyrbbdrreugpxjcj' not in config,
+              "no separate Staging keys": 'promptIntelligenceAnonKey' not in config,
+              "preview origin allowed": '"https://preview.lokal-ai.net"' in fn,
           }
           for label, valid in checks.items():
               if not valid:
-                  raise SystemExit("Missing Staging image bridge contract: " + label)
+                  raise SystemExit("Missing Production Prompt Intelligence contract: " + label)
           PY
 
-      - name: Type-check Staging Prompt Intelligence
+      - name: Type-check Production Prompt Intelligence
         run: deno check supabase/functions/prompt-understanding/index.ts
 
       - name: Type-check armex-api
