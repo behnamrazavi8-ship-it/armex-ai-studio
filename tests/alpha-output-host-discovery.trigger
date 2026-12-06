@@ -1,0 +1,1 @@
+One-shot Alpha output-host discovery trigger. Do not reuse.
