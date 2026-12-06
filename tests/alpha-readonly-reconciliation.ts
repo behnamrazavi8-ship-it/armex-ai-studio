@@ -74,6 +74,39 @@ function safeRecordSummary(record: any) {
   return { available_keys: Object.keys(record).slice(0, 40), safe_fields: summary };
 }
 
+
+const TARGET_GENERATION_ID = "e2ed630e-5163-40e8-8e5c-de5f0b878218";
+
+function safeGenerationDetails(payload: any) {
+  const candidates = [payload, payload?.data, payload?.generation, payload?.result]
+    .filter((value) => value && typeof value === "object" && !Array.isArray(value));
+  const allowed = [
+    "id", "generation_id", "job_id", "status", "state", "model",
+    "created_at", "updated_at", "completed_at", "finished_at",
+    "cost_toman", "price_toman", "progress", "error_code",
+  ];
+  const fields: Record<string, string | number | boolean | null> = {};
+  let outputHost: string | null = null;
+  for (const candidate of candidates) {
+    for (const key of allowed) {
+      const value = candidate[key];
+      if (value !== undefined && (["string", "number", "boolean"].includes(typeof value) || value === null)) {
+        fields[key] = value;
+      }
+    }
+    for (const key of ["output", "output_url", "video_url", "url"]) {
+      const value = candidate[key];
+      const rawUrl = typeof value === "string" ? value
+        : value && typeof value === "object" && typeof value.url === "string" ? value.url
+        : null;
+      if (rawUrl) {
+        try { outputHost = new URL(rawUrl).hostname; } catch { outputHost = "unparseable"; }
+      }
+    }
+  }
+  return { safe_fields: fields, output_url_host_only: outputHost };
+}
+
 async function main() {
   const key = required("ALPHA_API_KEY");
   console.log("Performing read-only Alpha reconciliation; no generation POST will be sent.");
@@ -92,6 +125,24 @@ async function main() {
     requests: balance?.requests ?? null,
     spent_toman: balance?.spent_toman ?? null,
   }));
+
+
+  // Inspect the already-paid generation by ID and its progress endpoint.
+  // These are GET requests only; output URLs and query strings are never logged.
+  for (const endpoint of [
+    "/generations/" + TARGET_GENERATION_ID,
+    "/generations/" + TARGET_GENERATION_ID + "/progress",
+  ]) {
+    const detail = await getJson(endpoint, key, "bearer");
+    console.log("Target generation endpoint:", JSON.stringify({
+      endpoint,
+      http_status: detail.http_status,
+      content_type: detail.content_type,
+      body_bytes: detail.body_bytes,
+    }));
+    console.log("Target generation safe details:", JSON.stringify(safeGenerationDetails(detail.payload)));
+    console.log("Target generation response shape:", JSON.stringify(describeShape(detail.payload)));
+  }
 
   // Both authentication styles are explicitly documented by Alpha. Comparing
   // them is GET-only and helps detect whether the list route handles auth
@@ -123,7 +174,7 @@ async function main() {
   if (typeof balance?.requests === "number" && bearerCount !== null && balance.requests > bearerCount) {
     console.log("RECONCILIATION_NOTE: balance request counter exceeds returned recent-list count.");
   }
-  console.log("Reconciliation complete. GET only; no POST, no generation, no output URL printed.");
+  console.log("Reconciliation complete. GET only; no POST; raw output URL and query string were never printed.");
 }
 
 main().catch((error) => {
