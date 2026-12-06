@@ -1,7 +1,12 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { decodeUnicodeEnv } from "./unicode-env.mjs";
 
 type Json = Record<string, unknown>;
 const BUCKET = "payment-receipts";
+const bankAccountName = (): string | null => {
+  const raw = Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME");
+  return raw ? decodeUnicodeEnv(raw) : null;
+};
 
 const env = (name: string): string => {
   const value = Deno.env.get(name)?.trim();
@@ -41,10 +46,10 @@ export const handlePaymentApi = async (
       return json({
         success: true,
         bank_transfer: {
-          configured: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME")),
-          enabled: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME") && Deno.env.get("PAYMENT_IRR_PER_CREDIT")),
+          configured: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && bankAccountName()),
+          enabled: Boolean(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") && bankAccountName() && Deno.env.get("PAYMENT_IRR_PER_CREDIT")),
           card_number: Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || null,
-          account_name: Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME") || null,
+          account_name: bankAccountName(),
         },
         crypto: {
           configured: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS")),
@@ -90,7 +95,7 @@ export const handlePaymentApi = async (
     }
 
     if (action === "create_bank_payment" && body) {
-      if (!Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || !Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME")) {
+      if (!Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || !bankAccountName()) {
         return fail("Bank transfer is not configured", 503, cors);
       }
       const amountToman = Number(body.amount_toman);
