@@ -231,6 +231,9 @@ jobs:
         run: |
           mkdir -p /tmp/lokal-ai-storage-ci/supabase
           cp supabase/config.toml /tmp/lokal-ai-storage-ci/supabase/config.toml
+          # Email delivery is not part of this Storage integration test. Disable Inbucket
+          # so its default 54324 port cannot collide with runner-level services.
+          printf '\n[inbucket]\nenabled = false\n' >> /tmp/lokal-ai-storage-ci/supabase/config.toml
           supabase config validate --workdir /tmp/lokal-ai-storage-ci
       - name: Start isolated local Supabase stack
         run: cd /tmp/lokal-ai-storage-ci && supabase start
