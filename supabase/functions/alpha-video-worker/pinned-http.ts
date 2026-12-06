@@ -232,7 +232,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
       throw new Error("pinned_http_headers_incomplete");
     } catch (error) {
       lastError = error;
-      if (tls) tls.close();
+      if (tls) { try { tls.close(); } catch { /* The response stream may already have closed the socket. */ } }
       if (timer !== undefined) clearTimeout(timer);
     }
   }
