@@ -1,1 +1,1 @@
-Second controlled attempt after replacing the public test image URL; one-shot only.
+Third controlled Alpha image-to-video diagnostic. One POST only; no automatic retry; use public LOKAL artwork.
