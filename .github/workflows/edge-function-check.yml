@@ -36,6 +36,8 @@ on:
       - "modules/dashboard-studio/**"
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
+      - "tests/alpha-video-local-storage.integration.ts"
+      - "supabase/config.toml"
       - "tests/alpha-video-contract.test.mjs"
       - "docs/alpha-video/**"
       - "tests/prompt-lab-ui.test.mjs"
