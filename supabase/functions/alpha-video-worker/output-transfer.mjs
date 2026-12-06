@@ -17,7 +17,7 @@ export function safeOutputUrl(raw, allowedHosts) {
  * @param {string} rawUrl
  * @param {Set<string>} allowedHosts
  * @param {(url: string) => Promise<Response>} fetchPinnedHttps
- * @param {(hostname: string) => void} [onRedirect]
+ * @param {((hostname: string) => void) | null} [onRedirect]
  */
 export async function fetchProviderOutput(rawUrl, allowedHosts, fetchPinnedHttps, onRedirect = null) {
   let url = safeOutputUrl(rawUrl, allowedHosts);
