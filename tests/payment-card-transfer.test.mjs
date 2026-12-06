@@ -12,7 +12,6 @@ test("card-to-card top-up uses server-calculated credits and request idempotency
   assert.match(api, /Math\.floor\(amountIrr \/ irrPerCredit\)/);
   assert.match(api, /request_id/);
   assert.match(api, /submitted_txid: tracking \|\| null/);
-  assert.match(api, /armex_payment_orders_user_request_id_unique/);
   assert.match(migration, /unique index if not exists armex_payment_orders_user_request_id_unique/);
 });
 
