@@ -1,1 +1,1 @@
-Read-only inspection of the existing Alpha generation ID and progress endpoint; GET only. Log allowlisted metadata and output hostname only; never print signed URLs or submit a generation.
+Read-only HEAD probe of the existing Alpha video output URL on the observed API host. Do not follow redirects, do not download bytes, do not print signed URLs, and do not submit a generation.
