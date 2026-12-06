@@ -63,11 +63,11 @@ export async function fetchAndStoreVerifiedMp4({
   if (bytes.length < 12 || String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") {
     throw new Error("video_mp4_signature_invalid");
   }
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const sha256 = Array.from(new Uint8Array(digest))
-    .map((value) => value.toString(16).padStart(2, "0")).join("");
   const outputBuffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(outputBuffer).set(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", outputBuffer);
+  const sha256 = Array.from(new Uint8Array(digest))
+    .map((value) => value.toString(16).padStart(2, "0")).join("");
 
   const bucketStorage = storage.from(bucket);
   const { error: removeError } = await bucketStorage.remove([storagePath]);
