@@ -50,12 +50,28 @@ function describeShape(payload: any) {
   return { top_level_type: "object", keys, array_fields: arrays };
 }
 
-function listCount(payload: any): number | null {
-  if (Array.isArray(payload)) return payload.length;
+function listItems(payload: any): any[] | null {
+  if (Array.isArray(payload)) return payload;
   for (const key of ["generations", "items", "data"]) {
-    if (Array.isArray(payload?.[key])) return payload[key].length;
+    if (Array.isArray(payload?.[key])) return payload[key];
   }
   return null;
+}
+
+function safeRecordSummary(record: any) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  const allowed = [
+    "id", "generation_id", "job_id", "status", "state", "model",
+    "created_at", "updated_at", "completed_at", "cost_toman",
+  ];
+  const summary: Record<string, string | number | boolean | null> = {};
+  for (const key of allowed) {
+    const value = record[key];
+    if (["string", "number", "boolean"].includes(typeof value) || value === null) {
+      if (value !== undefined) summary[key] = value;
+    }
+  }
+  return { available_keys: Object.keys(record).slice(0, 40), safe_fields: summary };
 }
 
 async function main() {
@@ -90,11 +106,15 @@ async function main() {
       body_bytes: result.body_bytes,
     }));
     console.log("Generations response shape (" + mode + "):", JSON.stringify(describeShape(result.payload)));
-    console.log("Recent request count (" + mode + "):", listCount(result.payload));
+    const items = listItems(result.payload);
+    console.log("Recent request count (" + mode + "):", items?.length ?? null);
+    if (mode === "bearer" && items && items.length > 0) {
+      console.log("Most recent request safe summary:", JSON.stringify(safeRecordSummary(items[0])));
+    }
   }
 
-  const bearerCount = listCount(bearerList.payload);
-  const alternateCount = listCount(xApiKeyList.payload);
+  const bearerCount = listItems(bearerList.payload)?.length ?? null;
+  const alternateCount = listItems(xApiKeyList.payload)?.length ?? null;
   console.log("Auth comparison:", JSON.stringify({
     list_counts_match: bearerCount === alternateCount,
     bearer_count: bearerCount,
