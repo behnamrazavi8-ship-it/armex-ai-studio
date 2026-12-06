@@ -10,7 +10,11 @@ on:
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
       - "tests/alpha-video-contract.test.mjs"
+      - "tests/alpha-video-local-storage.integration.ts"
+      - "supabase/config.toml"
       - "tests/alpha-video-transfer.integration.test.mjs"
+      - "tests/alpha-video-local-storage.integration.ts"
+      - "supabase/config.toml"
       - "docs/alpha-video/**"
       - "modules/prompt-lab/**"
       - "tests/prompt-lab-ui.test.mjs"
@@ -215,3 +219,30 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/alpha-video-postgres.integration.sql
+
+
+  alpha-video-local-storage-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Validate isolated local Supabase config
+        run: supabase config validate
+      - name: Start isolated local Supabase stack
+        run: supabase start
+      - name: Export local-only Supabase credentials
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          test -n "$API_URL"
+          test -n "$SERVICE_ROLE_KEY"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Transfer MP4 through worker helper into real local Storage
+        run: deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
+      - name: Stop isolated local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
