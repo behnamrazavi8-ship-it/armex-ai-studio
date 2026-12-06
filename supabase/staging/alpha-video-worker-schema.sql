@@ -141,7 +141,7 @@ begin
   if not found then return false; end if;
   if p_storage_path is null or p_storage_path<>v_user_id::text||'/video/'||p_job_id::text||'.mp4'
      or p_size_bytes is null or p_size_bytes<=0 or p_size_bytes>52428800
-     or p_sha256 is null or p_sha256 !~ '^[0-9a-f]{64}
+      or p_sha256 is null or length(p_sha256) <> 64 or p_sha256 ~ '[^0-9a-f]' then
     raise exception 'Invalid video output metadata' using errcode='22023';
   end if;
   update public.alpha_video_worker_jobs
@@ -207,16 +207,6 @@ grant execute on function public.alpha_worker_update_progress(uuid,uuid,text,int
 grant execute on function public.alpha_worker_finish_job(uuid,uuid,text,bigint,text) to service_role;
 grant execute on function public.alpha_worker_fail_job(uuid,uuid,text) to service_role;
 grant execute on function public.alpha_worker_retry_download(uuid,uuid,text) to service_role;
- then
-    raise exception 'Invalid video output metadata' using errcode='22023';
-  end if;
-  update public.alpha_video_worker_jobs
-    set status='completed',output_storage_path=p_storage_path,output_mime_type='video/mp4',
-        output_size_bytes=p_size_bytes,output_sha256=p_sha256,progress_percent=100,
-        locked_by=null,lease_expires_at=null,error_code=null,completed_at=now(),updated_at=now()
-    where id=p_job_id and locked_by=p_worker_id;
-  get diagnostics v_count=row_count; return v_count=1;
-end; $$;
 
 create or replace function public.alpha_worker_fail_job(p_job_id uuid,p_worker_id uuid,p_error_code text)
 returns boolean language plpgsql security definer
