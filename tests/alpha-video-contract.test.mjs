@@ -271,7 +271,7 @@ test("Alpha output download progress is based on actual received bytes and priva
   const worker = await read("supabase/functions/alpha-video-worker/index.ts");
   const transfer = await read("supabase/functions/alpha-video-worker/output-transfer.mjs");
   const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
-  const migration = await read("supabase/migrations/20261207130000_lokal_video_download_progress.sql");
+  const migration = await read("supabase/migrations/20261206230211_lokal_video_download_progress.sql");
   const ui = await read("modules/video/video-studio.js");
   assert.match(worker, /armex_video_update_download_progress/);
   assert.match(worker, /receivedBytes \/ totalBytes/);
