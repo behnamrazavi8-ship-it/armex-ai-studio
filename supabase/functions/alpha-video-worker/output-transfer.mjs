@@ -30,7 +30,7 @@ export async function fetchProviderOutput(rawUrl, allowedHosts, fetchPinnedHttps
       throw new Error("provider_output_redirect_missing_location");
     }
     const next = new URL(location, url);
-    const hostname = next.hostname.toLowerCase().replace(/\\.$/, "");
+    const hostname = next.hostname.toLowerCase().replace(/\.$/, "");
     if (typeof onRedirect === "function") onRedirect(hostname);
     await response.body?.cancel().catch(() => {});
     url = safeOutputUrl(next.toString(), allowedHosts);
