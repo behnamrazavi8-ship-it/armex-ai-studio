@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { fetchPinnedHttps } from "./pinned-http.ts";
 import { isTransientOutputDownloadFailure } from "./retry-policy.mjs";
+import { fetchAndStoreVerifiedMp4, safeOutputUrl } from "./output-transfer.mjs";
 
 const BASE = "https://api.appalpha.ir/v1";
 const BUCKET = "lokal-chat-media";
@@ -24,20 +25,6 @@ function parseOutputHosts(raw: string): Set<string> {
     throw new Error("invalid_alpha_output_host_allowlist");
   }
   return new Set(hosts);
-}
-
-function safeOutputUrl(raw: unknown, allowedHosts: Set<string>): string {
-  if (typeof raw !== "string") throw new Error("provider_output_url_missing");
-  let url: URL;
-  try { url = new URL(raw); } catch { throw new Error("provider_output_url_invalid"); }
-  const host = url.hostname.toLowerCase().replace(/\.$/, "");
-  const isIpLiteral = host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
-  if (url.protocol !== "https:" || url.username || url.password ||
-      (url.port !== "" && url.port !== "443") || isIpLiteral ||
-      !allowedHosts.has(host)) {
-    throw new Error("provider_output_url_rejected");
-  }
-  return url.toString();
 }
 
 async function providerFetchJson(path: string, apiKey: string, init: RequestInit = {}) {
@@ -79,27 +66,6 @@ async function fetchProviderOutput(raw: unknown, allowedHosts: Set<string>): Pro
     url = safeOutputUrl(new URL(location, url).toString(), allowedHosts);
   }
   throw new Error("provider_output_redirect_limit");
-}
-
-async function readBoundedBody(response: Response): Promise<Uint8Array> {
-  if (!response.body) throw new Error("provider_output_body_missing");
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_OUTPUT_BYTES) {
-      await reader.cancel();
-      throw new Error("video_output_too_large");
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return bytes;
 }
 
 async function markFailed(db: WorkerDb, jobId: string, code: string) {
@@ -224,37 +190,17 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
   let outputPath = "";
   let finishAttempted = false;
   try {
-    const download = await fetchProviderOutput(statusData?.output?.url, allowedOutputHosts);
-    if (download.status !== 200) {
-      await download.body?.cancel();
-      throw new Error("output_download_http_" + download.status);
-    }
-    const declaredLength = Number(download.headers.get("content-length") || 0);
-    if (declaredLength > MAX_OUTPUT_BYTES) {
-      await download.body?.cancel();
-      throw new Error("video_output_too_large");
-    }
-    const contentType = (download.headers.get("content-type") || "").split(";")[0].toLowerCase();
-    if (contentType !== "video/mp4" && contentType !== "application/octet-stream") {
-      await download.body?.cancel();
-      throw new Error("invalid_video_output_content_type");
-    }
-    const bytes = await readBoundedBody(download);
-    if (!bytes.length) throw new Error("video_output_empty");
-    if (bytes.length < 12 || String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") {
-      throw new Error("video_mp4_signature_invalid");
-    }
-    const outputBuffer = new ArrayBuffer(bytes.byteLength);
-    new Uint8Array(outputBuffer).set(bytes);
-    const digest = await crypto.subtle.digest("SHA-256", outputBuffer);
-    const sha256 = Array.from(new Uint8Array(digest))
-      .map((value) => value.toString(16).padStart(2, "0")).join("");
     outputPath = String(job.user_id) + "/video/" + jobId + ".mp4";
-    await db.storage.from(BUCKET).remove([outputPath]);
-    const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, new Blob([outputBuffer], { type: "video/mp4" }), {
-      contentType: "video/mp4", upsert: false,
+    const transfer = await fetchAndStoreVerifiedMp4({
+      rawUrl: statusData?.output?.url,
+      allowedHosts: allowedOutputHosts,
+      fetchOutput: fetchProviderOutput,
+      storage: db.storage,
+      bucket: BUCKET,
+      storagePath: outputPath,
+      maxBytes: MAX_OUTPUT_BYTES,
     });
-    if (uploadError) throw new Error("video_storage_upload_" + uploadError.message);
+    const { bytes, sha256 } = transfer;
     finishAttempted = true;
     const { data: completed, error: finishError } = await db.rpc("armex_finish_video_job", {
       p_job_id: jobId, p_worker_id: workerId, p_storage_path: outputPath,
