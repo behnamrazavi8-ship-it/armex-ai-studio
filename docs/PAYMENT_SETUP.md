@@ -8,7 +8,22 @@ Configure these only as Supabase Edge Function secrets for `armex-api`. Never pl
 
 - `PAYMENT_ADMIN_USER_ID`: the UUID of the single LOKAL AI owner account authorized to review payments.
 - `PAYMENT_BANK_CARD_NUMBER`: bank card destination.
-- `PAYMENT_BANK_ACCOUNT_NAME`: account holder name.
+- `PAYMENT_BANK_ACCOUNT_NAME`: account holder name. For Persian names, if the dashboard or secret transport corrupts non-ASCII text, use the ASCII-only Unicode format below instead of pasting Persian characters directly.
+
+### ASCII-only Unicode format for the account name
+
+The backend accepts either a normal UTF-8 value (backwards compatible) or a tagged ASCII code-point sequence. The tagged format is:
+
+`unicode:` followed by hexadecimal Unicode code points separated by single spaces.
+
+For the currently intended account holder name, the value to enter in `PAYMENT_BANK_ACCOUNT_NAME` is:
+
+```text
+unicode:0628 0647 0646 0627 0645 0020 0627 062F 06CC 0628 0020 0631 0636 0648 06CC
+```
+
+The server strictly validates the sequence and converts it to Unicode before returning `account_name`. Malformed tagged values are treated as an unconfigured bank destination; they are not displayed as raw escape text. This format is only a transport-safe representation of the account name, not a payment-rate setting.
+
 - `PAYMENT_IRR_PER_CREDIT`: number of Iranian rials required for one credit. The bank API accepts toman and converts to rials by multiplying by 10.
 - `PAYMENT_BEP20_ADDRESS`: receiving address on BNB Smart Chain (BEP20).
 - `PAYMENT_USD_PER_CREDIT`: USD value required for one credit.
