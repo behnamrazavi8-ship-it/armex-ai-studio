@@ -95,7 +95,7 @@ jobs:
                   raise SystemExit("Missing media security contract: " + label)
           PY
 
-      - name: Verify Staging Prompt Intelligence image bridge
+      - name: Verify Production Prompt Intelligence image bridge
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -121,7 +121,7 @@ jobs:
           PY
 
       - name: Type-check Staging Prompt Intelligence
-        run: deno check supabase/staging/functions/prompt-understanding/index.ts
+        run: deno check supabase/functions/prompt-understanding/index.ts
 
       - name: Type-check armex-api
         run: deno check supabase/functions/armex-api/index.ts
