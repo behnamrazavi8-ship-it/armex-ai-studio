@@ -256,6 +256,10 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
     if (submitButton) submitButton.disabled = true;
     try {
       const session = await currentSession();
+      const paymentConfig = await callArmexApi(session, "?action=payment_config");
+      if (!paymentConfig?.bank_transfer?.enabled) {
+        throw new Error("پرداخت کارت‌به‌کارت هنوز در تنظیمات امن سرور فعال نشده است.");
+      }
       let pending = readPending();
       if (!pending || pending.amount_toman !== amountToman || pending.bank_tracking_number !== tracking) {
         pending = { request_id: crypto.randomUUID(), amount_toman: amountToman, bank_tracking_number: tracking, order_id: null };
@@ -281,13 +285,16 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
         order_id: orderId,
         mime_type: selectedFile.type,
       });
-      if (!upload.success || !upload.token || !upload.path) throw new Error(upload.error || "آماده‌سازی بارگذاری رسید ناموفق بود.");
-      const { error: uploadError } = await supabase.storage.from("payment-receipts")
-        .uploadToSignedUrl(upload.path, upload.token, selectedFile, {
-          contentType: selectedFile.type,
-          upsert: false,
-        });
-      if (uploadError) throw new Error("بارگذاری رسید ناموفق بود: " + uploadError.message);
+      if (!upload.success) throw new Error(upload.error || "آماده‌سازی بارگذاری رسید ناموفق بود.");
+      if (!upload.already_submitted) {
+        if (!upload.token || !upload.path) throw new Error("اطلاعات بارگذاری امن رسید کامل نیست.");
+        const { error: uploadError } = await supabase.storage.from("payment-receipts")
+          .uploadToSignedUrl(upload.path, upload.token, selectedFile, {
+            contentType: selectedFile.type,
+            upsert: false,
+          });
+        if (uploadError) throw new Error("بارگذاری رسید ناموفق بود: " + uploadError.message);
+      }
       setStatus("مرحله ۳ از ۳ · تحلیل رسید و ارسال برای بررسی…");
       const submitted = await callArmexApi(session, "", { action: "submit_bank_receipt", order_id: orderId });
       if (!submitted.success) throw new Error(submitted.error || "ثبت نهایی رسید ناموفق بود.");
