@@ -133,4 +133,4 @@ This test validates PostgreSQL DDL/PLpgSQL behavior against the recovered refere
 
 ## Output download progress
 
-Production migration `20261207130000_lokal_video_download_progress` adds `download_stage` and `download_progress_percent` to `armex_video_generations` and a service-role-only `armex_video_update_download_progress` RPC. The worker reports percentages only when the provider supplies a content length and bytes have actually arrived; otherwise the UI displays an indeterminate transfer state. The storage stage is shown separately from provider generation progress. No percentages are fabricated.
+Production migration `20261206230211_lokal_video_download_progress` adds `download_stage` and `download_progress_percent` to `armex_video_generations` and a service-role-only `armex_video_update_download_progress` RPC. The worker reports percentages only when the provider supplies a content length and bytes have actually arrived; otherwise the UI displays an indeterminate transfer state. The storage stage is shown separately from provider generation progress. No percentages are fabricated.
