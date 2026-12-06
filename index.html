@@ -217,6 +217,26 @@
    </form>
   </article>
  </div>
+ <article class="panel wallet-crypto-panel">
+  <div class="eyebrow">CRYPTO · BEP20</div><h2>پرداخت با ارز دیجیتال</h2>
+  <p class="muted-copy">افزایش موجودی با BNB یا USDT روی شبکه BNB Smart Chain (BEP20). پس از ارسال تراکنش، پرداخت به‌صورت دستی بررسی می‌شود.</p>
+  <div class="wallet-destination">
+   <span class="wallet-destination-label">آدرس کیف پول مقصد · شبکه BEP20</span>
+   <div class="wallet-destination-value"><strong id="wallet-crypto-address">در حال دریافت اطلاعات امن…</strong><button class="wallet-copy" id="wallet-copy-crypto-address" type="button" aria-label="کپی آدرس کیف پول" title="کپی آدرس کیف پول" hidden>⧉ کپی</button></div>
+   <span class="wallet-copy-status" id="wallet-crypto-copy-status" role="status" aria-live="polite"></span>
+  </div>
+  <form id="wallet-crypto-form" class="wallet-crypto-form" novalidate>
+   <label class="field-label" for="wallet-crypto-asset">ارز پرداختی</label>
+   <select class="input" id="wallet-crypto-asset" name="asset"><option value="USDT">USDT · تتر</option><option value="BNB">BNB</option></select>
+   <label class="field-label" for="wallet-crypto-amount">مقدار واریزی</label>
+   <input class="input" id="wallet-crypto-amount" name="amount" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="مثلاً 10" required>
+   <label class="field-label" for="wallet-crypto-txid">شناسه تراکنش (TXID)</label>
+   <input class="input" id="wallet-crypto-txid" name="txid" type="text" inputmode="text" autocomplete="off" placeholder="0x…" maxlength="66" required>
+   <p class="wallet-upload-note">فقط شبکه BEP20 پشتیبانی می‌شود. آدرس و شبکه را پیش از انتقال با دقت بررسی کن. ثبت تراکنش به‌تنهایی باعث شارژ خودکار نمی‌شود.</p>
+   <button class="btn wallet-send-receipt" id="wallet-crypto-submit" type="submit" disabled>ثبت تراکنش برای بررسی</button>
+   <p class="wallet-payment-status" id="wallet-crypto-status" role="status" aria-live="polite"></p>
+  </form>
+ </article>
  <section class="panel wallet-history-panel"><div class="wallet-panel-head"><div><div class="eyebrow">PAYMENT RECORDS</div><h2>درخواست‌ها و رسیدهای من</h2></div><button class="btn btn-ghost btn-small" id="wallet-refresh-history" type="button">به‌روزرسانی</button></div><div id="wallet-payment-history"><div class="empty">در حال دریافت تاریخچه…</div></div></section>
  <section class="panel wallet-admin-panel" id="wallet-admin-review" hidden><div class="wallet-panel-head"><div><div class="eyebrow">ADMIN · MANUAL REVIEW</div><h2>بررسی رسیدهای پرداخت</h2></div><button class="btn btn-ghost btn-small" id="wallet-admin-refresh" type="button">به‌روزرسانی صف</button></div><div id="wallet-admin-queue"><div class="empty">در حال دریافت درخواست‌ها…</div></div></section>
 </section>
@@ -434,7 +454,7 @@ else{
    const cryptoAddress=document.getElementById("wallet-crypto-address");
    if(bankNumber)bankNumber.textContent=bank.configured&&/^\d{16,19}$/.test(card)?card.replace(/(.{4})/g,"$1 ").trim():"تنظیمات پرداخت ریالی هنوز روی سرور فعال نشده است.";
    if(bankName)bankName.textContent=bank.configured&&account?account:"—";
-   if(bankLabel)bankLabel.textContent=bank.configured&&bank.bank_name?bank.bank_name:"—";
+   if(bankLabel)bankLabel.textContent=bank.configured?(bank.bank_name||"ملت"):"—";
    const topupButton=document.getElementById("wallet-send-receipt");
    if(topupButton)topupButton.disabled=!bank.enabled;
    if(cryptoAddress)cryptoAddress.textContent=crypto.configured&&/^0x[a-fA-F0-9]{40}$/.test(address)?address:"تنظیمات پرداخت رمزارزی هنوز روی سرور فعال نشده است.";
@@ -505,7 +525,7 @@ else{
   }
 
   try {
-    const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=card-transfer-3");
+    const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=wallet-crypto-restore-1");
     initWalletPayments({ supabase, callArmexApi, loadWalletBalance });
     window.lokalLoadPayments?.(activeSession);
   } catch (error) {

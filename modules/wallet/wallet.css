@@ -32,3 +32,10 @@
 .wallet-upload-receipt>span{font-size:20px;line-height:1;}
 .wallet-upload-receipt:disabled{opacity:.62;cursor:not-allowed;}
 .wallet-upload-note{display:block;color:#91a8ad;font-size:10px;line-height:1.8;margin-top:5px;}
+
+.wallet-crypto-panel{margin-top:16px;border-color:#31584e}
+.wallet-crypto-panel h2{font-size:18px;margin:8px 0}
+.wallet-crypto-form{display:grid;gap:9px;margin-top:16px;max-width:620px}
+.wallet-crypto-form .field-label{margin:4px 0 0}
+.wallet-crypto-form .wallet-send-receipt{width:100%;margin-top:5px}
+.wallet-crypto-form .wallet-payment-status{min-height:20px}

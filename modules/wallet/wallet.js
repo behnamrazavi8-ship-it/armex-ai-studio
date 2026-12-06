@@ -37,10 +37,18 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
   const adminQueue = $("#wallet-admin-queue");
   const refreshHistoryButton = $("#wallet-refresh-history");
   const refreshAdminButton = $("#wallet-admin-refresh");
+  const cryptoForm = $("#wallet-crypto-form");
+  const cryptoAsset = $("#wallet-crypto-asset");
+  const cryptoAmount = $("#wallet-crypto-amount");
+  const cryptoTxid = $("#wallet-crypto-txid");
+  const cryptoSubmit = $("#wallet-crypto-submit");
+  const cryptoStatus = $("#wallet-crypto-status");
   let selectedFile = null;
   let previewUrl = null;
   let busy = false;
   let paymentEnabled = false;
+  let cryptoEnabled = false;
+  let cryptoBusy = false;
 
   const setStatus = (message, isError = false) => {
     if (!status) return;
@@ -165,7 +173,9 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
     try {
       const config = await callArmexApi(session, "?action=payment_config");
       paymentEnabled = config?.bank_transfer?.enabled === true;
+      cryptoEnabled = config?.crypto?.enabled === true;
       if (submitButton) submitButton.disabled = !paymentEnabled || !selectedFile || busy;
+      if (cryptoSubmit) cryptoSubmit.disabled = !cryptoEnabled || cryptoBusy;
     } catch {
       paymentEnabled = false;
       if (submitButton) submitButton.disabled = true;
@@ -327,6 +337,58 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       if (submitButton) submitButton.disabled = !paymentEnabled || !selectedFile;
     }
   };
+
+
+  const setCryptoStatus = (message, isError = false) => {
+    if (!cryptoStatus) return;
+    cryptoStatus.textContent = message;
+    cryptoStatus.classList.toggle("error", isError);
+  };
+  const submitCryptoPayment = async (event) => {
+    event.preventDefault();
+    if (cryptoBusy) return;
+    const asset = cryptoAsset?.value === "BNB" ? "BNB" : "USDT";
+    const amount = Number(normalizeDigits(cryptoAmount?.value?.trim()));
+    const txid = String(cryptoTxid?.value || "").trim();
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+      setCryptoStatus("مقدار واریزی معتبر نیست.", true);
+      cryptoAmount?.focus();
+      return;
+    }
+    if (!/^0x[a-fA-F0-9]{64}$/.test(txid)) {
+      setCryptoStatus("شناسه تراکنش باید یک TXID معتبر شبکه BEP20 باشد.", true);
+      cryptoTxid?.focus();
+      return;
+    }
+    cryptoBusy = true;
+    if (cryptoSubmit) cryptoSubmit.disabled = true;
+    try {
+      const session = await currentSession();
+      const config = await callArmexApi(session, "?action=payment_config");
+      if (config?.crypto?.enabled !== true) {
+        throw new Error("پرداخت رمزارزی هنوز در تنظیمات امن سرور فعال نشده است.");
+      }
+      setCryptoStatus("در حال ثبت تراکنش برای بررسی…");
+      const result = await callArmexApi(session, "", {
+        action: "submit_crypto_payment",
+        asset,
+        network: "BEP20",
+        amount,
+        txid,
+      });
+      if (!result?.success) throw new Error(result?.error || "ثبت تراکنش ناموفق بود.");
+      if (cryptoForm) cryptoForm.reset();
+      setCryptoStatus("تراکنش ثبت شد و در انتظار بررسی دستی است. پس از تأیید شبکه و واریز واقعی، اعتبار اضافه می‌شود.");
+      await loadHistory(session);
+      await loadWalletBalance(session);
+    } catch (error) {
+      setCryptoStatus(String(error?.message || "ثبت تراکنش ناموفق بود."), true);
+    } finally {
+      cryptoBusy = false;
+      if (cryptoSubmit) cryptoSubmit.disabled = !cryptoEnabled;
+    }
+  };
+  cryptoForm?.addEventListener("submit", (event) => void submitCryptoPayment(event));
 
   receiptInput?.addEventListener("change", () => setFile(receiptInput.files?.[0] || null));
   receiptPicker?.addEventListener("dragover", (event) => {
