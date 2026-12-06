@@ -56,7 +56,7 @@ async function requestJson(path: string, apiKey: string, init: RequestInit = {})
 async function main() {
   const apiKey = required("ALPHA_API_KEY");
   console.log("Submitting exactly one Alpha image-to-video generation request.");
-  console.log("Test input: Wikimedia Commons mountain landscape; no user media is sent.");
+  console.log("Test input: public LOKAL AI human-and-AI artwork from this repository; no user media is sent.");
 
   let submitted: { response: Response; payload: any };
   try {
