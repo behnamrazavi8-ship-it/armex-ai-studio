@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { fetchAndStoreVerifiedMp4 } from "../supabase/functions/alpha-video-worker/output-transfer.mjs";
+import { fetchAndStoreVerifiedMp4, fetchProviderOutput } from "../supabase/functions/alpha-video-worker/output-transfer.mjs";
 import { fetchPinnedHttps } from "../supabase/functions/alpha-video-worker/pinned-http.ts";
 
 const apiUrl = Deno.env.get("API_URL");
@@ -90,7 +90,7 @@ try {
   const transferred = await fetchAndStoreVerifiedMp4({
     rawUrl,
     allowedHosts: new Set([OUTPUT_HOST]),
-    fetchOutput: (validatedUrl: string) => fetchPinnedHttps(validatedUrl),
+    fetchOutput: (validatedUrl: string, hosts: Set<string>) => fetchProviderOutput(validatedUrl, hosts, fetchPinnedHttps, (hostname) => console.log("Alpha output redirect hostname observed:", hostname)),
     storage: admin.storage,
     bucket: BUCKET,
     storagePath: path,
