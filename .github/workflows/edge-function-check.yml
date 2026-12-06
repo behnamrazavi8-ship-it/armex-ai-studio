@@ -6,6 +6,8 @@ on:
       - "index.html"
       - "modules/chat/**"
       - "modules/video/**"
+      - "modules/wallet/**"
+      - "tests/payment-card-transfer.test.mjs"
       - "modules/dashboard-studio/**"
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
@@ -15,6 +17,8 @@ on:
       - "supabase/config.toml"
       - "docs/alpha-video/**"
       - "modules/prompt-lab/**"
+      - "modules/wallet/**"
+      - "tests/payment-card-transfer.test.mjs"
       - "tests/prompt-lab-ui.test.mjs"
       - "tests/payment-unicode-env.test.mjs"
       - ".github/workflows/edge-function-check.yml"
@@ -126,6 +130,12 @@ jobs:
 
       - name: Test Alpha video integration contracts
         run: node --test tests/alpha-video-contract.test.mjs
+
+      - name: Test card-to-card wallet receipt contracts
+        run: node --test tests/payment-card-transfer.test.mjs
+
+      - name: Syntax-check wallet payment module
+        run: node --input-type=module --check < modules/wallet/wallet.js
 
       - name: Test verified Alpha MP4 transfer and private storage adapter
         run: node --test tests/alpha-video-transfer.integration.test.mjs
