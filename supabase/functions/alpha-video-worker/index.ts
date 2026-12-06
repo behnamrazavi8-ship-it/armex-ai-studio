@@ -279,6 +279,9 @@ Deno.serve(async (request) => {
   const expected = required("ALPHA_VIDEO_WORKER_SECRET");
   const supplied = request.headers.get("x-worker-secret") || "";
   if (!supplied || supplied !== expected) return json({ success: false, error: "unauthorized" }, 401);
+  if (Deno.env.get("ALPHA_VIDEO_WORKER_ENABLED")?.trim().toLowerCase() !== "true") {
+    return new Response(null, { status: 204 });
+  }
 
   try {
     const db = createClient(required("SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"), {
