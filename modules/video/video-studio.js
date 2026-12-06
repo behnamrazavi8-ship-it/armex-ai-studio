@@ -18,6 +18,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const status = $("#video-status");
   const submit = $("#video-generate");
   const history = $("#video-history");
+  const priceNote = document.createElement("p");
+  priceNote.className = "notice video-price-note";
+  priceNote.textContent = "قیمت هر ویدئو: ۱۰٬۰۰۰ تومان · هزینهٔ موتور Alpha: ۵٬۰۰۰ تومان";
+  if (form) form.insertBefore(priceNote, form.firstChild);
   let selectedFile = null;
   let pollingJobId = null;
   let pollController = null;
@@ -278,7 +282,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       }
       setStatus("مرحله ۳ از ۳ · ثبت درخواست و رزرو اعتبار…");
       const result = await submitPending(session, pending);
-      setStatus("درخواست ثبت شد؛ " + Number(result.credits_reserved || 0).toLocaleString("fa-IR") + " اعتبار رزرو شد. Worker پردازش را در پس‌زمینه ادامه می‌دهد.");
+      setStatus("درخواست ثبت شد؛ " + Number(result.credits_reserved || 0).toLocaleString("fa-IR") + " اعتبار رزرو شد (معادل ۱۰٬۰۰۰ تومان). Worker پردازش را در پس‌زمینه ادامه می‌دهد.");
       await loadWalletBalance(session);
       await loadHistory(session);
       void pollJob(session, result.job.id);
