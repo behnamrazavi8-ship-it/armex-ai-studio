@@ -40,11 +40,11 @@ function safeOutputUrl(raw: unknown, allowedHosts: Set<string>): string {
   return url.toString();
 }
 
-async function providerFetch(path: string, apiKey: string, init: RequestInit = {}) {
+async function providerFetchJson(path: string, apiKey: string, init: RequestInit = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    return await fetch(BASE + path, {
+    const response = await fetch(BASE + path, {
       ...init,
       signal: controller.signal,
       headers: {
@@ -53,6 +53,17 @@ async function providerFetch(path: string, apiKey: string, init: RequestInit = {
         ...(init.headers || {}),
       },
     });
+    // Keep the deadline active through body consumption, not just until headers arrive.
+    let payload: any = {};
+    try {
+      payload = await response.json();
+    } catch {
+      if (controller.signal.aborted) {
+        throw new Error("alpha_response_body_timeout");
+      }
+      // Preserve the caller's existing handling for malformed/empty JSON bodies.
+    }
+    return { response, payload };
   } finally {
     clearTimeout(timeout);
   }
@@ -113,7 +124,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
         .createSignedUrl(String(job.input_storage_path), 3600);
       if (signError || !signed?.signedUrl) throw new Error("input_signing_failed");
       postAttempted = true;
-      const response = await providerFetch("/generations", apiKey, {
+      const { response, payload } = await providerFetchJson("/generations", apiKey, {
         method: "POST",
         body: JSON.stringify({
           model: "video-wan22",
@@ -122,7 +133,6 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
           cinematic: job.cinematic !== false,
         }),
       });
-      const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status >= 500 || response.status === 408 || response.status === 429) {
           await db.rpc("armex_video_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
@@ -176,15 +186,15 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
 
   const alphaId = String(job.alpha_generation_id);
   let statusResponse: Response;
+  let statusData: any;
   try {
-    statusResponse = await providerFetch("/generations/" + encodeURIComponent(alphaId), apiKey);
+    ({ response: statusResponse, payload: statusData } = await providerFetchJson("/generations/" + encodeURIComponent(alphaId), apiKey));
   } catch (error) {
     await db.rpc("armex_video_update_progress", {
       p_job_id: jobId, p_worker_id: workerId, p_status: "processing", p_percent: null,
     });
     return { worked: true, status: "processing", transient_error: String(error).slice(0, 80) };
   }
-  const statusData = await statusResponse.json().catch(() => ({}));
   if (!statusResponse.ok) {
     await db.rpc("armex_video_update_progress", {
       p_job_id: jobId, p_worker_id: workerId, p_status: "processing", p_percent: null,
@@ -201,8 +211,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
   if (providerStatus !== "ready") {
     let percent: number | null = null;
     try {
-      const progressResponse = await providerFetch("/generations/" + encodeURIComponent(alphaId) + "/progress", apiKey);
-      const progressData = await progressResponse.json().catch(() => ({}));
+      const { response: progressResponse, payload: progressData } = await providerFetchJson("/generations/" + encodeURIComponent(alphaId) + "/progress", apiKey);
       const value = Number(progressData?.percent ?? progressData?.progress?.percent);
       if (progressResponse.ok && Number.isInteger(value) && value >= 0 && value <= 99) percent = value;
     } catch { /* Progress is optional; never fabricate a percentage. */ }
