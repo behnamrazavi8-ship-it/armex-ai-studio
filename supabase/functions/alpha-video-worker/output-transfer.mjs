@@ -1,0 +1,82 @@
+export function safeOutputUrl(raw, allowedHosts) {
+  if (typeof raw !== "string") throw new Error("provider_output_url_missing");
+  let url;
+  try { url = new URL(raw); } catch { throw new Error("provider_output_url_invalid"); }
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  const isIpLiteral = host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+  if (url.protocol !== "https:" || url.username || url.password ||
+      (url.port !== "" && url.port !== "443") || isIpLiteral ||
+      !allowedHosts.has(host)) {
+    throw new Error("provider_output_url_rejected");
+  }
+  return url.toString();
+}
+
+export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024) {
+  if (!response.body) throw new Error("provider_output_body_missing");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("video_output_too_large");
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    try { await reader.cancel(); } catch { /* best effort */ }
+    throw error;
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+
+export async function fetchAndStoreVerifiedMp4({
+  rawUrl, allowedHosts, fetchOutput, storage, bucket, storagePath,
+  maxBytes = 50 * 1024 * 1024,
+}) {
+  const validatedUrl = safeOutputUrl(rawUrl, allowedHosts);
+  const download = await fetchOutput(validatedUrl, allowedHosts);
+  if (download.status !== 200) {
+    await download.body?.cancel();
+    throw new Error("output_download_http_" + download.status);
+  }
+  const declaredLength = Number(download.headers.get("content-length") || 0);
+  if (declaredLength > maxBytes) {
+    await download.body?.cancel();
+    throw new Error("video_output_too_large");
+  }
+  const contentType = (download.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  if (contentType !== "video/mp4" && contentType !== "application/octet-stream") {
+    await download.body?.cancel();
+    throw new Error("invalid_video_output_content_type");
+  }
+  const bytes = await readBoundedBody(download, maxBytes);
+  if (!bytes.length) throw new Error("video_output_empty");
+  if (bytes.length < 12 || String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") {
+    throw new Error("video_mp4_signature_invalid");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const sha256 = Array.from(new Uint8Array(digest))
+    .map((value) => value.toString(16).padStart(2, "0")).join("");
+  const outputBuffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(outputBuffer).set(bytes);
+
+  const bucketStorage = storage.from(bucket);
+  const { error: removeError } = await bucketStorage.remove([storagePath]);
+  if (removeError) throw new Error("video_storage_remove_" + removeError.message);
+  const { error: uploadError } = await bucketStorage.upload(
+    storagePath,
+    new Blob([outputBuffer], { type: "video/mp4" }),
+    { contentType: "video/mp4", upsert: false },
+  );
+  if (uploadError) throw new Error("video_storage_upload_" + uploadError.message);
+  return { bytes: bytes.length, sha256 };
+}
