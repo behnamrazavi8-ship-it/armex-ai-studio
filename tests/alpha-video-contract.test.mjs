@@ -265,3 +265,23 @@ test("additive Alpha retry migration matches the reconciled Production schema", 
   assert.match(migration, /grant execute on function public\.armex_retry_video_download\(uuid, uuid, text\)[\s\S]*?to service_role/i);
   assert.doesNotMatch(migration, /drop table|truncate|delete from public\.armex_video_generations/i);
 });
+
+test("Alpha output download progress is based on actual received bytes and private-storage stage", async () => {
+  const worker = await read("supabase/functions/alpha-video-worker/index.ts");
+  const transfer = await read("supabase/functions/alpha-video-worker/output-transfer.mjs");
+  const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
+  const migration = await read("supabase/migrations/20261207130000_lokal_video_download_progress.sql");
+  const ui = await read("modules/video/video-studio.js");
+  assert.match(worker, /armex_video_update_download_progress/);
+  assert.match(worker, /receivedBytes \/ totalBytes/);
+  assert.match(worker, /updateDownloadProgress\("downloading"/);
+  assert.match(worker, /updateDownloadProgress\(stage/);
+  assert.match(transfer, /onProgress/);
+  assert.match(transfer, /onStage\("saving"\)/);
+  assert.match(api, /download_stage/);
+  assert.match(api, /download_progress_percent/);
+  assert.match(migration, /armex_video_update_download_progress/);
+  assert.match(migration, /download_stage='complete'/);
+  assert.match(ui, /در حال دریافت فایل ویدئو/);
+  assert.match(ui, /در حال ذخیرهٔ ویدئو/);
+});
