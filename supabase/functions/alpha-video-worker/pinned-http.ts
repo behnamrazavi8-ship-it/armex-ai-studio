@@ -104,7 +104,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
     try {
       tls = await connectPinned(ip, host);
       const socket = tls;
-      const abortSocket = () => { try { socket.close(); } catch { /* The response stream may already have closed the socket. */ } };
+      const abortSocket = () => { try { try { socket.close(); } catch { /* The response stream may already have closed the socket. */ } } catch { /* The response stream may already have closed the socket. */ } };
       timer = setTimeout(abortSocket, 30000);
       const writer = socket.writable.getWriter();
       const request = [
@@ -156,7 +156,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
           }
           if ([301, 302, 303, 307, 308].includes(parsed.status) || [204, 205, 304].includes(parsed.status) || contentLength === 0) {
             reader.cancel().catch(() => {});
-            socket.close();
+            try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
             clearTimeout(timer);
             timer = undefined;
             return new Response(null, { status: parsed.status, headers: parsed.headers });
@@ -178,7 +178,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                     if (contentLength !== null && sent === contentLength) {
                       controller.close();
                       reader.cancel().catch(() => {});
-                      socket.close();
+                      try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
                       if (timer !== undefined) clearTimeout(timer);
                       return;
                     }
@@ -189,7 +189,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                 if (next.done || !next.value) {
                   if (contentLength !== null && sent !== contentLength) throw new Error("pinned_http_body_length_mismatch");
                   controller.close();
-                  socket.close();
+                  try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
                   if (timer !== undefined) clearTimeout(timer);
                   return;
                 }
@@ -206,7 +206,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                 if (contentLength !== null && sent === contentLength) {
                   controller.close();
                   reader.cancel().catch(() => {});
-                  socket.close();
+                  try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
                   if (timer !== undefined) clearTimeout(timer);
                 }
               } catch (error) {
@@ -216,13 +216,13 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                   ? error
                   : new Error("provider_output_transport_stream_error");
                 controller.error(safeError);
-                socket.close();
+                try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
                 if (timer !== undefined) clearTimeout(timer);
               }
             },
             async cancel() {
               await reader.cancel().catch(() => {});
-              socket.close();
+              try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
               if (timer !== undefined) clearTimeout(timer);
             },
           });
