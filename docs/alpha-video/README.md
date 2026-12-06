@@ -129,3 +129,8 @@ This does **not** identify a verifiable output hostname or redirect allowlist. D
 A no-secret, isolated PostgreSQL 16 service now runs in GitHub Actions for the retry migration. It bootstraps minimal dependency tables and credit RPC stubs, applies the recovered Alpha schema reference as a **test fixture only**, applies `20261206120000_alpha_video_download_retry.sql`, then verifies the three-attempt state machine, terminal failure, idempotent refund key, stale-worker rejection, attempt cap, and service-role-only grants. The database is ephemeral and is discarded with the workflow job; it does not connect to either Supabase project and does not issue Alpha requests or consume credits.
 
 This test validates PostgreSQL DDL/PLpgSQL behavior against the recovered reference shape. It does not prove that the two historical Production migration bodies were identical to the fixture, nor does it replace the separate Supabase Edge Runtime/pinned-HTTPS smoke test described above.
+
+
+## Output download progress
+
+Production migration `20261207130000_lokal_video_download_progress` adds `download_stage` and `download_progress_percent` to `armex_video_generations` and a service-role-only `armex_video_update_download_progress` RPC. The worker reports percentages only when the provider supplies a content length and bytes have actually arrived; otherwise the UI displays an indeterminate transfer state. The storage stage is shown separately from provider generation progress. No percentages are fabricated.
