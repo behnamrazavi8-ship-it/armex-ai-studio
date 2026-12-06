@@ -191,7 +191,9 @@ export const handlePaymentApi = async (
       const card = (Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || "").replace(/\D/g, "");
       const account = bankAccountName();
       const bank = bankName();
-      const configured = /^\d{16}$/.test(card) && Boolean(account) && Boolean(bank);
+      // Keep the existing card destination visible when the optional bank label is absent.
+      // Card + account name are the destination identity; the conversion rate only gates top-ups.
+      const configured = /^\d{16}$/.test(card) && Boolean(account);
       const rate = Number(Deno.env.get("PAYMENT_IRR_PER_CREDIT") || "");
       return json({
         success: true,
@@ -200,7 +202,7 @@ export const handlePaymentApi = async (
           enabled: configured && Number.isFinite(rate) && rate > 0,
           card_number: configured ? card : null,
           account_name: configured ? account : null,
-          bank_name: configured ? bank : null,
+          bank_name: bank,
           currency: "IRR",
           min_amount_toman: 1000,
           max_amount_toman: 100000000,
@@ -255,7 +257,7 @@ export const handlePaymentApi = async (
 
     if (action === "create_bank_payment" && body) {
       const card = (Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || "").replace(/\D/g, "");
-      if (!/^\d{16}$/.test(card) || !bankAccountName() || !bankName()) {
+      if (!/^\d{16}$/.test(card) || !bankAccountName()) {
         return fail("Bank transfer is not configured", 503, cors);
       }
       const requestId = isUuid(body.request_id) ? body.request_id : "";
