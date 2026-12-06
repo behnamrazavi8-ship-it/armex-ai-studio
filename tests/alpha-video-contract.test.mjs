@@ -172,7 +172,8 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
-  assert.match(module, /ارسال تصویر به فضای خصوصی/);
+  assert.match(ui, /ارسال تصویر به فضای خصوصی/);
+  assert.match(module, /uploadSelectedImage/);
   assert.match(module, /download_progress_percent/);
   assert.match(module, /download_stage/);
   assert.match(module, /video-download-progress/);
