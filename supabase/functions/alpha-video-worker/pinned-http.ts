@@ -104,7 +104,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
     try {
       tls = await connectPinned(ip, host);
       const socket = tls;
-      const abortSocket = () => socket.close();
+      const abortSocket = () => { try { socket.close(); } catch { /* The response stream may already have closed the socket. */ } };
       timer = setTimeout(abortSocket, 30000);
       const writer = socket.writable.getWriter();
       const request = [
