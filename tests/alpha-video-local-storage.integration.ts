@@ -90,7 +90,16 @@ try {
   const transferred = await fetchAndStoreVerifiedMp4({
     rawUrl,
     allowedHosts: new Set([OUTPUT_HOST]),
-    fetchOutput: (validatedUrl: string, hosts: Set<string>) => fetchProviderOutput(validatedUrl, hosts, fetchPinnedHttps, (hostname) => console.log("Alpha output redirect hostname observed:", hostname)),
+    fetchOutput: async (validatedUrl: string, hosts: Set<string>) => {
+      const response = await fetchProviderOutput(validatedUrl, hosts, fetchPinnedHttps, (hostname) =>
+        console.log("Alpha output redirect hostname observed:", hostname));
+      console.log("Alpha final output response metadata:", JSON.stringify({
+        status: response.status,
+        content_type: response.headers.get("content-type"),
+        content_length: response.headers.get("content-length"),
+      }));
+      return response;
+    },
     storage: admin.storage,
     bucket: BUCKET,
     storagePath: path,
