@@ -428,7 +428,7 @@ else{
   }
 
   try {
-    const { initVideoStudio } = await import("./modules/video/video-studio.js?v=alpha-wan22-2");
+    const { initVideoStudio } = await import("./modules/video/video-studio.js?v=alpha-wan22-3");
     initVideoStudio({ supabase, callArmexApi, loadWalletBalance });
   } catch (error) {
     console.error("Video Studio initialization failed", error);
