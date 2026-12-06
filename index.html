@@ -67,6 +67,43 @@
 .pricing-featured .pricing-action{border-color:rgba(255,174,112,.42);color:#ffd0aa;background:rgba(255,145,89,.09)}
 .pricing-note{text-align:center;color:#98a4ad;font-size:10px;line-height:2;margin:20px 0 0}
 @media(max-width:760px){.pricing-grid{grid-template-columns:1fr;max-width:520px;margin:auto;gap:14px}.pricing-card{padding:21px}.pricing-desc{min-height:0}}
+
+.wallet-transfer-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;margin:18px 0}
+.wallet-bank-card,.wallet-transfer-form-panel,.wallet-history-panel,.wallet-admin-panel{padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#10202a,#0a1219)}
+.wallet-bank-card h2,.wallet-transfer-form-panel h2,.wallet-history-panel h2,.wallet-admin-panel h2{font-size:17px;margin:9px 0 12px}
+.wallet-bank-card p,.wallet-transfer-form-panel p{font-size:11px;line-height:2}
+.wallet-destination{margin-top:16px;padding:17px;border:1px solid #28534e;border-radius:16px;background:#071713}
+.wallet-destination-label{display:block;color:#89a9a8;font-size:10px;margin:9px 0 6px}
+.wallet-destination-value{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wallet-destination-value strong{font-size:clamp(16px,2.4vw,23px);letter-spacing:1px;direction:ltr;unicode-bidi:plaintext}
+#wallet-bank-account-name,#wallet-bank-name{font-size:14px}
+.wallet-copy{border:1px solid #31584e;border-radius:10px;padding:8px 11px;background:#0b3028;color:#a6f5dc;font-size:11px}
+.wallet-review-sla{margin-top:14px;padding:12px;border-radius:12px;background:#172b25;color:#bfe8d3;font-size:11px;line-height:1.9}
+.wallet-transfer-form-panel .field-label{margin-top:13px}
+.wallet-receipt-picker{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:145px;margin-top:8px;padding:18px;border:1px dashed #3a7466;border-radius:16px;background:#071713;text-align:center;cursor:pointer}
+.wallet-receipt-picker.dragover{border-color:var(--mint);background:#103329}
+.wallet-receipt-plus{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#163b31;color:#9fffe0;font-size:28px}
+.wallet-receipt-picker strong{font-size:12px}.wallet-receipt-picker small,.wallet-receipt-limit{font-size:10px;color:var(--muted)}
+.wallet-receipt-preview{display:block;max-width:100%;max-height:250px;object-fit:contain;margin:12px auto;border:1px solid var(--line);border-radius:12px}
+.wallet-privacy-note{margin:12px 0;color:#90a9ac;font-size:10px;line-height:2}
+.wallet-send-receipt{width:100%;margin-top:12px}
+.wallet-payment-status{min-height:24px;color:#a6f5dc;font-size:11px;line-height:1.9}
+.wallet-payment-status.error{color:#ffb8c2}
+.wallet-history-panel,.wallet-admin-panel{margin-top:18px}
+.wallet-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.wallet-payment-row,.wallet-admin-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid #ffffff12}
+.wallet-payment-row:first-child,.wallet-admin-row:first-child{border-top:0}
+.wallet-payment-meta{display:grid;gap:5px}.wallet-payment-meta strong{font-size:12px}.wallet-payment-meta small{color:var(--muted);font-size:10px;line-height:1.8}
+.wallet-status-pill{display:inline-flex;padding:5px 9px;border-radius:20px;background:#252b30;color:#cbd6d6;font-size:10px;white-space:nowrap}
+.wallet-status-pill.approved{background:#10392c;color:#a6f5d0}.wallet-status-pill.rejected{background:#3a1c24;color:#ffb8c2}.wallet-status-pill.pending{background:#3a3019;color:#f1d89b}
+.wallet-receipt-link{color:#8cebd0;font-size:11px;text-decoration:none}
+.wallet-admin-analysis{margin:9px 0;padding:10px;border-radius:11px;background:#071116;color:#b4c9c8;font-size:10px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.wallet-admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wallet-admin-actions button{font-size:10px}
+.wallet-admin-row{display:block}
+.wallet-admin-row-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.required-mark{color:#ffb8c2}
+@media(max-width:760px){.wallet-transfer-layout{grid-template-columns:1fr}.wallet-bank-card,.wallet-transfer-form-panel{padding:17px}.wallet-panel-head{align-items:flex-start}.wallet-payment-row{flex-direction:column}}
 </style>
 <link rel="stylesheet" href="./styles/lokal-luxe-theme.css?v=lokal-ai-assets-1">
 <link rel="stylesheet" href="./modules/prompt-lab/prompt-lab.css?v=1">
@@ -146,15 +183,42 @@
 
 <section class="page" id="page-projects"><div class="welcome"><h1>پروژه‌های من</h1></div><div id="projectsList" class="empty">هنوز پروژه‌ای ذخیره نشده است.</div><div class="notice" id="projectsSyncStatus">پروژه‌های جدید پس از فعال‌سازی جدول امن پروژه‌ها در حساب ذخیره و بین دستگاه‌ها همگام می‌شوند. تا آن زمان نسخه محلی حفظ می‌شود.</div></section>
 <section class="page" id="page-wallet">
- <div class="welcome"><div class="eyebrow">LOKAL AI · WALLET</div><h1>کیف پول و افزایش موجودی</h1><p class="muted-copy">موجودی، درخواست‌های شارژ و روش‌های پرداخت در یک فضای مستقل.</p></div>
+ <div class="welcome"><div class="eyebrow">LOKAL AI · WALLET</div><h1>کیف پول و افزایش موجودی</h1><p class="muted-copy">شارژ ریالی از طریق کارت‌به‌کارت و پیگیری شفاف درخواست‌ها.</p></div>
  <div class="wallet-overview panel"><div><span class="muted-copy">موجودی فعلی</span><strong id="walletPageBalance">در حال دریافت…</strong></div><button class="btn btn-ghost btn-small" type="button" data-page="account">جزئیات حساب</button></div>
- <div class="notice wallet-video-topup-notice" id="wallet-video-topup-notice" role="status" aria-live="polite" hidden>اعتبار کیف پول برای ساخت ویدئو کافی نیست. برای ادامه باید کیف پول شارژ شود؛ روش‌های پرداخت این صفحه در حال حاضر هنوز فعال نشده‌اند.</div>
- <div class="wallet-methods">
-  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">▤</div><div class="eyebrow">IRAN · BANK TRANSFER</div><h2>پرداخت ریالی</h2><p class="muted-copy">کارت‌به‌کارت از طریق بانک ملت و ارسال تصویر رسید برای بررسی مدیر.</p><div class="wallet-destination" id="wallet-bank-destination"><span class="wallet-destination-label">شماره کارت بانک ملت</span><div class="wallet-destination-value"><strong id="wallet-bank-card-number">در حال دریافت اطلاعات امن…</strong><button class="wallet-copy" id="wallet-copy-bank-card" type="button" aria-label="کپی شماره کارت" title="کپی شماره کارت" hidden>⧉ کپی</button></div><span class="wallet-destination-label">به نام</span><strong id="wallet-bank-account-name">—</strong><span class="wallet-copy-status" id="wallet-bank-copy-status" role="status" aria-live="polite"></span><button class="wallet-upload-receipt" id="wallet-upload-receipt" type="button" disabled aria-disabled="true" title="پس از فعال‌شدن ثبت درخواست پرداخت در دسترس خواهد بود"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg> ارسال تصویر رسید</button><span class="wallet-upload-note" id="wallet-upload-note">ارسال رسید پس از فعال‌شدن ثبت درخواست پرداخت امکان‌پذیر می‌شود.</span></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
-  <article class="panel wallet-method"><div class="wallet-method-icon" aria-hidden="true">◇</div><div class="eyebrow">CRYPTO · BEP20</div><h2>پرداخت رمزارزی</h2><p class="muted-copy">واریز BNB یا USDT فقط روی شبکهٔ BNB Smart Chain (BEP20).</p><div class="wallet-destination" id="wallet-crypto-destination"><span class="wallet-destination-label">آدرس کیف پول مقصد · BNB Smart Chain (BEP20)</span><div class="wallet-destination-value"><strong id="wallet-crypto-address">در حال دریافت اطلاعات امن…</strong><button class="wallet-copy" id="wallet-copy-crypto-address" type="button" aria-label="کپی آدرس کیف پول" title="کپی آدرس کیف پول" hidden>⧉ کپی</button></div><span class="wallet-copy-status" id="wallet-crypto-copy-status" role="status" aria-live="polite"></span></div><div class="wallet-method-foot"><span class="tag soon">در حال آماده‌سازی</span></div></article>
+ <div class="notice wallet-video-topup-notice" id="wallet-video-topup-notice" role="status" aria-live="polite" hidden>اعتبار کیف پول برای ساخت ویدئو کافی نیست. کیف پول را شارژ کن و پس از تأیید رسید دوباره درخواست ساخت ویدئو را ادامه بده.</div>
+ <div class="wallet-transfer-layout">
+  <article class="panel wallet-bank-card">
+   <div class="eyebrow">IRAN · CARD TO CARD</div><h2>واریز به کارت بانکی</h2>
+   <p class="muted-copy">ابتدا مبلغ را از اپلیکیشن بانک خود به کارت زیر واریز کن؛ سپس رسید را در همین صفحه ارسال کن.</p>
+   <div class="wallet-destination" id="wallet-bank-destination">
+    <span class="wallet-destination-label">شماره کارت مقصد</span>
+    <div class="wallet-destination-value"><strong id="wallet-bank-card-number">در حال دریافت اطلاعات امن…</strong><button class="wallet-copy" id="wallet-copy-bank-card" type="button" aria-label="کپی شماره کارت" title="کپی شماره کارت" hidden>⧉ کپی</button></div>
+    <span class="wallet-destination-label">صاحب کارت</span><strong id="wallet-bank-account-name">—</strong>
+    <span class="wallet-destination-label">بانک</span><strong id="wallet-bank-name">—</strong>
+    <span class="wallet-copy-status" id="wallet-bank-copy-status" role="status" aria-live="polite"></span>
+   </div>
+   <div class="wallet-review-sla"><span aria-hidden="true">◷</span> پس از بررسی رسید، موجودی حداکثر تا ۳۰ دقیقه شارژ می‌شود.</div>
+  </article>
+  <article class="panel wallet-transfer-form-panel">
+   <div class="eyebrow">TOP UP REQUEST</div><h2>ثبت و ارسال رسید</h2>
+   <form id="wallet-bank-transfer-form" novalidate>
+    <label class="field-label" for="wallet-payment-amount">مبلغ واریزی (تومان)</label>
+    <input class="input" id="wallet-payment-amount" name="amount_toman" type="number" min="1000" max="100000000" step="1000" inputmode="numeric" placeholder="مثلاً ۱۰۰۰۰۰" required>
+    <label class="field-label" for="wallet-bank-tracking">شماره پیگیری بانکی (اختیاری)</label>
+    <input class="input" id="wallet-bank-tracking" name="bank_tracking_number" type="text" maxlength="100" autocomplete="off" placeholder="شماره پیگیری درج‌شده روی رسید">
+    <label class="field-label" for="wallet-receipt-file">تصویر رسید پرداخت <span class="required-mark">*</span></label>
+    <label class="wallet-receipt-picker" for="wallet-receipt-file"><span class="wallet-receipt-plus">＋</span><strong id="wallet-receipt-file-label">برای انتخاب تصویر رسید کلیک کن</strong><small>یا تصویر را اینجا رها کن · PNG، JPEG یا WebP</small></label>
+    <input id="wallet-receipt-file" name="receipt" type="file" accept="image/png,image/jpeg,image/webp" hidden required>
+    <p class="wallet-receipt-limit">حداکثر حجم تصویر: ۵ مگابایت</p>
+    <img id="wallet-receipt-preview" class="wallet-receipt-preview" alt="پیش‌نمایش رسید پرداخت" hidden>
+    <p class="wallet-privacy-note">برای استخراج مبلغ و اطلاعات قابل مشاهده، تصویر رسید به‌صورت امن توسط سرویس هوش مصنوعی تحلیل می‌شود. تحلیل هوشمند فقط به بررسی کمک می‌کند و شارژ اعتبار پس از تأیید پرداخت انجام خواهد شد. رمز کارت یا اطلاعات ورود بانکی را ارسال نکن.</p>
+    <button class="btn wallet-send-receipt" id="wallet-send-receipt" type="submit" disabled>ارسال رسید برای بررسی</button>
+    <p class="wallet-payment-status" id="wallet-payment-status" role="status" aria-live="polite"></p>
+   </form>
+  </article>
  </div>
- <div class="panel wallet-safety"><h3>تأیید و شارژ اعتبار</h3><p class="muted-copy">پس از ثبت پرداخت، درخواست بررسی می‌شود. اعتبار فقط بعد از تأیید مدیر و ثبت امن در دفتر کل کیف پول اضافه خواهد شد. ارسال رسید یا شناسهٔ تراکنش به‌تنهایی به معنی شارژ نیست.</p></div>
- <div class="panel"><h3>تاریخچه درخواست‌های شارژ</h3><div class="empty">هنوز درخواستی ثبت نشده است.</div></div>
+ <section class="panel wallet-history-panel"><div class="wallet-panel-head"><div><div class="eyebrow">PAYMENT RECORDS</div><h2>درخواست‌ها و رسیدهای من</h2></div><button class="btn btn-ghost btn-small" id="wallet-refresh-history" type="button">به‌روزرسانی</button></div><div id="wallet-payment-history"><div class="empty">در حال دریافت تاریخچه…</div></div></section>
+ <section class="panel wallet-admin-panel" id="wallet-admin-review" hidden><div class="wallet-panel-head"><div><div class="eyebrow">ADMIN · MANUAL REVIEW</div><h2>بررسی رسیدهای پرداخت</h2></div><button class="btn btn-ghost btn-small" id="wallet-admin-refresh" type="button">به‌روزرسانی صف</button></div><div id="wallet-admin-queue"><div class="empty">در حال دریافت درخواست‌ها…</div></div></section>
 </section>
 <section class="page" id="page-account"><div class="welcome"><h1>حساب و کیف پول</h1></div><div class="account-card" id="auth-session-card" hidden><div class="account-profile"><img id="auth-user-avatar" alt="" hidden><div><h3 id="auth-user-name">حساب شخصی LOKAL AI</h3><p id="auth-user-email"></p><span class="tag" id="auth-provider">روش ورود</span></div></div><div class="account-details"><div><span>موجودی فعلی</span><b id="accountWalletBalance">در حال دریافت…</b></div><div><span>شناسه حساب</span><b id="auth-user-id">—</b></div></div><p class="muted-copy" id="wallet-help">اعتبار از کیف پول امن سرور خوانده می‌شود؛ این صفحه امکان تغییر مستقیم موجودی را ندارد.</p><div class="panel"><h3>تنظیم رمز عبور برای حساب فعلی</h3><p class="muted-copy">اگر با Google ثبت‌نام کرده‌ای، می‌توانی بدون ساخت حساب تکراری برای همین حساب رمز عبور تعیین کنی.</p><label class="field-label" for="account-new-password">رمز عبور جدید</label><input class="input" id="account-new-password" type="password" minlength="8" autocomplete="new-password" placeholder="حداقل ۸ کاراکتر"><div class="workspace-actions"><button class="btn btn-ghost" id="account-set-password" type="button">ثبت رمز برای همین حساب</button></div></div><div class="workspace-actions"><button class="btn btn-ghost" id="auth-signout" type="button">خروج از حساب</button></div></div></section>
 <section class="page" id="page-image"><div class="welcome"><div class="eyebrow">LOKAL AI IMAGE ENGINE</div><h1>استودیوی تصویر</h1><p class="muted-copy">ایده‌ات را بنویس و تصویر واقعی بساز؛ خروجی‌ها در گالری خصوصی حساب تو ذخیره می‌شوند.</p></div>
@@ -366,9 +430,13 @@ else{
    const address=typeof crypto.address==="string"?crypto.address.trim():"";
    const bankNumber=document.getElementById("wallet-bank-card-number");
    const bankName=document.getElementById("wallet-bank-account-name");
+   const bankLabel=document.getElementById("wallet-bank-name");
    const cryptoAddress=document.getElementById("wallet-crypto-address");
    if(bankNumber)bankNumber.textContent=bank.configured&&/^\d{16,19}$/.test(card)?card.replace(/(.{4})/g,"$1 ").trim():"تنظیمات پرداخت ریالی هنوز روی سرور فعال نشده است.";
    if(bankName)bankName.textContent=bank.configured&&account?account:"—";
+   if(bankLabel)bankLabel.textContent=bank.configured&&bank.bank_name?bank.bank_name:"—";
+   const topupButton=document.getElementById("wallet-send-receipt");
+   if(topupButton)topupButton.disabled=!bank.enabled;
    if(cryptoAddress)cryptoAddress.textContent=crypto.configured&&/^0x[a-fA-F0-9]{40}$/.test(address)?address:"تنظیمات پرداخت رمزارزی هنوز روی سرور فعال نشده است.";
    const bankCopy=document.getElementById("wallet-copy-bank-card");
    const cryptoCopy=document.getElementById("wallet-copy-crypto-address");
@@ -408,6 +476,7 @@ else{
   else{walletLoadSequence++;setWalletBalance("—");}
   void loadWalletBalance(session);
   void loadPaymentDestinations(session);
+  window.lokalLoadPayments?.(session);
  };
 
 
@@ -433,6 +502,15 @@ else{
   } catch (error) {
     console.error("Video Studio initialization failed", error);
     setMessage("استودیوی ویدئو بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
+  }
+
+  try {
+    const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=card-transfer-1");
+    initWalletPayments({ supabase, callArmexApi, loadWalletBalance });
+    window.lokalLoadPayments?.(activeSession);
+  } catch (error) {
+    console.error("Wallet payment module initialization failed", error);
+    setMessage("ماژول پرداخت کیف پول بارگذاری نشد؛ موجودی و سایر بخش‌ها همچنان در دسترس‌اند.", true);
   }
 
  const imageButton=document.getElementById("generateImage");
