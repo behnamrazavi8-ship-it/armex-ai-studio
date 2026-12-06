@@ -1,1 +1,1 @@
-Read-only reconciliation: log only allowlisted request ID, status, model and timestamps from the latest Alpha generation record. Never print output URLs or send a generation POST.
+Read-only inspection of the existing Alpha generation ID and progress endpoint; GET only. Log allowlisted metadata and output hostname only; never print signed URLs or submit a generation.
