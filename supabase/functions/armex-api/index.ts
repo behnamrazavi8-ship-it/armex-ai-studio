@@ -718,7 +718,7 @@ const handle = async (request: Request): Promise<Response> => {
     return fail("Invalid JSON", 400, cors);
   }
 
-  if (["create_bank_payment", "create_receipt_upload", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
+  if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
   }
   if (body.action === "create_alpha_video") {
