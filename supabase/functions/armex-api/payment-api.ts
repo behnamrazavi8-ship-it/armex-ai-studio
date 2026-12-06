@@ -233,7 +233,8 @@ export const handlePaymentApi = async (
       const { data, error } = await db.from("armex_payment_orders")
         .select("id,user_id,request_id,amount,currency,credits,provider,status,payment_method,receipt_path,receipt_mime_type,receipt_sha256,receipt_analysis,receipt_submitted_at,submitted_txid,created_at")
         .eq("status", "pending").eq("payment_method", "bank_transfer")
-        .order("created_at", { ascending: true }).limit(100);
+        .not("receipt_submitted_at", "is", null)
+        .order("receipt_submitted_at", { ascending: true }).limit(100);
       if (error) return fail("Could not load pending payments", 500, cors);
       const rows = await Promise.all((data || []).map(async (row: Record<string, unknown>) => {
         let receipt_url: string | null = null;
