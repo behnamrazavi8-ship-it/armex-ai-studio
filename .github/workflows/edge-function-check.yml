@@ -14,6 +14,7 @@ on:
       - "modules/prompt-lab/**"
       - "tests/prompt-lab-ui.test.mjs"
       - "tests/chat-image-edit-intent.test.mjs"
+      - "tests/payment-unicode-env.test.mjs"
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
       - "tests/chat-image-edit-intent.test.mjs"
@@ -124,6 +125,8 @@ jobs:
         run: node --test tests/prompt-lab-ui.test.mjs
       - name: Test Smart Chat image-edit intent
         run: node --test tests/chat-image-edit-intent.test.mjs
+      - name: Test payment account Unicode environment decoding
+        run: node --test tests/payment-unicode-env.test.mjs
       - name: Syntax-check Smart Chat modules
         run: |
           node --input-type=module --check < modules/chat/chat.js
