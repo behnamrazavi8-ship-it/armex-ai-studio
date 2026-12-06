@@ -175,6 +175,9 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /ارسال تصویر به فضای خصوصی/);
   assert.match(module, /download_progress_percent/);
   assert.match(module, /download_stage/);
+  assert.match(module, /video-download-progress/);
+  assert.match(module, /response\.body\.getReader\(\)/);
+  assert.match(module, /anchor\.download = "lokal-ai-video\.mp4"/);
   assert.match(module, /error\?\.status === 402/);
   assert.match(module, /window\.lokalShowPage\?\.\("wallet"\)/);
   assert.doesNotMatch(module, /هزینهٔ موتور Alpha/);
