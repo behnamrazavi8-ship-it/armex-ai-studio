@@ -16,6 +16,7 @@ on:
       - "tests/alpha-video-transfer.integration.test.mjs"
       - "supabase/config.toml"
       - "docs/alpha-video/**"
+      - "docs/payments/**"
       - "modules/prompt-lab/**"
       - "tests/prompt-lab-ui.test.mjs"
       - "tests/payment-unicode-env.test.mjs"
