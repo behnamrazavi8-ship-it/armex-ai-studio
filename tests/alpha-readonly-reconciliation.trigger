@@ -1,1 +1,1 @@
-Post-timeout GET-only reconciliation. Compare documented Bearer and X-API-Key list auth and balance; do not submit any generation request.
+Read-only reconciliation: log only allowlisted request ID, status, model and timestamps from the latest Alpha generation record. Never print output URLs or send a generation POST.
