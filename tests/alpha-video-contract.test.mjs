@@ -14,7 +14,11 @@ test("authenticated API exposes Alpha video create, status and history actions",
   assert.match(api, /alpha_video_status/);
   assert.match(api, /alpha_video_history/);
   assert.match(api, /create_alpha_video/);
-  assert.match(adapter, /ALPHA_VIDEO_CREDIT_COST/);
+  assert.match(adapter, /PAYMENT_IRR_PER_CREDIT/);
+  assert.match(adapter, /VIDEO_PRICE_TOMAN = 10_000/);
+  assert.match(adapter, /Math\.floor\(\(VIDEO_PRICE_TOMAN \* 10\) \/ irrPerCredit\)/);
+  assert.match(adapter, /price_toman: VIDEO_PRICE_TOMAN/);
+  assert.doesNotMatch(adapter, /ALPHA_VIDEO_CREDIT_COST/);
   assert.match(adapter, /armex_create_video_job/);
   assert.match(adapter, /\.eq\("user_id", userId\)/);
 });
@@ -161,6 +165,8 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
+  assert.match(module, /قیمت هر ویدئو: ۱۰٬۰۰۰ تومان/);
+  assert.match(module, /معادل ۱۰٬۰۰۰ تومان/);
   assert.match(module, /request_id: pending\.request_id/);
   assert.match(module, /savePending\(pending\)/);
   assert.match(module, /retry the same idempotent request/);
