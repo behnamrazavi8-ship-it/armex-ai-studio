@@ -233,12 +233,77 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       video.preload = "metadata";
       video.playsInline = true;
       video.src = job.video_url;
-      const download = document.createElement("a");
-      download.href = job.video_url;
-      download.target = "_blank";
-      download.rel = "noopener";
-      download.textContent = "باز کردن / ذخیره ویدئو";
-      card.append(video, download);
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "btn btn-ghost btn-small video-download-button";
+      download.textContent = "دانلود ویدئو";
+      const downloadProgress = document.createElement("div");
+      downloadProgress.className = "video-download-progress";
+      downloadProgress.hidden = true;
+      const downloadLabel = document.createElement("small");
+      downloadLabel.textContent = "آماده‌سازی دانلود…";
+      const downloadBar = document.createElement("progress");
+      downloadBar.max = 100;
+      downloadBar.value = 0;
+      const downloadPercent = document.createElement("small");
+      downloadPercent.textContent = "۰٪";
+      downloadProgress.append(downloadLabel, downloadBar, downloadPercent);
+      download.addEventListener("click", async () => {
+        if (download.disabled) return;
+        download.disabled = true;
+        downloadProgress.hidden = false;
+        downloadLabel.textContent = "در حال اتصال به فایل ویدئو…";
+        downloadPercent.textContent = "";
+        downloadBar.removeAttribute("value");
+        try {
+          const response = await fetch(job.video_url);
+          if (!response.ok) throw new Error("دریافت فایل ناموفق بود (HTTP " + response.status + ").");
+          const total = Number(response.headers.get("content-length") || 0);
+          const chunks = [];
+          let received = 0;
+          if (!response.body) {
+            const blob = await response.blob();
+            chunks.push(new Uint8Array(await blob.arrayBuffer()));
+            received = blob.size;
+          } else {
+            const reader = response.body.getReader();
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              received += value.byteLength;
+              if (total > 0) {
+                const percent = Math.min(100, Math.floor(received / total * 100));
+                downloadBar.value = percent;
+                downloadPercent.textContent = percent.toLocaleString("fa-IR") + "٪";
+                downloadLabel.textContent = "در حال دانلود فایل ویدئو…";
+              } else {
+                downloadBar.removeAttribute("value");
+                downloadPercent.textContent = (received / (1024 * 1024)).toFixed(1).replace(".", "٫") + " مگابایت";
+                downloadLabel.textContent = "دریافت فایل ویدئو ادامه دارد…";
+              }
+            }
+          }
+          downloadLabel.textContent = "در حال آماده‌سازی فایل برای ذخیره…";
+          const blob = new Blob(chunks, { type: response.headers.get("content-type") || "video/mp4" });
+          const objectUrl = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = objectUrl;
+          anchor.download = "lokal-ai-video.mp4";
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+          downloadBar.value = 100;
+          downloadPercent.textContent = "۱۰۰٪";
+          downloadLabel.textContent = "دانلود کامل شد؛ فایل برای ذخیره آماده است.";
+        } catch (error) {
+          downloadLabel.textContent = String(error?.message || "دانلود ویدئو ناموفق بود.");
+        } finally {
+          download.disabled = false;
+        }
+      });
+      card.append(video, download, downloadProgress);
     } else if (job.status === "downloading" || job.download_stage === "downloading" || Number.isInteger(job.download_progress_percent)) {
       const progress = document.createElement("progress");
       progress.max = 100;
