@@ -4,7 +4,7 @@ import { isTransientOutputDownloadFailure } from "./retry-policy.mjs";
 import { fetchAndStoreVerifiedMp4, safeOutputUrl } from "./output-transfer.mjs";
 
 const BASE = "https://api.appalpha.ir/v1";
-const BUCKET = "lokal-chat-media";
+const BUCKET = "lokal-alpha-video-staging";
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const workerId = crypto.randomUUID();
 type WorkerDb = SupabaseClient<any, "public", "public", any, any>;
@@ -69,14 +69,14 @@ async function fetchProviderOutput(raw: unknown, allowedHosts: Set<string>): Pro
 }
 
 async function markFailed(db: WorkerDb, jobId: string, code: string) {
-  const { error } = await db.rpc("armex_fail_video_job", {
+  const { error } = await db.rpc("alpha_worker_fail_job", {
     p_job_id: jobId, p_worker_id: workerId, p_error_code: code.slice(0, 80),
   });
   if (error) throw new Error("VIDEO_FAIL_RPC_" + error.code);
 }
 
 async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<string>) {
-  const { data: job, error: claimError } = await db.rpc("armex_claim_video_job", { p_worker_id: workerId });
+  const { data: job, error: claimError } = await db.rpc("alpha_worker_claim_job", { p_worker_id: workerId });
   if (claimError) throw new Error("VIDEO_CLAIM_FAILED_" + claimError.code);
   if (!job) return { worked: false };
 
@@ -101,17 +101,17 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       });
       if (!response.ok) {
         if (response.status >= 500 || response.status === 408 || response.status === 429) {
-          await db.rpc("armex_video_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
+          await db.rpc("alpha_worker_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
           return { worked: true, status: "submission_unknown", http_status: response.status };
         }
         await markFailed(db, jobId, String(payload?.error?.code || "alpha_rejected_" + response.status));
         return { worked: true, status: "failed" };
       }
       if (payload?.error || typeof payload?.id !== "string" || !payload.id) {
-        await db.rpc("armex_video_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
+        await db.rpc("alpha_worker_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
         return { worked: true, status: "submission_unknown" };
       }
-      const { data: accepted, error: saveError } = await db.rpc("armex_video_submission_result", {
+      const { data: accepted, error: saveError } = await db.rpc("alpha_worker_submission_result", {
         p_job_id: jobId,
         p_worker_id: workerId,
         p_alpha_id: payload.id,
@@ -119,7 +119,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       });
       if (saveError || accepted !== true) {
         // Provider accepted the generation; never submit it a second time.
-        await db.rpc("armex_video_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
+        await db.rpc("alpha_worker_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
         return { worked: true, status: "submission_unknown" };
       }
       return { worked: true, status: "processing", alpha_id: payload.id };
@@ -134,7 +134,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       }
       // Once POST starts, a timeout or transport error is ambiguous: Alpha may
       // have accepted and charged it. Never retry automatically.
-      await db.rpc("armex_video_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
+      await db.rpc("alpha_worker_submission_unknown", { p_job_id: jobId, p_worker_id: workerId });
       console.error("Alpha submit outcome is unknown", { jobId, error: String(error).slice(0, 100) });
       return { worked: true, status: "submission_unknown" };
     }
@@ -156,13 +156,13 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
   try {
     ({ response: statusResponse, payload: statusData } = await providerFetchJson("/generations/" + encodeURIComponent(alphaId), apiKey));
   } catch (error) {
-    await db.rpc("armex_video_update_progress", {
+    await db.rpc("alpha_worker_update_progress", {
       p_job_id: jobId, p_worker_id: workerId, p_status: "processing", p_percent: null,
     });
     return { worked: true, status: "processing", transient_error: String(error).slice(0, 80) };
   }
   if (!statusResponse.ok) {
-    await db.rpc("armex_video_update_progress", {
+    await db.rpc("alpha_worker_update_progress", {
       p_job_id: jobId, p_worker_id: workerId, p_status: "processing", p_percent: null,
     });
     return { worked: true, status: "processing", provider_http_status: statusResponse.status };
@@ -181,7 +181,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       const value = Number(progressData?.percent ?? progressData?.progress?.percent);
       if (progressResponse.ok && Number.isInteger(value) && value >= 0 && value <= 99) percent = value;
     } catch { /* Progress is optional; never fabricate a percentage. */ }
-    await db.rpc("armex_video_update_progress", {
+    await db.rpc("alpha_worker_update_progress", {
       p_job_id: jobId, p_worker_id: workerId, p_status: providerStatus, p_percent: percent,
     });
     return { worked: true, status: "processing", progress_percent: percent };
@@ -202,7 +202,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
     });
     const { bytes: sizeBytes, sha256 } = transfer;
     finishAttempted = true;
-    const { data: completed, error: finishError } = await db.rpc("armex_finish_video_job", {
+    const { data: completed, error: finishError } = await db.rpc("alpha_worker_finish_job", {
       p_job_id: jobId, p_worker_id: workerId, p_storage_path: outputPath,
       p_size_bytes: sizeBytes, p_sha256: sha256,
     });
@@ -212,7 +212,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
 
     // The RPC may have committed even if its response was lost. Reconcile before
     // deleting the object or refunding credits.
-    const { data: reconciled, error: reconcileError } = await db.from("armex_video_generations")
+    const { data: reconciled, error: reconcileError } = await db.from("alpha_video_worker_jobs")
       .select("status,output_storage_path")
       .eq("id", jobId)
       .maybeSingle();
@@ -237,7 +237,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
     if (outputPath) await db.storage.from(BUCKET).remove([outputPath]);
     const errorCode = String(error instanceof Error ? error.message : "video_output_invalid");
     if (isTransientOutputDownloadFailure(error)) {
-      const { data: retryState, error: retryError } = await db.rpc("armex_retry_video_download", {
+      const { data: retryState, error: retryError } = await db.rpc("alpha_worker_retry_download", {
         p_job_id: jobId,
         p_worker_id: workerId,
         p_error_code: errorCode.slice(0, 80),
