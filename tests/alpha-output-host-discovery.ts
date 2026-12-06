@@ -4,7 +4,7 @@ const API_BASE = "https://api.appalpha.ir/v1";
 const TEST_IMAGE =
   "https://raw.githubusercontent.com/behnamrazavi8-ship-it/armex-ai-studio/feat/lokal-popcorn-visual-only/assets/lokal-ai-dashboard-human-ai.webp";
 const TEST_PROMPT =
-  "Create a short cinematic image-to-video shot from this mountain landscape. Use a gentle forward camera movement and subtle natural cloud motion. Preserve the original scene and composition.";
+  "Create a short cinematic image-to-video shot from this human-and-AI collaboration artwork. Preserve both hands, their positions, and the glowing connection. Add only subtle light motion and a gentle camera push-in.";
 
 function required(name: string): string {
   const value = Deno.env.get(name)?.trim();
@@ -69,8 +69,13 @@ async function main() {
         cinematic: true,
       }),
     });
-  } catch {
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorMessage = error instanceof Error
+      ? error.message.replace(/https?:\/\/[^\s]+/g, "[url]").replace(/[\r\n]+/g, " ").slice(0, 180)
+      : "not_provided";
     console.error("Submission transport outcome is ambiguous. Do not retry automatically.");
+    console.error("Transport error:", errorName, errorMessage);
     throw new Error("Alpha submission outcome unknown");
   }
 
