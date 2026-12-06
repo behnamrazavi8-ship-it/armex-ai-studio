@@ -12,6 +12,11 @@ export function safeOutputUrl(raw, allowedHosts) {
   return url.toString();
 }
 
+/**
+ * @param {Response} response
+ * @param {number} [maxBytes]
+ * @param {((receivedBytes: number, totalBytes: number) => void | Promise<void>) | null} [onProgress]
+ */
 export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024, onProgress = null) {
   if (!response.body) throw new Error("provider_output_body_missing");
   const reader = response.body.getReader();
@@ -40,6 +45,19 @@ export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024, onP
   return bytes;
 }
 
+/**
+ * @param {{
+ *   rawUrl: string,
+ *   allowedHosts: Set<string>,
+ *   fetchOutput: (url: string, allowedHosts: Set<string>) => Promise<Response>,
+ *   storage: any,
+ *   bucket: string,
+ *   storagePath: string,
+ *   maxBytes?: number,
+ *   onProgress?: ((receivedBytes: number, totalBytes: number) => void | Promise<void>) | null,
+ *   onStage?: ((stage: string) => void | Promise<void>) | null
+ * }} options
+ */
 export async function fetchAndStoreVerifiedMp4({
   rawUrl, allowedHosts, fetchOutput, storage, bucket, storagePath,
   maxBytes = 50 * 1024 * 1024,
