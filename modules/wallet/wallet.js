@@ -6,6 +6,9 @@ const statusText = {
   rejected: "رد شده",
 };
 const formatNumber = (value) => Number(value || 0).toLocaleString("fa-IR");
+const normalizeDigits = (value) => String(value || "")
+  .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+  .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
 const formatDate = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fa-IR", {
@@ -245,8 +248,8 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
   const submitReceipt = async (event) => {
     event.preventDefault();
     if (busy) return;
-    const amountToman = Number(amountInput?.value);
-    const tracking = trackingInput?.value?.trim() || "";
+    const amountToman = Number(normalizeDigits(amountInput?.value?.trim()));
+    const tracking = normalizeDigits(trackingInput?.value?.trim() || "");
     if (!Number.isSafeInteger(amountToman) || amountToman < 1000 || amountToman > 100000000) {
       setStatus("مبلغ واریزی باید بین ۱٬۰۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تومان باشد.", true);
       amountInput?.focus();
