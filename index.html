@@ -212,10 +212,7 @@
  $$('[data-tool]').forEach(b=>b.addEventListener('click',()=>{
   const tool=b.dataset.tool;
   if(tool==='video'){
-   const type=document.getElementById('contentType');
-   if(type)type.value='video';
-   showPage('prompt');
-   toast('Prompt Lab برای آماده‌سازی پرامپت ویدئو باز شد. تولید خودکار ویدئو هنوز فعال نیست.');
+   showPage('video');
    return;
   }
   showPage(tool==='image'?'image':'prompt');
@@ -230,10 +227,7 @@
   event.preventDefault();
   event.stopImmediatePropagation();
   if(card.dataset.tool==='video'){
-   const type=document.getElementById('contentType');
-   if(type)type.value='video';
-   showPage('prompt');
-   toast('Prompt Lab برای آماده‌سازی پرامپت ویدئو باز شد. تولید خودکار ویدئو هنوز فعال نیست.');
+   showPage('video');
    return;
   }
   const target=card.dataset.page||card.dataset.go;
@@ -249,10 +243,7 @@
   event.preventDefault();
   event.stopImmediatePropagation();
   if(card.dataset.tool==='video'){
-   const type=document.getElementById('contentType');
-   if(type)type.value='video';
-   showPage('prompt');
-   toast('Prompt Lab برای آماده‌سازی پرامپت ویدئو باز شد. تولید خودکار ویدئو هنوز فعال نیست.');
+   showPage('video');
    return;
   }
   const target=card.dataset.page||card.dataset.go;
