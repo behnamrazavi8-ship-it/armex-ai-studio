@@ -21,10 +21,11 @@ on:
       - "supabase/functions/armex-api/**"
       - "supabase/staging/**"
       - "supabase/migrations/**"
+      - "supabase/staging/**"
       - "tests/fixtures/**"
       - "tests/alpha-video-postgres.integration.sql"
   push:
-    branches: [main, feat/lokal-popcorn-visual-only]
+    branches: [main, feat/lokal-popcorn-visual-only, feat/alpha-video-staging-isolated]
     paths:
       - "index.html"
       - "modules/prompt-lab/**"
