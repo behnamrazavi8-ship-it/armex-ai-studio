@@ -56,5 +56,5 @@ test("all dashboard video entry points open the connected Alpha video studio", (
   const routes = html.match(/showPage\('video'\)/g) || [];
   assert.equal(routes.length, 3, "tool click, delegated click, and mobile pointer routes open video studio");
   assert.doesNotMatch(html, /Prompt Lab برای آماده‌سازی پرامپت ویدئو باز شد\. تولید خودکار ویدئو هنوز فعال نیست/);
-  assert.match(html, /initVideoStudio\(\{supabase,callArmexApi,loadWalletBalance\}\)/);
+  assert.match(html, /initVideoStudio\(\{\s*supabase,\s*callArmexApi,\s*loadWalletBalance\s*\}\)/);
 });
