@@ -21,6 +21,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const status = $("#video-status");
   const submit = $("#video-generate");
   const history = $("#video-history");
+  const priceNote = document.createElement("p");
+  priceNote.className = "notice video-price-note";
+  priceNote.textContent = "قیمت نهایی هر ویدئو: ۱۰٬۰۰۰ تومان";
+  if (form) form.insertBefore(priceNote, form.firstChild);
   const imageOpen = $("#video-image-open");
   const imageDialog = $("#video-image-dialog");
   const imageBrowse = $("#video-image-browse");
