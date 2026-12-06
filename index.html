@@ -505,7 +505,7 @@ else{
   }
 
   try {
-    const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=card-transfer-2");
+    const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=card-transfer-3");
     initWalletPayments({ supabase, callArmexApi, loadWalletBalance });
     window.lokalLoadPayments?.(activeSession);
   } catch (error) {
