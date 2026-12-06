@@ -261,10 +261,14 @@ export const handlePaymentApi = async (
         return fail("Invalid bank tracking number", 400, cors);
       }
       const { data: existing, error: existingError } = await db.from("armex_payment_orders")
-        .select("id,request_id,amount,currency,credits,status,created_at")
+        .select("id,request_id,amount,currency,credits,status,created_at,submitted_txid")
         .eq("user_id", userId).eq("request_id", requestId).maybeSingle();
       if (existingError) return fail("Could not verify payment request", 500, cors);
       if (existing) {
+        if (Math.floor(Number(existing.amount) / 10) !== amountToman ||
+            String(existing.submitted_txid || "") !== tracking) {
+          return fail("شناسهٔ این درخواست قبلاً با مبلغ یا شماره پیگیری دیگری استفاده شده است.", 409, cors);
+        }
         return json({ success: true, duplicate: true, order: { ...existing, amount_toman: Math.floor(Number(existing.amount) / 10) } }, 200, cors);
       }
       const irrPerCredit = positiveNumber("PAYMENT_IRR_PER_CREDIT");
@@ -292,9 +296,12 @@ export const handlePaymentApi = async (
         mime === "image/webp" ? "webp" : "";
       if (!isUuid(orderId) || !extension) return fail("فقط تصویر JPG، PNG یا WebP برای رسید پشتیبانی می‌شود.", 400, cors);
       const { data: order, error: orderError } = await db.from("armex_payment_orders")
-        .select("id,status,payment_method,receipt_submitted_at").eq("id", orderId).eq("user_id", userId).maybeSingle();
-      if (orderError || !order || order.status !== "pending" || order.payment_method !== "bank_transfer" || order.receipt_submitted_at) {
+        .select("id,status,payment_method,receipt_submitted_at,receipt_analysis").eq("id", orderId).eq("user_id", userId).maybeSingle();
+      if (orderError || !order || order.status !== "pending" || order.payment_method !== "bank_transfer") {
         return fail("این درخواست برای بارگذاری رسید در دسترس نیست.", 404, cors);
+      }
+      if (order.receipt_submitted_at) {
+        return json({ success: true, already_submitted: true, order_id: orderId, receipt_analysis: order.receipt_analysis }, 200, cors);
       }
       const path = userId + "/" + orderId + "/" + crypto.randomUUID() + "." + extension;
       const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUploadUrl(path);
@@ -312,9 +319,14 @@ export const handlePaymentApi = async (
       const { data: order, error: orderError } = await db.from("armex_payment_orders")
         .select("id,amount,status,payment_method,receipt_path,receipt_mime_type,receipt_submitted_at,submitted_txid")
         .eq("id", orderId).eq("user_id", userId).maybeSingle();
-      if (orderError || !order || order.status !== "pending" || order.payment_method !== "bank_transfer" ||
-          typeof order.receipt_path !== "string" || !order.receipt_path || order.receipt_submitted_at) {
-        return fail("رسید برای این درخواست پیدا نشد یا قبلاً ارسال شده است.", 409, cors);
+      if (orderError || !order || order.status !== "pending" || order.payment_method !== "bank_transfer") {
+        return fail("رسید برای این درخواست پیدا نشد.", 409, cors);
+      }
+      if (order.receipt_submitted_at) {
+        return json({ success: true, duplicate: true, order_id: orderId, status: "pending", receipt_analysis: order.receipt_analysis }, 200, cors);
+      }
+      if (typeof order.receipt_path !== "string" || !order.receipt_path) {
+        return fail("رسید برای این درخواست بارگذاری نشده است.", 409, cors);
       }
       const mime = String(order.receipt_mime_type || "");
       const { data: receipt, error: downloadError } = await db.storage.from(BUCKET).download(order.receipt_path);
