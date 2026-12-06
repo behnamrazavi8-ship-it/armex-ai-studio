@@ -13,6 +13,32 @@ export function safeOutputUrl(raw, allowedHosts) {
 }
 
 /**
+ * Follow only HTTPS redirects whose exact destination hostname is allowlisted.
+ * @param {string} rawUrl
+ * @param {Set<string>} allowedHosts
+ * @param {(url: string) => Promise<Response>} fetchPinnedHttps
+ * @param {(hostname: string) => void} [onRedirect]
+ */
+export async function fetchProviderOutput(rawUrl, allowedHosts, fetchPinnedHttps, onRedirect = null) {
+  let url = safeOutputUrl(rawUrl, allowedHosts);
+  for (let hop = 0; hop < 4; hop++) {
+    const response = await fetchPinnedHttps(url);
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+    const location = response.headers.get("location");
+    if (!location) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("provider_output_redirect_missing_location");
+    }
+    const next = new URL(location, url);
+    const hostname = next.hostname.toLowerCase().replace(/\\.$/, "");
+    if (typeof onRedirect === "function") onRedirect(hostname);
+    await response.body?.cancel().catch(() => {});
+    url = safeOutputUrl(next.toString(), allowedHosts);
+  }
+  throw new Error("provider_output_redirect_limit");
+}
+
+/**
  * @param {Response} response
  * @param {number} [maxBytes]
  * @param {((receivedBytes: number, totalBytes: number) => void | Promise<void>) | null} [onProgress]
