@@ -1,6 +1,10 @@
 const MAX_HEADER_BYTES = 32 * 1024;
 const MAX_BODY_BYTES = 50 * 1024 * 1024;
 
+const safeClose = (resource: { close: () => void }) => {
+  try { resource.close(); } catch { /* The response stream may already have closed the socket. */ }
+};
+
 import { isPublicIpv4 } from "./ip-safety.mjs";
 
 async function withTimeout<T>(
@@ -65,7 +69,7 @@ async function connectPinned(ip: string, host: string): Promise<Deno.TlsConn> {
     pendingTcp,
     10000,
     "provider_output_connect_timeout",
-    (lateSocket) => lateSocket.close(),
+    (lateSocket) => safeClose(lateSocket),
   );
   try {
     const peer = tcp.remoteAddr;
@@ -82,10 +86,10 @@ async function connectPinned(ip: string, host: string): Promise<Deno.TlsConn> {
       pendingTls,
       10000,
       "provider_output_tls_timeout",
-      (lateTls) => lateTls.close(),
+      (lateTls) => safeClose(lateTls),
     );
   } catch (error) {
-    tcp.close();
+    safeClose(tcp);
     throw error;
   }
 }
@@ -104,7 +108,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
     try {
       tls = await connectPinned(ip, host);
       const socket = tls;
-      const abortSocket = () => { try { try { socket.close(); } catch { /* The response stream may already have closed the socket. */ } } catch { /* The response stream may already have closed the socket. */ } };
+      const abortSocket = () => { safeClose(socket); };
       timer = setTimeout(abortSocket, 30000);
       const writer = socket.writable.getWriter();
       const request = [
@@ -156,7 +160,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
           }
           if ([301, 302, 303, 307, 308].includes(parsed.status) || [204, 205, 304].includes(parsed.status) || contentLength === 0) {
             reader.cancel().catch(() => {});
-            try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
+            safeClose(socket);
             clearTimeout(timer);
             timer = undefined;
             return new Response(null, { status: parsed.status, headers: parsed.headers });
@@ -178,7 +182,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                     if (contentLength !== null && sent === contentLength) {
                       controller.close();
                       reader.cancel().catch(() => {});
-                      try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
+                      safeClose(socket);
                       if (timer !== undefined) clearTimeout(timer);
                       return;
                     }
@@ -189,7 +193,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                 if (next.done || !next.value) {
                   if (contentLength !== null && sent !== contentLength) throw new Error("pinned_http_body_length_mismatch");
                   controller.close();
-                  try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
+                  safeClose(socket);
                   if (timer !== undefined) clearTimeout(timer);
                   return;
                 }
@@ -206,7 +210,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                 if (contentLength !== null && sent === contentLength) {
                   controller.close();
                   reader.cancel().catch(() => {});
-                  try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
+                  safeClose(socket);
                   if (timer !== undefined) clearTimeout(timer);
                 }
               } catch (error) {
@@ -216,13 +220,13 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
                   ? error
                   : new Error("provider_output_transport_stream_error");
                 controller.error(safeError);
-                try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
+                safeClose(socket);
                 if (timer !== undefined) clearTimeout(timer);
               }
             },
             async cancel() {
               await reader.cancel().catch(() => {});
-              try { socket.close(); } catch { /* The response stream may already have closed the socket. */ }
+              safeClose(socket);
               if (timer !== undefined) clearTimeout(timer);
             },
           });
@@ -232,7 +236,7 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
       throw new Error("pinned_http_headers_incomplete");
     } catch (error) {
       lastError = error;
-      if (tls) { try { tls.close(); } catch { /* The response stream may already have closed the socket. */ } }
+      if (tls) safeClose(tls);
       if (timer !== undefined) clearTimeout(timer);
     }
   }
