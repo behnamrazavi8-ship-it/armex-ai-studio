@@ -242,6 +242,9 @@ jobs:
           test -n "$SERVICE_ROLE_KEY"
           echo "API_URL=$API_URL" >> "$GITHUB_ENV"
           echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Transfer MP4 through worker helper into real local Storage
         run: deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
       - name: Stop isolated local Supabase stack
