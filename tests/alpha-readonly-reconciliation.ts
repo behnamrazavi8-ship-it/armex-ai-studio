@@ -6,22 +6,25 @@ function required(name: string): string {
   return value;
 }
 
-async function getJson(path: string, key: string) {
+async function getJson(path: string, key: string, authMode: "bearer" | "x-api-key") {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
+    const authHeader = authMode === "bearer"
+      ? { Authorization: "Bearer " + key }
+      : { "X-API-Key": key };
     const response = await fetch(BASE + path, {
       method: "GET",
-      headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+      headers: { ...authHeader, Accept: "application/json" },
       signal: controller.signal,
     });
     const body = await response.text();
     let payload: any;
     try { payload = JSON.parse(body); }
-    catch { throw new Error("Alpha returned non-JSON for " + path + " (HTTP " + response.status + ")"); }
+    catch { throw new Error("Alpha returned non-JSON for " + path + " (" + authMode + ", HTTP " + response.status + ")"); }
     if (!response.ok) {
       const code = typeof payload?.error?.code === "string" ? payload.error.code : "not_provided";
-      console.error("GET", path, "HTTP", response.status, "code", code);
+      console.error("GET", path, authMode, "HTTP", response.status, "code", code);
       throw new Error("Read-only Alpha request failed");
     }
     return {
@@ -35,32 +38,10 @@ async function getJson(path: string, key: string) {
   }
 }
 
-function safeRecord(item: any) {
-  return {
-    id_suffix: typeof item?.id === "string" ? item.id.slice(-8) : null,
-    model: typeof item?.model === "string" ? item.model : null,
-    status: typeof item?.status === "string" ? item.status : null,
-    created_at: item?.created_at ?? null,
-    price_toman: item?.price_toman ?? null,
-    cost_toman: item?.cost_toman ?? null,
-    charged: item?.charged ?? null,
-    held_toman: item?.held_toman ?? null,
-    has_output_url: typeof item?.output?.url === "string",
-    error_code: typeof item?.error?.code === "string" ? item.error.code : null,
-    error_message: typeof item?.error?.message === "string"
-      ? item.error.message.replace(/[\\r\\n]+/g, " ").slice(0, 180)
-      : null,
-  };
-}
-
 function describeShape(payload: any) {
-  if (Array.isArray(payload)) {
-    return { top_level_type: "array", count: payload.length };
-  }
+  if (Array.isArray(payload)) return { top_level_type: "array", count: payload.length };
   if (payload === null) return { top_level_type: "null" };
-  if (typeof payload !== "object") {
-    return { top_level_type: typeof payload };
-  }
+  if (typeof payload !== "object") return { top_level_type: typeof payload };
   const keys = Object.keys(payload).slice(0, 20);
   const arrays = Object.fromEntries(
     keys.filter((key) => Array.isArray(payload[key]))
@@ -69,16 +50,20 @@ function describeShape(payload: any) {
   return { top_level_type: "object", keys, array_fields: arrays };
 }
 
+function listCount(payload: any): number | null {
+  if (Array.isArray(payload)) return payload.length;
+  for (const key of ["generations", "items", "data"]) {
+    if (Array.isArray(payload?.[key])) return payload[key].length;
+  }
+  return null;
+}
+
 async function main() {
   const key = required("ALPHA_API_KEY");
   console.log("Performing read-only Alpha reconciliation; no generation POST will be sent.");
-  const [balanceResult, listingResult] = await Promise.all([
-    getJson("/balance", key),
-    getJson("/generations", key),
-  ]);
-  const balance = balanceResult.payload;
-  const listing = listingResult.payload;
 
+  const balanceResult = await getJson("/balance", key, "bearer");
+  const balance = balanceResult.payload;
   console.log("Balance endpoint transport:", JSON.stringify({
     http_status: balanceResult.http_status,
     content_type: balanceResult.content_type,
@@ -92,27 +77,33 @@ async function main() {
     spent_toman: balance?.spent_toman ?? null,
   }));
 
-  console.log("Generations endpoint transport:", JSON.stringify({
-    http_status: listingResult.http_status,
-    content_type: listingResult.content_type,
-    body_bytes: listingResult.body_bytes,
-  }));
-  console.log("Generations response shape:", JSON.stringify(describeShape(listing)));
+  // Both authentication styles are explicitly documented by Alpha. Comparing
+  // them is GET-only and helps detect whether the list route handles auth
+  // differently from the balance route.
+  const bearerList = await getJson("/generations", key, "bearer");
+  const xApiKeyList = await getJson("/generations", key, "x-api-key");
 
-  const rows = Array.isArray(listing) ? listing
-    : Array.isArray(listing?.generations) ? listing.generations
-    : Array.isArray(listing?.items) ? listing.items
-    : Array.isArray(listing?.data) ? listing.data
-    : null;
-  if (!rows) {
-    throw new Error("Could not identify request list array; raw response intentionally not printed.");
+  for (const [mode, result] of [["bearer", bearerList], ["x-api-key", xApiKeyList]] as const) {
+    console.log("Generations endpoint (" + mode + ") transport:", JSON.stringify({
+      http_status: result.http_status,
+      content_type: result.content_type,
+      body_bytes: result.body_bytes,
+    }));
+    console.log("Generations response shape (" + mode + "):", JSON.stringify(describeShape(result.payload)));
+    console.log("Recent request count (" + mode + "):", listCount(result.payload));
   }
-  console.log("Recent request count:", rows.length);
-  for (const row of rows.slice(0, 50)) console.log("Request:", JSON.stringify(safeRecord(row)));
-  if (typeof balance?.requests === "number" && balance.requests > rows.length) {
+
+  const bearerCount = listCount(bearerList.payload);
+  const alternateCount = listCount(xApiKeyList.payload);
+  console.log("Auth comparison:", JSON.stringify({
+    list_counts_match: bearerCount === alternateCount,
+    bearer_count: bearerCount,
+    x_api_key_count: alternateCount,
+  }));
+  if (typeof balance?.requests === "number" && bearerCount !== null && balance.requests > bearerCount) {
     console.log("RECONCILIATION_NOTE: balance request counter exceeds returned recent-list count.");
   }
-  console.log("Reconciliation complete. No POST, no generation, no output URL printed.");
+  console.log("Reconciliation complete. GET only; no POST, no generation, no output URL printed.");
 }
 
 main().catch((error) => {
