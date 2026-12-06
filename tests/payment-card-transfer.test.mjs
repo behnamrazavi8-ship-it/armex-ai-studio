@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
 test("card-to-card top-up uses server-calculated credits and request idempotency", async () => {
   const api = await read("supabase/functions/armex-api/payment-api.ts");
-  const migration = await read("supabase/migrations/20261207120000_lokal_bank_receipt_review.sql");
+  const migration = await read("supabase/migrations/20261206225703_lokal_bank_receipt_review.sql");
   assert.match(api, /PAYMENT_IRR_PER_CREDIT/);
   assert.match(api, /amountToman \* 10/);
   assert.match(api, /Math\.floor\(amountIrr \/ irrPerCredit\)/);
@@ -17,7 +17,7 @@ test("card-to-card top-up uses server-calculated credits and request idempotency
 
 test("receipt upload is private, image-only, size-limited, hashed, and idempotent", async () => {
   const api = await read("supabase/functions/armex-api/payment-api.ts");
-  const migration = await read("supabase/migrations/20261207120000_lokal_bank_receipt_review.sql");
+  const migration = await read("supabase/migrations/20261206225703_lokal_bank_receipt_review.sql");
   assert.match(api, /const BUCKET = "payment-receipts"/);
   assert.match(api, /RECEIPT_MAX_BYTES = 5 \* 1024 \* 1024/);
   assert.match(api, /image\/jpeg/);
