@@ -2,7 +2,7 @@ import { fetchPinnedHttps } from "../supabase/functions/alpha-video-worker/pinne
 
 const API_BASE = "https://api.appalpha.ir/v1";
 const TEST_IMAGE =
-  "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Fronalpstock_big.jpg/1280px-Fronalpstock_big.jpg";
+  "https://raw.githubusercontent.com/behnamrazavi8-ship-it/armex-ai-studio/feat/lokal-popcorn-visual-only/assets/lokal-ai-dashboard-human-ai.webp";
 const TEST_PROMPT =
   "Create a short cinematic image-to-video shot from this mountain landscape. Use a gentle forward camera movement and subtle natural cloud motion. Preserve the original scene and composition.";
 
@@ -75,7 +75,13 @@ async function main() {
   }
 
   if (!submitted.response.ok) {
+    const errorCode = typeof submitted.payload?.error?.code === "string" ? submitted.payload.error.code : "not_provided";
+    const errorMessage = typeof submitted.payload?.error?.message === "string"
+      ? submitted.payload.error.message.replace(/[\\r\\n]+/g, " ").slice(0, 240)
+      : "not_provided";
     console.error("Alpha rejected the request. HTTP status:", submitted.response.status);
+    console.error("Alpha error code:", errorCode);
+    console.error("Alpha error message:", errorMessage);
     throw new Error("Alpha generation request failed");
   }
   const generationId = submitted.payload?.id;
