@@ -15,15 +15,21 @@ async function getJson(path: string, key: string) {
       headers: { Authorization: "Bearer " + key, Accept: "application/json" },
       signal: controller.signal,
     });
+    const body = await response.text();
     let payload: any;
-    try { payload = await response.json(); }
+    try { payload = JSON.parse(body); }
     catch { throw new Error("Alpha returned non-JSON for " + path + " (HTTP " + response.status + ")"); }
     if (!response.ok) {
       const code = typeof payload?.error?.code === "string" ? payload.error.code : "not_provided";
       console.error("GET", path, "HTTP", response.status, "code", code);
       throw new Error("Read-only Alpha request failed");
     }
-    return payload;
+    return {
+      payload,
+      http_status: response.status,
+      content_type: response.headers.get("content-type"),
+      body_bytes: new TextEncoder().encode(body).length,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -47,13 +53,37 @@ function safeRecord(item: any) {
   };
 }
 
+function describeShape(payload: any) {
+  if (Array.isArray(payload)) {
+    return { top_level_type: "array", count: payload.length };
+  }
+  if (payload === null) return { top_level_type: "null" };
+  if (typeof payload !== "object") {
+    return { top_level_type: typeof payload };
+  }
+  const keys = Object.keys(payload).slice(0, 20);
+  const arrays = Object.fromEntries(
+    keys.filter((key) => Array.isArray(payload[key]))
+      .map((key) => [key, payload[key].length]),
+  );
+  return { top_level_type: "object", keys, array_fields: arrays };
+}
+
 async function main() {
   const key = required("ALPHA_API_KEY");
   console.log("Performing read-only Alpha reconciliation; no generation POST will be sent.");
-  const [balance, listing] = await Promise.all([
+  const [balanceResult, listingResult] = await Promise.all([
     getJson("/balance", key),
     getJson("/generations", key),
   ]);
+  const balance = balanceResult.payload;
+  const listing = listingResult.payload;
+
+  console.log("Balance endpoint transport:", JSON.stringify({
+    http_status: balanceResult.http_status,
+    content_type: balanceResult.content_type,
+    body_bytes: balanceResult.body_bytes,
+  }));
   console.log("Balance:", JSON.stringify({
     balance_toman: balance?.balance_toman ?? null,
     held_toman: balance?.held_toman ?? null,
@@ -62,17 +92,26 @@ async function main() {
     spent_toman: balance?.spent_toman ?? null,
   }));
 
+  console.log("Generations endpoint transport:", JSON.stringify({
+    http_status: listingResult.http_status,
+    content_type: listingResult.content_type,
+    body_bytes: listingResult.body_bytes,
+  }));
+  console.log("Generations response shape:", JSON.stringify(describeShape(listing)));
+
   const rows = Array.isArray(listing) ? listing
     : Array.isArray(listing?.generations) ? listing.generations
     : Array.isArray(listing?.items) ? listing.items
     : Array.isArray(listing?.data) ? listing.data
     : null;
   if (!rows) {
-    console.log("List response top-level keys:", Object.keys(listing ?? {}).slice(0, 20).join(", "));
     throw new Error("Could not identify request list array; raw response intentionally not printed.");
   }
   console.log("Recent request count:", rows.length);
   for (const row of rows.slice(0, 50)) console.log("Request:", JSON.stringify(safeRecord(row)));
+  if (typeof balance?.requests === "number" && balance.requests > rows.length) {
+    console.log("RECONCILIATION_NOTE: balance request counter exceeds returned recent-list count.");
+  }
   console.log("Reconciliation complete. No POST, no generation, no output URL printed.");
 }
 
