@@ -109,7 +109,7 @@ jobs:
               "private chat bucket restriction": 'from("lokal-chat-media")' in fn,
               "request idempotency": 'armex_prompt_intelligence_requests' in fn,
               "server-side credit reservation": 'armex_debit_credits' in fn,
-              "multimodal image input": 'imageUrls.map((url)' in fn,
+              "multimodal image input": 'referenceImages.map((url)' in fn,
               "Production endpoint": 'config.supabaseUrl.replace' in prompt_ui,
               "Production public key": 'config.supabaseAnonKey' in prompt_ui,
               "no legacy Staging endpoint": 'promptIntelligenceUrl' not in prompt_ui,
