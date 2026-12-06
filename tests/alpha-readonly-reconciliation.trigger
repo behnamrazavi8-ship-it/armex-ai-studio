@@ -1,1 +1,1 @@
-Run GET-only Alpha reconciliation comparing documented Bearer and X-API-Key authentication. No generation POST.
+Post-timeout GET-only reconciliation. Compare documented Bearer and X-API-Key list auth and balance; do not submit any generation request.
