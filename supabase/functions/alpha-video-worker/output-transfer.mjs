@@ -12,10 +12,11 @@ export function safeOutputUrl(raw, allowedHosts) {
   return url.toString();
 }
 
-export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024) {
+export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024, onProgress = null) {
   if (!response.body) throw new Error("provider_output_body_missing");
   const reader = response.body.getReader();
   const chunks = [];
+  const declaredLength = Number(response.headers.get("content-length") || 0);
   let total = 0;
   try {
     while (true) {
@@ -27,6 +28,7 @@ export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024) {
         throw new Error("video_output_too_large");
       }
       chunks.push(value);
+      if (typeof onProgress === "function") await onProgress(total, declaredLength);
     }
   } catch (error) {
     try { await reader.cancel(); } catch { /* best effort */ }
@@ -41,6 +43,8 @@ export async function readBoundedBody(response, maxBytes = 50 * 1024 * 1024) {
 export async function fetchAndStoreVerifiedMp4({
   rawUrl, allowedHosts, fetchOutput, storage, bucket, storagePath,
   maxBytes = 50 * 1024 * 1024,
+  onProgress = null,
+  onStage = null,
 }) {
   const validatedUrl = safeOutputUrl(rawUrl, allowedHosts);
   const download = await fetchOutput(validatedUrl, allowedHosts);
@@ -58,7 +62,7 @@ export async function fetchAndStoreVerifiedMp4({
     await download.body?.cancel();
     throw new Error("invalid_video_output_content_type");
   }
-  const bytes = await readBoundedBody(download, maxBytes);
+  const bytes = await readBoundedBody(download, maxBytes, onProgress);
   if (!bytes.length) throw new Error("video_output_empty");
   if (bytes.length < 12 || String.fromCharCode(...bytes.slice(4, 8)) !== "ftyp") {
     throw new Error("video_mp4_signature_invalid");
@@ -69,6 +73,7 @@ export async function fetchAndStoreVerifiedMp4({
   const sha256 = Array.from(new Uint8Array(digest))
     .map((value) => value.toString(16).padStart(2, "0")).join("");
 
+  if (typeof onStage === "function") await onStage("saving");
   const bucketStorage = storage.from(bucket);
   const { error: removeError } = await bucketStorage.remove([storagePath]);
   if (removeError) throw new Error("video_storage_remove_" + removeError.message);
