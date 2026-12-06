@@ -39,8 +39,11 @@ const isUuid = (value: unknown): value is string =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const normalizeTracking = (value: string) => value.replace(/[\s-]/g, "").toLowerCase();
 const toHex = (bytes: Uint8Array) => [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
-const sha256 = async (bytes: Uint8Array) =>
-  toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+const sha256 = async (bytes: Uint8Array) => {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)));
+};
 const toBase64 = (bytes: Uint8Array) => {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -318,7 +321,7 @@ export const handlePaymentApi = async (
       const orderId = typeof body.order_id === "string" ? body.order_id : "";
       if (!isUuid(orderId)) return fail("Invalid payment order", 400, cors);
       const { data: order, error: orderError } = await db.from("armex_payment_orders")
-        .select("id,amount,status,payment_method,receipt_path,receipt_mime_type,receipt_submitted_at,submitted_txid")
+        .select("id,amount,status,payment_method,receipt_path,receipt_mime_type,receipt_submitted_at,receipt_analysis,submitted_txid")
         .eq("id", orderId).eq("user_id", userId).maybeSingle();
       if (orderError || !order || order.status !== "pending" || order.payment_method !== "bank_transfer") {
         return fail("رسید برای این درخواست پیدا نشد.", 409, cors);
