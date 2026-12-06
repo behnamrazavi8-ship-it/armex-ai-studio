@@ -36,3 +36,12 @@ test("Semantic Prompt Intelligence prioritizes explicit scene constraints over s
  assert.match(source, /snowman explicitly requested in summer/);
  assert.match(source, /Do not infer a season, weather, location, or background from the subject alone/);
 });
+
+test("Prompt Lab uses only the Production Supabase project at runtime", async () => {
+ const html = await read("index.html");
+ const config = await read("lokal-config.js");
+ assert.match(html, /config\.supabaseUrl/);
+ assert.match(html, /config\.supabaseAnonKey/);
+ assert.doesNotMatch(html, /promptIntelligenceUrl|promptIntelligenceAnonKey/);
+ assert.doesNotMatch(config, /pismnyrbbdrreugpxjcj|promptIntelligence/);
+});
