@@ -168,7 +168,8 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
-  assert.match(module, /قیمت هر ویدئو: ۱۰٬۰۰۰ تومان/);
+  assert.match(module, /قیمت نهایی هر ویدئو: ۱۰٬۰۰۰ تومان/);
+  assert.doesNotMatch(module, /هزینهٔ موتور Alpha/);
   assert.match(module, /معادل ۱۰٬۰۰۰ تومان/);
   assert.match(module, /request_id: pending\.request_id/);
   assert.match(module, /savePending\(pending\)/);
