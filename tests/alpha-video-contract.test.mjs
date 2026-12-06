@@ -28,8 +28,9 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(worker, /let postAttempted = false/);
   assert.match(worker, /if \(!postAttempted\)[\s\S]*?markFailed\(db, jobId, "input_signing_failed"\)/);
   assert.match(worker, /Once POST starts[\s\S]*?armex_video_submission_unknown/);
+  const transfer = await read("supabase/functions/alpha-video-worker/output-transfer.mjs");
   assert.match(worker, /MAX_OUTPUT_BYTES/);
-  assert.match(worker, /ftyp/);
+  assert.match(transfer, /ftyp/);
   assert.match(worker, /lokal-chat-media/);
   assert.match(worker, /finalization_unknown/);
   assert.match(worker, /armex_video_generations/);
@@ -39,7 +40,7 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(worker, /required\("ALPHA_OUTPUT_HOSTS"\)/);
   assert.match(worker, /allowedHosts\.has\(host\)/);
   assert.match(worker, /safeOutputUrl\(new URL\(location, url\)\.toString\(\), allowedHosts\)/);
-  assert.match(worker, /isIpLiteral/);
+  assert.match(transfer, /isIpLiteral/);
   assert.match(worker, /fetchPinnedHttps/);
   assert.match(worker, /download\.status !== 200/);
   assert.match(worker, /contentType !== "video\/mp4" && contentType !== "application\/octet-stream"/);
