@@ -189,8 +189,20 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
 
   let outputPath = "";
   let finishAttempted = false;
+  const updateDownloadProgress = async (stage: string | null, percent: number | null) => {
+    const { error } = await db.rpc("armex_video_update_download_progress", {
+      p_job_id: jobId,
+      p_worker_id: workerId,
+      p_stage: stage,
+      p_percent: percent,
+    });
+    if (error) console.warn("Alpha download progress update skipped", { jobId, code: error.code });
+  };
   try {
     outputPath = String(job.user_id) + "/video/" + jobId + ".mp4";
+    await updateDownloadProgress("downloading", null);
+    let lastProgressPercent = -1;
+    let lastProgressAt = 0;
     const transfer = await fetchAndStoreVerifiedMp4({
       rawUrl: statusData?.output?.url,
       allowedHosts: allowedOutputHosts,
@@ -199,6 +211,23 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       bucket: BUCKET,
       storagePath: outputPath,
       maxBytes: MAX_OUTPUT_BYTES,
+      onProgress: async (receivedBytes: number, totalBytes: number) => {
+        const now = Date.now();
+        if (totalBytes > 0) {
+          const percent = Math.max(0, Math.min(99, Math.floor(receivedBytes / totalBytes * 100)));
+          if (percent > lastProgressPercent && (percent === 99 || now - lastProgressAt >= 750)) {
+            lastProgressPercent = percent;
+            lastProgressAt = now;
+            await updateDownloadProgress("downloading", percent);
+          }
+        } else if (now - lastProgressAt >= 1500) {
+          lastProgressAt = now;
+          await updateDownloadProgress("downloading", null);
+        }
+      },
+      onStage: async (stage: string) => {
+        await updateDownloadProgress(stage, stage === "saving" ? 100 : null);
+      },
     });
     const { bytes: sizeBytes, sha256 } = transfer;
     finishAttempted = true;
@@ -237,6 +266,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
     if (outputPath) await db.storage.from(BUCKET).remove([outputPath]);
     const errorCode = String(error instanceof Error ? error.message : "video_output_invalid");
     if (isTransientOutputDownloadFailure(error)) {
+      await updateDownloadProgress(null, null);
       const { data: retryState, error: retryError } = await db.rpc("armex_retry_video_download", {
         p_job_id: jobId,
         p_worker_id: workerId,
