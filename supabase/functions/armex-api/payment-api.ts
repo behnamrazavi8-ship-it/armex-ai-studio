@@ -37,7 +37,10 @@ const safeError = (error: unknown) =>
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-const normalizeTracking = (value: string) => value.replace(/[\s-]/g, "").toLowerCase();
+const normalizeDigits = (value: string) => value
+  .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+  .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+const normalizeTracking = (value: string) => normalizeDigits(value).replace(/[\s-]/g, "").toLowerCase();
 const toHex = (bytes: Uint8Array) => [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array) => {
   const buffer = new ArrayBuffer(bytes.byteLength);
@@ -257,7 +260,7 @@ export const handlePaymentApi = async (
       }
       const requestId = isUuid(body.request_id) ? body.request_id : "";
       const amountToman = Number(body.amount_toman);
-      const tracking = typeof body.bank_tracking_number === "string" ? body.bank_tracking_number.trim() : "";
+      const tracking = typeof body.bank_tracking_number === "string" ? normalizeDigits(body.bank_tracking_number.trim()) : "";
       if (!requestId || !Number.isSafeInteger(amountToman) || amountToman < 1000 || amountToman > 100000000) {
         return fail("Invalid bank transfer amount or request ID", 400, cors);
       }
