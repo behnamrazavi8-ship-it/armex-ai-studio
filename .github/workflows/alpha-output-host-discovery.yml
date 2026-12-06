@@ -1,0 +1,33 @@
+name: Alpha output host discovery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alpha-output-host-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover-output-host:
+    if: github.ref == 'refs/heads/feat/lokal-popcorn-visual-only'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/lokal-popcorn-visual-only
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run one paid Alpha discovery request
+        env:
+          ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }}
+        run: |
+          test -n "$ALPHA_API_KEY" || {
+            echo "Repository secret ALPHA_API_KEY is not configured."
+            exit 1
+          }
+          deno run --allow-net --allow-env --allow-read tests/alpha-output-host-discovery.ts
