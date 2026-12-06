@@ -1,1 +1,1 @@
-One-shot Alpha output-host discovery trigger. Do not reuse.
+Second controlled attempt after replacing the public test image URL; one-shot only.
