@@ -134,3 +134,8 @@ This test validates PostgreSQL DDL/PLpgSQL behavior against the recovered refere
 ## Output download progress
 
 Production migration `20261206230211_lokal_video_download_progress` adds `download_stage` and `download_progress_percent` to `armex_video_generations` and a service-role-only `armex_video_update_download_progress` RPC. The worker reports percentages only when the provider supplies a content length and bytes have actually arrived; otherwise the UI displays an indeterminate transfer state. The storage stage is shown separately from provider generation progress. No percentages are fabricated.
+
+
+## Production activation gate
+
+Production `armex-api` rejects `create_alpha_video` before the credit-reservation RPC unless `ALPHA_VIDEO_WORKER_ENABLED=true` and `ALPHA_API_KEY`, `ALPHA_VIDEO_WORKER_SECRET`, and `ALPHA_OUTPUT_HOSTS` are all configured. The worker itself returns 204 without claiming jobs unless the same enable switch is true. Set the switch only after the Production cron job has been created and its authenticated no-job call has returned 204. This prevents a user-facing request from reserving credits while the scheduler is inactive.
