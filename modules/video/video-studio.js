@@ -308,7 +308,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         }
       });
       card.append(video, download, downloadProgress);
-    } else if (job.status === "downloading" || job.download_stage === "downloading" || Number.isInteger(job.download_progress_percent)) {
+    } else if (job.status === "processing" && (job.download_stage === "downloading" || Number.isInteger(job.download_progress_percent))) {
       const progress = document.createElement("progress");
       progress.max = 100;
       progress.value = Number.isInteger(job.download_progress_percent) ? job.download_progress_percent : 0;
@@ -317,7 +317,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         ? "دریافت فایل ویدئو: " + Number(job.download_progress_percent).toLocaleString("fa-IR") + "٪"
         : "در حال دریافت فایل ویدئو از موتور…";
       card.append(progress, progressLabel);
-    } else if (job.status === "saving" || job.download_stage === "saving") {
+    } else if (job.status === "processing" && (job.status === "saving" || job.download_stage === "saving")) {
       const track = document.createElement("div");
       track.className = "video-indeterminate";
       const note = document.createElement("small");
@@ -374,8 +374,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const renderProgress = (job) => {
     if (!progressPanel) return;
-    const active = ["queued", "submitting", "processing", "downloading", "saving"].includes(job?.status) ||
-      job?.download_stage === "downloading" || job?.download_stage === "saving";
+    const active = ["queued", "submitting", "processing"].includes(job?.status);
     progressPanel.hidden = !active;
     if (!active) return;
     let title = "Wan 2.2 در حال ساخت ویدئو";
@@ -420,7 +419,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
         const job = result.job;
         renderProgress(job);
-        const stage = job.status === "downloading" || job.download_stage === "downloading" ? "downloading" : job.status === "saving" || job.download_stage === "saving" ? "saving" : job.status;
+        const stage = job.download_stage === "downloading" ? "downloading" : job.download_stage === "saving" ? "saving" : job.status;
         setStatus(statusLabels[stage] || statusLabels[job.status] || "در حال پیگیری وضعیت ویدئو…");
         if (job.status === "completed") {
           try { localStorage.removeItem(PENDING_KEY); } catch {}
