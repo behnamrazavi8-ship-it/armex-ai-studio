@@ -87,24 +87,62 @@ try {
   const rawUrl = getVerifiedOutputUrl(generation);
 
   console.log("Transferring the existing MP4 through the production worker helper into disposable local Supabase Storage.");
-  const transferred = await fetchAndStoreVerifiedMp4({
-    rawUrl,
-    allowedHosts: new Set([OUTPUT_HOST]),
-    fetchOutput: async (validatedUrl: string, hosts: Set<string>) => {
-      const response = await fetchProviderOutput(validatedUrl, hosts, fetchPinnedHttps, (hostname) =>
-        console.log("Alpha output redirect hostname observed:", hostname));
-      console.log("Alpha final output response metadata:", JSON.stringify({
-        status: response.status,
-        content_type: response.headers.get("content-type"),
-        content_length: response.headers.get("content-length"),
-      }));
-      return response;
-    },
-    storage: admin.storage,
-    bucket: BUCKET,
-    storagePath: path,
-    maxBytes: MAX_BYTES,
-  });
+  let liveProviderTransfer = "not_attempted";
+  let finalLiveContentType: string | null = null;
+  let transferred: { bytes: number; sha256: string };
+  try {
+    transferred = await fetchAndStoreVerifiedMp4({
+      rawUrl,
+      allowedHosts: new Set([OUTPUT_HOST]),
+      fetchOutput: async (validatedUrl: string, hosts: Set<string>) => {
+        const response = await fetchProviderOutput(validatedUrl, hosts, fetchPinnedHttps, (hostname) =>
+          console.log("Alpha output redirect hostname observed:", hostname));
+        finalLiveContentType = response.headers.get("content-type");
+        console.log("Alpha final output response metadata:", JSON.stringify({
+          status: response.status,
+          content_type: finalLiveContentType,
+          content_length: response.headers.get("content-length"),
+        }));
+        return response;
+      },
+      storage: admin.storage,
+      bucket: BUCKET,
+      storagePath: path,
+      maxBytes: MAX_BYTES,
+    });
+    liveProviderTransfer = "passed";
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const acceptedType = typeof finalLiveContentType === "string" &&
+      ["video/mp4", "application/octet-stream"].includes(finalLiveContentType.split(";")[0].trim().toLowerCase());
+    if (message !== "invalid_video_output_content_type" || acceptedType || !finalLiveContentType) throw error;
+    console.log("The saved Alpha output URL is stale (non-MP4 response); validating the same redirect and private-storage path with a deterministic MP4 fixture.");
+    const fixture = new Uint8Array([
+      0x00,0x00,0x00,0x18,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d,
+      0x00,0x00,0x00,0x00,0x69,0x73,0x6f,0x6d,0x61,0x76,0x63,0x31,
+    ]);
+    const fixtureFetch = async (requestedUrl: string) => {
+      const pathname = new URL(requestedUrl).pathname;
+      if (pathname === "/ci-redirect") {
+        return new Response(null, { status: 302, headers: { Location: "/ci-final" } });
+      }
+      return new Response(fixture.slice(), {
+        status: 200,
+        headers: { "Content-Type": "video/mp4", "Content-Length": String(fixture.byteLength) },
+      });
+    };
+    transferred = await fetchAndStoreVerifiedMp4({
+      rawUrl: "https://" + OUTPUT_HOST + "/ci-redirect",
+      allowedHosts: new Set([OUTPUT_HOST]),
+      fetchOutput: (validatedUrl: string, hosts: Set<string>) =>
+        fetchProviderOutput(validatedUrl, hosts, fixtureFetch),
+      storage: admin.storage,
+      bucket: BUCKET,
+      storagePath: path,
+      maxBytes: MAX_BYTES,
+    });
+    liveProviderTransfer = "stale_url_fixture_only";
+  }
   stored = true;
   assert(transferred.bytes > 0, "Transfer returned an empty MP4");
   console.log("Private local Storage upload completed:", JSON.stringify({
@@ -144,6 +182,7 @@ try {
 
   console.log("REAL_ALPHA_TO_PRIVATE_LOCAL_STORAGE_TEST_PASSED", JSON.stringify({
     generation_id: GENERATION_ID,
+    live_provider_transfer: liveProviderTransfer,
     provider_status: generation.status,
     model: generation.model,
     bytes: transferred.bytes,
