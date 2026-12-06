@@ -10,9 +10,17 @@ const fail = (error: string, status: number, cors: HeadersInit) =>
 const validUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
+const VIDEO_PRICE_TOMAN = 10_000;
+
 const creditCost = (): number => {
-  const value = Number(Deno.env.get("ALPHA_VIDEO_CREDIT_COST") ?? "0");
-  return Number.isSafeInteger(value) && value > 0 && value <= 100000 ? value : 0;
+  // Match the official bank top-up conversion: toman -> rial, then floor(rial / rial-per-credit).
+  // Never accept a browser-supplied credit amount or a hard-coded exchange rate.
+  const rawRate = Deno.env.get("PAYMENT_IRR_PER_CREDIT")?.trim();
+  if (!rawRate) return 0;
+  const irrPerCredit = Number(rawRate);
+  if (!Number.isFinite(irrPerCredit) || irrPerCredit <= 0) return 0;
+  const credits = Math.floor((VIDEO_PRICE_TOMAN * 10) / irrPerCredit);
+  return Number.isSafeInteger(credits) && credits > 0 && credits <= 100_000 ? credits : 0;
 };
 
 async function signedVideoUrl(db: SupabaseClient, path: string): Promise<string> {
@@ -97,6 +105,7 @@ export async function handleAlphaVideoApi(
       duplicate: data.duplicate === true,
       job: { id: data.job_id, status: data.status || "queued", conversation_id: data.conversation_id },
       credits_reserved: data.credits_reserved,
+      price_toman: VIDEO_PRICE_TOMAN,
       message: "درخواست در صف امن قرار گرفت؛ پس از تکمیل Worker خروجی را ذخیره می‌کند.",
     }, 202, cors);
   }
