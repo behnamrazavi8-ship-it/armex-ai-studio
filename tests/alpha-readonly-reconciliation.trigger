@@ -1,1 +1,1 @@
-Run GET-only Alpha reconciliation using the current ALPHA_API_KEY secret. No generation POST.
+Run GET-only Alpha reconciliation with sanitized response-shape diagnostics. No generation POST.
