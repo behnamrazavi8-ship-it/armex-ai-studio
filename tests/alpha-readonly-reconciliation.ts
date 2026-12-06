@@ -107,6 +107,49 @@ function safeGenerationDetails(payload: any) {
   return { safe_fields: fields, output_url_host_only: outputHost };
 }
 
+
+async function probeOutputHead(rawUrl: string) {
+  let url: URL;
+  try { url = new URL(rawUrl); } catch { return { probe: "skipped", reason: "invalid_url" }; }
+  // Restrict the diagnostic itself to the host observed in the actual Alpha
+  // generation response. Do not follow redirects or print the signed URL.
+  if (url.protocol !== "https:" || url.hostname.toLowerCase() !== "api.appalpha.ir" ||
+      url.username || url.password || (url.port && url.port !== "443")) {
+    return { probe: "skipped", reason: "host_or_scheme_not_approved" };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(url, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: { Accept: "video/mp4, application/octet-stream;q=0.9, */*;q=0.1" },
+    });
+    const location = response.headers.get("location");
+    let redirectHost: string | null = null;
+    if (location) {
+      try { redirectHost = new URL(location, url).hostname; } catch { redirectHost = "unparseable"; }
+    }
+    return {
+      probe: "completed",
+      http_status: response.status,
+      content_type: response.headers.get("content-type"),
+      content_length: response.headers.get("content-length"),
+      redirect_host_only: redirectHost,
+      redirect_followed: false,
+    };
+  } catch (error) {
+    return {
+      probe: "failed",
+      error_name: error instanceof Error ? error.name : "unknown",
+      // Never include request URL, query string, or provider response text.
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function main() {
   const key = required("ALPHA_API_KEY");
   console.log("Performing read-only Alpha reconciliation; no generation POST will be sent.");
@@ -141,6 +184,15 @@ async function main() {
       body_bytes: detail.body_bytes,
     }));
     console.log("Target generation safe details:", JSON.stringify(safeGenerationDetails(detail.payload)));
+
+    const generationObject = detail.payload?.data ?? detail.payload?.generation ?? detail.payload;
+    const outputUrl = typeof generationObject?.output?.url === "string"
+      ? generationObject.output.url
+      : typeof generationObject?.output === "string" ? generationObject.output : null;
+    if (endpoint === "/generations/" + TARGET_GENERATION_ID && outputUrl) {
+      console.log("Existing output HEAD metadata (no body, no redirects followed):", JSON.stringify(await probeOutputHead(outputUrl)));
+    }
+
     console.log("Target generation response shape:", JSON.stringify(describeShape(detail.payload)));
   }
 
