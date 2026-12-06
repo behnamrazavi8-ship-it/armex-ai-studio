@@ -200,14 +200,14 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       storagePath: outputPath,
       maxBytes: MAX_OUTPUT_BYTES,
     });
-    const { bytes, sha256 } = transfer;
+    const { bytes: sizeBytes, sha256 } = transfer;
     finishAttempted = true;
     const { data: completed, error: finishError } = await db.rpc("armex_finish_video_job", {
       p_job_id: jobId, p_worker_id: workerId, p_storage_path: outputPath,
-      p_size_bytes: bytes.length, p_sha256: sha256,
+      p_size_bytes: sizeBytes, p_sha256: sha256,
     });
     if (!finishError && completed === true) {
-      return { worked: true, status: "completed", bytes: bytes.length };
+      return { worked: true, status: "completed", bytes: sizeBytes };
     }
 
     // The RPC may have committed even if its response was lost. Reconcile before
@@ -218,7 +218,7 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
       .maybeSingle();
     if (!reconcileError && reconciled?.status === "completed" &&
         reconciled.output_storage_path === outputPath) {
-      return { worked: true, status: "completed", bytes: bytes.length, reconciled: true };
+      return { worked: true, status: "completed", bytes: sizeBytes, reconciled: true };
     }
     console.error("Alpha video finalization needs reconciliation", {
       jobId, rpcError: finishError?.code || null,
