@@ -156,6 +156,8 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
 
   const loadHistory = async (session) => {
     if (!session) {
+      paymentEnabled = false;
+      if (submitButton) submitButton.disabled = true;
       renderPaymentHistory([]);
       if (adminPanel) adminPanel.hidden = true;
       return;
