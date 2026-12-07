@@ -26,24 +26,10 @@
 .video-studio-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.video-studio-preview{width:100%;max-height:420px;object-fit:contain;border-radius:13px;background:#02070a;border:1px solid var(--line);margin-top:12px}.video-history{display:grid;gap:12px;margin-top:14px}.video-history-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:15px;background:#09151d}.video-history-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.video-history-card p{font-size:11px;line-height:1.9;color:#b9d0cc;white-space:pre-wrap;overflow-wrap:anywhere}.video-history-card video{display:block;width:100%;max-height:420px;background:#02070a;border-radius:10px;margin-top:10px}.video-history-card a{display:inline-block;color:var(--mint);font-size:11px;margin-top:10px;text-decoration:none}.video-history-card progress{display:block;width:100%;height:8px;margin-top:12px;accent-color:var(--mint)}.video-history-card small{display:block;color:var(--muted);font-size:10px;line-height:1.8;margin-top:8px}.video-download-button{margin-top:11px}.video-download-progress{margin-top:10px;padding:10px;border:1px solid #234a45;border-radius:11px;background:#071613}.video-download-progress progress{margin-top:7px}.video-download-progress small{margin-top:4px}.video-indeterminate{height:7px;border-radius:99px;background:linear-gradient(90deg,#163a3b 0%,#2ce2b4 45%,#163a3b 90%);background-size:200% 100%;animation:video-progress 1.5s linear infinite;margin-top:12px}@keyframes video-progress{from{background-position:100% 0}to{background-position:-100% 0}}.video-status{min-height:24px;margin-top:12px;font-size:11px;line-height:1.9;color:#a9c4c2}.video-status.error{color:#ffb8c2}.video-form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.video-check{display:flex;align-items:center;gap:8px;color:#b8d1cd;font-size:11px}@media(max-width:680px){.video-studio-grid{grid-template-columns:1fr}}
 .video-image-open{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;border-style:dashed;font-size:13px}
 .video-image-selected{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;min-height:32px}
-.video-image-dialog{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px}
-.video-image-dialog-backdrop{position:absolute;inset:0;background:#02070bdc;backdrop-filter:blur(8px)}
-.video-image-dialog-card{position:relative;width:min(520px,100%);max-height:min(90vh,760px);overflow:auto;padding:22px;border:1px solid #2b665b;border-radius:22px;background:linear-gradient(145deg,#10232c,#08131b);box-shadow:0 28px 90px #000b}
-.video-image-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.video-image-dialog-head h3{margin:6px 0 0;font-size:18px}
-.video-image-dialog-close{width:38px;height:38px;border:1px solid #31515a;border-radius:12px;background:#ffffff08;color:#eafffa;font-size:24px}
-.video-image-dialog-preview{display:grid;place-items:center;min-height:180px;max-height:360px;margin-top:15px;padding:10px;border:1px dashed #31584e;border-radius:15px;background:#050d12;color:#8ba8aa;font-size:11px;text-align:center}
-.video-image-dialog-preview img{max-width:100%;max-height:330px;object-fit:contain;border-radius:10px}
-.video-image-dialog-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
-.video-image-dialog-actions button{flex:1;min-width:145px}
-.video-image-dialog-status{min-height:22px;color:#9bead4;font-size:11px;line-height:1.8}
-.video-progress-panel{margin-top:14px;padding:14px;border:1px solid #28534b;border-radius:14px;background:#0b1c1d}
-.video-progress-head{display:flex;justify-content:space-between;gap:10px;font-size:11px}
-.video-progress-track{height:8px;margin-top:10px;overflow:hidden;border-radius:99px;background:#1a3035}
-.video-progress-bar{width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#28e2b4,#3199ed);transition:width .25s ease}
-.video-progress-bar.indeterminate{width:38%;animation:video-progress 1.5s linear infinite}
-.wallet-video-topup-notice{margin:0 0 15px;border-color:#8a6c38;background:#2c2417;color:#f2d9a2}
-@media(max-width:680px){.video-image-dialog{padding:10px}.video-image-dialog-card{padding:17px}.video-image-dialog-actions{flex-direction:column}.video-image-dialog-actions button{width:100%}}
+.video-output-preview{margin-top:14px;padding:10px;border:1px solid #28534b;border-radius:15px;background:#050d12}
+.video-output-preview video{display:block;width:100%;max-height:520px;border-radius:10px;background:#02070a}
+.video-progress-panel[hidden],.video-output-preview[hidden]{display:none!important}
+@media(max-width:680px){.video-studio-grid{grid-template-columns:1fr}.video-output-preview{padding:7px}}
 /* LOKAL AI subscription cards — glass treatment scoped only to pricing */
 .pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .pricing-card{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;padding:24px;border:1px solid rgba(222,235,240,.22);border-radius:23px;background:linear-gradient(145deg,rgba(35,48,60,.48),rgba(17,24,33,.42) 52%,rgba(9,14,21,.56));box-shadow:inset 0 1px rgba(255,255,255,.18),0 20px 52px rgba(0,0,0,.30);-webkit-backdrop-filter:blur(24px) saturate(155%);backdrop-filter:blur(24px) saturate(155%);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
@@ -253,40 +239,30 @@
   <form id="video-form">
    <div class="video-studio-grid">
     <div>
-     <label class="field-label" for="video-image-open">تصویر شروع ویدئو · JPG / PNG / WebP</label>
-     <button class="btn btn-ghost video-image-open" id="video-image-open" type="button" aria-haspopup="dialog" aria-controls="video-image-dialog"><span aria-hidden="true">▧</span> انتخاب و ارسال تصویر</button>
+     <label class="field-label" for="video-image-open">تصویر شروع ویدئو</label>
+     <button class="btn btn-ghost video-image-open" id="video-image-open" type="button"><span aria-hidden="true">▧</span> انتخاب تصویر شروع</button>
      <input id="video-image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-     <div class="video-image-selected"><span id="video-image-name" class="muted-copy">هنوز تصویری ارسال نشده است.</span><button class="btn btn-ghost btn-small" id="video-image-clear" type="button" hidden>حذف تصویر</button></div>
+     <div class="video-image-selected"><span id="video-image-name" class="muted-copy">هنوز تصویری انتخاب نشده است.</span><button class="btn btn-ghost btn-small" id="video-image-clear" type="button" hidden>حذف</button></div>
      <img id="video-image-preview" class="video-studio-preview" alt="پیش‌نمایش تصویر شروع" hidden>
-     <div class="video-image-dialog" id="video-image-dialog" hidden>
-      <div class="video-image-dialog-backdrop" data-video-dialog-close></div>
-      <section class="video-image-dialog-card" role="dialog" aria-modal="true" aria-labelledby="video-image-dialog-title">
-       <div class="video-image-dialog-head"><div><span class="eyebrow">VIDEO INPUT</span><h3 id="video-image-dialog-title">ارسال تصویر شروع</h3></div><button class="video-image-dialog-close" id="video-image-close" type="button" aria-label="بستن پنجره">×</button></div>
-       <p class="muted-copy">یک تصویر JPG، PNG یا WebP تا حداکثر ۲۰ مگابایت انتخاب کن. تصویر پس از تأیید، در فضای خصوصی حساب بارگذاری می‌شود.</p>
-       <div class="video-image-dialog-preview"><img id="video-image-dialog-preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden><div id="video-image-dialog-empty">پیش‌نمایش تصویر اینجا نمایش داده می‌شود.</div></div>
-       <div class="video-image-dialog-actions"><button class="btn btn-ghost" id="video-image-browse" type="button">انتخاب از دستگاه</button><button class="btn" id="video-image-confirm" type="button" disabled>ارسال تصویر به فضای خصوصی</button></div>
-       <p class="video-image-dialog-status" id="video-image-dialog-status" role="status" aria-live="polite"></p>
-      </section>
-     </div>
-     <p class="muted-copy">حداکثر ۲۰ مگابایت؛ تصویر فقط در فضای خصوصی حساب ذخیره می‌شود.</p>
     </div>
     <div>
      <label class="field-label" for="video-prompt">توضیح حرکت ویدئو</label>
      <textarea class="textarea" id="video-prompt" maxlength="1800" required placeholder="مثلاً: دوربین به‌آرامی به سوژه نزدیک شود، موها با نسیم حرکت کنند و نور غروب روی صورت تغییر کند…"></textarea>
      <label class="video-check"><input id="video-cinematic" type="checkbox" checked> بازنویسی خودکار به پرامپت سینمایی</label>
-     <div class="notice">مدل Wan 2.2 تصویر به ویدئو (I2V) است. برای دستور فارسی، حالت سینمایی را روشن نگه دار. هزینهٔ اعتبار LOKAL AI فقط از تنظیم امن سرور خوانده می‌شود.</div>
+     <p class="muted-copy">حرکت دوربین یا سوژه را کوتاه و روشن توضیح بده.</p>
     </div>
    </div>
-   <div class="video-form-actions"><button class="btn" id="video-generate" type="submit">ساخت ویدئو با Wan 2.2</button><span class="muted-copy">پردازش در پس‌زمینه ادامه می‌یابد؛ بستن صفحه درخواست را متوقف نمی‌کند.</span></div>
+   <div class="video-form-actions"><button class="btn" id="video-generate" type="submit">ساخت ویدئو با Wan 2.2</button></div>
    <div class="video-status" id="video-status" role="status" aria-live="polite"></div>
     <div class="video-progress-panel" id="video-progress-panel" hidden aria-live="polite">
      <div class="video-progress-head"><strong id="video-progress-title">وضعیت ساخت ویدئو</strong><span id="video-progress-value"></span></div>
      <p id="video-progress-detail" class="muted-copy"></p>
      <div class="video-progress-track"><div id="video-progress-bar" class="video-progress-bar"></div></div>
+     <div id="video-output-preview" class="video-output-preview" hidden><video id="video-output-video" controls playsinline preload="metadata"></video></div>
     </div>
   </form>
  </div>
- <div class="panel"><h3>تاریخچهٔ ویدئوهای من</h3><p class="muted-copy">ویدئوهای آماده در فضای خصوصی ذخیره و به تاریخچهٔ گفتگوی مربوط متصل می‌شوند.</p><div id="video-history" class="video-history"><div class="empty">برای دریافت تاریخچه، استودیو را باز کن.</div></div></div>
+ <div class="panel"><h3>پروژه‌های ویدیویی من</h3><div id="video-history" class="video-history"><div class="empty">پروژه‌های ذخیره‌شدهٔ ویدیویی اینجا نمایش داده می‌شوند.</div></div></div>
 </section>
 </main></div>
 </div>
