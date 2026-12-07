@@ -533,6 +533,50 @@ const saveChatMessage = async (
   return json({ success: true, message_id: messageId, request_id: requestId }, 200, cors);
 };
 
+const applyReferralCode = async (
+  db: SupabaseClient, userId: string, body: Json, cors: HeadersInit,
+): Promise<Response> => {
+  const code = typeof body.code === "string"
+    ? body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)
+    : "";
+  if (!code) return fail("کد دعوت معتبر نیست.", 400, cors);
+
+  const { data: codeRow, error: codeError } = await db.from("armex_referral_codes")
+    .select("user_id,code").eq("code", code).maybeSingle();
+  if (codeError) return fail("بررسی کد دعوت انجام نشد.", 500, cors);
+  if (!codeRow) return fail("کد دعوت پیدا نشد.", 404, cors);
+  if (codeRow.user_id === userId) return fail("نمی‌توانی از کد دعوت خودت استفاده کنی.", 400, cors);
+
+  const { data: existing, error: existingError } = await db.from("armex_referrals")
+    .select("id,referrer_user_id,referral_code,status")
+    .eq("referred_user_id", userId).maybeSingle();
+  if (existingError) return fail("وضعیت دعوت قبلی قابل بررسی نیست.", 500, cors);
+  if (existing && existing.referral_code !== code) {
+    return fail("برای این حساب قبلاً یک کد دعوت ثبت شده است.", 409, cors);
+  }
+
+  if (!existing) {
+    const { data: authResult, error: authError } = await db.auth.admin.getUserById(userId);
+    const createdAt = authResult?.user?.created_at ? Date.parse(authResult.user.created_at) : NaN;
+    if (authError || !Number.isFinite(createdAt) || Date.now() - createdAt > 48 * 60 * 60 * 1000) {
+      return fail("ثبت کد دعوت فقط تا ۴۸ ساعت پس از ساخت حساب امکان‌پذیر است.", 403, cors);
+    }
+    const { error: insertError } = await db.from("armex_referrals").insert({
+      referrer_user_id: codeRow.user_id,
+      referred_user_id: userId,
+      referral_code: code,
+      status: "pending",
+    });
+    if (insertError) return fail("ثبت کد دعوت انجام نشد.", 500, cors);
+  }
+
+  // Idempotent: the activation RPC grants the signup gift once and rewards each
+  // qualified referral once, using stable transaction keys.
+  const { error: activationError } = await db.rpc("armex_activate_user", { p_user_id: userId });
+  if (activationError) return fail("کد دعوت ثبت شد اما فعال‌سازی پاداش کامل نشد؛ دوباره تلاش کن.", 503, cors);
+  return json({ success: true, referral_code_applied: true }, 200, cors);
+};
+
 const handle = async (request: Request): Promise<Response> => {
   const origin = request.headers.get("Origin");
   const cors = corsFor(origin);
@@ -745,6 +789,9 @@ const handle = async (request: Request): Promise<Response> => {
     return fail("Invalid JSON", 400, cors);
   }
 
+  if (body.action === "apply_referral_code") {
+    return await applyReferralCode(db, userId, body, cors);
+  }
   if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
   }
