@@ -58,7 +58,9 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(html, /id="wallet-bank-tracking"/);
   assert.match(html, /id="wallet-receipt-file"/);
   assert.match(html, /id="wallet-admin-review"/);
-  assert.match(html, /حداکثر تا ۳۰ دقیقه/);
+  assert.match(html, /تحلیل هوشمند بلافاصله پس از ثبت رسید آغاز می‌شود/);
+  assert.doesNotMatch(api, /review_sla_minutes/);
+  assert.match(api, /receipt_analysis: "immediate"/);
   assert.match(html, /بانک/);
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /submit_bank_receipt/);
@@ -71,4 +73,23 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(module, /چهار رقم آخر کارت مبدأ/);
   assert.match(module, /window\.confirm/);
   assert.match(api, /submit_bank_receipt/);
+});
+
+test("suspicious receipt signals are persisted and trigger a server-side admin email attempt", async () => {
+  const api = await read("supabase/functions/armex-api/payment-api.ts");
+  const wallet = await read("modules/wallet/wallet.js");
+  assert.match(api, /const classifyReceiptRisk/);
+  assert.match(api, /amount_mismatch/);
+  assert.match(api, /tracking_mismatch/);
+  assert.match(api, /destination_card_mismatch/);
+  assert.match(api, /duplicate_receipt_image/);
+  assert.match(api, /RESEND_API_KEY/);
+  assert.match(api, /PAYMENT_ALERT_EMAIL/);
+  assert.match(api, /PAYMENT_ALERT_FROM/);
+  assert.match(api, /https:\/\/api\.resend\.com\/emails/);
+  assert.match(api, /analysis\.admin_alert =/);
+  assert.match(api, /receipt_analysis: analysis/);
+  assert.match(wallet, /هشدار امنیتی/);
+  assert.match(wallet, /ایمیل مدیر/);
+  assert.doesNotMatch(api, /armex_review_payment_order\([\s\S]*decision: "approve"/);
 });
