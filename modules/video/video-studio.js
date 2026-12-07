@@ -314,6 +314,59 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     return result.conversation.id;
   };
 
+  const uploadSignedImageWithProgress = (reservation, file) => new Promise((resolve, reject) => {
+    const storageFile = supabase.storage.from(reservation.bucket);
+    const storageBase = String(storageFile.url || "").replace(/\\/$/, "");
+    const encodedPath = String(reservation.path).split("/").map((part) => encodeURIComponent(part)).join("/");
+    if (!storageBase || !storageFile.bucketId) {
+      reject(new Error("نشانی فضای ذخیره‌سازی در مرورگر در دسترس نیست."));
+      return;
+    }
+    const url = storageBase + "/object/upload/sign/" +
+      encodeURIComponent(storageFile.bucketId) + "/" + encodedPath +
+      "?token=" + encodeURIComponent(reservation.token);
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url, true);
+    xhr.timeout = 90000;
+    const headers = storageFile.headers && typeof storageFile.headers === "object"
+      ? storageFile.headers : {};
+    Object.entries(headers).forEach(([name, value]) => {
+      if (value != null && !/^content-type$/i.test(name)) xhr.setRequestHeader(name, String(value));
+    });
+    xhr.setRequestHeader("content-type", file.type);
+    xhr.setRequestHeader("cache-control", "3600");
+    xhr.setRequestHeader("x-upsert", "false");
+    xhr.upload.addEventListener("progress", (event) => {
+      if (!event.lengthComputable || event.total <= 0) {
+        renderImageUploadState({ label: "در حال انتقال تصویر…", detail: "حجم ارسال‌شده در حال دریافت است.", percent: null });
+        return;
+      }
+      const percent = Math.min(99, Math.floor(event.loaded / event.total * 100));
+      renderImageUploadState({
+        label: "در حال ارسال تصویر · " + percent.toLocaleString("fa-IR") + "٪",
+        detail: (event.loaded / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) +
+          " از " + (event.total / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت",
+        percent,
+      });
+      if (imageName) imageName.textContent = "در حال ارسال تصویر · " + percent.toLocaleString("fa-IR") + "٪";
+    });
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        renderImageUploadState({ label: "انتقال کامل شد؛ در حال تأیید تصویر…", detail: "فایل به فضای خصوصی رسیده است.", percent: 100 });
+        resolve();
+      } else {
+        reject(new Error("فضای ذخیره‌سازی پاسخ " + xhr.status.toLocaleString("fa-IR") + " برگرداند؛ انتقال تصویر کامل نشد."));
+      }
+    };
+    xhr.onerror = () => reject(new Error("مرورگر نتوانست به فضای ذخیره‌سازی وصل شود؛ احتمال اختلال شبکه یا CORS وجود دارد."));
+    xhr.ontimeout = () => {
+      xhr.abort();
+      reject(new Error("انتقال تصویر پس از ۹۰ ثانیه متوقف شد؛ اتصال به فضای ذخیره‌سازی پاسخ نداد."));
+    };
+    xhr.onabort = () => reject(new Error("انتقال تصویر متوقف شد."));
+    xhr.send(file);
+  });
+
   const uploadReference = async (session, conversationId, file) => {
     setStatus("مرحله ۲ از ۳ · در حال دریافت مجوز امن آپلود تصویر…");
     const reservation = await withUploadTimeout(() => callArmexApi(session, "", {
@@ -328,18 +381,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
     }
     setStatus("مرحله ۳ از ۳ · در حال انتقال تصویر (" + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت) به فضای خصوصی…");
-    // Keep the exact signed-upload contract used by Chat/Image Editor, but never let
-    // a stalled storage request leave the image picker in an endless loading state.
-    const { error } = await withUploadTimeout(
-      () => supabase.storage.from(reservation.bucket).uploadToSignedUrl(
-        reservation.path, reservation.token, file, {
-          contentType: file.type,
-          cacheControl: "3600",
-        }
-      ),
-      90000, "انتقال تصویر"
-    );
-    if (error) throw new Error("انتقال تصویر به فضای خصوصی ناموفق بود: " + error.message);
+    // Use the same signed PUT endpoint as Supabase Storage, but XHR exposes
+    // real byte progress and can be aborted when the request times out.
+    await uploadSignedImageWithProgress(reservation, file);
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
@@ -349,6 +393,44 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(finalized.error || "تأیید نهایی تصویر ناموفق بود.");
     }
     return reservation.attachment_id;
+  };
+
+  let imageUploadProgress = null;
+  const ensureImageUploadProgress = () => {
+    if (imageUploadProgress || !preview) return imageUploadProgress;
+    const panel = document.createElement("div");
+    panel.className = "video-image-upload-progress";
+    panel.hidden = true;
+    panel.style.cssText = "margin-top:10px;padding:12px;border:1px solid #28665c;border-radius:12px;background:#071b1a;color:#d9f8ef";
+    const heading = document.createElement("div");
+    heading.style.cssText = "display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:700";
+    const label = document.createElement("strong");
+    const percent = document.createElement("span");
+    percent.textContent = "۰٪";
+    heading.append(label, percent);
+    const track = document.createElement("div");
+    track.style.cssText = "height:9px;margin-top:10px;border-radius:99px;background:#1a3435;overflow:hidden";
+    const fill = document.createElement("div");
+    fill.style.cssText = "height:100%;width:0;background:linear-gradient(90deg,#28e2b4,#3199ed);border-radius:99px;transition:width .15s ease";
+    track.append(fill);
+    const detail = document.createElement("p");
+    detail.style.cssText = "margin:8px 0 0;font-size:11px;line-height:1.8;color:#a9c7c1";
+    panel.append(heading, track, detail);
+    preview.insertAdjacentElement("afterend", panel);
+    imageUploadProgress = { panel, label, percent, fill, detail };
+    return imageUploadProgress;
+  };
+  const renderImageUploadState = ({ label, detail = "", percent = null, state = "uploading" } = {}) => {
+    const ui = ensureImageUploadProgress();
+    if (!ui) return;
+    ui.panel.hidden = false;
+    ui.label.textContent = label || "در حال ارسال تصویر…";
+    ui.percent.textContent = percent == null ? "…" : Math.max(0, Math.min(100, percent)).toLocaleString("fa-IR") + "٪";
+    ui.fill.style.width = percent == null ? "8%" : Math.max(0, Math.min(100, percent)) + "%";
+    ui.fill.style.opacity = percent == null ? ".65" : "1";
+    ui.detail.textContent = detail;
+    ui.panel.style.borderColor = state === "failed" ? "#a84a5a" : state === "complete" ? "#28665c" : "#28665c";
+    ui.panel.style.background = state === "failed" ? "#251116" : "#071b1a";
   };
 
   const setImagePreview = (file) => {
@@ -387,11 +469,23 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         saveDraft(uploadedReference);
       }
       if (imageName) imageName.textContent = uploadedReference.file_name;
+      renderImageUploadState({
+        label: "تصویر با موفقیت ارسال و تأیید شد",
+        detail: "اکنون می‌توانی ساخت ویدئو را ادامه بدهی.",
+        percent: 100,
+        state: "complete",
+      });
       if (imageClear) imageClear.hidden = false;
       if (imageOpen) imageOpen.textContent = "ارسال تصویر";
       setStatus("تصویر آماده است؛ حالا حرکت موردنظر را توضیح بده.");
     } catch (error) {
       if (imageName) imageName.textContent = fileBeingUploaded.name + " · ارسال ناموفق";
+      renderImageUploadState({
+        label: "ارسال تصویر کامل نشد",
+        detail: String(error?.message || "بارگذاری تصویر ناموفق بود."),
+        percent: null,
+        state: "failed",
+      });
       if (imageOpen) imageOpen.textContent = "ارسال دوباره";
       setStatus(String(error?.message || "بارگذاری تصویر ناموفق بود. دوباره تلاش کن."), true);
     } finally {
@@ -638,7 +732,12 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     uploadedReference = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch {}
     setImagePreview(file);
-    if (imageName) imageName.textContent = "در حال ارسال…";
+    renderImageUploadState({
+      label: "تصویر انتخاب شد؛ هنوز ارسال کامل نشده است",
+      detail: "تصویر تا پایان انتقال و تأیید سرور آماده استفاده نیست.",
+      percent: 0,
+    });
+    if (imageName) imageName.textContent = "در حال ارسال تصویر · ۰٪";
     if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
     void uploadSelectedImage();
   });
