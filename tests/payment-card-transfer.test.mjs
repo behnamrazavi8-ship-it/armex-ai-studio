@@ -40,6 +40,10 @@ test("AI receipt extraction is advisory and never auto-credits a wallet", async 
   assert.match(api, /openai\/gpt-4o-mini/);
   assert.match(api, /amount_match/);
   assert.match(api, /recipient_card_match/);
+  assert.match(api, /sender_card_last4/);
+  assert.match(api, /DESTINATION\/payee card/);
+  assert.match(api, /MUST NEVER be copied into recipient_card_last4/);
+  assert.match(api, /set the affected card field to null/);
   assert.match(api, /status: "manual_review"/);
   assert.match(api, /armex_review_payment_order/);
   assert.doesNotMatch(api.slice(api.indexOf("const analyzeReceipt"), api.indexOf("const validReceiptBytes")), /armex_grant_credits/);
@@ -64,6 +68,7 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(module, /payment_history/);
   assert.match(module, /payment_admin_queue/);
   assert.match(module, /review_payment/);
+  assert.match(module, /چهار رقم آخر کارت مبدأ/);
   assert.match(module, /window\.confirm/);
   assert.match(api, /submit_bank_receipt/);
 });
