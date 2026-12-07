@@ -150,6 +150,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       "وضعیت تحلیل: " + (analysis.status === "analyzed" ? "انجام شد" : "نیازمند بررسی دستی"),
       "مبلغ خوانده‌شده: " + (extracted.amount_toman ? formatNumber(extracted.amount_toman) + " تومان" : "خوانا نبود"),
       "شماره پیگیری خوانده‌شده: " + (extracted.tracking_number || "خوانا نبود"),
+      "چهار رقم آخر کارت مبدأ: " + (extracted.sender_card_last4 || "خوانا نبود"),
       "چهار رقم آخر کارت مقصد: " + (extracted.recipient_card_last4 || "خوانا نبود"),
       "نام صاحب کارت: " + (extracted.recipient_name || "خوانا نبود"),
       "بانک مبدأ: " + (extracted.sender_bank || "خوانا نبود"),
