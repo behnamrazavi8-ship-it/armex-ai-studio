@@ -118,7 +118,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       const row = node("article", "wallet-payment-row");
       const meta = node("div", "wallet-payment-meta");
       meta.append(
-        node("strong", "", (order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") : formatNumber(order.amount_toman) + " تومان") + " · " + formatNumber(order.credits) + " تومان شارژ"),
+        node("strong", "", order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") + " · " + formatNumber(order.credits) + " تومان شارژ" : formatNumber(order.amount_toman) + " تومان شارژ"),
         node("small", "", formatDate(order.created_at)),
       );
       if (order.submitted_txid) meta.append(node("small", "", "شماره پیگیری: " + order.submitted_txid));
@@ -207,7 +207,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
     for (const order of orders) {
       const card = node("article", "wallet-admin-row");
       const head = node("div", "wallet-admin-row-head");
-      const title = node("strong", "", formatNumber(order.amount_toman) + " تومان · " + formatNumber(order.credits) + " تومان شارژ");
+      const title = node("strong", "", order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") + " · " + formatNumber(order.credits) + " تومان شارژ" : formatNumber(order.amount_toman) + " تومان شارژ");
       const date = node("small", "", formatDate(order.created_at));
       head.append(title, date);
       card.append(head);
