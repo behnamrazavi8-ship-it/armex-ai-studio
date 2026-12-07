@@ -8,6 +8,8 @@ on:
       - "modules/video/**"
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
+      - "tests/wallet-toman.test.mjs"
+      - "supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql"
       - "modules/dashboard-studio/**"
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
@@ -34,6 +36,8 @@ on:
       - "modules/video/**"
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
+      - "tests/wallet-toman.test.mjs"
+      - "supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql"
       - "modules/dashboard-studio/**"
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
@@ -136,6 +140,9 @@ jobs:
 
       - name: Test card-to-card wallet receipt contracts
         run: node --test tests/payment-card-transfer.test.mjs
+
+      - name: Test toman wallet buckets and referral rewards
+        run: node --test tests/wallet-toman.test.mjs
 
       - name: Syntax-check wallet payment module
         run: node --input-type=module --check < modules/wallet/wallet.js
