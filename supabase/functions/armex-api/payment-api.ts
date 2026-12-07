@@ -7,8 +7,10 @@ const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 const bankAccountName = (): string | null => {
   const raw = Deno.env.get("PAYMENT_BANK_ACCOUNT_NAME");
-  return raw ? decodeUnicodeEnv(raw) : null;
+  const decoded = raw ? decodeUnicodeEnv(raw) : null;
+  return decoded?.trim() || null;
 };
+const bankCardNumber = (): string => normalizeDigitsbankCardNumber();
 const bankName = (): string | null => {
   const raw = Deno.env.get("PAYMENT_BANK_NAME");
   return raw ? decodeUnicodeEnv(raw) : null;
@@ -188,7 +190,7 @@ export const handlePaymentApi = async (
 ): Promise<Response> => {
   try {
     if (action === "payment_config" && !body) {
-      const card = (Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || "").replace(/\D/g, "");
+      const card = bankCardNumber();
       const account = bankAccountName();
       const bank = bankName();
       // Keep the existing card destination visible when the optional bank label is absent.
@@ -255,7 +257,7 @@ export const handlePaymentApi = async (
     }
 
     if (action === "create_bank_payment" && body) {
-      const card = (Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || "").replace(/\D/g, "");
+      const card = bankCardNumber();
       if (!/^\d{16}$/.test(card) || !bankAccountName()) {
         return fail("Bank transfer is not configured", 503, cors);
       }
@@ -349,7 +351,7 @@ export const handlePaymentApi = async (
       if (duplicateError) return fail("Could not verify receipt uniqueness", 500, cors);
       if (duplicate) return fail("این تصویر رسید قبلاً برای درخواست دیگری ثبت شده است.", 409, cors);
 
-      const card = (Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || "").replace(/\D/g, "");
+      const card = bankCardNumber();
       const expectedAmountToman = Math.floor(Number(order.amount) / 10);
       const analysis = await analyzeReceipt(
         bytes, mime, expectedAmountToman,
