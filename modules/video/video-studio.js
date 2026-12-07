@@ -92,6 +92,27 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         "تأیید MP4: " + (detail.mp4_verified === true ? "بله؛ HEAD با video/mp4 پاسخ داد" : detail.mp4_verified === false ? "خیر؛ فایل MP4 تأیید نشد" : "نامشخص؛ میزبان فایل امکان بررسی امن نداد"),
       ];
       section.append(title);
+      if (detail.mp4_verified === true && typeof detail.playback_url === "string" &&
+          detail.playback_url.startsWith("https://")) {
+        const video = document.createElement("video");
+        video.controls = true;
+        video.autoplay = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = "auto";
+        video.src = detail.playback_url;
+        video.style.display = "block";
+        video.style.width = "100%";
+        video.style.maxHeight = "70vh";
+        video.style.margin = "12px 0";
+        video.style.background = "#000";
+        video.addEventListener("error", () => {
+          const playbackError = document.createElement("p");
+          playbackError.textContent = "پخش مستقیم این ویدئو در مرورگر ناموفق بود.";
+          video.insertAdjacentElement("afterend", playbackError);
+        }, { once: true });
+        section.append(video);
+      }
       lines.forEach((line) => {
         const p = document.createElement("p");
         p.textContent = line;
