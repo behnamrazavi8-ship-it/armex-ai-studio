@@ -39,6 +39,55 @@ function safeJob(job: Record<string, unknown>, videoUrl: string | null = null) {
   };
 }
 
+
+async function isVideoReconciliationAdmin(db: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db.auth.admin.getUserById(userId);
+    return !error && data.user?.app_metadata?.lokal_payment_admin === true;
+  } catch {
+    return false;
+  }
+}
+
+function providerTimestamp(value: unknown): string | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const millis = value < 10_000_000_000 ? value * 1000 : value;
+    const date = new Date(millis);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  if (typeof value === "string" && value.length <= 64) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  return null;
+}
+
+function safeProviderGeneration(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const id = typeof row.id === "string" && /^[A-Za-z0-9._:-]{1,120}$/.test(row.id)
+    ? row.id
+    : null;
+  const model = typeof row.model === "string" ? row.model.slice(0, 80) : "";
+  if (!id || model !== VIDEO_MODEL) return null;
+  const statusValue = typeof row.status === "string" ? row.status.toLowerCase() : "";
+  const status = ["processing", "ready", "failed"].includes(statusValue) ? statusValue : "unknown";
+  const prompt = typeof row.prompt === "string" ? row.prompt.slice(0, 500) : null;
+  const cinematicPrompt = typeof row.cinematic_prompt === "string"
+    ? row.cinematic_prompt.slice(0, 500)
+    : null;
+  return {
+    id,
+    model,
+    status,
+    prompt,
+    cinematic_prompt: cinematicPrompt,
+    created_at: providerTimestamp(row.created_at),
+    updated_at: providerTimestamp(row.updated_at),
+    completed_at: providerTimestamp(row.completed_at),
+  };
+}
+
 export async function handleAlphaVideoApi(
   db: SupabaseClient,
   userId: string,
@@ -47,6 +96,66 @@ export async function handleAlphaVideoApi(
   jobId: string,
   cors: HeadersInit,
 ): Promise<Response> {
+  if (action === "alpha_video_reconcile") {
+    if (!await isVideoReconciliationAdmin(db, userId)) {
+      return fail("دسترسی مجاز نیست.", 403, cors);
+    }
+    const apiKey = Deno.env.get("ALPHA_API_KEY")?.trim();
+    if (!apiKey) return fail("تنظیمات اتصال امن آلفا موجود نیست.", 503, cors);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch("https://api.appalpha.ir/v1/generations", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        console.error("Alpha reconciliation list failed", { status: response.status });
+        return fail("فهرست درخواست‌های آلفا فعلاً در دسترس نیست.", 502, cors);
+      }
+      const payload: unknown = await response.json();
+      const root = payload && typeof payload === "object" && !Array.isArray(payload)
+        ? payload as Record<string, unknown>
+        : null;
+      const rows = Array.isArray(payload)
+        ? payload
+        : root && Array.isArray(root.generations)
+        ? root.generations
+        : root && Array.isArray(root.data)
+        ? root.data
+        : root && Array.isArray(root.items)
+        ? root.items
+        : root && Array.isArray(root.requests)
+        ? root.requests
+        : null;
+      if (!rows) {
+        console.error("Alpha reconciliation response shape was unexpected");
+        return fail("ساختار پاسخ فهرست آلفا قابل‌تشخیص نیست.", 502, cors);
+      }
+      const generations = rows
+        .map(safeProviderGeneration)
+        .filter((item): item is Record<string, unknown> => item !== null)
+        .slice(0, 50);
+      return json({
+        success: true,
+        source: "alpha_recent_generations",
+        read_only: true,
+        count: generations.length,
+        generations,
+      }, 200, cors);
+    } catch (error) {
+      const timedOut = error instanceof Error && error.name === "AbortError";
+      console.error("Alpha reconciliation request failed", {
+        code: timedOut ? "timeout" : "provider_request_failed",
+      });
+      return fail("ارتباط امن با فهرست آلفا برقرار نشد.", timedOut ? 504 : 502, cors);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   if (action === "create_alpha_video") {
     if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
     const workerEnabled = Deno.env.get("ALPHA_VIDEO_WORKER_ENABLED")?.trim().toLowerCase() === "true";
