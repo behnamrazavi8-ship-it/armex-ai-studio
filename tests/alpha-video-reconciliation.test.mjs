@@ -11,6 +11,7 @@ test("Alpha reconciliation is exposed only as an authenticated GET action", asyn
   assert.match(adapter, /action === "alpha_video_reconcile"/);
   assert.match(adapter, /lokal_payment_admin === true/);
   assert.match(adapter, /db\.auth\.admin\.getUserById\(userId\)/);
+  assert.match(adapter, /supabaseAdmin client created only after the caller JWT was verified/);
 });
 
 test("Alpha reconciliation reads the provider list with a server-side secret and bounded timeout", async () => {
@@ -34,5 +35,10 @@ test("Alpha reconciliation returns only sanitized Wan 2.2 metadata, never provid
   assert.match(adapter, /cinematic_prompt/);
   assert.match(adapter, /read_only: true/);
   assert.match(adapter, /slice\(0, 50\)/);
+  assert.match(adapter, /buildReadOnlyMatches\(unknownJobs, generations\)/);
+  assert.match(adapter, /eq\("status", "submission_unknown"\)/);
+  assert.match(adapter, /is\("alpha_generation_id", null\)/);
+  assert.match(adapter, /Math\.abs\(candidate\.delta!\) <= 480/);
+  assert.match(adapter, /statusValue === "completed"/);
   assert.doesNotMatch(adapter, /output:\s*row\.output|api_key:\s*apiKey|signed_url/i);
 });
