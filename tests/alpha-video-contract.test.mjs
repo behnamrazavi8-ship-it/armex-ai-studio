@@ -291,6 +291,15 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(ui, /در حال ذخیرهٔ ویدئو/);
 });
 
+test("pressing generate with an existing video job resumes status polling instead of blocking", async () => {
+  const ui = await read("modules/video/video-studio.js");
+  const pendingGuard = ui.slice(ui.indexOf("if (pending?.job_id)"), ui.indexOf("if (pending && (pending.prompt"));
+  assert.match(pendingGuard, /void pollJob\(session, pending\.job_id\)/);
+  assert.match(pendingGuard, /loadHistory\(session\)/);
+  assert.doesNotMatch(pendingGuard, /یک درخواست ویدئو هنوز در حال پیگیری است/);
+  assert.doesNotMatch(pendingGuard, /submitPending\(/);
+});
+
 test("video studio distinguishes download from storage and recovers a completed job without a playback URL", async () => {
   const ui = await read("modules/video/video-studio.js");
   assert.match(ui, /job\.status === "completed" && !job\.video_url/);
