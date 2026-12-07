@@ -177,6 +177,78 @@ const analyzeReceipt = async (
   }
 };
 
+
+type ReceiptRisk = { suspicious: boolean; severity: "high" | "medium"; reasons: string[] };
+const classifyReceiptRisk = (analysis: ReceiptOcr): ReceiptRisk => {
+  const reasons: string[] = [];
+  const checks = analysis.checks || {};
+  const extracted = analysis.extracted || {};
+  if (analysis.status === "manual_review") reasons.push("ai_analysis_unavailable");
+  if (checks.amount_match === false) reasons.push("amount_mismatch");
+  if (checks.tracking_match === false) reasons.push("tracking_mismatch");
+  if (checks.recipient_card_match === false) reasons.push("destination_card_mismatch");
+  if (!extracted.amount_toman) reasons.push("amount_unreadable");
+  if (!extracted.recipient_card_last4) reasons.push("destination_card_unreadable");
+  if (analysis.confidence != null && analysis.confidence < 0.65) reasons.push("low_ocr_confidence");
+  return {
+    suspicious: reasons.length > 0,
+    severity: reasons.some((reason) => ["amount_mismatch", "tracking_mismatch", "destination_card_mismatch"].includes(reason)) ? "high" : "medium",
+    reasons,
+  };
+};
+
+type PaymentAlertInput = {
+  orderId?: string | null;
+  userId: string;
+  amountToman?: number | null;
+  severity: "high" | "medium";
+  reasons: string[];
+  analysis?: ReceiptOcr | null;
+};
+const sendPaymentAdminAlert = async (input: PaymentAlertInput): Promise<{ status: "sent" | "not_configured" | "failed"; provider_id?: string | null; error_code?: string }> => {
+  const apiKey = Deno.env.get("RESEND_API_KEY")?.trim();
+  const to = Deno.env.get("PAYMENT_ALERT_EMAIL")?.trim();
+  const from = Deno.env.get("PAYMENT_ALERT_FROM")?.trim();
+  if (!apiKey || !to || !from) return { status: "not_configured" };
+  const extracted = input.analysis?.extracted || {};
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: "[LOKAL AI] هشدار امنیت پرداخت · " + input.severity.toUpperCase(),
+        text: [
+          "هشدار امنیت پرداخت LOKAL AI",
+          "",
+          "شدت: " + input.severity,
+          "شناسه سفارش: " + (input.orderId || "ثبت‌نشده"),
+          "شناسه کاربر: " + input.userId,
+          "مبلغ: " + (input.amountToman == null ? "نامشخص" : input.amountToman.toLocaleString("en-US") + " تومان"),
+          "دلایل: " + input.reasons.join(", "),
+          "کارت مبدأ (۴ رقم آخر): " + (extracted.sender_card_last4 || "خوانا نبود"),
+          "کارت مقصد (۴ رقم آخر): " + (extracted.recipient_card_last4 || "خوانا نبود"),
+          "شماره پیگیری: " + (extracted.tracking_number || "خوانا نبود"),
+          "",
+          "این هشدار صرفاً برای بررسی است. OCR اثبات واریز نیست و کیف پول نباید بدون تأیید معتبر بانکی شارژ شود.",
+          "برای بررسی امن، وارد پنل مدیریت LOKAL AI شوید."
+        ].join("\n"),
+      }),
+    });
+    if (!response.ok) return { status: "failed", error_code: "email_provider_http_" + response.status };
+    const payload = await response.json().catch(() => ({}));
+    return { status: "sent", provider_id: typeof payload?.id === "string" ? payload.id : null };
+  } catch {
+    return { status: "failed", error_code: "email_provider_unavailable" };
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
 const validReceiptBytes = (bytes: Uint8Array, mime: string): boolean => {
   if (mime === "image/jpeg") return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (mime === "image/png") return bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
@@ -214,7 +286,7 @@ export const handlePaymentApi = async (
           max_amount_toman: 100000000,
           receipt_max_bytes: RECEIPT_MAX_BYTES,
           receipt_mime_types: ["image/jpeg", "image/png", "image/webp"],
-          review_sla_minutes: 30,
+          receipt_analysis: "immediate",
         },
         crypto: {
           configured: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS")),
@@ -354,7 +426,23 @@ export const handlePaymentApi = async (
       const { data: duplicate, error: duplicateError } = await db.from("armex_payment_orders")
         .select("id").eq("receipt_sha256", digest).neq("id", orderId).maybeSingle();
       if (duplicateError) return fail("Could not verify receipt uniqueness", 500, cors);
-      if (duplicate) return fail("این تصویر رسید قبلاً برای درخواست دیگری ثبت شده است.", 409, cors);
+      if (duplicate) {
+        const alert = await sendPaymentAdminAlert({
+          orderId,
+          userId,
+          amountToman: Math.floor(Number(order.amount) / 10),
+          severity: "high",
+          reasons: ["duplicate_receipt_image", "same_receipt_hash_used_on_order_" + String(duplicate.id)],
+        });
+        console.warn("Suspicious duplicate payment receipt", {
+          orderId,
+          userId,
+          duplicateOrderId: duplicate.id,
+          alertStatus: alert.status,
+          alertError: alert.error_code || null,
+        });
+        return fail("این تصویر رسید قبلاً برای درخواست دیگری ثبت شده است. مورد برای بررسی امنیتی علامت‌گذاری شد.", 409, cors);
+      }
 
       const card = bankCardNumber();
       const expectedAmountToman = Math.floor(Number(order.amount) / 10);
@@ -363,6 +451,8 @@ export const handlePaymentApi = async (
         typeof order.submitted_txid === "string" ? order.submitted_txid : null,
         /^\d{16}$/.test(card) ? card.slice(-4) : null,
       );
+      const risk = classifyReceiptRisk(analysis);
+      if (risk.suspicious) analysis.risk = risk;
       const submittedAt = new Date().toISOString();
       const { error: updateError } = await db.from("armex_payment_orders")
         .update({
@@ -377,12 +467,37 @@ export const handlePaymentApi = async (
         if (updateError.code === "23505") return fail("این رسید قبلاً ثبت شده است.", 409, cors);
         return fail("Could not submit payment receipt", 500, cors);
       }
+      if (risk.suspicious) {
+        const alert = await sendPaymentAdminAlert({
+          orderId,
+          userId,
+          amountToman: expectedAmountToman,
+          severity: risk.severity,
+          reasons: risk.reasons,
+          analysis,
+        });
+        analysis.admin_alert = {
+          status: alert.status,
+          attempted_at: new Date().toISOString(),
+          provider_id: alert.provider_id || null,
+          error_code: alert.error_code || null,
+        };
+        const { error: alertUpdateError } = await db.from("armex_payment_orders")
+          .update({ receipt_analysis: analysis, updated_at: new Date().toISOString() })
+          .eq("id", orderId).eq("user_id", userId).eq("status", "pending");
+        if (alertUpdateError) console.error("Could not persist payment alert delivery state", { orderId });
+        if (alert.status !== "sent") console.error("Payment admin email alert was not delivered", {
+          orderId, userId, status: alert.status, errorCode: alert.error_code || null,
+        });
+      }
       return json({
         success: true,
         order_id: orderId,
         status: "pending",
         receipt_analysis: analysis,
-        message: "رسید ثبت شد و برای بررسی مدیر در صف قرار گرفت. اعتبار پس از تأیید پرداخت اضافه می‌شود.",
+        message: risk.suspicious
+          ? "رسید فوراً تحلیل شد و به دلیل وجود نشانه‌های نیازمند بررسی، برای مدیر علامت‌گذاری شد. شارژ پس از تأیید معتبر واریز انجام می‌شود."
+          : "رسید فوراً تحلیل اولیه شد. شارژ کیف پول فقط پس از تأیید معتبر واریز انجام می‌شود.",
       }, 200, cors);
     }
 
