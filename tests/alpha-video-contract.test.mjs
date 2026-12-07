@@ -173,7 +173,8 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /savePending\(pending\)/);
   assert.doesNotMatch(module, /if \(pending\?\.request_id && !pending\?\.job_id\)/);
   assert.match(module, /Opening the studio may only inspect an existing provider job/);
-  assert.match(module, /else if \(pending\?\.request_id && pending\?\.attachment_id\)/);\n  assert.match(module, /const result = await submitPending\(session, pending\)/);
+  assert.match(module, /else if \(pending\?\.request_id && pending\?\.attachment_id\)/);
+  assert.match(module, /const result = await submitPending\(session, pending\)/);
   assert.match(ui, /\.video-studio-grid\{grid-template-columns:1fr\}/);
   assert.doesNotMatch(module, /ALPHA_API_KEY|ALPHA_VIDEO_WORKER_SECRET/);
 });
