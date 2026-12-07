@@ -354,11 +354,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    chatRequestBusy=false;chatSend.disabled=false;chatInput.disabled=false;if(attachButton)attachButton.disabled=false;chatInput.focus();
   }
  };
-  if(!chatInput)return;
-  chatInput.value="سلام، برای پشتیبانی LOKAL AI کمک می‌خواهم. موضوع من: ";
-  chatInput.focus();
-  chatInput.setSelectionRange(chatInput.value.length,chatInput.value.length);
- }));
  document.getElementById("chat-exit")?.addEventListener("click",()=>document.querySelector('[data-page="home"]')?.click());
  document.getElementById("chat-new")?.addEventListener("click",()=>{
   closeHistoryDrawer();
