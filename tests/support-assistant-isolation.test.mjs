@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const api = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const ui = await readFile(new URL("../modules/support-assistant/support-assistant.js", import.meta.url), "utf8");
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const start = api.indexOf("const handleSupportAssistant = async");
 const end = api.indexOf("const handle = async (request: Request)", start);
 const handler = api.slice(start, end);
@@ -35,5 +36,5 @@ test("support assistant uses the existing server-side OpenRouter model and bound
 test("assistant UI renders model output as text, not executable markup", () => {
   assert.ok(ui.includes("body.textContent = content"));
   assert.ok(ui.includes("history.slice(-8)"));
-  assert.ok(ui.includes("maxlength"));
+  assert.ok(html.includes('id="lokal-support-input" maxlength="4000"'));
 });
