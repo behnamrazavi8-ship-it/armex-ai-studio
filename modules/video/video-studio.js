@@ -335,13 +335,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       percent: null,
     });
     const uploadResult = await withUploadTimeout(async () => {
-      const form = new FormData();
-      form.append("bucket", reservation.bucket);
-      form.append("path", reservation.path);
-      form.append("token", reservation.token);
-      form.append("file", file, file.name);
       const uploadController = new AbortController();
-      const uploadTimer = setTimeout(() => uploadController.abort(), 115000);
+      const uploadTimer = setTimeout(() => uploadController.abort(), 300000);
       let response;
       try {
         response = await fetch("/api/video-image-upload", {
@@ -350,8 +345,13 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           headers: {
             apikey: supabase.supabaseKey,
             Authorization: "Bearer " + session.access_token,
+            "x-lokal-upload-bucket": reservation.bucket,
+            "x-lokal-upload-path": reservation.path,
+            "x-lokal-upload-token": reservation.token,
+            "x-lokal-upload-size": String(file.size),
+            "content-type": file.type,
           },
-          body: form,
+          body: file,
           signal: uploadController.signal,
         });
       } finally {
@@ -362,7 +362,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         throw new Error(result.error || ("آپلود تصویر ناموفق بود (HTTP " + response.status + ")."));
       }
       return result;
-    }, 120000, "انتقال تصویر");
+    }, 310000, "انتقال تصویر");
     if (!uploadResult?.uploaded) throw new Error("آپلود تصویر تأیید نشد.");
 
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
