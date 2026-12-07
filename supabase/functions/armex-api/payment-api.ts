@@ -356,7 +356,15 @@ export const handlePaymentApi = async (
       if (existing) {
         if (Math.floor(Number(existing.amount) / 10) !== amountToman ||
             String(existing.submitted_txid || "") !== tracking) {
-          return fail("شناسهٔ این درخواست قبلاً با مبلغ یا شماره پیگیری دیگری استفاده شده است.", 409, cors);
+          const alert = await sendPaymentAdminAlert({
+            orderId: String(existing.id),
+            userId,
+            amountToman,
+            severity: "high",
+            reasons: ["payment_request_reused_with_different_amount_or_tracking"],
+          });
+          console.warn("Suspicious payment request reuse", { orderId: existing.id, userId, alertStatus: alert.status });
+          return fail("شناسهٔ این درخواست قبلاً با مبلغ یا شماره پیگیری دیگری استفاده شده است. مورد برای بررسی امنیتی علامت‌گذاری شد.", 409, cors);
         }
         return json({ success: true, duplicate: true, order: { ...existing, amount_toman: Math.floor(Number(existing.amount) / 10) } }, 200, cors);
       }
@@ -372,7 +380,16 @@ export const handlePaymentApi = async (
         submitted_txid: tracking || null, status: "pending",
       }).select("id,request_id,amount,currency,credits,status,created_at").single();
       if (error || !data) {
-        if (error?.code === "23505") return fail("این شماره پیگیری قبلاً ثبت شده یا درخواست تکراری است.", 409, cors);
+        if (error?.code === "23505") {
+          const alert = await sendPaymentAdminAlert({
+            userId,
+            amountToman,
+            severity: "high",
+            reasons: ["duplicate_bank_tracking_number_or_request"],
+          });
+          console.warn("Duplicate bank transfer identifier rejected", { userId, alertStatus: alert.status });
+          return fail("این شماره پیگیری قبلاً ثبت شده یا درخواست تکراری است. مورد برای بررسی امنیتی علامت‌گذاری شد.", 409, cors);
+        }
         return fail("Could not create bank payment request", 500, cors);
       }
       return json({ success: true, order: { ...data, amount_toman: amountToman } }, 201, cors);
