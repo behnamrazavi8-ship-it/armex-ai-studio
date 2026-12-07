@@ -58,6 +58,8 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(html, /id="wallet-bank-tracking"/);
   assert.match(html, /id="wallet-receipt-file"/);
   assert.match(html, /id="wallet-admin-review"/);
+  assert.match(html, /href="mailto:support@lokal-ai\.net"/);
+  assert.match(html, /پشتیبانی LOKAL AI/);
   assert.match(html, /تحلیل هوشمند بلافاصله پس از ثبت رسید آغاز می‌شود/);
   assert.doesNotMatch(api, /review_sla_minutes/);
   assert.match(api, /receipt_analysis: "immediate"/);
