@@ -317,6 +317,15 @@ begin
   where user_id = v_job.user_id
     and idempotency_key = 'image_request:' || v_job.request_id::text;
 
+  -- Jobs created before this migration used the single legacy balance, which
+  -- is migrated into the image-gift bucket. Restore their refunds there.
+  if v_debit_metadata is null or not (v_debit_metadata ? 'image_gift_debited') then
+    v_debit_metadata := coalesce(v_debit_metadata, '{}'::jsonb) || jsonb_build_object(
+      'image_gift_debited', v_job.credits_charged,
+      'paid_debited', 0
+    );
+  end if;
+
   perform public.armex_grant_credits(
     v_job.user_id, v_job.credits_charged, 'refund',
     'image_refund:' || v_job.job_id::text,
