@@ -23,13 +23,24 @@
 @media(max-width:760px){.chat-layout{grid-template-columns:1fr;min-height:unset}.chat-list-panel{order:2}.chat-main{min-height:560px}.chat-messages{min-height:320px;max-height:52vh}.chat-list{max-height:180px;grid-template-columns:repeat(2,minmax(0,1fr))}.chat-bubble{max-width:94%}}
 
 .chat-attachment-card{align-self:flex-start;max-width:min(88%,520px);padding:10px;border:1px solid #28534b;border-radius:14px;background:#0a1c1b}.chat-attachment-card img,.chat-attachment-card video{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:9px;background:#02070a}.chat-attachment-card .media-caption{font-size:10px;color:#a8c8c1;line-height:1.8;margin-top:7px;overflow-wrap:anywhere}.chat-attachment-card a{font-size:10px;color:#72e4cb;text-decoration:none}.chat-compose-actions button:disabled{opacity:.55;cursor:wait}
-.video-studio-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.video-studio-preview{width:100%;max-height:420px;object-fit:contain;border-radius:13px;background:#02070a;border:1px solid var(--line);margin-top:12px}.video-history{display:grid;gap:12px;margin-top:14px}.video-history-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:15px;background:#09151d}.video-history-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.video-history-card p{font-size:11px;line-height:1.9;color:#b9d0cc;white-space:pre-wrap;overflow-wrap:anywhere}.video-history-card video{display:block;width:100%;max-height:420px;background:#02070a;border-radius:10px;margin-top:10px}.video-history-card a{display:inline-block;color:var(--mint);font-size:11px;margin-top:10px;text-decoration:none}.video-history-card progress{display:block;width:100%;height:8px;margin-top:12px;accent-color:var(--mint)}.video-history-card small{display:block;color:var(--muted);font-size:10px;line-height:1.8;margin-top:8px}.video-download-button{margin-top:11px}.video-download-progress{margin-top:10px;padding:10px;border:1px solid #234a45;border-radius:11px;background:#071613}.video-download-progress progress{margin-top:7px}.video-download-progress small{margin-top:4px}.video-indeterminate{height:7px;border-radius:99px;background:linear-gradient(90deg,#163a3b 0%,#2ce2b4 45%,#163a3b 90%);background-size:200% 100%;animation:video-progress 1.5s linear infinite;margin-top:12px}@keyframes video-progress{from{background-position:100% 0}to{background-position:-100% 0}}.video-status{min-height:24px;margin-top:12px;font-size:11px;line-height:1.9;color:#a9c4c2}.video-status.error{color:#ffb8c2}.video-form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.video-check{display:flex;align-items:center;gap:8px;color:#b8d1cd;font-size:11px}@media(max-width:680px){.video-studio-grid{grid-template-columns:1fr}}
-.video-image-open{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;border-style:dashed;font-size:13px}
-.video-image-selected{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;min-height:32px}
-.video-output-preview{margin-top:14px;padding:10px;border:1px solid #28534b;border-radius:15px;background:#050d12}
-.video-output-preview video{display:block;width:100%;max-height:520px;border-radius:10px;background:#02070a}
+.video-studio-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.video-media-pane{min-width:0;padding:13px;border:1px solid var(--line);border-radius:16px;background:rgba(5,15,22,.72)}
+.video-media-pane-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:12px;color:#e8f4ef}
+.video-media-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:220px;aspect-ratio:16/10;overflow:hidden;border:1px dashed rgba(160,190,185,.25);border-radius:12px;background:linear-gradient(145deg,#07141c,#0b1c22);color:#829b9b;text-align:center;font-size:11px;padding:12px}
+.video-media-stage>img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#02070a}
+.video-image-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px;min-height:34px}
+.video-image-controls .muted-copy{margin-inline-end:auto;font-size:10px}
+.video-image-open{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:92px;min-height:34px;padding:6px 13px;border:0;border-radius:9px;background:linear-gradient(135deg,#ff9b50,#f36b35);color:#211108;font-size:11px;font-weight:800;cursor:pointer;box-shadow:0 5px 16px rgba(243,107,53,.22)}
+.video-image-open:disabled{opacity:.55;cursor:wait}
+.video-image-clear{width:28px;height:28px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:transparent;color:#ffc0a5;font-size:18px}
+.video-output-stage{padding:0}
+.video-output-stage #video-output-empty{padding:20px;max-width:230px;line-height:2}
+.video-output-preview{width:100%;margin:0;padding:0;border:0;background:transparent}
+.video-output-preview video{display:block;width:100%;height:100%;max-height:520px;object-fit:contain;border-radius:10px;background:#02070a}
+.video-prompt-panel{margin-top:15px}
 .video-progress-panel[hidden],.video-output-preview[hidden]{display:none!important}
-@media(max-width:680px){.video-studio-grid{grid-template-columns:1fr}.video-output-preview{padding:7px}}
+@media(max-width:680px){.video-studio-grid{grid-template-columns:1fr}.video-media-stage{min-height:190px}.video-output-stage{min-height:190px}}.video-history{display:grid;gap:12px;margin-top:14px}.video-history-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:15px;background:#09151d}.video-history-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.video-history-card p{font-size:11px;line-height:1.9;color:#b9d0cc;white-space:pre-wrap;overflow-wrap:anywhere}.video-history-card video{display:block;width:100%;max-height:420px;background:#02070a;border-radius:10px;margin-top:10px}.video-history-card a{display:inline-block;color:var(--mint);font-size:11px;margin-top:10px;text-decoration:none}.video-history-card progress{display:block;width:100%;height:8px;margin-top:12px;accent-color:var(--mint)}.video-history-card small{display:block;color:var(--muted);font-size:10px;line-height:1.8;margin-top:8px}.video-download-button{margin-top:11px}.video-download-progress{margin-top:10px;padding:10px;border:1px solid #234a45;border-radius:11px;background:#071613}.video-download-progress progress{margin-top:7px}.video-download-progress small{margin-top:4px}.video-indeterminate{height:7px;border-radius:99px;background:linear-gradient(90deg,#163a3b 0%,#2ce2b4 45%,#163a3b 90%);background-size:200% 100%;animation:video-progress 1.5s linear infinite;margin-top:12px}@keyframes video-progress{from{background-position:100% 0}to{background-position:-100% 0}}.video-status{min-height:24px;margin-top:12px;font-size:11px;line-height:1.9;color:#a9c4c2}.video-status.error{color:#ffb8c2}.video-form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.video-check{display:flex;align-items:center;gap:8px;color:#b8d1cd;font-size:11px}@media(max-width:680px){.video-studio-grid{grid-template-columns:1fr}}
+
 /* LOKAL AI subscription cards — glass treatment scoped only to pricing */
 .pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .pricing-card{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;padding:24px;border:1px solid rgba(222,235,240,.22);border-radius:23px;background:linear-gradient(145deg,rgba(35,48,60,.48),rgba(17,24,33,.42) 52%,rgba(9,14,21,.56));box-shadow:inset 0 1px rgba(255,255,255,.18),0 20px 52px rgba(0,0,0,.30);-webkit-backdrop-filter:blur(24px) saturate(155%);backdrop-filter:blur(24px) saturate(155%);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
@@ -234,23 +245,35 @@
 <div class="image-status" id="imageStatus" role="status" aria-live="polite"></div><div class="image-preview" id="imagePreview" hidden><img id="generatedImage" alt="تصویر ساخته‌شده در LOKAL AI"><div class="image-preview-actions"><span class="muted-copy" id="imageMeta"></span><button class="btn btn-ghost btn-small" id="downloadGeneratedImage" type="button">دانلود تصویر</button></div><div class="download-progress" id="imageDownloadProgress" role="status" aria-live="polite" hidden><div class="download-progress-head"><span id="imageDownloadLabel">آماده‌سازی دانلود...</span><span id="imageDownloadPercent">۰٪</span></div><div class="download-progress-track"><div class="download-progress-fill" id="imageDownloadBar"></div></div></div></div></div>
 <div class="panel"><h3>گالری تصاویر من</h3><p class="muted-copy">تصاویر فقط برای حساب خودت قابل دسترسی هستند.</p><div id="imageGallery" class="image-gallery"><div class="empty">هنوز تصویری نساخته‌ای.</div></div></div></section>
 <section class="page" id="page-video">
- <div class="welcome"><div class="eyebrow">ALPHA AI · WAN 2.2</div><h1>استودیوی ساخت ویدئو</h1><p>یک تصویر انتخاب کن و حرکت دوربین یا سوژه را توضیح بده؛ خروجی واقعی در تاریخچهٔ گفتگوی خصوصی‌ات ذخیره می‌شود.</p></div>
+ <div class="welcome"><div class="eyebrow">ALPHA AI · WAN 2.2</div><h1>استودیوی ساخت ویدئو</h1><p>تصویر شروع را ارسال کن، حرکت را توضیح بده و نتیجه را در کنار تصویر ببین.</p></div>
  <div class="panel">
   <form id="video-form">
    <div class="video-studio-grid">
-    <div>
-     <label class="field-label" for="video-image-open">تصویر شروع ویدئو</label>
-     <button class="btn btn-ghost video-image-open" id="video-image-open" type="button"><span aria-hidden="true">▧</span> انتخاب تصویر شروع</button>
+    <section class="video-media-pane video-image-pane" aria-label="تصویر شروع">
+     <div class="video-media-pane-head"><strong>تصویر ارسالی</strong></div>
+     <div class="video-media-stage">
+      <img id="video-image-preview" alt="پیش‌نمایش تصویر شروع" hidden>
+      <span id="video-image-empty">تصویر شروع را انتخاب کن</span>
+     </div>
      <input id="video-image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-     <div class="video-image-selected"><span id="video-image-name" class="muted-copy">هنوز تصویری انتخاب نشده است.</span><button class="btn btn-ghost btn-small" id="video-image-clear" type="button" hidden>حذف</button></div>
-     <img id="video-image-preview" class="video-studio-preview" alt="پیش‌نمایش تصویر شروع" hidden>
-    </div>
-    <div>
-     <label class="field-label" for="video-prompt">توضیح حرکت ویدئو</label>
-     <textarea class="textarea" id="video-prompt" maxlength="1800" required placeholder="مثلاً: دوربین به‌آرامی به سوژه نزدیک شود، موها با نسیم حرکت کنند و نور غروب روی صورت تغییر کند…"></textarea>
-     <label class="video-check"><input id="video-cinematic" type="checkbox" checked> بازنویسی خودکار به پرامپت سینمایی</label>
-     <p class="muted-copy">حرکت دوربین یا سوژه را کوتاه و روشن توضیح بده.</p>
-    </div>
+     <div class="video-image-controls">
+      <span id="video-image-name" class="muted-copy">JPG · PNG · WebP</span>
+      <button class="video-image-open" id="video-image-open" type="button">ارسال تصویر</button>
+      <button class="video-image-clear" id="video-image-clear" type="button" hidden aria-label="حذف تصویر">×</button>
+     </div>
+    </section>
+    <section class="video-media-pane video-output-pane" aria-label="پیش‌نمایش ویدئو">
+     <div class="video-media-pane-head"><strong>ویدئوی ساخته‌شده</strong></div>
+     <div class="video-media-stage video-output-stage">
+      <div id="video-output-empty">ویدئوی نهایی پس از ساخت اینجا نمایش داده می‌شود</div>
+ 
+     </div>
+    </section>
+   </div>
+   <div class="video-prompt-panel">
+    <label class="field-label" for="video-prompt">توضیح حرکت ویدئو</label>
+    <textarea class="textarea" id="video-prompt" maxlength="1800" required placeholder="مثلاً: دوربین به‌آرامی به سوژه نزدیک شود، موها با نسیم حرکت کنند و نور غروب روی صورت تغییر کند…"></textarea>
+    <label class="video-check"><input id="video-cinematic" type="checkbox" checked> بازنویسی خودکار به پرامپت سینمایی</label>
    </div>
    <div class="video-form-actions"><button class="btn" id="video-generate" type="submit">ساخت ویدئو با Wan 2.2</button></div>
    <div class="video-status" id="video-status" role="status" aria-live="polite"></div>
