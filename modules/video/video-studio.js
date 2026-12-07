@@ -548,7 +548,20 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       return setStatus("درخواست قبلی هنوز پاسخ قطعی ندارد؛ ارسال مجدد و رزرو اعتبار جدید مسدود است تا شناسهٔ قبلی با Alpha تطبیق داده شود.", true);
     }
     if (pending?.job_id) {
-      return setStatus("یک درخواست ویدئو هنوز در حال پیگیری است؛ ابتدا وضعیت همان درخواست را مشخص کن.", true);
+      // The request already exists: resume its status/download UI instead of blocking the user.
+      // Never create another provider request or reserve credits from this recovery path.
+      submit.disabled = true;
+      try {
+        const session = await currentSession();
+        setStatus("در حال بازیابی وضعیت همان درخواست و نمایش مراحل دریافت ویدئو…");
+        await loadHistory(session);
+        void pollJob(session, pending.job_id);
+      } catch (error) {
+        setStatus(String(error?.message || "بازیابی وضعیت درخواست ویدئو ناموفق بود."), true);
+      } finally {
+        submit.disabled = false;
+      }
+      return;
     }
     if (pending && (pending.prompt !== text || pending.cinematic !== useCinematic)) {
       return setStatus("یک درخواست قبلی هنوز تعیین تکلیف نشده است. همان توضیح را دوباره ارسال کن تا از رزرو اعتبار تکراری جلوگیری شود.", true);
