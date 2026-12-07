@@ -161,14 +161,36 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   let pollController = null;
 
   const downloadOutputButton = $("#video-output-download");
-  const downloadOutputProgress = $("#video-output-download-progress");
+  const downloadOutputPanel = $("#video-output-download-panel");
+  const downloadOutputTitle = $("#video-output-download-title");
+  const downloadOutputPercent = $("#video-output-download-percent");
+  const downloadOutputDetail = $("#video-output-download-detail");
+  const downloadOutputBar = $("#video-output-download-bar");
+  const formatBytes = (bytes) => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+    return (bytes / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت";
+  };
+  const showDownloadProgress = ({ percent = null, received = 0, total = 0, state = "downloading" } = {}) => {
+    if (!downloadOutputPanel) return;
+    downloadOutputPanel.hidden = false;
+    downloadOutputPanel.classList.toggle("is-indeterminate", percent == null);
+    if (downloadOutputTitle) downloadOutputTitle.textContent =
+      state === "complete" ? "دانلود ویدئو کامل شد" :
+      state === "failed" ? "دانلود کامل نشد" : "در حال دانلود ویدئوی نهایی";
+    if (downloadOutputPercent) downloadOutputPercent.textContent =
+      percent == null ? "…" : Math.max(0, Math.min(100, percent)).toLocaleString("fa-IR") + "٪";
+    if (downloadOutputBar) downloadOutputBar.style.width =
+      percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
+    if (downloadOutputDetail) downloadOutputDetail.textContent =
+      state === "complete" ? "فایل MP4 با موفقیت روی دستگاه ذخیره شد." :
+      state === "failed" ? "اتصال دانلود قطع شد؛ دوباره تلاش کن." :
+      total > 0 ? "دریافت‌شده: " + formatBytes(received) + " از " + formatBytes(total) :
+      "دریافت‌شده: " + formatBytes(received) + " · حجم کل از سرور اعلام نشده است.";
+  };
   downloadOutputButton?.addEventListener("click", async () => {
     if (!outputVideo?.src || downloadOutputButton.disabled) return;
     downloadOutputButton.disabled = true;
-    if (downloadOutputProgress) {
-      downloadOutputProgress.hidden = false;
-      downloadOutputProgress.removeAttribute("value");
-    }
+    showDownloadProgress({ percent: null, received: 0 });
     try {
       const response = await fetch(outputVideo.currentSrc || outputVideo.src);
       if (!response.ok) throw new Error("Video download failed");
@@ -182,7 +204,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           if (done) break;
           chunks.push(value);
           received += value.byteLength;
-          if (total > 0 && downloadOutputProgress) downloadOutputProgress.value = Math.min(100, Math.floor(received / total * 100));
+          showDownloadProgress({ percent: total > 0 ? Math.floor(received / total * 100) : null, received, total });
         }
       } else {
         const blob = await response.blob();
@@ -198,10 +220,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      if (downloadOutputProgress) downloadOutputProgress.value = 100;
+      showDownloadProgress({ percent: 100, received, total: total || received, state: "complete" });
       setStatus("فایل ویدئو با موفقیت روی دستگاه دانلود شد.");
     } catch (error) {
       console.warn("Video download failed", error);
+      showDownloadProgress({ percent: null, state: "failed" });
       setStatus("دانلود فایل ویدئو روی دستگاه ناموفق بود؛ از گزینهٔ «بازکردن ویدئو در صفحهٔ جداگانه» کنار پخش‌کننده استفاده کن.", true);
     } finally {
       downloadOutputButton.disabled = false;
