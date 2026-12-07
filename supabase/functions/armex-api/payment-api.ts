@@ -10,7 +10,7 @@ const bankAccountName = (): string | null => {
   const decoded = raw ? decodeUnicodeEnv(raw) : null;
   return decoded?.trim() || null;
 };
-const bankCardNumber = (): string => normalizeDigitsbankCardNumber();
+const bankCardNumber = (): string => normalizeDigits(Deno.env.get("PAYMENT_BANK_CARD_NUMBER") || "").replace(/\D/g, "");
 const bankName = (): string | null => {
   const raw = Deno.env.get("PAYMENT_BANK_NAME");
   return raw ? decodeUnicodeEnv(raw) : null;
