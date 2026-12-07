@@ -52,3 +52,10 @@
 .wallet-balance-card small{font-size:10px;color:var(--muted);line-height:1.8}
 .workspace-credit{white-space:nowrap}
 @media(max-width:680px){.wallet-overview{align-items:stretch}.wallet-balance-grid{grid-template-columns:1fr;min-width:100%}.wallet-overview>.btn{width:100%}}
+
+.account-referral-panel{margin-top:16px;padding:18px;border:1px solid #31584e;border-radius:16px;background:linear-gradient(145deg,#10251f,#0a171d)}
+.account-referral-panel h3{margin:0 0 9px;font-size:14px}
+.account-referral-panel p{margin:8px 0}
+.account-referral-code-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px;border:1px dashed #3a7466;border-radius:12px;background:#071713}
+.account-referral-code-row strong{font-size:20px;letter-spacing:2px;color:#a6f5dc;direction:ltr}
+@media(max-width:680px){.account-referral-code-row{align-items:stretch}.account-referral-code-row .btn{width:100%}}
