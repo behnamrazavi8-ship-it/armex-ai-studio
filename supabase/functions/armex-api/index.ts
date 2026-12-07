@@ -32,7 +32,7 @@ const allowedOrigins = (): string[] => {
     .map((value) => value.trim())
     .filter(Boolean);
   // Explicitly allow the active LOKAL AI Preview origin for authenticated browser testing.
-  return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev"])];
+  return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev", "https://fix-payment-receipt-five-min.armex-ai-studio.pages.dev"])];
 };
 
 const corsFor = (origin: string | null): HeadersInit => {

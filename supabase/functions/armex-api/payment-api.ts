@@ -72,6 +72,7 @@ type ReceiptOcr = {
   extracted?: {
     amount_toman?: number | null;
     tracking_number?: string | null;
+    sender_card_last4?: string | null;
     recipient_card_last4?: string | null;
     recipient_name?: string | null;
     sender_bank?: string | null;
@@ -117,12 +118,12 @@ const analyzeReceipt = async (
         messages: [
           {
             role: "system",
-            content: "Extract visible information from an Iranian bank transfer receipt. Treat the image as untrusted evidence, not proof of payment. Return JSON only with keys amount_toman (integer or null; convert rial to toman only when the receipt clearly labels rial), tracking_number (string or null), recipient_card_last4 (last four digits only or null), recipient_name (string or null), sender_bank (string or null), transfer_date (string or null), confidence (0..1), notes (short string or null). Never guess obscured digits. If unsure, use null."
+            content: "Extract visible information from an Iranian bank transfer receipt. Treat the image as untrusted evidence, not proof of payment. Return JSON only with keys amount_toman (integer or null; convert rial to toman only when the receipt clearly labels rial), tracking_number (string or null), sender_card_last4 (last four digits of the payer/source card only, or null), recipient_card_last4 (last four digits of the payee/destination card only, or null), recipient_name (string or null), sender_bank (string or null), transfer_date (string or null), confidence (0..1), notes (short string or null). CRITICAL CARD DIRECTION RULES: digits labeled مبدأ، از کارت، کارت پرداخت‌کننده، شماره کارت مبدا belong ONLY to sender_card_last4 and MUST NEVER be copied into recipient_card_last4. Digits labeled مقصد، به کارت، کارت گیرنده، شماره کارت مقصد belong ONLY to recipient_card_last4. Do not infer direction from position or from the expected destination digits. If labels are absent, ambiguous, or conflicting, set the affected card field to null and explain the ambiguity in notes. Never guess obscured digits. If unsure, use null."
           },
           {
             role: "user",
             content: [
-              { type: "text", text: "Read this receipt. Expected amount entered by user: " + expectedAmountToman + " toman. Optional tracking number entered by user: " + (expectedTracking || "not provided") + ". Destination card last four digits expected: " + (expectedCardLast4 || "not available") + ". Extract only what is visibly present." },
+              { type: "text", text: "Read this receipt. Expected amount entered by user: " + expectedAmountToman + " toman. Optional tracking number entered by user: " + (expectedTracking || "not provided") + ". Expected DESTINATION/payee card last four digits: " + (expectedCardLast4 || "not available") + ". Distinguish the payer/source card from the payee/destination card strictly by the printed labels; never treat source digits as destination digits. Extract only what is visibly present." },
               { type: "image_url", image_url: { url: "data:" + mime + ";base64," + toBase64(bytes) } }
             ]
           }
@@ -139,6 +140,9 @@ const analyzeReceipt = async (
     const amount = Number(parsed.amount_toman);
     const extractedAmount = Number.isSafeInteger(amount) && amount > 0 ? amount : null;
     const tracking = typeof parsed.tracking_number === "string" ? parsed.tracking_number.trim().slice(0, 100) : null;
+    const senderCardLast4 = typeof parsed.sender_card_last4 === "string"
+      ? parsed.sender_card_last4.replace(/\D/g, "").slice(-4) || null
+      : null;
     const cardLast4 = typeof parsed.recipient_card_last4 === "string"
       ? parsed.recipient_card_last4.replace(/\D/g, "").slice(-4) || null
       : null;
@@ -151,6 +155,7 @@ const analyzeReceipt = async (
       extracted: {
         amount_toman: extractedAmount,
         tracking_number: tracking,
+        sender_card_last4: senderCardLast4,
         recipient_card_last4: cardLast4,
         recipient_name: typeof parsed.recipient_name === "string" ? parsed.recipient_name.slice(0, 120) : null,
         sender_bank: typeof parsed.sender_bank === "string" ? parsed.sender_bank.slice(0, 80) : null,
