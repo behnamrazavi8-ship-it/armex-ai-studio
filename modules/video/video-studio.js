@@ -417,13 +417,18 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     let title = "Wan 2.2 در حال ساخت ویدئو";
     let detail = "درخواست در حال پردازش است؛ پس از آماده‌شدن فایل، آن را در فضای خصوصی ذخیره می‌کنیم.";
     let percent = null;
-    if (job.download_stage === "downloading" || Number.isInteger(job.download_progress_percent)) {
+    if (job.download_stage === "downloading") {
       title = "در حال دریافت فایل ویدئو";
       detail = "فایل خروجی از موتور دریافت می‌شود.";
       percent = Number.isInteger(job.download_progress_percent) ? job.download_progress_percent : null;
     } else if (job.download_stage === "saving") {
       title = "در حال ذخیرهٔ ویدئو";
       detail = "دریافت فایل کامل شده و خروجی در فضای خصوصی حساب ذخیره می‌شود.";
+      percent = Number.isInteger(job.download_progress_percent) ? job.download_progress_percent : 100;
+    } else if (Number.isInteger(job.download_progress_percent)) {
+      title = "در حال دریافت فایل ویدئو";
+      detail = "فایل خروجی از موتور دریافت می‌شود.";
+      percent = job.download_progress_percent;
     } else if (Number.isInteger(job.progress_percent)) {
       title = "Wan 2.2 در حال ساخت ویدئو";
       detail = "پیشرفت اعلام‌شده از موتور ویدئو.";
