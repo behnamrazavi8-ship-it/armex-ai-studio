@@ -68,7 +68,7 @@ export async function onRequestPost({ request }) {
         "content-type": file.type,
         "cache-control": "max-age=3600",
       },
-      body: file.stream(),
+      body: file,
       signal: AbortSignal.timeout(120000),
     });
   } catch {
