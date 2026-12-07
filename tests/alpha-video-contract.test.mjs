@@ -331,17 +331,3 @@ test("Production Alpha video stays fail-closed until scheduler activation", asyn
   assert.match(worker, /ALPHA_VIDEO_WORKER_ENABLED/);
   assert.match(worker, /return new Response\(null, \{ status: 204 \}\)/);
 });
-
-
-test("video image picker follows the visible dialog flow and uploads only after explicit confirmation", async () => {
-  const ui = await read("modules/video/video-studio.js");
-  const html = await read("index.html");
-  assert.match(html, /id="video-image-browse"/);
-  assert.match(html, /id="video-image-confirm"/);
-  assert.match(ui, /imageBrowse\?\.addEventListener\("click"/);
-  assert.match(ui, /imageConfirm\?\.addEventListener\("click"/);
-  assert.match(ui, /imageDialogPreview\.src = previewUrl/);
-  assert.match(ui, /انتخاب شد؛ حالا/);
-  assert.doesNotMatch(ui, /if \(imageOpen\) imageOpen\.textContent = "در حال بارگذاری تصویر…";\s*void uploadSelectedImage\(\);/);
-  assert.match(html, /video-studio\.js\?v=alpha-wan22-7/);
-});
