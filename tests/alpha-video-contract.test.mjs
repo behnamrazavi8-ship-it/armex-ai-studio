@@ -56,7 +56,7 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(pinned, /isPublicIpv4/);
   assert.match(pinned, /provider_output_dns_not_public_ipv4/);
   assert.match(pinned, /Deno\.connect\(\{ hostname: ip, port: 443, transport: "tcp" \}\)/);
-  assert.match(pinned, /Deno\.startTls\(tcp, \{ hostname: host \}\)/);
+  assert.match(pinned, /Deno\.startTls\(tcp, \{ hostname: host, alpnProtocols: \["http\/1\.1"\] \}\)/);
   assert.match(pinned, /provider_output_dns_timeout/);
   assert.match(pinned, /provider_output_connect_timeout/);
   assert.match(pinned, /provider_output_tls_timeout/);
