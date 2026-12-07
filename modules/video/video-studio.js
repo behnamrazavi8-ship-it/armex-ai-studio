@@ -162,7 +162,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const downloadOutputButton = $("#video-output-download");
   const downloadOutputProgress = $("#video-output-download-progress");
-  const downloadOutputBar = $("#video-output-download-bar");
+  const downloadOutputBar = $("#video-output-download-progress");
   downloadOutputButton?.addEventListener("click", async () => {
     if (!outputVideo?.src || downloadOutputButton.disabled) return;
     downloadOutputButton.disabled = true;
@@ -351,13 +351,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const loadHistory = async (session) => {
     if (!history) return;
     history.replaceChildren();
-    const loading = document.createElement("div");
-    loading.className = "empty";
-    loading.textContent = "در حال دریافت تاریخچهٔ ویدئو…";
-    history.append(loading);
+    history.setAttribute("aria-busy", "true");
     try {
       const result = await callArmexApi(session, "?action=alpha_video_history");
-      history.replaceChildren();
       const completed = (Array.isArray(result.jobs) ? result.jobs : [])
         .filter((job) => job?.status === "completed" && typeof job.video_url === "string" &&
           job.video_url.startsWith("https://"));
@@ -379,7 +375,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     progressPanel.hidden = !active;
     if (!active) {
       if (outputPreview) outputPreview.hidden = true;
-    if (outputEmpty) outputEmpty.hidden = false;
       if (outputEmpty) outputEmpty.hidden = false;
       return;
     }
