@@ -106,9 +106,12 @@
 @media(max-width:760px){.wallet-transfer-layout{grid-template-columns:1fr}.wallet-bank-card,.wallet-transfer-form-panel{padding:17px}.wallet-panel-head{align-items:flex-start}.wallet-payment-row{flex-direction:column}}
 
 /* PR57 video output and image-send polish */
-.video-progress-head,.video-progress-panel>p{display:none!important}
-.video-progress-panel{padding:10px;background:transparent;border:0}
-.video-progress-track{margin:0 0 10px}
+.video-progress-head{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
+.video-progress-panel>p{display:block!important;margin:0 0 10px;line-height:1.8;color:#c5d6d5;font-size:12px}
+.video-progress-panel{padding:14px;background:linear-gradient(145deg,#0b171d,#071015);border:1px solid #294c4a;border-radius:14px}
+.video-progress-track{display:block!important;height:9px;margin:0 0 10px;overflow:hidden;border-radius:99px;background:#1a3033}
+.video-progress-bar{height:100%;border-radius:99px;transition:width .35s ease}
+.video-progress-value{font-variant-numeric:tabular-nums}
 .video-output-preview{display:grid;gap:10px;margin-top:12px;padding:10px;border:1px solid #294c4a;border-radius:14px;background:#050d12}
 .video-output-preview[hidden]{display:none!important}
 .video-playback-fallback{display:inline-block;margin:8px 0;padding:8px 12px;border:1px solid #315d55;border-radius:9px;color:#a8f3dc;text-decoration:none;font-size:12px}
