@@ -174,13 +174,7 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /if \(pending\?\.request_id && !pending\?\.job_id\)/);
   assert.match(module, /Opening the studio may only inspect an existing provider job/);
   assert.doesNotMatch(module, /else if \(pending\?\.request_id && pending\?\.attachment_id\)/);
-  assert.match(ui, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-  assert.doesNotMatch(ui, /\.video-studio-grid\{grid-template-columns:1fr\}/);
-  assert.match(module, /lokal-video-studio-glass-v1/);
-  assert.match(module, /grid-template-columns: minmax\(0,1fr\) !important/);
-  assert.match(module, /rgba\(160,205,224,.19\)/);
-  assert.match(module, /background: linear-gradient\(115deg,#ff754c,#ffad54\)/);
-  assert.doesNotMatch(module, /radial-gradient\(ellipse at/);
+  assert.match(ui, /\.video-studio-grid\{grid-template-columns:1fr\}/);
   assert.doesNotMatch(module, /ALPHA_API_KEY|ALPHA_VIDEO_WORKER_SECRET/);
 });
 
