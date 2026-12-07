@@ -160,6 +160,51 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   let pollingJobId = null;
   let pollController = null;
 
+  const downloadOutputButton = $("#video-output-download");
+  const downloadOutputProgress = $("#video-output-download-progress");
+  const downloadOutputBar = $("#video-output-download-bar");
+  downloadOutputButton?.addEventListener("click", async () => {
+    if (!outputVideo?.src || downloadOutputButton.disabled) return;
+    downloadOutputButton.disabled = true;
+    if (downloadOutputProgress) downloadOutputProgress.hidden = false;
+    if (downloadOutputBar) { downloadOutputBar.removeAttribute("value"); }
+    try {
+      const response = await fetch(outputVideo.currentSrc || outputVideo.src);
+      if (!response.ok) throw new Error("Video download failed");
+      const total = Number(response.headers.get("content-length") || 0);
+      const chunks = [];
+      let received = 0;
+      if (response.body) {
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          if (total > 0 && downloadOutputBar) downloadOutputBar.value = Math.min(100, Math.floor(received / total * 100));
+        }
+      } else {
+        const blob = await response.blob();
+        chunks.push(new Uint8Array(await blob.arrayBuffer()));
+        received = blob.size;
+      }
+      const blob = new Blob(chunks, { type: "video/mp4" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "lokal-ai-video.mp4";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      if (downloadOutputBar) downloadOutputBar.value = 100;
+    } catch (error) {
+      console.warn("Video download failed", error);
+    } finally {
+      downloadOutputButton.disabled = false;
+    }
+  });
+
   const setStatus = (message, error = false) => {
     if (!status) return;
     status.textContent = message;
@@ -289,131 +334,17 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   };
 
   const renderCard = (job) => {
+    if (job?.status !== "completed" || typeof job.video_url !== "string" ||
+        !job.video_url.startsWith("https://")) return null;
     const card = document.createElement("article");
     card.className = "video-history-card";
-    const head = document.createElement("div");
-    head.className = "video-history-head";
-    const title = document.createElement("strong");
-    title.textContent = "Wan 2.2 · " + new Date(job.created_at).toLocaleString("fa-IR");
-    const badge = document.createElement("span");
-    badge.className = "tag";
-    badge.textContent = statusLabels[job.status] || String(job.status || "نامشخص");
-    head.append(title, badge);
-    const description = document.createElement("p");
-    description.textContent = String(job.prompt || "");
-    card.append(head, description);
-
-    if (job.status === "completed" && job.video_url) {
-      const video = document.createElement("video");
-      video.controls = true;
-      video.preload = "metadata";
-      video.playsInline = true;
-      video.src = job.video_url;
-      const download = document.createElement("button");
-      download.type = "button";
-      download.className = "btn btn-ghost btn-small video-download-button";
-      download.textContent = "دانلود ویدئو";
-      const downloadProgress = document.createElement("div");
-      downloadProgress.className = "video-download-progress";
-      downloadProgress.hidden = true;
-      const downloadLabel = document.createElement("small");
-      downloadLabel.textContent = "آماده‌سازی دانلود…";
-      const downloadBar = document.createElement("progress");
-      downloadBar.max = 100;
-      downloadBar.value = 0;
-      const downloadPercent = document.createElement("small");
-      downloadPercent.textContent = "۰٪";
-      downloadProgress.append(downloadLabel, downloadBar, downloadPercent);
-      download.addEventListener("click", async () => {
-        if (download.disabled) return;
-        download.disabled = true;
-        downloadProgress.hidden = false;
-        downloadLabel.textContent = "در حال اتصال به فایل ویدئو…";
-        downloadPercent.textContent = "";
-        downloadBar.removeAttribute("value");
-        try {
-          const response = await fetch(job.video_url);
-          if (!response.ok) throw new Error("دریافت فایل ناموفق بود (HTTP " + response.status + ").");
-          const total = Number(response.headers.get("content-length") || 0);
-          const chunks = [];
-          let received = 0;
-          if (!response.body) {
-            const blob = await response.blob();
-            chunks.push(new Uint8Array(await blob.arrayBuffer()));
-            received = blob.size;
-          } else {
-            const reader = response.body.getReader();
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              chunks.push(value);
-              received += value.byteLength;
-              if (total > 0) {
-                const percent = Math.min(100, Math.floor(received / total * 100));
-                downloadBar.value = percent;
-                downloadPercent.textContent = percent.toLocaleString("fa-IR") + "٪";
-                downloadLabel.textContent = "در حال دانلود فایل ویدئو…";
-              } else {
-                downloadBar.removeAttribute("value");
-                downloadPercent.textContent = (received / (1024 * 1024)).toFixed(1).replace(".", "٫") + " مگابایت";
-                downloadLabel.textContent = "دریافت فایل ویدئو ادامه دارد…";
-              }
-            }
-          }
-          downloadLabel.textContent = "در حال آماده‌سازی فایل برای ذخیره…";
-          const blob = new Blob(chunks, { type: response.headers.get("content-type") || "video/mp4" });
-          const objectUrl = URL.createObjectURL(blob);
-          const anchor = document.createElement("a");
-          anchor.href = objectUrl;
-          anchor.download = "lokal-ai-video.mp4";
-          document.body.append(anchor);
-          anchor.click();
-          anchor.remove();
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
-          downloadBar.value = 100;
-          downloadPercent.textContent = "۱۰۰٪";
-          downloadLabel.textContent = "دانلود کامل شد؛ فایل برای ذخیره آماده است.";
-        } catch (error) {
-          downloadLabel.textContent = String(error?.message || "دانلود ویدئو ناموفق بود.");
-        } finally {
-          download.disabled = false;
-        }
-      });
-      card.append(video, download, downloadProgress);
-    } else if (job.status === "processing" && (job.download_stage === "downloading" || Number.isInteger(job.download_progress_percent))) {
-      const progress = document.createElement("progress");
-      progress.max = 100;
-      progress.value = Number.isInteger(job.download_progress_percent) ? job.download_progress_percent : 0;
-      const progressLabel = document.createElement("small");
-      progressLabel.textContent = Number.isInteger(job.download_progress_percent)
-        ? "دریافت فایل ویدئو: " + Number(job.download_progress_percent).toLocaleString("fa-IR") + "٪"
-        : "در حال دریافت فایل ویدئو از موتور…";
-      card.append(progress, progressLabel);
-    } else if (job.status === "processing" && (job.status === "saving" || job.download_stage === "saving")) {
-      const track = document.createElement("div");
-      track.className = "video-indeterminate";
-      const note = document.createElement("small");
-      note.textContent = "دریافت کامل شد؛ در حال ذخیرهٔ امن در فضای خصوصی…";
-      card.append(track, note);
-    } else if (job.status === "processing" && Number.isInteger(job.progress_percent)) {
-      const progress = document.createElement("progress");
-      progress.max = 100;
-      progress.value = job.progress_percent;
-      const progressLabel = document.createElement("small");
-      progressLabel.textContent = Number(job.progress_percent).toLocaleString("fa-IR") + "٪";
-      card.append(progress, progressLabel);
-    } else if (["queued", "submitting", "processing"].includes(job.status)) {
-      const track = document.createElement("div");
-      track.className = "video-indeterminate";
-      track.setAttribute("aria-label", "در حال پردازش");
-      card.append(track);
-    }
-
-    if (job.status === "submission_unknown") {
-      const note = document.createElement("small");
-      note.textContent = "درخواست جدید نفرست؛ ابتدا شناسهٔ درخواست باید با فهرست آلفا تطبیق داده شود.";
-      card.append(note);
-    }
+    const video = document.createElement("video");
+    video.controls = true;
+    video.preload = "metadata";
+    video.playsInline = true;
+    video.src = job.video_url;
+    video.setAttribute("aria-label", "ویدئوی ساخته‌شده");
+    card.append(video);
     return card;
   };
 
@@ -427,20 +358,18 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     try {
       const result = await callArmexApi(session, "?action=alpha_video_history");
       history.replaceChildren();
-      if (!Array.isArray(result.jobs) || !result.jobs.length) {
-        const empty = document.createElement("div");
-        empty.className = "empty";
-        empty.textContent = "هنوز ویدئویی نساخته‌ای.";
-        history.append(empty);
-        return;
-      }
-      result.jobs.forEach((job) => history.append(renderCard(job)));
+      const completed = (Array.isArray(result.jobs) ? result.jobs : [])
+        .filter((job) => job?.status === "completed" && typeof job.video_url === "string" &&
+          job.video_url.startsWith("https://"));
+      completed.forEach((job) => {
+        const card = renderCard(job);
+        if (card) history.append(card);
+      });
     } catch (error) {
       history.replaceChildren();
-      const failed = document.createElement("div");
-      failed.className = "empty";
-      failed.textContent = String(error?.message || "تاریخچه ویدئو در دسترس نیست.");
-      history.append(failed);
+      console.warn("Video history unavailable", error);
+    } finally {
+      history.removeAttribute("aria-busy");
     }
   };
 
@@ -465,6 +394,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       if (outputVideo && outputVideo.src !== job.video_url) outputVideo.src = job.video_url;
       if (outputPreview) outputPreview.hidden = false;
       if (outputEmpty) outputEmpty.hidden = true;
+      if (outputVideo) {
+        outputVideo.controls = true;
+        outputVideo.preload = "auto";
+        outputVideo.playsInline = true;
+      }
       return;
     }
     if (outputPreview) outputPreview.hidden = true;
@@ -514,7 +448,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         setStatus(statusLabels[stage] || statusLabels[job.status] || "در حال پیگیری وضعیت ویدئو…");
         if (job.status === "completed") {
           try { localStorage.removeItem(PENDING_KEY); } catch {}
-          if (progressPanel) progressPanel.hidden = true;
+          renderProgress(job);
           await loadHistory(session);
           await loadWalletBalance(session);
           window.dispatchEvent(new CustomEvent("lokal:video-generation-completed", {
