@@ -167,7 +167,10 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /reservation\.path/);
   assert.match(module, /reservation\.token/);
   assert.match(module, /credentials: "same-origin"/);
-  assert.match(module, /AbortSignal\.timeout\(120000\)/);
+  assert.match(module, /const uploadController = new AbortController\(\)/);
+  assert.match(module, /setTimeout\(\(\) => uploadController\.abort\(\), 115000\)/);
+  assert.match(module, /signal: uploadController\.signal/);
+  assert.match(module, /clearTimeout\(uploadTimer\)/);
   assert.doesNotMatch(module, /uploadToSignedUrl\(/);
   const uploadProxy = await read("functions/api/video-image-upload.js");
   assert.match(uploadProxy, /requestUrl\.origin/);
