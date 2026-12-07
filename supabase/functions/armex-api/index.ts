@@ -26,13 +26,21 @@ const json = (data: Json, status = 200, headers: HeadersInit = {}) =>
   });
 
 const allowedOrigins = (): string[] => {
-  const configured = (Deno.env.get("ALLOWED_ORIGINS") ||
-    "https://lokal-ai.net,https://www.lokal-ai.net")
+  const configured = (Deno.env.get("ALLOWED_ORIGINS") || "")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
-  // Explicitly allow the active LOKAL AI Preview origin for authenticated browser testing.
-  return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev", "https://feat-lokal-assistant-support.armex-ai-studio.pages.dev"])];
+  // Keep the canonical production origins allowed even when ALLOWED_ORIGINS is customized.
+  // Preview origins are explicit and limited to known LOKAL AI Pages deployments.
+  return [...new Set([
+    "https://lokal-ai.net",
+    "https://www.lokal-ai.net",
+    "https://preview.lokal-ai.net",
+    "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev",
+    "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev",
+    "https://feat-lokal-assistant-support.armex-ai-studio.pages.dev",
+    ...configured,
+  ])];
 };
 
 const corsFor = (origin: string | null): HeadersInit => {
