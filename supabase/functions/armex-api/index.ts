@@ -139,7 +139,7 @@ const refundCredits = async (
 
 const IMAGE_BUCKET = "lokal-ai-images";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
-const IMAGE_CREDIT_COST = Number(Deno.env.get("IMAGE_CREDIT_COST") ?? "20");
+const IMAGE_CREDIT_COST = 5000;
 
 const signedImageUrl = async (db: SupabaseClient, path: string) => {
   const { data, error } = await db.storage.from(IMAGE_BUCKET).createSignedUrl(path, 3600);
@@ -245,7 +245,7 @@ const generateImage = async (
     return fail("پرامپت نهایی برای موتور تصویر معتبر نیست؛ هیچ اعتباری رزرو نشده است.", 502, cors);
   }
 
-  if (!Number.isSafeInteger(IMAGE_CREDIT_COST) || IMAGE_CREDIT_COST < 1 || IMAGE_CREDIT_COST > 1000) {
+  if (!Number.isSafeInteger(IMAGE_CREDIT_COST) || IMAGE_CREDIT_COST < 1 || IMAGE_CREDIT_COST > 100000) {
     return fail("Image billing configuration is invalid", 503, cors);
   }
 
@@ -264,7 +264,7 @@ const generateImage = async (
     return fail("Could not enqueue image generation", 500, cors);
   }
   if (data.success !== true) {
-    if (data.code === "insufficient_credits") return fail("Insufficient credits", 402, cors);
+    if (data.code === "insufficient_credits") return fail("Insufficient wallet balance", 402, cors);
     if (data.code === "request_id_already_reserved") {
       return fail("This request ID was already reserved; create a new request ID", 409, cors);
     }
@@ -582,7 +582,7 @@ const handle = async (request: Request): Promise<Response> => {
 
   if (request.method === "GET" && url.searchParams.get("action") === "balance") {
     const { data: wallet, error: walletError } = await db.from("armex_wallets")
-      .select("balance")
+      .select("balance,image_gift_balance_toman")
       .eq("user_id", userId)
       .maybeSingle();
     if (walletError) return fail("Could not load wallet balance", 500, cors);
@@ -607,6 +607,8 @@ const handle = async (request: Request): Promise<Response> => {
         success: true,
         wallet_initialized: false,
         balance: null,
+        paid_balance_toman: null,
+        image_gift_balance_toman: null,
         signup_bonus_recorded: signupBonusRecorded,
       }, 200, cors);
     }
@@ -614,6 +616,8 @@ const handle = async (request: Request): Promise<Response> => {
       success: true,
       wallet_initialized: true,
       balance: safeNumber(wallet.balance, 0),
+      paid_balance_toman: safeNumber(wallet.balance, 0),
+      image_gift_balance_toman: safeNumber(wallet.image_gift_balance_toman, 0),
       signup_bonus_recorded: signupBonusRecorded,
     }, 200, cors);
   }
