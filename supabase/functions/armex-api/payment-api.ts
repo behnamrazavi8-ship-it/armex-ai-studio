@@ -194,12 +194,11 @@ export const handlePaymentApi = async (
       // Keep the existing card destination visible when the optional bank label is absent.
       // Card + account name are the destination identity; the conversion rate only gates top-ups.
       const configured = /^\d{16}$/.test(card) && Boolean(account);
-      const rate = Number(Deno.env.get("PAYMENT_IRR_PER_CREDIT") || "");
       return json({
         success: true,
         bank_transfer: {
           configured,
-          enabled: configured && Number.isFinite(rate) && rate > 0,
+          enabled: configured,
           card_number: configured ? card : null,
           account_name: configured ? account : null,
           bank_name: bank,
@@ -212,7 +211,7 @@ export const handlePaymentApi = async (
         },
         crypto: {
           configured: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS")),
-          enabled: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS") && Deno.env.get("PAYMENT_USD_PER_CREDIT") && Deno.env.get("PAYMENT_BNB_USDT_RATE")),
+          enabled: Boolean(Deno.env.get("PAYMENT_BEP20_ADDRESS") && Deno.env.get("PAYMENT_USD_PER_TOMAN") && Deno.env.get("PAYMENT_BNB_USDT_RATE")),
           network: "BEP20",
           address: Deno.env.get("PAYMENT_BEP20_ADDRESS") || null,
           assets: ["BNB", "USDT"],
@@ -280,9 +279,9 @@ export const handlePaymentApi = async (
         }
         return json({ success: true, duplicate: true, order: { ...existing, amount_toman: Math.floor(Number(existing.amount) / 10) } }, 200, cors);
       }
-      const irrPerCredit = positiveNumber("PAYMENT_IRR_PER_CREDIT");
       const amountIrr = amountToman * 10;
-      const credits = Math.floor(amountIrr / irrPerCredit);
+      // Wallet units are toman; a one-toman top-up adds one toman to paid balance.
+      const credits = amountToman;
       if (!Number.isSafeInteger(credits) || credits <= 0 || credits > 1000000000) {
         return fail("Payment amount is below the minimum top-up", 400, cors);
       }
@@ -389,9 +388,9 @@ export const handlePaymentApi = async (
           !Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
         return fail("Invalid BEP20 payment details", 400, cors);
       }
-      const usdPerCredit = positiveNumber("PAYMENT_USD_PER_CREDIT");
+      const usdPerToman = positiveNumber("PAYMENT_USD_PER_TOMAN");
       const usdValue = asset === "USDT" ? amount : amount * positiveNumber("PAYMENT_BNB_USDT_RATE");
-      const credits = Math.floor(usdValue / usdPerCredit);
+      const credits = Math.floor(usdValue / usdPerToman);
       if (!Number.isSafeInteger(credits) || credits <= 0) return fail("Payment amount is below the minimum top-up", 400, cors);
       const { data, error } = await db.from("armex_payment_orders").insert({
         user_id: userId, amount, currency: asset, credits,
