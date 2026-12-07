@@ -9,7 +9,7 @@ const statusLabels = {
   saving: "دریافت کامل شد؛ در حال ذخیره در فضای خصوصی…",
   submission_unknown: "پاسخ ارسال آلفا نامشخص است؛ برای جلوگیری از درخواست تکراری، ارسال مجدد انجام نمی‌شود.",
   completed: "ویدئو آماده و در تاریخچهٔ گفتگو ذخیره شد.",
-  failed: "ساخت ویدئو ناموفق بود؛ اعتبار رزروشده به کیف پول برگشت.",
+  failed: "ساخت ویدئو ناموفق بود؛ مبلغ رزروشده به کیف پول ویدیو برگشت.",
 };
 
 export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
@@ -520,15 +520,15 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       }
       setStatus("مرحله ۲ از ۲ · ثبت درخواست و رزرو اعتبار…");
       const result = await submitPending(session, pending);
-      setStatus("درخواست ثبت شد؛ " + Number(result.credits_reserved || 0).toLocaleString("fa-IR") + " اعتبار رزرو شد (معادل ۱۰٬۰۰۰ تومان). Worker پردازش را در پس‌زمینه ادامه می‌دهد.");
+      setStatus("درخواست ثبت شد؛ " + Number(result.amount_toman || result.credits_reserved || 10000).toLocaleString("fa-IR") + " تومان از کیف پول ویدیو رزرو شد. Worker پردازش را در پس‌زمینه ادامه می‌دهد.");
       await loadWalletBalance(session);
       await loadHistory(session);
       void pollJob(session, result.job.id);
     } catch (error) {
-      if (error?.status === 402 || /اعتبار کیف پول برای ساخت ویدئو کافی نیست/i.test(String(error?.message || ""))) {
+      if (error?.status === 402 || /موجودی کیف پول ویدیو برای ساخت ویدئو کافی نیست/i.test(String(error?.message || ""))) {
         const notice = $("#wallet-video-topup-notice");
         if (notice) notice.hidden = false;
-        setStatus("اعتبار کیف پول کافی نیست؛ به صفحهٔ کیف پول منتقل شدی. شناسهٔ همین درخواست حفظ شده است.", true);
+        setStatus("موجودی کیف پول ویدیو کافی نیست؛ به صفحهٔ کیف پول منتقل شدی. شناسهٔ همین درخواست حفظ شده است.", true);
         window.lokalShowPage?.("wallet");
         return;
       }
