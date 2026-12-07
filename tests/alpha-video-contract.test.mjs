@@ -171,7 +171,7 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(uploadProxy, /request\.formData\(\)/);
   assert.match(uploadProxy, /method: "PUT"/);
   assert.match(uploadProxy, /body: file/);
-  assert.match(uploadProxy, /content-type: file\.type/);
+  assert.match(uploadProxy, /"content-type": file\.type/);
   assert.match(uploadProxy, /ALLOWED_BUCKET/);
   assert.match(uploadProxy, /MAX_IMAGE_BYTES/);
   assert.match(uploadProxy, /new URL\(request\.url\)\.origin/);
