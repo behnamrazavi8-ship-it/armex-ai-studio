@@ -1,0 +1,18 @@
+.lokal-support-shell{max-width:900px;margin:0 auto}
+.lokal-support-panel{padding:18px;display:grid;gap:14px}
+.lokal-support-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lokal-support-modes{display:flex;gap:8px;flex-wrap:wrap}
+.lokal-support-modes button.active{border-color:var(--gold);color:var(--gold)}
+.lokal-support-model{font-size:11px;color:var(--muted)}
+.lokal-support-transcript{min-height:300px;max-height:min(56vh,620px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:8px}
+.lokal-support-message{max-width:min(88%,720px);padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel2);white-space:pre-wrap;overflow-wrap:anywhere}
+.lokal-support-message.user{align-self:flex-start;background:#12372f;border-color:#236858}
+.lokal-support-message.assistant{align-self:flex-end}
+.lokal-support-message small{display:block;color:var(--muted);font-size:10px;margin-bottom:6px}
+.lokal-support-message p{margin:0;line-height:1.9;font-size:13px}
+.lokal-support-compose{display:grid;gap:10px}
+.lokal-support-compose textarea{width:100%;min-height:96px;resize:vertical;border:1px solid var(--line);border-radius:14px;background:#071118;color:var(--text);padding:13px;outline:none}
+.lokal-support-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#lokal-support-status{font-size:11px;color:var(--muted)}
+#lokal-support-status[data-error="true"]{color:#ffb6b6}
+@media(max-width:600px){.lokal-support-panel{padding:12px}.lokal-support-transcript{min-height:260px;max-height:54vh}.lokal-support-message{max-width:96%}}
