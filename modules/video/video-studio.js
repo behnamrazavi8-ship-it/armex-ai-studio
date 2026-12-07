@@ -26,20 +26,15 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   priceNote.textContent = "قیمت نهایی هر ویدئو: ۱۰٬۰۰۰ تومان";
   if (form) form.insertBefore(priceNote, form.firstChild);
   const imageOpen = $("#video-image-open");
-  const imageDialog = $("#video-image-dialog");
-  const imageBrowse = $("#video-image-browse");
-  const imageConfirm = $("#video-image-confirm");
-  const imageClose = $("#video-image-close");
   const imageClear = $("#video-image-clear");
   const imageName = $("#video-image-name");
-  const dialogPreview = $("#video-image-dialog-preview");
-  const dialogEmpty = $("#video-image-dialog-empty");
-  const dialogStatus = $("#video-image-dialog-status");
   const progressPanel = $("#video-progress-panel");
   const progressTitle = $("#video-progress-title");
   const progressValue = $("#video-progress-value");
   const progressDetail = $("#video-progress-detail");
   const progressBar = $("#video-progress-bar");
+  const outputPreview = $("#video-output-preview");
+  const outputVideo = $("#video-output-video");
   let selectedFile = null;
   let uploadedReference = null;
   let previewUrl = null;
@@ -131,19 +126,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     return reservation.attachment_id;
   };
 
-  const openImageDialog = () => {
-    if (!imageDialog) return;
-    imageDialog.hidden = false;
-    imageConfirm && (imageConfirm.disabled = !selectedFile);
-    imageOpen?.setAttribute("aria-expanded", "true");
-    imageClose?.focus();
-  };
-  const closeImageDialog = () => {
-    if (!imageDialog) return;
-    imageDialog.hidden = true;
-    imageOpen?.setAttribute("aria-expanded", "false");
-    imageOpen?.focus();
-  };
   const setImagePreview = (file) => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = file ? URL.createObjectURL(file) : null;
@@ -151,23 +133,14 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       preview.src = previewUrl || "";
       preview.hidden = !previewUrl;
     }
-    if (dialogPreview) {
-      dialogPreview.src = previewUrl || "";
-      dialogPreview.hidden = !previewUrl;
-    }
-    if (dialogEmpty) dialogEmpty.hidden = Boolean(previewUrl);
   };
   const sameFile = (draft, file) => Boolean(draft && file &&
     draft.file_name === file.name && draft.file_size === file.size &&
     draft.file_last_modified === file.lastModified);
   const uploadSelectedImage = async () => {
-    if (!selectedFile) {
-      if (dialogStatus) dialogStatus.textContent = "ابتدا یک تصویر از دستگاه انتخاب کن.";
-      return;
-    }
-    imageConfirm && (imageConfirm.disabled = true);
-    imageBrowse && (imageBrowse.disabled = true);
-    if (dialogStatus) dialogStatus.textContent = "در حال آماده‌سازی فضای خصوصی و بارگذاری تصویر…";
+    if (!selectedFile) return setStatus("ابتدا تصویر شروع ویدئو را انتخاب کن.", true);
+    if (imageOpen) imageOpen.disabled = true;
+    setStatus("در حال بارگذاری تصویر در فضای خصوصی حساب…");
     try {
       const session = await currentSession();
       if (!sameFile(uploadedReference, selectedFile) || uploadedReference.user_id !== session.user.id) {
@@ -183,38 +156,17 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         };
         saveDraft(uploadedReference);
       }
-      if (imageName) imageName.textContent = "تصویر ارسال شد: " + uploadedReference.file_name;
+      if (imageName) imageName.textContent = uploadedReference.file_name;
       if (imageClear) imageClear.hidden = false;
-      if (dialogStatus) dialogStatus.textContent = "تصویر با موفقیت در فضای خصوصی حساب بارگذاری شد.";
-      setStatus("تصویر شروع ویدئو با موفقیت ارسال شد.");
-      closeImageDialog();
+      if (imageOpen) imageOpen.textContent = "تغییر تصویر شروع";
+      setStatus("تصویر آماده است؛ حالا حرکت موردنظر را توضیح بده.");
     } catch (error) {
-      if (dialogStatus) dialogStatus.textContent = String(error?.message || "ارسال تصویر ناموفق بود.");
-      imageConfirm && (imageConfirm.disabled = !selectedFile);
+      if (imageOpen) imageOpen.textContent = "تلاش دوباره برای ارسال تصویر";
+      setStatus(String(error?.message || "بارگذاری تصویر ناموفق بود. دوباره تصویر را انتخاب کن."), true);
     } finally {
-      imageBrowse && (imageBrowse.disabled = false);
+      if (imageOpen) imageOpen.disabled = false;
     }
   };
-
-  imageOpen?.addEventListener("click", openImageDialog);
-  imageBrowse?.addEventListener("click", () => input?.click());
-  imageConfirm?.addEventListener("click", () => void uploadSelectedImage());
-  imageClose?.addEventListener("click", closeImageDialog);
-  imageDialog?.querySelector("[data-video-dialog-close]")?.addEventListener("click", closeImageDialog);
-  imageClear?.addEventListener("click", () => {
-    selectedFile = null;
-    uploadedReference = null;
-    try { localStorage.removeItem(DRAFT_KEY); } catch {}
-    if (input) input.value = "";
-    setImagePreview(null);
-    if (imageName) imageName.textContent = "هنوز تصویری ارسال نشده است.";
-    if (imageClear) imageClear.hidden = true;
-    if (imageConfirm) imageConfirm.disabled = true;
-    setStatus("تصویر شروع حذف شد.");
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && imageDialog && !imageDialog.hidden) closeImageDialog();
-  });
 
   const renderCard = (job) => {
     const card = document.createElement("article");
@@ -374,9 +326,25 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const renderProgress = (job) => {
     if (!progressPanel) return;
-    const active = ["queued", "submitting", "processing"].includes(job?.status);
+    const active = ["queued", "submitting", "processing", "completed"].includes(job?.status);
     progressPanel.hidden = !active;
-    if (!active) return;
+    if (!active) {
+      if (outputPreview) outputPreview.hidden = true;
+      return;
+    }
+    if (job.status === "completed" && job.video_url) {
+      if (progressTitle) progressTitle.textContent = "ویدئو آماده است";
+      if (progressDetail) progressDetail.textContent = "پیش‌نمایش ویدئوی ساخته‌شده در همین بخش آمادهٔ پخش است.";
+      if (progressValue) progressValue.textContent = "۱۰۰٪";
+      if (progressBar) {
+        progressBar.classList.remove("indeterminate");
+        progressBar.style.width = "100%";
+      }
+      if (outputVideo && outputVideo.src !== job.video_url) outputVideo.src = job.video_url;
+      if (outputPreview) outputPreview.hidden = false;
+      return;
+    }
+    if (outputPreview) outputPreview.hidden = true;
     let title = "Wan 2.2 در حال ساخت ویدئو";
     let detail = "درخواست در حال پردازش است؛ پس از آماده‌شدن فایل، آن را در فضای خصوصی ذخیره می‌کنیم.";
     let percent = null;
@@ -455,27 +423,20 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   input?.addEventListener("change", () => {
     const file = input.files?.[0] || null;
     selectedFile = file;
-    if (!file) {
-      imageConfirm && (imageConfirm.disabled = true);
-      setImagePreview(null);
-      return;
-    }
+    if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 20 * 1024 * 1024) {
       selectedFile = null;
       input.value = "";
-      imageConfirm && (imageConfirm.disabled = true);
       setImagePreview(null);
-      if (dialogStatus) dialogStatus.textContent = "تصویر باید JPG، PNG یا WebP و حداکثر ۲۰ مگابایت باشد.";
       setStatus("تصویر باید JPG، PNG یا WebP و حداکثر ۲۰ مگابایت باشد.", true);
       return;
     }
     uploadedReference = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch {}
     setImagePreview(file);
-    if (imageConfirm) imageConfirm.disabled = false;
-    if (dialogStatus) dialogStatus.textContent = "تصویر آمادهٔ ارسال است.";
-    if (imageName) imageName.textContent = "انتخاب شده: " + file.name + " · برای بارگذاری، دکمهٔ «ارسال تصویر» را بزن.";
-    openImageDialog();
+    if (imageName) imageName.textContent = "در حال ارسال: " + file.name;
+    if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
+    void uploadSelectedImage();
   });
 
   form?.addEventListener("submit", async (event) => {
@@ -491,7 +452,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (pending && (pending.prompt !== text || pending.cinematic !== useCinematic)) {
       return setStatus("یک درخواست قبلی هنوز تعیین تکلیف نشده است. همان توضیح را دوباره ارسال کن تا از رزرو اعتبار تکراری جلوگیری شود.", true);
     }
-    if (!pending && (!uploadedReference?.attachment_id || !uploadedReference?.conversation_id)) return setStatus("ابتدا تصویر را از پنجرهٔ «انتخاب و ارسال تصویر» بارگذاری کن.", true);
+    if (!pending && (!uploadedReference?.attachment_id || !uploadedReference?.conversation_id)) return setStatus("ابتدا تصویر شروع ویدئو را انتخاب و بارگذاری کن.", true);
     submit.disabled = true;
     try {
       const session = await currentSession();
@@ -544,8 +505,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       await loadHistory(session);
       const pending = readPending();
       if (uploadedReference?.user_id === session.user.id && imageName) {
-        imageName.textContent = "تصویر ارسال‌شده: " + uploadedReference.file_name;
+        imageName.textContent = uploadedReference.file_name;
         if (imageClear) imageClear.hidden = false;
+        if (imageOpen) imageOpen.textContent = "تغییر تصویر شروع";
       }
       if (pending?.prompt && prompt && !prompt.value) prompt.value = pending.prompt;
       if (pending?.job_id) {
