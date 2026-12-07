@@ -244,7 +244,7 @@
 <section class="page" id="page-image"><div class="welcome"><div class="eyebrow">LOKAL AI IMAGE ENGINE</div><h1>استودیوی تصویر</h1><p class="muted-copy">ایده‌ات را بنویس و تصویر واقعی بساز؛ خروجی‌ها در گالری خصوصی حساب تو ذخیره می‌شوند.</p></div>
 <div class="panel image-studio-panel"><h3>ساخت تصویر جدید</h3><label class="field-label" for="imagePrompt">توضیح تصویر</label><textarea class="textarea" id="imagePrompt" maxlength="2048" placeholder="مثلاً: یک خودروی اسپرت مشکی در خیابان خیس توکیو، نورهای نئونی آبی، عکاسی سینمایی و واقع‌گرایانه..."></textarea>
 <div class="image-studio-controls"><div class="notice">مدل FLUX.1 Schnell در حال حاضر با ابعاد پیش‌فرض خودش تصویر می‌سازد؛ تنظیم دستی نسبت و رزولوشن در این اتصال فعال نیست.</div></div>
-<div class="image-cost-note">مدل: FLUX.1 Schnell · موتور Cloudflare Workers AI · هزینه هر تصویر: ۲۰ اعتبار · سهمیه رایگان روزانه محدود است</div><div class="workspace-actions"><button class="btn" id="generateImage" type="button">ساخت تصویر · ۲۰ اعتبار</button><button class="btn btn-ghost" id="usePromptInImage" type="button">استفاده از پرامپت Prompt Lab</button></div>
+<div class="image-cost-note">مدل: FLUX.1 Schnell · هزینه هر تصویر: ۵٬۰۰۰ تومان · هدیه اولیه ۵۰٬۰۰۰ تومان برای ۱۰ تصویر</div><div class="workspace-actions"><button class="btn" id="generateImage" type="button">ساخت تصویر · ۵٬۰۰۰ تومان</button><button class="btn btn-ghost" id="usePromptInImage" type="button">استفاده از پرامپت Prompt Lab</button></div>
 <div class="image-status" id="imageStatus" role="status" aria-live="polite"></div><div class="image-preview" id="imagePreview" hidden><img id="generatedImage" alt="تصویر ساخته‌شده در LOKAL AI"><div class="image-preview-actions"><span class="muted-copy" id="imageMeta"></span><button class="btn btn-ghost btn-small" id="downloadGeneratedImage" type="button">دانلود تصویر</button></div><div class="download-progress" id="imageDownloadProgress" role="status" aria-live="polite" hidden><div class="download-progress-head"><span id="imageDownloadLabel">آماده‌سازی دانلود...</span><span id="imageDownloadPercent">۰٪</span></div><div class="download-progress-track"><div class="download-progress-fill" id="imageDownloadBar"></div></div></div></div></div>
 <div class="panel"><h3>گالری تصاویر من</h3><p class="muted-copy">تصاویر فقط برای حساب خودت قابل دسترسی هستند.</p><div id="imageGallery" class="image-gallery"><div class="empty">هنوز تصویری نساخته‌ای.</div></div></div></section>
 <section class="page" id="page-video">
@@ -586,7 +586,7 @@ else{
   const card=document.createElement("article");card.className="image-gallery-card";
   const img=document.createElement("img");img.src=item.image_url;img.alt="تصویر ساخته‌شده در LOKAL AI";img.loading="lazy";card.append(img);
   const prompt=document.createElement("p");prompt.textContent=String(item.prompt||"تصویر تولیدشده");card.append(prompt);
-  const meta=document.createElement("small");meta.textContent=String(item.resolution||"1K")+" · "+String(item.aspect_ratio||"1:1")+" · "+Number(item.credits_charged||20).toLocaleString("fa-IR")+" اعتبار";card.append(meta);
+  const meta=document.createElement("small");meta.textContent=String(item.resolution||"1K")+" · "+String(item.aspect_ratio||"1:1")+" · "+Number(item.credits_charged||5000).toLocaleString("fa-IR")+" تومان";card.append(meta);
   const link=document.createElement("a");link.href=item.image_url;link.target="_blank";link.rel="noopener";link.textContent="باز کردن تصویر";card.append(link);
   return card;
  };
@@ -628,7 +628,7 @@ else{
    const preview=document.getElementById("generatedImage"),link=document.getElementById("downloadGeneratedImage");
    preview.src=job.image_url;link.dataset.url=job.image_url;setDownloadProgress(false,"",0,false);imagePreview.hidden=false;
   }
-  document.getElementById("imageMeta").textContent=String(job.model||"FLUX.1 Schnell")+" · "+Number(job.credits_charged||20).toLocaleString("fa-IR")+" اعتبار مصرف شد";
+  document.getElementById("imageMeta").textContent=String(job.model||"FLUX.1 Schnell")+" · "+Number(job.credits_charged||5000).toLocaleString("fa-IR")+" تومان مصرف شد";
   setImageStatus("مرحله ۳ از ۳ · در حال به‌روزرسانی گالری و کیف پول…");
   const refreshResults=await Promise.allSettled([loadWalletBalance(session),loadImageGallery(session)]);
   setImageStatus(refreshResults.some(item=>item.status==="rejected")
@@ -701,7 +701,7 @@ else{
     await resumePendingImageJob(session);
     return;
    }
-   setImageStatus("مرحله ۱ از ۳ · در حال رزرو اعتبار و ثبت درخواست ساخت تصویر…");
+   setImageStatus("مرحله ۱ از ۳ · در حال کسر ۵٬۰۰۰ تومان و ثبت درخواست ساخت تصویر…");
    const requestId=crypto.randomUUID();
    const pending={request_id:requestId,prompt,job_id:""};
    try{localStorage.setItem(pendingImageJobKey(session),JSON.stringify(pending))}catch{}
@@ -715,7 +715,7 @@ else{
    await pollImageJob(session,result.job.id);
   }catch(error){
    const raw=String(error?.message||"");
-   const friendly=/Insufficient credits/i.test(raw)?"اعتبار کیف پول برای ساخت تصویر کافی نیست.":/not configured/i.test(raw)?"اتصال موتور تصویر هنوز در سرور تنظیم نشده است.":/Could not enqueue/i.test(raw)?"ثبت درخواست در صف موتور تصویر ناموفق بود.":raw||"ساخت تصویر ناموفق بود.";
+   const friendly=/Insufficient credits/i.test(raw)?"موجودی تصویر کافی نیست؛ ابتدا هدیهٔ تصویر و سپس موجودی شارژشده مصرف می‌شود.":/not configured/i.test(raw)?"اتصال موتور تصویر هنوز در سرور تنظیم نشده است.":/Could not enqueue/i.test(raw)?"ثبت درخواست در صف موتور تصویر ناموفق بود.":raw||"ساخت تصویر ناموفق بود.";
    setImageStatus(friendly,true);await loadWalletBalance(session);
   }finally{imageButton.disabled=false}
  });
@@ -781,7 +781,7 @@ else{
    window.dispatchEvent(new CustomEvent("lokal:ai-prompt-result",{detail:{answer,ir:result.ir,usage:result.usage||null}}));
   }catch(e){
    const raw=String(e?.message||"");
-   const friendly=/Insufficient credits/i.test(raw)?"اعتبار کیف پول کافی نیست.":/Invalid or expired session/i.test(raw)?"نشست ورود منقضی شده است؛ دوباره وارد شو.":/PROMPT_IR_BLOCKED:/.test(raw)?"درخواست ابهام مهمی دارد؛ لطفاً توضیح دقیق‌تری وارد کن.":/PROMPT_TOO_LONG/.test(raw)?"پرامپت نهایی بیش از حد مجاز است؛ توضیح را کوتاه‌تر کن.":raw||"تحلیل هوشمند ناموفق بود؛ دوباره تلاش کن.";
+   const friendly=/Insufficient credits/i.test(raw)?"موجودی کیف پول کافی نیست.":/Invalid or expired session/i.test(raw)?"نشست ورود منقضی شده است؛ دوباره وارد شو.":/PROMPT_IR_BLOCKED:/.test(raw)?"درخواست ابهام مهمی دارد؛ لطفاً توضیح دقیق‌تری وارد کن.":/PROMPT_TOO_LONG/.test(raw)?"پرامپت نهایی بیش از حد مجاز است؛ توضیح را کوتاه‌تر کن.":raw||"تحلیل هوشمند ناموفق بود؛ دوباره تلاش کن.";
    if(!/still processing|already processing|failed to fetch|networkerror|load failed/i.test(raw))pendingPromptRequest=null;
    if(aiStatus){aiStatus.textContent=friendly;aiStatus.style.display="block"}
    window.dispatchEvent(new CustomEvent("lokal:ai-prompt-result",{detail:{error:friendly}}));
