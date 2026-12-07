@@ -24,6 +24,7 @@ export async function onRequestPost({ request }) {
   }));
   const origin = request.headers.get("origin");
   if (!origin || origin !== requestUrl.origin) {
+    trace("origin_rejected", { origin_present: Boolean(origin) });
     return json({ success: false, error: "درخواست آپلود از مبدأ مجاز ارسال نشده است." }, 403);
   }
 
@@ -31,6 +32,7 @@ export async function onRequestPost({ request }) {
   const apiKey = request.headers.get("apikey") || "";
   const authorization = request.headers.get("authorization") || "";
   if (!apiKey.startsWith("sb_publishable_") || !authorization.startsWith("Bearer ")) {
+    trace("credentials_rejected", { apikey_present: Boolean(apiKey), bearer_present: authorization.startsWith("Bearer ") });
     return json({ success: false, error: "نشست ورود یا کلید عمومی معتبر نیست." }, 401);
   }
 
@@ -51,7 +53,13 @@ export async function onRequestPost({ request }) {
       !new RegExp("^" + UUID + "/" + UUID + "\\.(jpg|jpeg|png|webp)$", "i").test(path)) {
     return json({ success: false, error: "مسیر یا مخزن آپلود معتبر نیست." }, 400);
   }
-  if (!token || token.length > 4096 || !(file instanceof File)) {
+  if (!token || token.length > 4096 || !file || typeof file.arrayBuffer !== "function" ||
+      typeof file.size !== "number" || typeof file.type !== "string") {
+    trace("file_validation_failed", {
+      token_present: Boolean(token),
+      file_present: Boolean(file),
+      file_like: Boolean(file && typeof file.arrayBuffer === "function"),
+    });
     return json({ success: false, error: "مجوز یا فایل تصویر کامل دریافت نشد." }, 400);
   }
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
@@ -65,6 +73,8 @@ export async function onRequestPost({ request }) {
     encodeURIComponent(bucket) + "/" + encodedPath + "?token=" + encodeURIComponent(token);
 
   let upstream;
+  const upstreamController = new AbortController();
+  const upstreamTimer = setTimeout(() => upstreamController.abort(), 120000);
   try {
     upstream = await fetch(target, {
       method: "PUT",
@@ -76,7 +86,7 @@ export async function onRequestPost({ request }) {
         "cache-control": "max-age=3600",
       },
       body: file,
-      signal: AbortSignal.timeout(120000),
+      signal: upstreamController.signal,
     });
   } catch (error) {
     const message = String(error?.message || error);
@@ -86,6 +96,8 @@ export async function onRequestPost({ request }) {
       error: "ارتباط سرور واسط با فضای ذخیره‌سازی برقرار نشد.",
       reason: /timeout|abort/i.test(message) ? "upstream_timeout" : "upstream_network_error",
     }, 502);
+  } finally {
+    clearTimeout(upstreamTimer);
   }
 
   trace("storage_response", { status: upstream.status, ok: upstream.ok });
