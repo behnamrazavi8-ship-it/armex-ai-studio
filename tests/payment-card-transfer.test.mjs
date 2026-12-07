@@ -58,6 +58,9 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(html, /بانک/);
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /submit_bank_receipt/);
+  const submitFlow = module.slice(module.indexOf("const submitReceipt"), module.indexOf("const setCryptoStatus"));
+  assert.doesNotMatch(submitFlow, /action=payment_config/);
+  assert.match(submitFlow, /action: "create_bank_payment"/);
   assert.match(module, /payment_history/);
   assert.match(module, /payment_admin_queue/);
   assert.match(module, /review_payment/);
