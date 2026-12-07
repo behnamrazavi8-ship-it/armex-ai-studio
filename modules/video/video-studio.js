@@ -202,7 +202,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       setStatus("فایل ویدئو با موفقیت روی دستگاه دانلود شد.");
     } catch (error) {
       console.warn("Video download failed", error);
-      setStatus("دانلود مستقیم ناموفق بود؛ از گزینهٔ «بازکردن ویدئو در صفحهٔ جداگانه» کنار پخش‌کننده استفاده کن.", true);
+      setStatus("دانلود فایل ویدئو روی دستگاه ناموفق بود؛ از گزینهٔ «بازکردن ویدئو در صفحهٔ جداگانه» کنار پخش‌کننده استفاده کن.", true);
     } finally {
       downloadOutputButton.disabled = false;
     }
