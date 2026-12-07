@@ -23,6 +23,73 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const status = $("#video-status");
   const submit = $("#video-generate");
   const history = $("#video-history");
+  const reconcileButton = document.createElement("button");
+  reconcileButton.type = "button";
+  reconcileButton.className = "btn btn-ghost btn-small";
+  reconcileButton.textContent = "بررسی درخواست‌های قبلی در آلفا";
+  reconcileButton.hidden = true;
+  reconcileButton.style.margin = "10px 0";
+  const reconcileResult = document.createElement("div");
+  reconcileResult.className = "video-status";
+  reconcileResult.setAttribute("role", "status");
+  reconcileResult.setAttribute("aria-live", "polite");
+  if (history?.parentElement) {
+    history.parentElement.insertBefore(reconcileButton, history);
+    history.parentElement.insertBefore(reconcileResult, history);
+  }
+  const showReconciliation = (result) => {
+    reconcileResult.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = "نتیجهٔ بررسی فقط‌خواندنی آلفا";
+    reconcileResult.append(heading);
+    const summary = document.createElement("p");
+    summary.textContent = "درخواست‌های نامشخص LOKAL: " + Number(result.local_unknown_count || 0).toLocaleString("fa-IR") +
+      " · رکوردهای اخیر آلفا: " + Number(result.count || 0).toLocaleString("fa-IR");
+    reconcileResult.append(summary);
+    (Array.isArray(result.matches) ? result.matches : []).forEach((match, index) => {
+      const section = document.createElement("section");
+      section.className = "panel";
+      const title = document.createElement("strong");
+      title.textContent = "درخواست LOKAL " + (index + 1).toLocaleString("fa-IR") + " · " +
+        (match.assessment === "likely" ? "تطبیق محتمل" : match.assessment === "ambiguous" ? "تطبیق نامطمئن" : "بدون مورد مشابه");
+      const promptText = document.createElement("p");
+      promptText.textContent = String(match.lokal_prompt || "");
+      section.append(title, promptText);
+      (Array.isArray(match.candidates) ? match.candidates : []).forEach((candidate) => {
+        const detail = document.createElement("p");
+        detail.textContent = "Alpha ID: " + String(candidate.alpha_generation_id || "—") +
+          " · وضعیت: " + String(candidate.alpha_status || "نامشخص") +
+          " · اختلاف زمان: " + (candidate.delta_seconds == null ? "—" : Number(candidate.delta_seconds).toLocaleString("fa-IR") + " ثانیه") +
+          " · شباهت متن: " + (candidate.prompt_similarity == null ? "—" : Math.round(Number(candidate.prompt_similarity) * 100).toLocaleString("fa-IR") + "٪");
+        section.append(detail);
+      });
+      reconcileResult.append(section);
+    });
+    if (!result.matches?.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "در فهرست دریافتی، درخواست نامشخصی برای تطبیق پیدا نشد.";
+      reconcileResult.append(empty);
+    }
+    const warning = document.createElement("p");
+    warning.textContent = "این گزارش فقط‌خواندنی است؛ هیچ وضعیت، رزرو اعتبار یا موجودی کیف پول تغییر نکرده است. تطبیق محتمل هنوز تأیید قطعی پرداخت یا تحویل نیست.";
+    reconcileResult.append(warning);
+  };
+  reconcileButton.addEventListener("click", async () => {
+    reconcileButton.disabled = true;
+    reconcileResult.textContent = "در حال دریافت فهرست آلفا و تطبیق امن…";
+    try {
+      const session = await currentSession();
+      if (session.user?.app_metadata?.lokal_payment_admin !== true) throw new Error("این قابلیت فقط برای مدیر مجاز است.");
+      const result = await callArmexApi(session, "?action=alpha_video_reconcile");
+      if (!result?.success || result.read_only !== true) throw new Error(result?.error || "تطبیق آلفا ناموفق بود.");
+      showReconciliation(result);
+    } catch (error) {
+      reconcileResult.textContent = String(error?.message || "دریافت نتیجهٔ آلفا ناموفق بود.");
+    } finally {
+      reconcileButton.disabled = false;
+    }
+  });
+
   const priceNote = document.createElement("p");
   priceNote.className = "notice video-price-note";
   priceNote.textContent = "قیمت نهایی هر ویدئو: ۱۰٬۰۰۰ تومان";
@@ -517,6 +584,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   window.addEventListener("lokal:open-video-studio", async () => {
     try {
       const session = await currentSession();
+      reconcileButton.hidden = session.user?.app_metadata?.lokal_payment_admin !== true;
       await loadHistory(session);
       const pending = readPending();
       if (uploadedReference?.user_id === session.user.id && imageName) {
