@@ -340,16 +340,23 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       form.append("path", reservation.path);
       form.append("token", reservation.token);
       form.append("file", file, file.name);
-      const response = await fetch("/api/video-image-upload", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          apikey: supabase.supabaseKey,
-          Authorization: "Bearer " + session.access_token,
-        },
-        body: form,
-        signal: AbortSignal.timeout(120000),
-      });
+      const uploadController = new AbortController();
+      const uploadTimer = setTimeout(() => uploadController.abort(), 115000);
+      let response;
+      try {
+        response = await fetch("/api/video-image-upload", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            apikey: supabase.supabaseKey,
+            Authorization: "Bearer " + session.access_token,
+          },
+          body: form,
+          signal: uploadController.signal,
+        });
+      } finally {
+        clearTimeout(uploadTimer);
+      }
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.success !== true || result.uploaded !== true) {
         throw new Error(result.error || ("آپلود تصویر ناموفق بود (HTTP " + response.status + ")."));
