@@ -423,6 +423,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   input?.addEventListener("change", () => {
     const file = input.files?.[0] || null;
     selectedFile = file;
+    input.value = "";
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 20 * 1024 * 1024) {
       selectedFile = null;
