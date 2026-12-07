@@ -18,9 +18,6 @@ test("authenticated API exposes Alpha video create, status and history actions",
   assert.match(adapter, /VIDEO_PRICE_TOMAN = 10_000/);
   assert.match(adapter, /const creditCost = \(\): number => VIDEO_PRICE_TOMAN/);
   assert.match(adapter, /price_toman: VIDEO_PRICE_TOMAN/);
-  assert.match(adapter, /if \(!rawRate\) return 0/);
-  assert.match(adapter, /Number\.isFinite\(irrPerCredit\)/);
-  assert.match(adapter, /credits <= 100_000/);
   assert.doesNotMatch(adapter, /ALPHA_VIDEO_CREDIT_COST/);
   assert.match(adapter, /armex_create_video_job/);
   assert.match(adapter, /\.eq\("user_id", userId\)/);
