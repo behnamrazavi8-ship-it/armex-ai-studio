@@ -380,13 +380,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       return;
     }
     if (job.status === "completed" && job.video_url) {
-      if (progressTitle) progressTitle.textContent = "ویدئو آماده است";
-      if (progressDetail) progressDetail.textContent = "پیش‌نمایش ویدئوی ساخته‌شده در همین بخش آمادهٔ پخش است.";
-      if (progressValue) progressValue.textContent = "۱۰۰٪";
-      if (progressBar) {
-        progressBar.classList.remove("indeterminate");
-        progressBar.style.width = "100%";
-      }
+      if (progressTitle) progressTitle.hidden = true;
+      if (progressDetail) progressDetail.hidden = true;
+      if (progressValue) progressValue.hidden = true;
+      if (progressBar) progressBar.hidden = true;
       if (outputVideo && outputVideo.src !== job.video_url) outputVideo.src = job.video_url;
       if (outputPreview) outputPreview.hidden = false;
       if (outputEmpty) outputEmpty.hidden = true;
@@ -397,6 +394,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       }
       return;
     }
+    if (progressTitle) progressTitle.hidden = false;
+    if (progressDetail) progressDetail.hidden = false;
+    if (progressValue) progressValue.hidden = false;
+    if (progressBar) progressBar.hidden = false;
     if (outputPreview) outputPreview.hidden = true;
     let title = "Wan 2.2 در حال ساخت ویدئو";
     let detail = "درخواست در حال پردازش است؛ پس از آماده‌شدن فایل، آن را در فضای خصوصی ذخیره می‌کنیم.";
