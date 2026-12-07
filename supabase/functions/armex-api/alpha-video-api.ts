@@ -71,7 +71,8 @@ function safeProviderGeneration(value: unknown): Record<string, unknown> | null 
   const model = typeof row.model === "string" ? row.model.slice(0, 80) : "";
   if (!id || model !== VIDEO_MODEL) return null;
   const statusValue = typeof row.status === "string" ? row.status.toLowerCase() : "";
-  const status = ["processing", "ready", "failed"].includes(statusValue) ? statusValue : "unknown";
+  const status = statusValue === "completed" ? "ready"
+    : ["processing", "ready", "failed"].includes(statusValue) ? statusValue : "unknown";
   const prompt = typeof row.prompt === "string" ? row.prompt.slice(0, 500) : null;
   const cinematicPrompt = typeof row.cinematic_prompt === "string"
     ? row.cinematic_prompt.slice(0, 500)
@@ -88,6 +89,36 @@ function safeProviderGeneration(value: unknown): Record<string, unknown> | null 
   };
 }
 
+function normalizedPrompt(value: unknown): string {
+  return typeof value === "string" ? value.normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().slice(0, 500) : "";
+}
+function promptSimilarity(left: unknown, right: unknown): number {
+  const a = new Set(normalizedPrompt(left).split(" ").filter((part) => part.length > 1));
+  const b = new Set(normalizedPrompt(right).split(" ").filter((part) => part.length > 1));
+  if (!a.size || !b.size) return 0;
+  let overlap = 0;
+  for (const token of a) if (b.has(token)) overlap++;
+  return overlap / Math.max(a.size, b.size);
+}
+function buildReadOnlyMatches(localJobs: Record<string, unknown>[], generations: Record<string, unknown>[]): Record<string, unknown>[] {
+  const results = localJobs.map((job) => {
+    const localTime = Date.parse(String(job.created_at || ""));
+    const ranked = generations.map((generation) => {
+      const providerTime = Date.parse(String(generation.created_at || ""));
+      const delta = Number.isFinite(localTime) && Number.isFinite(providerTime) ? Math.round((providerTime - localTime) / 1000) : null;
+      const similarity = Math.max(promptSimilarity(job.prompt, generation.prompt), promptSimilarity(job.prompt, generation.cinematic_prompt));
+      return { generation, delta, similarity };
+    }).filter((candidate) => candidate.delta !== null && Math.abs(candidate.delta) <= 480)
+      .sort((a, b) => Math.abs(a.delta!) - Math.abs(b.delta!) || b.similarity - a.similarity);
+    const first = ranked[0]; const second = ranked[1];
+    const uniqueNearest = !!first && (!second || Math.abs(second.delta!) - Math.abs(first.delta!) >= 120);
+    const supported = !!first && first.similarity >= 0.2;
+    const assessment = !first ? "no_candidate" : uniqueNearest && (supported || ranked.length === 1) ? "likely" : "ambiguous";
+    return { lokal_job_id: job.id, lokal_created_at: job.created_at, lokal_prompt: typeof job.prompt === "string" ? job.prompt.slice(0, 500) : null, lokal_status: job.status, candidates: ranked.slice(0, 3).map((candidate) => ({ alpha_generation_id: candidate.generation.id, alpha_status: candidate.generation.status, alpha_created_at: candidate.generation.created_at, delta_seconds: candidate.delta, prompt_similarity: Number(candidate.similarity.toFixed(3)) })), assessment };
+  });
+  const likelyIds = results.filter((item) => item.assessment === "likely").map((item) => (item.candidates as Record<string, unknown>[])[0]?.alpha_generation_id);
+  return results.map((item) => { if (item.assessment !== "likely") return item; const first = (item.candidates as Record<string, unknown>[])[0]; return likelyIds.filter((id) => id === first?.alpha_generation_id).length > 1 ? { ...item, assessment: "ambiguous" } : item; });
+}
 export async function handleAlphaVideoApi(
   db: SupabaseClient,
   userId: string,
@@ -97,65 +128,32 @@ export async function handleAlphaVideoApi(
   cors: HeadersInit,
 ): Promise<Response> {
   if (action === "alpha_video_reconcile") {
-    if (!await isVideoReconciliationAdmin(db, userId)) {
-      return fail("دسترسی مجاز نیست.", 403, cors);
-    }
+    // db is the privileged supabaseAdmin client created only after the caller JWT was verified.
+    if (!await isVideoReconciliationAdmin(db, userId)) return fail("دسترسی مجاز نیست.", 403, cors);
     const apiKey = Deno.env.get("ALPHA_API_KEY")?.trim();
     if (!apiKey) return fail("تنظیمات اتصال امن آلفا موجود نیست.", 503, cors);
-
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch("https://api.appalpha.ir/v1/generations", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        console.error("Alpha reconciliation list failed", { status: response.status });
-        return fail("فهرست درخواست‌های آلفا فعلاً در دسترس نیست.", 502, cors);
-      }
+      const response = await fetch("https://api.appalpha.ir/v1/generations", { method: "GET", headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" }, signal: controller.signal });
+      if (!response.ok) { console.error("Alpha reconciliation list failed", { status: response.status }); return fail("فهرست درخواست‌های آلفا فعلاً در دسترس نیست.", 502, cors); }
       const payload: unknown = await response.json();
-      const root = payload && typeof payload === "object" && !Array.isArray(payload)
-        ? payload as Record<string, unknown>
-        : null;
-      const rows = Array.isArray(payload)
-        ? payload
-        : root && Array.isArray(root.generations)
-        ? root.generations
-        : root && Array.isArray(root.data)
-        ? root.data
-        : root && Array.isArray(root.items)
-        ? root.items
-        : root && Array.isArray(root.requests)
-        ? root.requests
-        : null;
-      if (!rows) {
-        console.error("Alpha reconciliation response shape was unexpected");
-        return fail("ساختار پاسخ فهرست آلفا قابل‌تشخیص نیست.", 502, cors);
-      }
-      const generations = rows
-        .map(safeProviderGeneration)
-        .filter((item): item is Record<string, unknown> => item !== null)
-        .slice(0, 50);
-      return json({
-        success: true,
-        source: "alpha_recent_generations",
-        read_only: true,
-        count: generations.length,
-        generations,
-      }, 200, cors);
+      const root = payload && typeof payload === "object" && !Array.isArray(payload) ? payload as Record<string, unknown> : null;
+      const rows = Array.isArray(payload) ? payload : root && Array.isArray(root.generations) ? root.generations : root && Array.isArray(root.data) ? root.data : root && Array.isArray(root.items) ? root.items : root && Array.isArray(root.requests) ? root.requests : null;
+      if (!rows) { console.error("Alpha reconciliation response shape was unexpected"); return fail("ساختار پاسخ فهرست آلفا قابل‌تشخیص نیست.", 502, cors); }
+      const generations = rows.map(safeProviderGeneration).filter((item): item is Record<string, unknown> => item !== null).slice(0, 50);
+      // Only this authenticated administrator’s own unresolved rows are considered.
+      const { data: localRows, error: localError } = await db.from("armex_video_generations").select("id,prompt,model,status,created_at,credits_reserved,request_id,alpha_generation_id,expires_at").eq("user_id", userId).eq("status", "submission_unknown").is("alpha_generation_id", null).order("created_at", { ascending: true }).limit(20);
+      if (localError) { console.error("Alpha reconciliation local lookup failed", { code: localError.code }); return fail("درخواست‌های نامشخص LOKAL برای تطبیق در دسترس نیستند.", 503, cors); }
+      const unknownJobs = (localRows ?? []).filter((job: Record<string, unknown>) => job.model === VIDEO_MODEL);
+      const matches = buildReadOnlyMatches(unknownJobs, generations);
+      return json({ success: true, source: "alpha_recent_generations", read_only: true, count: generations.length, local_unknown_count: unknownJobs.length, matches, generations }, 200, cors);
     } catch (error) {
       const timedOut = error instanceof Error && error.name === "AbortError";
-      console.error("Alpha reconciliation request failed", {
-        code: timedOut ? "timeout" : "provider_request_failed",
-      });
+      console.error("Alpha reconciliation request failed", { code: timedOut ? "timeout" : "provider_request_failed" });
       return fail("ارتباط امن با فهرست آلفا برقرار نشد.", timedOut ? 504 : 502, cors);
-    } finally {
-      clearTimeout(timeout);
-    }
+    } finally { clearTimeout(timeout); }
   }
-
   if (action === "create_alpha_video") {
     if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
     const workerEnabled = Deno.env.get("ALPHA_VIDEO_WORKER_ENABLED")?.trim().toLowerCase() === "true";
