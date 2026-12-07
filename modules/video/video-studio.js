@@ -314,50 +314,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     return result.conversation.id;
   };
 
-  const uploadSignedImage = async (reservation, file) => {
-    renderImageUploadState({
-      label: "در حال انتقال تصویر از مسیر امن Preview…",
-      detail: "در حال ارسال " + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت به سرور واسط امن؛ سپس فایل در فضای خصوصی ذخیره می‌شود.",
-      percent: null,
-    });
-    if (imageName) imageName.textContent = "در حال ارسال تصویر…";
-
-    const formData = new FormData();
-    formData.append("bucket", reservation.bucket);
-    formData.append("path", reservation.path);
-    formData.append("token", reservation.token);
-    formData.append("file", file, file.name);
-
-    const controller = new AbortController();
-    const abortTimer = setTimeout(() => controller.abort(), 120000);
-    try {
-      const response = await withUploadTimeout(
-        () => fetch("/api/video-image-upload", {
-          method: "POST",
-          headers: { apikey: supabase.supabaseKey },
-          body: formData,
-          credentials: "same-origin",
-          signal: controller.signal,
-          cache: "no-store",
-        }),
-        125000,
-        "انتقال تصویر از سرور Preview به فضای ذخیره‌سازی"
-      );
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result?.success !== true) {
-        throw new Error(result?.error || "آپلود تصویر انجام نشد (HTTP " + response.status + ").");
-      }
-    } finally {
-      clearTimeout(abortTimer);
-    }
-
-    renderImageUploadState({
-      label: "انتقال کامل شد؛ در حال تأیید تصویر…",
-      detail: "سرور Preview انتقال فایل به فضای ذخیره‌سازی را تأیید کرد.",
-      percent: 100,
-    });
-  };
-
   const uploadReference = async (session, conversationId, file) => {
     setStatus("مرحله ۲ از ۳ · در حال دریافت مجوز امن آپلود تصویر…");
     const reservation = await withUploadTimeout(() => callArmexApi(session, "", {
@@ -371,10 +327,31 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         !reservation.token || !reservation.bucket) {
       throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
     }
-    setStatus("مرحله ۳ از ۳ · در حال انتقال تصویر (" + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت) به فضای خصوصی…");
-    // Send the file through the same-origin Pages Function; it forwards the raw file body to signed Storage.
-    await uploadSignedImage(reservation, file);
+
+    setStatus("مرحله ۳ از ۳ · در حال انتقال مستقیم تصویر به فضای خصوصی…");
+    renderImageUploadState({
+      label: "در حال ارسال مستقیم تصویر به فضای خصوصی…",
+      detail: "انتقال از مسیر اصلی ذخیره‌سازی Supabase انجام می‌شود.",
+      percent: null,
+    });
+    const { error } = await withUploadTimeout(
+      () => supabase.storage.from(reservation.bucket).uploadToSignedUrl(
+        reservation.path,
+        reservation.token,
+        file,
+        { contentType: file.type, upsert: false }
+      ),
+      120000,
+      "انتقال مستقیم تصویر"
+    );
+    if (error) throw new Error("آپلود تصویر ناموفق بود: " + error.message);
+
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
+    renderImageUploadState({
+      label: "انتقال کامل شد؛ در حال تأیید تصویر…",
+      detail: "فایل به فضای ذخیره‌سازی رسیده است.",
+      percent: 100,
+    });
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
       attachment_id: reservation.attachment_id,
