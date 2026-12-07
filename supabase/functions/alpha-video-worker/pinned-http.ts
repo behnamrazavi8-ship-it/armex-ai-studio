@@ -78,7 +78,7 @@ async function connectPinned(ip: string, host: string): Promise<Deno.TlsConn> {
     }
     // TCP is opened to the already-validated literal IP. TLS still uses the
     // original hostname for SNI and certificate hostname verification.
-    const pendingTls = Deno.startTls(tcp, { hostname: host }).catch(() => {
+    const pendingTls = Deno.startTls(tcp, { hostname: host, alpnProtocols: ["http/1.1"] }).catch(() => {
       // Certificate/SNI failures are terminal; do not disguise them as transient network errors.
       throw new Error("provider_output_tls_handshake_failed");
     });
