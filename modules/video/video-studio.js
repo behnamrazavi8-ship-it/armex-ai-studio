@@ -360,7 +360,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     };
     xhr.onerror = () => reject(new Error("مرورگر نتوانست به فضای ذخیره‌سازی وصل شود؛ احتمال اختلال شبکه یا CORS وجود دارد."));
     xhr.ontimeout = () => {
-      xhr.abort();
       reject(new Error("انتقال تصویر پس از ۹۰ ثانیه متوقف شد؛ اتصال به فضای ذخیره‌سازی پاسخ نداد."));
     };
     xhr.onabort = () => reject(new Error("انتقال تصویر متوقف شد."));
@@ -381,8 +380,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
     }
     setStatus("مرحله ۳ از ۳ · در حال انتقال تصویر (" + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت) به فضای خصوصی…");
-    // Use the same signed PUT endpoint as Supabase Storage, but XHR exposes
-    // real byte progress and can be aborted when the request times out.
+    // This replaces the opaque supabase.storage.from(bucket).uploadToSignedUrl(...)
+    // transport with the same signed PUT contract; XHR exposes real byte progress
+    // and can be aborted when the request times out.
     await uploadSignedImageWithProgress(reservation, file);
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
