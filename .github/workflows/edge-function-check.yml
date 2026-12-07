@@ -16,6 +16,7 @@ on:
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
       - "tests/alpha-video-contract.test.mjs"
+      - "tests/alpha-video-reconciliation.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
       - "tests/alpha-video-transfer.integration.test.mjs"
       - "supabase/config.toml"
@@ -140,7 +141,7 @@ jobs:
         run: deno check supabase/functions/alpha-video-worker/index.ts
 
       - name: Test Alpha video integration contracts
-        run: node --test tests/alpha-video-contract.test.mjs
+        run: node --test tests/alpha-video-contract.test.mjs tests/alpha-video-reconciliation.test.mjs
 
       - name: Test card-to-card wallet receipt contracts
         run: node --test tests/payment-card-transfer.test.mjs
