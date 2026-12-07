@@ -90,7 +90,8 @@ function safeProviderGeneration(value: unknown): Record<string, unknown> | null 
 }
 
 function normalizedPrompt(value: unknown): string {
-    ? value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 500)
+  if (typeof value !== "string") return "";
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 500);
 }
 function promptSimilarity(left: unknown, right: unknown): number {
   const a = new Set(normalizedPrompt(left).split(" ").filter((part) => part.length > 1));
