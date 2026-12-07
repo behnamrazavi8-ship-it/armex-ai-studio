@@ -199,8 +199,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       if (downloadOutputProgress) downloadOutputProgress.value = 100;
+      setStatus("فایل ویدئو با موفقیت روی دستگاه دانلود شد.");
     } catch (error) {
       console.warn("Video download failed", error);
+      setStatus("دانلود فایل ویدئو روی دستگاه ناموفق بود؛ اتصال یا لینک موقت را بررسی کن و دوباره تلاش کن.", true);
     } finally {
       downloadOutputButton.disabled = false;
     }
@@ -379,7 +381,20 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       if (outputEmpty) outputEmpty.hidden = false;
       return;
     }
-    if (job.status === "completed" && job.video_url) {
+    if (job.status === "completed" && !job.video_url) {
+      if (progressTitle) progressTitle.textContent = "ویدئو ساخته و ذخیره شد؛ در حال آماده‌سازی پخش";
+      if (progressDetail) progressDetail.textContent = "فایل نهایی در فضای خصوصی حساب ثبت شده است، اما لینک پخش هنوز آماده نیست. استودیو وضعیت لینک را دوباره بررسی می‌کند.";
+      if (progressValue) progressValue.textContent = "۱۰۰٪";
+      if (progressBar) {
+        progressBar.classList.remove("indeterminate");
+        progressBar.style.width = "100%";
+      }
+      if (outputPreview) outputPreview.hidden = true;
+      if (outputEmpty) outputEmpty.hidden = false;
+      return;
+    }
+    if (job.status === "completed" && typeof job.video_url === "string" &&
+        job.video_url.startsWith("https://")) {
       if (progressTitle) progressTitle.hidden = true;
       if (progressDetail) progressDetail.hidden = true;
       if (progressValue) progressValue.hidden = true;
@@ -435,6 +450,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     pollController?.abort();
     pollController = new AbortController();
     try {
+      let completedWithoutUrlAttempts = 0;
+      let walletRefreshedForCompletedJob = false;
       for (let attempt = 0; attempt < 330; attempt++) {
         if (pollController.signal.aborted) return;
         const result = await callArmexApi(session, "?action=alpha_video_status&job_id=" + encodeURIComponent(jobId));
@@ -444,13 +461,29 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         const stage = job.download_stage === "downloading" ? "downloading" : job.download_stage === "saving" ? "saving" : job.status;
         setStatus(statusLabels[stage] || statusLabels[job.status] || "در حال پیگیری وضعیت ویدئو…");
         if (job.status === "completed") {
+          if (!walletRefreshedForCompletedJob) {
+            await loadWalletBalance(session);
+            walletRefreshedForCompletedJob = true;
+          }
+          if (typeof job.video_url !== "string" || !job.video_url.startsWith("https://")) {
+            completedWithoutUrlAttempts++;
+            renderProgress(job);
+            setStatus("ساخت و ذخیره ویدئو انجام شده، اما لینک نمایش هنوز از فضای خصوصی دریافت نشده است؛ در حال تلاش دوباره…", true);
+            if (completedWithoutUrlAttempts >= 6) {
+              await loadHistory(session);
+              setStatus("ویدئو در سرور تکمیل و ذخیره شده، اما لینک پخش صادر نشد. درخواست محفوظ است؛ با بازکردن دوباره استودیو، دریافت لینک دوباره امتحان می‌شود.", true);
+              return;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            continue;
+          }
           try { localStorage.removeItem(PENDING_KEY); } catch {}
           renderProgress(job);
           await loadHistory(session);
-          await loadWalletBalance(session);
           window.dispatchEvent(new CustomEvent("lokal:video-generation-completed", {
             detail: { job_id: job.id },
           }));
+          setStatus(statusLabels.completed);
           return;
         }
         if (job.status === "failed") {
