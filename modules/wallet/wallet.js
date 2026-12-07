@@ -103,7 +103,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       receiptPreview.hidden = false;
     }
     if (receiptLabel) receiptLabel.textContent = selectedFile.name;
-    if (submitButton) submitButton.disabled = !paymentEnabled;
+    if (submitButton) submitButton.disabled = false;
     setStatus("تصویر رسید آمادهٔ ارسال است.");
   };
 
@@ -165,7 +165,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
   const loadHistory = async (session) => {
     if (!session) {
       paymentEnabled = false;
-      if (submitButton) submitButton.disabled = true;
+      if (submitButton) submitButton.disabled = !selectedFile || busy;
       renderPaymentHistory([]);
       if (adminPanel) adminPanel.hidden = true;
       return;
@@ -174,7 +174,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       const config = await callArmexApi(session, "?action=payment_config");
       paymentEnabled = config?.bank_transfer?.enabled === true;
       cryptoEnabled = config?.crypto?.enabled === true;
-      if (submitButton) submitButton.disabled = !paymentEnabled || !selectedFile || busy;
+      if (submitButton) submitButton.disabled = !selectedFile || busy;
       if (cryptoSubmit) cryptoSubmit.disabled = !cryptoEnabled || cryptoBusy;
     } catch {
       paymentEnabled = false;
@@ -334,7 +334,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       setStatus(String(error?.message || "ارسال رسید ناموفق بود. اطلاعات درخواست حفظ شده تا بتوانی دوباره تلاش کنی."), true);
     } finally {
       busy = false;
-      if (submitButton) submitButton.disabled = !paymentEnabled || !selectedFile;
+      if (submitButton) submitButton.disabled = !selectedFile;
     }
   };
 
