@@ -85,6 +85,8 @@ type ReceiptOcr = {
     recipient_card_match?: boolean | null;
   };
   error_code?: string;
+  risk?: { suspicious: boolean; severity: "high" | "medium"; reasons: string[] };
+  admin_alert?: { status: "sent" | "not_configured" | "failed"; attempted_at: string; provider_id?: string | null; error_code?: string | null };
   analyzed_at: string;
 };
 
