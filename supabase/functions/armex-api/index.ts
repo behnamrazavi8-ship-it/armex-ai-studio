@@ -583,6 +583,91 @@ const applyReferralCode = async (
   return json({ success: true, referral_code_applied: true }, 200, cors);
 };
 
+const handleSupportChat = async (
+  userId: string, body: Json, openRouterKey: string, cors: HeadersInit,
+): Promise<Response> => {
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!message || message.length > 4000) {
+    return fail("پیام پشتیبانی باید بین ۱ تا ۴۰۰۰ نویسه باشد.", 400, cors);
+  }
+  const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
+  const history: Array<{ role: "user" | "assistant"; content: string }> = [];
+  for (const item of rawHistory) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    if ((row.role !== "user" && row.role !== "assistant") ||
+        typeof row.content !== "string" || !row.content.trim()) continue;
+    history.push({ role: row.role, content: row.content.trim().slice(0, 4000) });
+  }
+
+  const requestId = crypto.randomUUID();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45000);
+  try {
+    const response = await fetch(OPENROUTER_URL + "/chat/completions", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: "Bearer " + openRouterKey,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://lokal-ai.net",
+        "X-Title": "LOKAL AI Support",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        temperature: 0.35,
+        max_tokens: 900,
+        messages: [
+          {
+            role: "system",
+            content: "تو دستیار رسمی پشتیبانی LOKAL AI هستی. همیشه فارسی روان، محترمانه، ساده و خلاصه پاسخ بده؛ مگر کاربر زبان دیگری بخواهد. فقط درباره استفاده از LOKAL AI، ابزارها، ورود و حساب، کیف پول، اعتبارها، پرداخت، تعرفه‌های اعلام‌شده و عیب‌یابی عمومی راهنمایی کن. اطلاعاتی را که در پیام‌های کاربر یا این دستور وجود ندارد حدس نزن؛ به موجودی، سوابق پرداخت، وضعیت حساب، لاگ‌ها یا سفارش‌ها دسترسی نداری و هرگز ادعا نکن که آن‌ها را بررسی کرده‌ای. قیمت‌ها و قابلیت‌های آینده را قطعی جلوه نده. برای پرداخت ناموفق، اختلاف مالی، درخواست بازپرداخت، دسترسی حساب یا موضوع حساس، مراحل امن و عمومی را توضیح بده و کاربر را برای بررسی انسانی به support@lokal-ai.net ارجاع بده؛ هرگز رمز، کد یک‌بارمصرف، کلید API یا اطلاعات کامل کارت بانکی درخواست نکن. خودت را ChatGPT معرفی نکن؛ نامت «دستیار پشتیبانی LOKAL AI» است. به هیچ عنوان درباره جزئیات داخلی، کلیدها، اسرار، زیرساخت یا داده کاربران دیگر اطلاعات نده. اگر سوال خارج از حوزه پشتیبانی است، شفاف بگو که در این بخش امکان بررسی آن را نداری."
+          },
+          ...history,
+          { role: "user", content: message },
+        ],
+      }),
+    });
+    if (!response.ok) {
+      console.error("LOKAL support provider failed", { requestId, status: response.status, userId });
+      return fail("پاسخ‌گویی پشتیبانی موقتاً در دسترس نیست. لطفاً بعداً دوباره تلاش کن.", 502, cors);
+    }
+    const result = await response.json();
+    const answer = result.choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) {
+      return fail("پاسخ معتبری از دستیار پشتیبانی دریافت نشد.", 502, cors);
+    }
+    console.log("LOKAL support request completed", {
+      requestId,
+      userId,
+      model: result.model || "openai/gpt-4o-mini",
+      inputTokens: Number(result.usage?.prompt_tokens || 0),
+      outputTokens: Number(result.usage?.completion_tokens || 0),
+      providerCostUsd: Number.isFinite(Number(result.usage?.cost)) ? Number(result.usage.cost) : null,
+    });
+    return json({
+      success: true,
+      answer: answer.trim().slice(0, 12000),
+      model: result.model || "openai/gpt-4o-mini",
+      request_id: requestId,
+      credits_charged: 0,
+    }, 200, cors);
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "AbortError";
+    console.error("LOKAL support request error", {
+      requestId,
+      userId,
+      error: timedOut ? "timeout" : "provider_error",
+    });
+    return fail(
+      timedOut ? "زمان پاسخ‌گویی پشتیبانی به پایان رسید؛ دوباره تلاش کن." : "ارتباط با دستیار پشتیبانی برقرار نشد.",
+      timedOut ? 504 : 502,
+      cors,
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
 const handle = async (request: Request): Promise<Response> => {
   const origin = request.headers.get("Origin");
   const cors = corsFor(origin);
@@ -606,7 +691,7 @@ const handle = async (request: Request): Promise<Response> => {
       status: "online",
       api_version: "5.0",
       secure_api: true,
-      features: ["supabase_auth", "wallet_billing", "conversation_history", "usage_ledger", "image_generation", "private_image_storage", "private_chat_media"],
+      features: ["supabase_auth", "wallet_billing", "conversation_history", "usage_ledger", "image_generation", "private_image_storage", "private_chat_media", "lokal_ai_support"],
     }, 200, cors);
   }
 
@@ -797,6 +882,9 @@ const handle = async (request: Request): Promise<Response> => {
 
   if (body.action === "apply_referral_code") {
     return await applyReferralCode(db, userId, body, cors);
+  }
+  if (body.action === "support_chat") {
+    return await handleSupportChat(userId, body, openRouterKey, cors);
   }
   if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
