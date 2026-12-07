@@ -2,9 +2,9 @@ import { onRequestPost } from "../functions/api/video-image-upload.js";
 
 Deno.test("video image proxy forwards a scoped signed upload as raw bytes", async () => {
   const originalFetch = globalThis.fetch;
-  let forwarded: { url: string; init: RequestInit } | null = null;
+  const forwarded: Array<{ url: string; init: RequestInit }> = [];
   globalThis.fetch = async (input, init = {}) => {
-    forwarded = { url: String(input), init };
+    forwarded.push({ url: String(input), init });
     return new Response(JSON.stringify({ Key: "lokal-chat-media/user/attachment.jpg" }), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -34,8 +34,9 @@ Deno.test("video image proxy forwards a scoped signed upload as raw bytes", asyn
     if (!response.ok || payload.success !== true || payload.uploaded !== true) {
       throw new Error("Proxy did not confirm the signed upload");
     }
-    if (!forwarded) throw new Error("Storage request was not forwarded");
-    const target = new URL(forwarded.url);
+    if (forwarded.length !== 1) throw new Error("Storage request was not forwarded exactly once");
+    const forwardedRequest = forwarded[0];
+    const target = new URL(forwardedRequest.url);
     if (target.hostname !== "znendbwkmcldttugvwnr.supabase.co") {
       throw new Error("Upload was forwarded to an unexpected host");
     }
@@ -45,11 +46,11 @@ Deno.test("video image proxy forwards a scoped signed upload as raw bytes", asyn
     if (target.searchParams.get("token") !== "signed-upload-token") {
       throw new Error("Signed upload token was not forwarded");
     }
-    if (forwarded.init.method !== "PUT") throw new Error("Storage upload must use PUT");
-    const headers = new Headers(forwarded.init.headers);
+    if (forwardedRequest.init.method !== "PUT") throw new Error("Storage upload must use PUT");
+    const headers = new Headers(forwardedRequest.init.headers);
     if (headers.get("content-type") !== "image/jpeg") throw new Error("MIME type was not preserved");
     if (headers.get("authorization") !== "Bearer user-session-token") throw new Error("User authorization was not forwarded");
-    const body = forwarded.init.body;
+    const body = forwardedRequest.init.body;
     if (!(body instanceof Blob)) throw new Error("Storage upload body must be raw file bytes, not multipart form data");
     const received = new Uint8Array(await body.arrayBuffer());
     if (received.length !== bytes.length || received.some((value, index) => value !== bytes[index])) {
