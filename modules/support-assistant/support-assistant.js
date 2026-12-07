@@ -43,7 +43,7 @@ const updateMode = (nextMode) => {
 
 const loadStatus = async () => {
   try {
-    const result = await window.lokalSupportRequest({ mode: "status" });
+    const result = await window.lokalSupportRequest({ action: "support_assistant", mode: "status" });
     adminAllowed = result.admin_mode_allowed === true;
     if (adminModeButton) adminModeButton.hidden = !adminAllowed;
     if (modelLabel) modelLabel.textContent = "مدل فعال: " + (result.model || "openai/gpt-4o-mini") + " · از طریق OpenRouter";
@@ -107,6 +107,3 @@ adminModeButton?.addEventListener("click", () => {
 });
 $("#lokal-support-clear")?.addEventListener("click", () => updateMode(mode));
 window.addEventListener("lokal:open-support", loadStatus);
-window.addEventListener("lokal:show-workspace", (event) => {
-  if (event.detail?.page === "support") loadStatus();
-});
