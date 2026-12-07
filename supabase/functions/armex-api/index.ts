@@ -32,7 +32,7 @@ const allowedOrigins = (): string[] => {
     .map((value) => value.trim())
     .filter(Boolean);
   // Explicitly allow the active LOKAL AI Preview origin for authenticated browser testing.
-  return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev"])];
+  return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev", "https://feat-lokal-assistant-support.armex-ai-studio.pages.dev"])];
 };
 
 const corsFor = (origin: string | null): HeadersInit => {
@@ -618,6 +618,38 @@ const handleSupportAssistant = async (
     });
   }
 
+  // Cost control: cap support requests per authenticated user using the existing usage ledger.
+  // A null conversation_id distinguishes support calls from normal Smart Chat sessions.
+  const rateWindowStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count: recentSupportCalls, error: rateLimitError } = await db
+    .from("armex_usage")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .is("conversation_id", null)
+    .eq("model", DEFAULT_MODEL)
+    .gte("created_at", rateWindowStart);
+  if (rateLimitError) {
+    console.error("Support assistant rate-limit lookup failed", { userId, code: rateLimitError.code });
+    return fail("محدودیت مصرف دستیار فعلاً قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
+  }
+  if ((recentSupportCalls ?? 0) >= 20) {
+    return fail("سقف استفاده از دستیار در هر ساعت ۲۰ درخواست است؛ کمی بعد دوباره تلاش کن.", 429, cors);
+  }
+
+  // Reserve one usage row before contacting the provider. Failed attempts also count
+  // toward the rate limit, and no user prompt or transcript is persisted.
+  const usageRequestId = crypto.randomUUID();
+  const { error: usageReservationError } = await db.from("armex_usage").insert({
+    user_id: userId,
+    conversation_id: null,
+    model: DEFAULT_MODEL,
+    request_id: usageRequestId,
+  });
+  if (usageReservationError) {
+    console.error("Support assistant usage reservation failed", { userId, code: usageReservationError.code });
+    return fail("ثبت سهمیهٔ دستیار انجام نشد؛ کمی بعد دوباره تلاش کن.", 503, cors);
+  }
+
   const userSupportPrompt = [
     "You are LOKAL AI Assistant, the official customer-support assistant inside LOKAL AI.",
     "Reply in the user's language, normally natural conversational Persian. Be concise, warm, and practical.",
@@ -670,10 +702,29 @@ const handleSupportAssistant = async (
     if (typeof answer !== "string" || !answer.trim()) {
       return fail("پاسخ معتبری از دستیار دریافت نشد.", 502, cors);
     }
+    const usage = result.usage ?? {};
+    const inputTokens = safeNumber(usage.prompt_tokens, 0);
+    const outputTokens = safeNumber(usage.completion_tokens, 0);
+    const totalTokens = safeNumber(usage.total_tokens, inputTokens + outputTokens);
+    const reportedCost = Number(usage.cost);
+    const actualCost = Number.isFinite(reportedCost) && reportedCost >= 0 ? reportedCost : null;
+    const actualModel = result.model || DEFAULT_MODEL;
+    const { error: usageUpdateError } = await db.from("armex_usage").update({
+      model: actualModel,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      total_tokens: totalTokens,
+      actual_cost_usd: actualCost,
+      credits_charged: 0,
+    }).eq("request_id", usageRequestId).eq("user_id", userId);
+    if (usageUpdateError) {
+      console.error("Support assistant usage update failed", { requestId: usageRequestId, code: usageUpdateError.code });
+    }
+
     return json({
       success: true,
       answer: answer.trim(),
-      model: result.model || DEFAULT_MODEL,
+      model: actualModel,
       provider: "OpenRouter",
       mode: requestedMode,
     }, 200, cors);
