@@ -159,6 +159,11 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       "تطبیق کارت مقصد: " + (checks.recipient_card_match === true ? "مطابق" : checks.recipient_card_match === false ? "مغایرت" : "نامشخص"),
       "اعتماد مدل: " + (analysis.confidence == null ? "نامشخص" : Math.round(analysis.confidence * 100) + "٪"),
     ];
+    if (analysis.risk?.suspicious) {
+      lines.push("هشدار امنیتی: " + (analysis.risk.severity === "high" ? "زیاد" : "متوسط"));
+      lines.push("دلایل هشدار: " + (Array.isArray(analysis.risk.reasons) ? analysis.risk.reasons.join("، ") : "نیازمند بررسی"));
+    }
+    if (analysis.admin_alert) lines.push("ایمیل مدیر: " + (analysis.admin_alert.status === "sent" ? "ارسال شد" : analysis.admin_alert.status === "not_configured" ? "تنظیم نشده؛ هشدار در صف مدیریت باقی است" : "ارسال ناموفق؛ هشدار در صف مدیریت باقی است"));
     if (analysis.error_code) lines.push("جزئیات: " + analysis.error_code);
     return lines.join("\n");
   };
