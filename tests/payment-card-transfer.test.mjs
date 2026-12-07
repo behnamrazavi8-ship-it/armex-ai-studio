@@ -80,7 +80,7 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
 
 test("PR57 Pages preview origin is explicitly allowed by the production API CORS policy", async () => {
   const api = await read("supabase/functions/armex-api/index.ts");
-  assert.match(api, /https:\\/\\/feat-payment-risk-email-aler\\.armex-ai-studio\\.pages\\.dev/);
+  assert.ok(api.includes("https://feat-payment-risk-email-aler.armex-ai-studio.pages.dev"));
 });
 
 test("suspicious receipt signals are persisted and trigger a server-side admin email attempt", async () => {
