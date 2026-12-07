@@ -16,6 +16,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const form = $("#video-form");
   const input = $("#video-image");
   const preview = $("#video-image-preview");
+  const imageEmpty = $("#video-image-empty");
+  const outputEmpty = $("#video-output-empty");
   const prompt = $("#video-prompt");
   const cinematic = $("#video-cinematic");
   const status = $("#video-status");
@@ -133,6 +135,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       preview.src = previewUrl || "";
       preview.hidden = !previewUrl;
     }
+    if (imageEmpty) imageEmpty.hidden = Boolean(previewUrl);
   };
   const sameFile = (draft, file) => Boolean(draft && file &&
     draft.file_name === file.name && draft.file_size === file.size &&
@@ -330,6 +333,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     progressPanel.hidden = !active;
     if (!active) {
       if (outputPreview) outputPreview.hidden = true;
+    if (outputEmpty) outputEmpty.hidden = false;
+      if (outputEmpty) outputEmpty.hidden = false;
       return;
     }
     if (job.status === "completed" && job.video_url) {
@@ -342,6 +347,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       }
       if (outputVideo && outputVideo.src !== job.video_url) outputVideo.src = job.video_url;
       if (outputPreview) outputPreview.hidden = false;
+      if (outputEmpty) outputEmpty.hidden = true;
       return;
     }
     if (outputPreview) outputPreview.hidden = true;
