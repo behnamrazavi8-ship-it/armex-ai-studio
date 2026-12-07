@@ -15,7 +15,7 @@ const VIDEO_PRICE_TOMAN = 10_000;
 const creditCost = (): number => VIDEO_PRICE_TOMAN;
 
 async function signedVideoUrl(db: SupabaseClient, path: string): Promise<string> {
-  const { data, error } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(path, 3600);
+  const { data, error } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(path, 3600, { download: false });
   if (error || !data?.signedUrl) throw new Error("VIDEO_SIGNING_FAILED");
   return data.signedUrl;
 }
