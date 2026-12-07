@@ -1,7 +1,7 @@
 # Alpha video reconciliation (read-only)
 
 ## Purpose
-The authenticated server action `alpha_video_reconcile` reads Alpha's latest generation list so an administrator can match LOKAL AI jobs whose provider submission timed out before the Alpha generation ID was persisted.
+The authenticated server action `alpha_video_reconcile` reads Alpha's latest generation list and compares it with the authenticated administrator's own LOKAL AI jobs in `submission_unknown` whose `alpha_generation_id` is null.
 
 ## Request
 Call the existing Supabase Edge Function `armex-api` with an authenticated user access token:
@@ -12,16 +12,21 @@ Authorization: Bearer <user access token>
 apikey: <Supabase publishable/anon key>
 ```
 
-The caller must have `app_metadata.lokal_payment_admin === true`. The endpoint obtains `ALPHA_API_KEY` from Edge Function environment only; it is never accepted from the request and never returned.
+The caller must have `app_metadata.lokal_payment_admin === true`. The handler receives the privileged `supabaseAdmin` client only after `createSupabaseContext(request, { auth: "user" })` validates the caller JWT. `ALPHA_API_KEY` is read only from Edge Function environment; it is never accepted from the request or returned.
 
-## Behavior and safety
-- Reads only `GET https://api.appalpha.ir/v1/generations`.
-- Uses a 12-second request deadline.
-- Filters results to model `video-wan22` and returns at most 50 entries.
-- Returns only provider ID, model, allow-listed status, bounded prompt/cinematic prompt, and normalized timestamps.
-- Does not return output URLs, provider error payloads, wallet balance, or credentials.
-- Does not query or mutate LOKAL AI tables, reserve/refund credits, change job statuses, or submit/cancel provider jobs.
-- A match is informational only. Any subsequent database reconciliation must be a separate, explicitly reviewed operation.
+## Matching behavior
+- Reads Alpha's `GET https://api.appalpha.ir/v1/generations` with a 12-second deadline.
+- Filters to model `video-wan22`, normalizes provider timestamps, and returns at most 50 provider generations.
+- Reads at most 20 unresolved local jobs belonging to the authenticated admin user; it does not inspect other users' jobs.
+- Produces informational candidates using a maximum eight-minute timestamp delta, prompt token overlap, nearest-candidate separation, and duplicate-provider-ID checks.
+- `likely` means a unique nearest candidate with prompt support (or the only time-window candidate); `ambiguous` and `no_candidate` are not safe to auto-apply.
+- Provider `completed` is normalized to `ready` for display.
+
+## Safety
+- This endpoint is read-only: it does not update/insert/delete local rows, call wallet RPCs, reserve/refund credits, change job statuses, or submit/cancel provider jobs.
+- Returns bounded prompt text, provider IDs, model, allow-listed status, normalized timestamps, and limited candidate metadata only.
+- Does not return provider output URLs, provider error payloads, wallet balances, or credentials.
+- A likely match is still informational. Any persistence, status change, or financial adjustment requires a separate reviewed operation and explicit authorization.
 
 ## Validation
-Run `node --test tests/alpha-video-reconciliation.test.mjs` and the existing Alpha video contract test.
+Run `node --test tests/alpha-video-reconciliation.test.mjs` in the repository CI environment.
