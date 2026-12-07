@@ -356,9 +356,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
     }
     setStatus("مرحله ۳ از ۳ · در حال انتقال تصویر (" + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت) به فضای خصوصی…");
-    // This replaces the opaque supabase.storage.from(bucket).uploadToSignedUrl(...)
-    // transport with the same signed PUT contract; XHR exposes real byte progress
-    // and can be aborted when the request times out.
+    // Keep video uploads on the same Supabase SDK path already used by chat uploads.
+    // The SDK does not expose byte-level progress, so show an honest indeterminate state.
     await uploadSignedImage(reservation, file);
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
