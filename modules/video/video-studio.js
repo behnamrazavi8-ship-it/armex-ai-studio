@@ -327,7 +327,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         reservation.path,
         reservation.token,
         file,
-        { contentType: file.type, cacheControl: "3600", upsert: false }
+        { contentType: file.type, cacheControl: "3600" }
       ),
       90000,
       "انتقال تصویر به فضای ذخیره‌سازی"
