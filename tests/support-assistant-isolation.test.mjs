@@ -19,11 +19,17 @@ test("admin mode requires the server-managed payment-admin app metadata flag", (
   assert.ok(handler.includes('return fail("Admin assistant access is not enabled for this account", 403, cors)'));
 });
 
-test("support assistant does not write conversations, usage, wallet, or other database records", () => {
-  assert.ok(start >= 0 && end > start, "support handler boundaries must exist");
-  for (const forbidden of [".from(", ".rpc(", ".insert(", ".upsert(", ".update(", ".delete("]) {
-    assert.equal(handler.includes(forbidden), false, "unexpected persistence operation: " + forbidden);
-  }
+test("support requests have a server-side hourly cap and usage/cost attribution without transcripts", () => {
+  assert.ok(handler.includes(".from(\"armex_usage\")"));
+  assert.ok(handler.includes(".select(\"id\", { count: \"exact\", head: true })"));
+  assert.ok(handler.includes("(recentSupportCalls ?? 0) >= 20"));
+  assert.ok(handler.includes("usageRequestId"));
+  assert.ok(handler.includes("actual_cost_usd: actualCost"));
+  assert.ok(handler.includes("conversation_id: null"));
+  assert.equal(handler.includes(".from(\"armex_messages\")"), false);
+  assert.equal(handler.includes(".from(\"armex_conversations\")"), false);
+  assert.equal(handler.includes(".from(\"armex_wallets\")"), false);
+  assert.equal(handler.includes(".rpc("), false);
 });
 
 test("support assistant uses the existing server-side OpenRouter model and bounded output", () => {
@@ -31,6 +37,10 @@ test("support assistant uses the existing server-side OpenRouter model and bound
   assert.ok(handler.includes("model: DEFAULT_MODEL"));
   assert.ok(handler.includes("max_tokens: 900"));
   assert.ok(api.includes('const DEFAULT_MODEL = "openai/gpt-4o-mini"'));
+});
+
+test("assistant preview origin is explicitly allowlisted", () => {
+  assert.ok(api.includes('"https://feat-lokal-assistant-support.armex-ai-studio.pages.dev"'));
 });
 
 test("assistant UI renders model output as text, not executable markup", () => {
