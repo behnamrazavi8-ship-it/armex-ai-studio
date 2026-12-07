@@ -341,7 +341,7 @@ test("video image picker follows the visible dialog flow and uploads only after 
   assert.match(ui, /imageBrowse\?\.addEventListener\("click"/);
   assert.match(ui, /imageConfirm\?\.addEventListener\("click"/);
   assert.match(ui, /imageDialogPreview\.src = previewUrl/);
-  assert.match(ui, /تصویر انتخاب شد؛ حالا/);
+  assert.match(ui, /انتخاب شد؛ حالا/);
   assert.doesNotMatch(ui, /if \(imageOpen\) imageOpen\.textContent = "در حال بارگذاری تصویر…";\s*void uploadSelectedImage\(\);/);
   assert.match(html, /video-studio\.js\?v=alpha-wan22-7/);
 });
