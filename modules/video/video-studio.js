@@ -158,10 +158,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       }
       if (imageName) imageName.textContent = uploadedReference.file_name;
       if (imageClear) imageClear.hidden = false;
-      if (imageOpen) imageOpen.textContent = "تغییر تصویر شروع";
+      if (imageOpen) imageOpen.textContent = "ارسال تصویر";
       setStatus("تصویر آماده است؛ حالا حرکت موردنظر را توضیح بده.");
     } catch (error) {
-      if (imageOpen) imageOpen.textContent = "تلاش دوباره برای ارسال تصویر";
+      if (imageOpen) imageOpen.textContent = "ارسال دوباره";
       setStatus(String(error?.message || "بارگذاری تصویر ناموفق بود. دوباره تصویر را انتخاب کن."), true);
     } finally {
       if (imageOpen) imageOpen.disabled = false;
@@ -420,6 +420,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
   };
 
+  imageOpen?.addEventListener("click", () => {
+    if (!input || imageOpen.disabled) return;
+    input.click();
+  });
+
   input?.addEventListener("change", () => {
     const file = input.files?.[0] || null;
     selectedFile = file;
@@ -435,7 +440,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     uploadedReference = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch {}
     setImagePreview(file);
-    if (imageName) imageName.textContent = "در حال ارسال: " + file.name;
+    if (imageName) imageName.textContent = "در حال ارسال…";
     if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
     void uploadSelectedImage();
   });
@@ -508,7 +513,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       if (uploadedReference?.user_id === session.user.id && imageName) {
         imageName.textContent = uploadedReference.file_name;
         if (imageClear) imageClear.hidden = false;
-        if (imageOpen) imageOpen.textContent = "تغییر تصویر شروع";
+        if (imageOpen) imageOpen.textContent = "ارسال تصویر";
       }
       if (pending?.prompt && prompt && !prompt.value) prompt.value = pending.prompt;
       if (pending?.job_id) {
