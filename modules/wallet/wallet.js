@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const PENDING_KEY = "lokal_wallet_bank_transfer_pending_v1";
 const statusText = {
   pending: "در انتظار بررسی رسید",
-  approved: "تأیید و کیف پول شارژ شد",
+  approved: "تأیید و موجودی شارژ شد",
   rejected: "رد شده",
 };
 const formatNumber = (value) => Number(value || 0).toLocaleString("fa-IR");
@@ -207,7 +207,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
     for (const order of orders) {
       const card = node("article", "wallet-admin-row");
       const head = node("div", "wallet-admin-row-head");
-      const title = node("strong", "", formatNumber(order.amount_toman) + " تومان · " + formatNumber(order.credits) + " اعتبار");
+      const title = node("strong", "", formatNumber(order.amount_toman) + " تومان · " + formatNumber(order.credits) + " تومان شارژ");
       const date = node("small", "", formatDate(order.created_at));
       head.append(title, date);
       card.append(head);
