@@ -87,6 +87,9 @@ begin
   end if;
 
   -- Video debit can only spend the paid wallet, never image gifts.
+  update public.armex_wallets set balance=0 where user_id=v_user;
+  v_ok := public.armex_debit_credits(v_user,10000,'test-video-with-gift-only','video debit','{}'::jsonb);
+  if v_ok is distinct from false then raise exception 'Video debit incorrectly spent image gifts'; end if;
   perform public.armex_grant_credits(v_user,10000,'payment','test-paid-topup','test top-up','{}'::jsonb);
   v_ok := public.armex_debit_credits(v_user,10000,'test-video-debit','video debit','{}'::jsonb);
   if v_ok is distinct from true then raise exception 'Paid video debit failed'; end if;
