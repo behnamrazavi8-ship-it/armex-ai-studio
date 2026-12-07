@@ -39,6 +39,7 @@ test("Alpha reconciliation returns only sanitized Wan 2.2 metadata, never provid
   assert.match(adapter, /eq\("status", "submission_unknown"\)/);
   assert.match(adapter, /is\("alpha_generation_id", null\)/);
   assert.match(adapter, /Math\.abs\(candidate\.delta!\) <= 480/);
+  assert.match(adapter, /uniqueNearest && supported/);
   assert.match(adapter, /statusValue === "completed"/);
   assert.doesNotMatch(adapter, /output:\s*row\.output|api_key:\s*apiKey|signed_url/i);
 });
