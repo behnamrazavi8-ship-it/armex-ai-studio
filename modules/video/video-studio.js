@@ -282,44 +282,69 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     return result;
   };
 
+  const withUploadTimeout = async (task, timeoutMs, stage) => {
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(task),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(stage + " بیش از زمان مجاز طول کشید؛ اتصال را بررسی کن و دوباره تلاش کن.")), timeoutMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const currentSession = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await withUploadTimeout(
+      () => supabase.auth.getSession(), 20000, "بررسی ورود به حساب"
+    );
     if (!session) throw new Error("برای ساخت ویدئو ابتدا وارد حساب کاربری شو.");
     return session;
   };
 
   const createConversation = async (session) => {
-    const result = await callArmexApi(session, "", { action: "create_conversation", title: "ساخت ویدئو با Wan 2.2" });
+    setStatus("مرحله ۱ از ۳ · در حال ایجاد گفتگوی خصوصی برای تصویر…");
+    const result = await withUploadTimeout(
+      () => callArmexApi(session, "", { action: "create_conversation", title: "ساخت ویدئو با Wan 2.2" }),
+      30000, "ایجاد گفتگوی خصوصی"
+    );
     if (!result.success || !result.conversation?.id) throw new Error(result.error || "ساخت گفتگوی ویدئو ناموفق بود.");
     return result.conversation.id;
   };
 
   const uploadReference = async (session, conversationId, file) => {
-    const reservation = await callArmexApi(session, "", {
+    setStatus("مرحله ۲ از ۳ · در حال دریافت مجوز امن آپلود تصویر…");
+    const reservation = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "create_media_upload",
       conversation_id: conversationId,
       filename: file.name,
       mime_type: file.type,
       size_bytes: file.size,
-    });
+    }), 30000, "دریافت مجوز آپلود");
     if (reservation.success !== true || !reservation.attachment_id || !reservation.path ||
         !reservation.token || !reservation.bucket) {
       throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
     }
-    setStatus("مجوز دریافت شد؛ در حال انتقال فایل تصویر به فضای خصوصی…");
-    // Match the already-working Chat/Image Editor upload contract exactly.
-    // Do not send the unsupported upsert option on signed uploads.
-    const { error } = await supabase.storage.from(reservation.bucket)
-      .uploadToSignedUrl(reservation.path, reservation.token, file, {
-        contentType: file.type,
-        cacheControl: "3600",
-      });
+    setStatus("مرحله ۳ از ۳ · در حال انتقال تصویر (" + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت) به فضای خصوصی…");
+    // Keep the exact signed-upload contract used by Chat/Image Editor, but never let
+    // a stalled storage request leave the image picker in an endless loading state.
+    const { error } = await withUploadTimeout(
+      () => supabase.storage.from(reservation.bucket).uploadToSignedUrl(
+        reservation.path, reservation.token, file, {
+          contentType: file.type,
+          cacheControl: "3600",
+        }
+      ),
+      90000, "انتقال تصویر"
+    );
     if (error) throw new Error("انتقال تصویر به فضای خصوصی ناموفق بود: " + error.message);
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
-    const finalized = await callArmexApi(session, "", {
+    const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
       attachment_id: reservation.attachment_id,
-    });
+    }), 30000, "تأیید نهایی تصویر");
     if (!finalized.success || finalized.attachment?.status !== "ready") {
       throw new Error(finalized.error || "تأیید نهایی تصویر ناموفق بود.");
     }
@@ -338,22 +363,26 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const sameFile = (draft, file) => Boolean(draft && file &&
     draft.file_name === file.name && draft.file_size === file.size &&
     draft.file_last_modified === file.lastModified);
+  let uploadInProgress = false;
   const uploadSelectedImage = async () => {
     if (!selectedFile) return setStatus("ابتدا تصویر شروع ویدئو را انتخاب کن.", true);
+    if (uploadInProgress) return;
+    uploadInProgress = true;
+    const fileBeingUploaded = selectedFile;
     if (imageOpen) imageOpen.disabled = true;
-    setStatus("در حال بارگذاری تصویر در فضای خصوصی حساب…");
+    setStatus("در حال بررسی ورود به حساب و آماده‌سازی آپلود تصویر…");
     try {
       const session = await currentSession();
-      if (!sameFile(uploadedReference, selectedFile) || uploadedReference.user_id !== session.user.id) {
+      if (!sameFile(uploadedReference, fileBeingUploaded) || uploadedReference.user_id !== session.user.id) {
         const conversationId = await createConversation(session);
-        const attachmentId = await uploadReference(session, conversationId, selectedFile);
+        const attachmentId = await uploadReference(session, conversationId, fileBeingUploaded);
         uploadedReference = {
           user_id: session.user.id,
           conversation_id: conversationId,
           attachment_id: attachmentId,
-          file_name: selectedFile.name,
-          file_size: selectedFile.size,
-          file_last_modified: selectedFile.lastModified,
+          file_name: fileBeingUploaded.name,
+          file_size: fileBeingUploaded.size,
+          file_last_modified: fileBeingUploaded.lastModified,
         };
         saveDraft(uploadedReference);
       }
@@ -362,9 +391,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       if (imageOpen) imageOpen.textContent = "ارسال تصویر";
       setStatus("تصویر آماده است؛ حالا حرکت موردنظر را توضیح بده.");
     } catch (error) {
+      if (imageName) imageName.textContent = fileBeingUploaded.name + " · ارسال ناموفق";
       if (imageOpen) imageOpen.textContent = "ارسال دوباره";
-      setStatus(String(error?.message || "بارگذاری تصویر ناموفق بود. دوباره تصویر را انتخاب کن."), true);
+      setStatus(String(error?.message || "بارگذاری تصویر ناموفق بود. دوباره تلاش کن."), true);
     } finally {
+      uploadInProgress = false;
       if (imageOpen) imageOpen.disabled = false;
     }
   };
