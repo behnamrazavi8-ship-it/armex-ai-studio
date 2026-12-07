@@ -622,6 +622,29 @@ const handle = async (request: Request): Promise<Response> => {
     }, 200, cors);
   }
 
+  if (request.method === "GET" && url.searchParams.get("action") === "referral_info") {
+    const { data: codeRow, error: codeError } = await db.from("armex_referral_codes")
+      .select("code")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (codeError) return fail("Could not load referral code", 500, cors);
+    const { data: referrals, error: referralsError } = await db.from("armex_referrals")
+      .select("id,status")
+      .eq("referrer_user_id", userId);
+    if (referralsError) return fail("Could not load referral rewards", 500, cors);
+    const rows = referrals || [];
+    const rewarded = rows.filter((row: Record<string, unknown>) => row.status === "rewarded").length;
+    return json({
+      success: true,
+      referral_code: codeRow?.code || null,
+      referral_count: rows.length,
+      rewarded_count: rewarded,
+      pending_count: rows.filter((row: Record<string, unknown>) => row.status === "pending").length,
+      reward_total_toman: rewarded * 20000,
+      reward_per_invite_toman: 20000,
+    }, 200, cors);
+  }
+
   const openRouterKey = env("OPENROUTER_API_KEY");
   if (request.method === "GET" && url.searchParams.get("action") === "models") {
     try {
