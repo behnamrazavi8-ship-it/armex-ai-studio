@@ -354,7 +354,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    chatRequestBusy=false;chatSend.disabled=false;chatInput.disabled=false;if(attachButton)attachButton.disabled=false;chatInput.focus();
   }
  };
- document.querySelectorAll("[data-support-entry]").forEach(button=>button.addEventListener("click",()=>{
   if(!chatInput)return;
   chatInput.value="سلام، برای پشتیبانی LOKAL AI کمک می‌خواهم. موضوع من: ";
   chatInput.focus();
