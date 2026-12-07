@@ -9,6 +9,8 @@ on:
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
       - "tests/wallet-toman.test.mjs"
+      - "tests/wallet-toman-postgres.integration.sql"
+      - "tests/fixtures/wallet-toman-schema.sql"
       - "supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql"
       - "modules/dashboard-studio/**"
       - "tests/dashboard-studio-ui.test.mjs"
@@ -37,6 +39,8 @@ on:
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
       - "tests/wallet-toman.test.mjs"
+      - "tests/wallet-toman-postgres.integration.sql"
+      - "tests/fixtures/wallet-toman-schema.sql"
       - "supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql"
       - "modules/dashboard-studio/**"
       - "tests/dashboard-studio-ui.test.mjs"
@@ -237,6 +241,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/alpha-video-postgres.integration.sql
+      - name: Bootstrap disposable wallet schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/wallet-toman-schema.sql
+      - name: Apply toman wallet migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql
+      - name: Verify gift/referral amounts, split refunds, and video isolation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/wallet-toman-postgres.integration.sql
 
 
   alpha-video-local-storage-integration:
