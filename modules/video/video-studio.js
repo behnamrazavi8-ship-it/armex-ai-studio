@@ -315,29 +315,45 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   };
 
   const uploadSignedImage = async (reservation, file) => {
-    const storage = supabase.storage.from(reservation.bucket);
     renderImageUploadState({
-      label: "در حال انتقال تصویر به فضای خصوصی…",
-      detail: "در حال ارسال " + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت؛ پس از پاسخ سرور، تأیید نهایی انجام می‌شود.",
+      label: "در حال انتقال تصویر از مسیر امن Preview…",
+      detail: "در حال ارسال " + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت به سرور واسط امن؛ سپس فایل در فضای خصوصی ذخیره می‌شود.",
       percent: null,
     });
     if (imageName) imageName.textContent = "در حال ارسال تصویر…";
-    const result = await withUploadTimeout(
-      () => storage.uploadToSignedUrl(
-        reservation.path,
-        reservation.token,
-        file,
-        { contentType: file.type, cacheControl: "3600" }
-      ),
-      90000,
-      "انتقال تصویر به فضای ذخیره‌سازی"
-    );
-    if (result?.error) {
-      throw new Error("آپلود تصویر انجام نشد: " + result.error.message);
+
+    const formData = new FormData();
+    formData.append("bucket", reservation.bucket);
+    formData.append("path", reservation.path);
+    formData.append("token", reservation.token);
+    formData.append("file", file, file.name);
+
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 120000);
+    try {
+      const response = await withUploadTimeout(
+        () => fetch("/api/video-image-upload", {
+          method: "POST",
+          headers: { apikey: supabase.supabaseKey },
+          body: formData,
+          credentials: "same-origin",
+          signal: controller.signal,
+          cache: "no-store",
+        }),
+        125000,
+        "انتقال تصویر از سرور Preview به فضای ذخیره‌سازی"
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.error || "آپلود تصویر انجام نشد (HTTP " + response.status + ").");
+      }
+    } finally {
+      clearTimeout(abortTimer);
     }
+
     renderImageUploadState({
       label: "انتقال کامل شد؛ در حال تأیید تصویر…",
-      detail: "فضای ذخیره‌سازی انتقال فایل را پذیرفت.",
+      detail: "سرور Preview انتقال فایل به فضای ذخیره‌سازی را تأیید کرد.",
       percent: 100,
     });
   };
