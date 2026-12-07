@@ -54,6 +54,7 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   const html = await read("index.html");
   const module = await read("modules/wallet/wallet.js");
   const api = await read("supabase/functions/armex-api/index.ts");
+  const paymentApi = await read("supabase/functions/armex-api/payment-api.ts");
   assert.match(html, /id="wallet-payment-amount"/);
   assert.match(html, /id="wallet-bank-tracking"/);
   assert.match(html, /id="wallet-receipt-file"/);
@@ -62,7 +63,7 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(html, /پشتیبانی LOKAL AI/);
   assert.match(html, /تحلیل هوشمند بلافاصله پس از ثبت رسید آغاز می‌شود/);
   assert.doesNotMatch(api, /review_sla_minutes/);
-  assert.match(api, /receipt_analysis: "immediate"/);
+  assert.match(paymentApi, /receipt_analysis: "immediate"/);
   assert.match(html, /بانک/);
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /submit_bank_receipt/);
