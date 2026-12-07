@@ -19,7 +19,7 @@ The caller must have `app_metadata.lokal_payment_admin === true`. The handler re
 - Filters to model `video-wan22`, normalizes provider timestamps, and returns at most 50 provider generations.
 - Reads at most 20 unresolved local jobs belonging to the authenticated admin user; it does not inspect other users' jobs.
 - Produces informational candidates using a maximum eight-minute timestamp delta, prompt token overlap, nearest-candidate separation, and duplicate-provider-ID checks.
-- `likely` means a unique nearest candidate with prompt support (or the only time-window candidate); `ambiguous` and `no_candidate` are not safe to auto-apply.
+- `likely` means a unique nearest candidate with at least 0.2 prompt-token similarity; timestamp alone is never enough because the Alpha API key may be shared across users. `ambiguous` and `no_candidate` are not safe to auto-apply.
 - Provider `completed` is normalized to `ready` for display.
 
 ## Safety
