@@ -291,6 +291,21 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(ui, /در حال ذخیرهٔ ویدئو/);
 });
 
+test("video studio distinguishes download from storage and recovers a completed job without a playback URL", async () => {
+  const ui = await read("modules/video/video-studio.js");
+  assert.match(ui, /job\.status === "completed" && !job\.video_url/);
+  assert.match(ui, /ویدئو ساخته و ذخیره شد؛ در حال آماده‌سازی پخش/);
+  assert.match(ui, /completedWithoutUrlAttempts >= 6/);
+  assert.match(ui, /با بازکردن دوباره استودیو، دریافت لینک دوباره امتحان می‌شود/);
+  const downloading = ui.indexOf('if (job.download_stage === "downloading")');
+  const saving = ui.indexOf('else if (job.download_stage === "saving")');
+  const fallback = ui.indexOf('else if (Number.isInteger(job.download_progress_percent))');
+  assert.ok(downloading >= 0 && saving > downloading && fallback > saving,
+    "saving stage must take precedence over a numeric download percentage");
+  assert.match(ui, /فایل ویدئو با موفقیت روی دستگاه دانلود شد/);
+  assert.match(ui, /دانلود فایل ویدئو روی دستگاه ناموفق بود/);
+});
+
 test("Production Alpha video stays fail-closed until scheduler activation", async () => {
   const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
   const worker = await read("supabase/functions/alpha-video-worker/index.ts");
