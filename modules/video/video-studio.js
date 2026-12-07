@@ -554,9 +554,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     const useCinematic = cinematic?.checked !== false;
     if (!text || text.length > 1800) return setStatus("توضیح حرکت باید بین ۱ تا ۱۸۰۰ نویسه باشد.", true);
     let pending = readPending();
-    if (pending?.request_id && !pending?.job_id) {
-      return setStatus("درخواست قبلی هنوز پاسخ قطعی ندارد؛ ارسال مجدد و رزرو اعتبار جدید مسدود است تا شناسهٔ قبلی با Alpha تطبیق داده شود.", true);
-    }
     if (pending?.job_id) {
       // The request already exists: resume its status/download UI instead of blocking the user.
       // Never create another provider request or reserve credits from this recovery path.
@@ -638,8 +635,17 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       if (pending?.job_id) {
         // Opening the studio may only inspect an existing provider job; it must never enqueue or reserve again.
         void pollJob(session, pending.job_id);
-      } else if (pending?.request_id) {
-        setStatus("درخواست قبلی هنوز پاسخ قطعی ندارد؛ برای جلوگیری از کسر اعتبار دوباره، ارسال خودکار متوقف شده است. ابتدا درخواست با پشتیبانی Alpha تطبیق داده شود.", true);
+      } else if (pending?.request_id && pending?.attachment_id) {
+        // Restore the original recovery path: replay the same idempotency key and payload.
+        // The API returns the existing job for this request_id rather than creating a second charge.
+        try {
+          const result = await submitPending(session, pending);
+          await loadWalletBalance(session);
+          await loadHistory(session);
+          void pollJob(session, result.job.id);
+        } catch (error) {
+          setStatus(String(error?.message || "درخواست قبلی هنوز قابل تأیید نیست؛ شناسه آن حفظ شده است."), true);
+        }
       }
     } catch (error) {
       setStatus(String(error?.message || "برای استفاده از استودیوی ویدئو وارد حساب شو."), true);
