@@ -279,10 +279,20 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       mime_type: file.type,
       size_bytes: file.size,
     });
-    if (!reservation.success || !reservation.token) throw new Error(reservation.error || "آماده‌سازی آپلود تصویر ناموفق بود.");
+    if (reservation.success !== true || !reservation.attachment_id || !reservation.path ||
+        !reservation.token || !reservation.bucket) {
+      throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
+    }
+    setStatus("مجوز دریافت شد؛ در حال انتقال فایل تصویر به فضای خصوصی…");
+    // Match the already-working Chat/Image Editor upload contract exactly.
+    // Do not send the unsupported upsert option on signed uploads.
     const { error } = await supabase.storage.from(reservation.bucket)
-      .uploadToSignedUrl(reservation.path, reservation.token, file, { contentType: file.type, upsert: false });
-    if (error) throw new Error("آپلود تصویر ناموفق بود: " + error.message);
+      .uploadToSignedUrl(reservation.path, reservation.token, file, {
+        contentType: file.type,
+        cacheControl: "3600",
+      });
+    if (error) throw new Error("انتقال تصویر به فضای خصوصی ناموفق بود: " + error.message);
+    setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await callArmexApi(session, "", {
       action: "complete_media_upload",
       attachment_id: reservation.attachment_id,
