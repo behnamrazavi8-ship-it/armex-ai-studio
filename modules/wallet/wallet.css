@@ -39,3 +39,16 @@
 .wallet-crypto-form .field-label{margin:4px 0 0}
 .wallet-crypto-form .wallet-send-receipt{width:100%;margin-top:5px}
 .wallet-crypto-form .wallet-payment-status{min-height:20px}
+
+
+/* Toman wallet split: image gift is isolated from the paid video wallet. */
+.wallet-overview{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.wallet-balance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-width:min(100%,420px)}
+.wallet-balance-card{display:grid;gap:7px;min-width:0;padding:16px;border:1px solid #31584e;border-radius:15px;background:#071713}
+.wallet-balance-card.paid-wallet{border-color:#344b62;background:#091622}
+.wallet-balance-card span{font-size:11px;color:#a9c4c2}
+.wallet-balance-card strong{font-size:clamp(18px,2.4vw,25px);color:#a6f5dc;overflow-wrap:anywhere}
+.wallet-balance-card.paid-wallet strong{color:#b8d7ff}
+.wallet-balance-card small{font-size:10px;color:var(--muted);line-height:1.8}
+.workspace-credit{white-space:nowrap}
+@media(max-width:680px){.wallet-overview{align-items:stretch}.wallet-balance-grid{grid-template-columns:1fr;min-width:100%}.wallet-overview>.btn{width:100%}}
