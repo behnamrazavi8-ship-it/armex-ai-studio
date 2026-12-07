@@ -314,57 +314,33 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     return result.conversation.id;
   };
 
-  const uploadSignedImageWithProgress = (reservation, file) => new Promise((resolve, reject) => {
-    const storageFile = supabase.storage.from(reservation.bucket);
-    const storageBase = String(storageFile.url || "").replace(/\/$/, "");
-    const encodedPath = String(reservation.path).split("/").map((part) => encodeURIComponent(part)).join("/");
-    if (!storageBase || !storageFile.bucketId) {
-      reject(new Error("نشانی فضای ذخیره‌سازی در مرورگر در دسترس نیست."));
-      return;
+  const uploadSignedImage = async (reservation, file) => {
+    const storage = supabase.storage.from(reservation.bucket);
+    renderImageUploadState({
+      label: "در حال انتقال تصویر به فضای خصوصی…",
+      detail: "در حال ارسال " + (file.size / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت؛ پس از پاسخ سرور، تأیید نهایی انجام می‌شود.",
+      percent: null,
+    });
+    if (imageName) imageName.textContent = "در حال ارسال تصویر…";
+    const result = await withUploadTimeout(
+      () => storage.uploadToSignedUrl(
+        reservation.path,
+        reservation.token,
+        file,
+        { contentType: file.type, cacheControl: "3600", upsert: false }
+      ),
+      90000,
+      "انتقال تصویر به فضای ذخیره‌سازی"
+    );
+    if (result?.error) {
+      throw new Error("آپلود تصویر انجام نشد: " + result.error.message);
     }
-    const url = storageBase + "/object/upload/sign/" +
-      encodeURIComponent(storageFile.bucketId) + "/" + encodedPath +
-      "?token=" + encodeURIComponent(reservation.token);
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url, true);
-    xhr.timeout = 90000;
-    const headers = storageFile.headers && typeof storageFile.headers === "object"
-      ? storageFile.headers : {};
-    Object.entries(headers).forEach(([name, value]) => {
-      if (value != null && !/^content-type$/i.test(name)) xhr.setRequestHeader(name, String(value));
+    renderImageUploadState({
+      label: "انتقال کامل شد؛ در حال تأیید تصویر…",
+      detail: "فضای ذخیره‌سازی انتقال فایل را پذیرفت.",
+      percent: 100,
     });
-    xhr.setRequestHeader("content-type", file.type);
-    xhr.setRequestHeader("cache-control", "3600");
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.upload.addEventListener("progress", (event) => {
-      if (!event.lengthComputable || event.total <= 0) {
-        renderImageUploadState({ label: "در حال انتقال تصویر…", detail: "حجم ارسال‌شده در حال دریافت است.", percent: null });
-        return;
-      }
-      const percent = Math.min(99, Math.floor(event.loaded / event.total * 100));
-      renderImageUploadState({
-        label: "در حال ارسال تصویر · " + percent.toLocaleString("fa-IR") + "٪",
-        detail: (event.loaded / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) +
-          " از " + (event.total / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت",
-        percent,
-      });
-      if (imageName) imageName.textContent = "در حال ارسال تصویر · " + percent.toLocaleString("fa-IR") + "٪";
-    });
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        renderImageUploadState({ label: "انتقال کامل شد؛ در حال تأیید تصویر…", detail: "فایل به فضای خصوصی رسیده است.", percent: 100 });
-        resolve();
-      } else {
-        reject(new Error("فضای ذخیره‌سازی پاسخ " + xhr.status.toLocaleString("fa-IR") + " برگرداند؛ انتقال تصویر کامل نشد."));
-      }
-    };
-    xhr.onerror = () => reject(new Error("مرورگر نتوانست به فضای ذخیره‌سازی وصل شود؛ احتمال اختلال شبکه یا CORS وجود دارد."));
-    xhr.ontimeout = () => {
-      reject(new Error("انتقال تصویر پس از ۹۰ ثانیه متوقف شد؛ اتصال به فضای ذخیره‌سازی پاسخ نداد."));
-    };
-    xhr.onabort = () => reject(new Error("انتقال تصویر متوقف شد."));
-    xhr.send(file);
-  });
+  };
 
   const uploadReference = async (session, conversationId, file) => {
     setStatus("مرحله ۲ از ۳ · در حال دریافت مجوز امن آپلود تصویر…");
@@ -383,7 +359,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     // This replaces the opaque supabase.storage.from(bucket).uploadToSignedUrl(...)
     // transport with the same signed PUT contract; XHR exposes real byte progress
     // and can be aborted when the request times out.
-    await uploadSignedImageWithProgress(reservation, file);
+    await uploadSignedImage(reservation, file);
     setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
