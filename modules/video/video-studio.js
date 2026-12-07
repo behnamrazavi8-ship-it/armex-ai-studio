@@ -162,12 +162,13 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const downloadOutputButton = $("#video-output-download");
   const downloadOutputProgress = $("#video-output-download-progress");
-  const downloadOutputBar = $("#video-output-download-progress");
   downloadOutputButton?.addEventListener("click", async () => {
     if (!outputVideo?.src || downloadOutputButton.disabled) return;
     downloadOutputButton.disabled = true;
-    if (downloadOutputProgress) downloadOutputProgress.hidden = false;
-    if (downloadOutputBar) { downloadOutputBar.removeAttribute("value"); }
+    if (downloadOutputProgress) {
+      downloadOutputProgress.hidden = false;
+      downloadOutputProgress.removeAttribute("value");
+    }
     try {
       const response = await fetch(outputVideo.currentSrc || outputVideo.src);
       if (!response.ok) throw new Error("Video download failed");
@@ -181,7 +182,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           if (done) break;
           chunks.push(value);
           received += value.byteLength;
-          if (total > 0 && downloadOutputBar) downloadOutputBar.value = Math.min(100, Math.floor(received / total * 100));
+          if (total > 0 && downloadOutputProgress) downloadOutputProgress.value = Math.min(100, Math.floor(received / total * 100));
         }
       } else {
         const blob = await response.blob();
@@ -197,7 +198,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      if (downloadOutputBar) downloadOutputBar.value = 100;
+      if (downloadOutputProgress) downloadOutputProgress.value = 100;
     } catch (error) {
       console.warn("Video download failed", error);
     } finally {
