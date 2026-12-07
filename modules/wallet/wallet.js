@@ -118,7 +118,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       const row = node("article", "wallet-payment-row");
       const meta = node("div", "wallet-payment-meta");
       meta.append(
-        node("strong", "", (order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") : formatNumber(order.amount_toman) + " تومان") + " · " + formatNumber(order.credits) + " اعتبار"),
+        node("strong", "", (order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") : formatNumber(order.amount_toman) + " تومان") + " · " + formatNumber(order.credits) + " تومان شارژ"),
         node("small", "", formatDate(order.created_at)),
       );
       if (order.submitted_txid) meta.append(node("small", "", "شماره پیگیری: " + order.submitted_txid));
