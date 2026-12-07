@@ -431,7 +431,8 @@ else{
  };
  const referralCodeInput=document.getElementById("auth-referral-code");
  const incomingReferralCode=new URLSearchParams(location.search).get("ref")||"";
- if(referralCodeInput&&incomingReferralCode)referralCodeInput.value=incomingReferralCode.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);
+ let pendingReferralCode=incomingReferralCode.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);
+ if(referralCodeInput&&pendingReferralCode)referralCodeInput.value=pendingReferralCode;
  let currentReferralLink="";
  const loadReferralInfo=async session=>{
   const codeNode=document.getElementById("accountReferralCode"),statsNode=document.getElementById("accountReferralStats");
@@ -443,6 +444,15 @@ else{
    if(codeNode)codeNode.textContent=code||"کد دعوت هنوز ساخته نشده است.";
    if(statsNode)statsNode.textContent="دعوت‌های موفق: "+Number(result.rewarded_count||0).toLocaleString("fa-IR")+" · در انتظار فعال‌سازی: "+Number(result.pending_count||0).toLocaleString("fa-IR")+" · مجموع هدیه: "+Number(result.reward_total_toman||0).toLocaleString("fa-IR")+" تومان";
   }catch(error){if(codeNode)codeNode.textContent="دریافت کد دعوت ممکن نشد.";if(statsNode)statsNode.textContent="بعداً دوباره تلاش کن.";console.warn("Referral information unavailable",error)}
+ };
+ let referralApplyUserId="";
+ const applyIncomingReferralCode=async session=>{
+  if(!session||!pendingReferralCode||referralApplyUserId===session.user.id)return;
+  referralApplyUserId=session.user.id;
+  try{
+   const result=await callArmexApi(session,"",{action:"apply_referral_code",code:pendingReferralCode});
+   if(result.success){pendingReferralCode="";await loadReferralInfo(session)}
+  }catch(error){console.warn("Referral code was not applied",error);referralApplyUserId=""}
  };
  document.getElementById("copyReferralLink")?.addEventListener("click",async()=>{
   if(!currentReferralLink)return;
@@ -515,6 +525,7 @@ else{
   else{walletLoadSequence++;setWalletBalance("—","—");}
   void loadWalletBalance(session);
   void loadReferralInfo(session);
+  void applyIncomingReferralCode(session);
   void loadPaymentDestinations(session);
   window.lokalLoadPayments?.(session);
  };
@@ -808,9 +819,9 @@ else{
   }finally{aiButton.disabled=false}
  });
  const credentials=()=>{const email=emailInput.value.trim(),password=passwordInput.value;if(!email||!emailInput.checkValidity()){setMessage("یک ایمیل معتبر وارد کن.",true);emailInput.focus();return null}if(password.length<8){setMessage("رمز عبور باید حداقل ۸ کاراکتر باشد.",true);passwordInput.focus();return null}return{email,password}};
- document.getElementById("auth-signup").addEventListener("click",async()=>{const c=credentials();if(!c)return;setMessage("در حال ساخت حساب جدید...");const referralCode=String(referralCodeInput?.value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);const {data,error}=await supabase.auth.signUp({...c,options:{emailRedirectTo:authRedirectUrl(),data:referralCode?{referral_code:referralCode}:undefined}});if(error){const raw=String(error.message||"");if(/Invalid login credentials/i.test(raw))return setMessage("پاسخ نامعتبر از مسیر ثبت‌نام دریافت شد؛ صفحه را کامل تازه‌سازی کن و دوباره «ساخت حساب» را بزن. اگر تکرار شد، تنظیمات Supabase Auth را بررسی می‌کنیم.",true);if(/already registered|already been registered|user exists/i.test(raw))return setMessage("این ایمیل قبلاً حساب دارد؛ از دکمه ورود یا بازیابی رمز استفاده کن.",true);return setMessage("ثبت‌نام انجام نشد: "+translateError(error),true)}if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0)return setMessage("این ایمیل قبلاً با یک روش دیگر، مثل Google، حساب دارد. با همان روش وارد شو؛ سپس در «حساب و کیف پول» برای همین حساب رمز عبور تنظیم کن.",true);if(data.session){renderSession(data.session);setMessage("حساب ساخته شد و وارد شدی.")}else setMessage("درخواست ساخت حساب پذیرفته شد. ایمیل تأیید را باز کن و لینک فعال‌سازی را بزن؛ سپس وارد شو.")});
+ document.getElementById("auth-signup").addEventListener("click",async()=>{const c=credentials();if(!c)return;setMessage("در حال ساخت حساب جدید...");const referralCode=String(referralCodeInput?.value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);if(referralCode)pendingReferralCode=referralCode;const {data,error}=await supabase.auth.signUp({...c,options:{emailRedirectTo:authRedirectUrl(),data:referralCode?{referral_code:referralCode}:undefined}});if(error){const raw=String(error.message||"");if(/Invalid login credentials/i.test(raw))return setMessage("پاسخ نامعتبر از مسیر ثبت‌نام دریافت شد؛ صفحه را کامل تازه‌سازی کن و دوباره «ساخت حساب» را بزن. اگر تکرار شد، تنظیمات Supabase Auth را بررسی می‌کنیم.",true);if(/already registered|already been registered|user exists/i.test(raw))return setMessage("این ایمیل قبلاً حساب دارد؛ از دکمه ورود یا بازیابی رمز استفاده کن.",true);return setMessage("ثبت‌نام انجام نشد: "+translateError(error),true)}if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0)return setMessage("این ایمیل قبلاً با یک روش دیگر، مثل Google، حساب دارد. با همان روش وارد شو؛ سپس در «حساب و کیف پول» برای همین حساب رمز عبور تنظیم کن.",true);if(data.session){renderSession(data.session);setMessage("حساب ساخته شد و وارد شدی.")}else setMessage("درخواست ساخت حساب پذیرفته شد. ایمیل تأیید را باز کن و لینک فعال‌سازی را بزن؛ سپس وارد شو.")});
  document.getElementById("auth-signin").addEventListener("click",async()=>{const c=credentials();if(!c)return;setMessage("در حال بررسی اطلاعات ورود...");const {data,error}=await supabase.auth.signInWithPassword(c);if(error)return setMessage("ورود ناموفق بود: "+translateError(error),true);renderSession(data.session)});
- document.getElementById("auth-google").addEventListener("click",async()=>{setMessage("در حال انتقال امن به Google...");const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:authRedirectUrl()}});if(error)setMessage("ورود با Google انجام نشد: "+translateError(error),true)});
+ document.getElementById("auth-google").addEventListener("click",async()=>{setMessage("در حال انتقال امن به Google...");const referralCode=String(referralCodeInput?.value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);if(referralCode)pendingReferralCode=referralCode;const redirect=new URL(authRedirectUrl());if(referralCode)redirect.searchParams.set("ref",referralCode);const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirect.toString()}});if(error)setMessage("ورود با Google انجام نشد: "+translateError(error),true)});
  document.getElementById("auth-reset").addEventListener("click",async()=>{const email=emailInput.value.trim();if(!email||!emailInput.checkValidity())return setMessage("ابتدا ایمیل معتبر را وارد کن.",true);setMessage("در حال ارسال لینک بازیابی...");const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl()});if(error)return setMessage(translateError(error),true);setMessage("اگر این ایمیل در سامانه ثبت شده باشد، لینک بازیابی برایش ارسال می‌شود.")});
  document.getElementById("workspace-home").addEventListener("click",()=>{if(!activeSession)return;landingView=true;renderSession(activeSession);history.pushState({lokalRoute:'public'},'',location.pathname+location.search+'#top');window.scrollTo({top:0,behavior:"smooth"})});
  document.getElementById("return-workspace").addEventListener("click",()=>{if(!activeSession)return;landingView=false;renderSession(activeSession);window.lokalShowPage?.("home",{history:false});history.pushState({lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true},'',location.pathname+location.search+'#workspace-home');window.scrollTo({top:0,behavior:"smooth"})});
