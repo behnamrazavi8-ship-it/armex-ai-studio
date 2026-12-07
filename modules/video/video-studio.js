@@ -13,65 +13,6 @@ const statusLabels = {
 };
 
 export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
-  // Keep the existing video studio geometry. Only restore the intended mobile
-  // stacking and apply the same cool blue frosted-glass language as the dashboard.
-  if (!document.getElementById("lokal-video-studio-glass-v1")) {
-    const style = document.createElement("style");
-    style.id = "lokal-video-studio-glass-v1";
-    style.textContent = `
-      #workspace-app #page-video > .panel,
-      #workspace-app #page-video .video-media-pane {
-        background: linear-gradient(145deg, rgba(160,205,224,.19), rgba(67,101,126,.28) 48%, rgba(12,25,39,.72)) !important;
-        border: 1px solid rgba(205,231,242,.28) !important;
-        box-shadow: inset 0 1px rgba(255,255,255,.16), 0 14px 34px rgba(0,0,0,.22) !important;
-        -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
-        backdrop-filter: blur(24px) saturate(155%) !important;
-      }
-      #workspace-app #page-video .video-media-stage {
-        background: linear-gradient(145deg, rgba(8,24,39,.48), rgba(18,39,57,.38)) !important;
-        border-color: rgba(178,215,232,.28) !important;
-        color: #c1d9e5 !important;
-      }
-      #workspace-app #page-video .video-media-pane-head { color: #eaf5fa !important; }
-      #workspace-app #page-video .video-image-open {
-        width: auto !important;
-        min-width: 88px !important;
-        min-height: 32px !important;
-        padding: 6px 12px !important;
-        border: 1px solid rgba(255,220,195,.30) !important;
-        border-radius: 9px !important;
-        background: linear-gradient(115deg,#ff754c,#ffad54) !important;
-        color: #211711 !important;
-        box-shadow: none !important;
-        font-size: 11px !important;
-        font-weight: 850 !important;
-      }
-      #workspace-app #page-video .video-image-clear {
-        box-shadow: none !important;
-        border-color: rgba(255,255,255,.2) !important;
-        color: #ffc0a5 !important;
-      }
-      #workspace-app #page-video .video-form-actions .btn {
-        background: linear-gradient(115deg,#ff754c,#ffad54) !important;
-        color: #211711 !important;
-        box-shadow: none !important;
-      }
-      @media (max-width:680px) {
-        #workspace-app #page-video .video-studio-grid {
-          grid-template-columns: minmax(0,1fr) !important;
-          gap: 12px !important;
-        }
-        #workspace-app #page-video .video-media-pane { padding: 13px !important; }
-        #workspace-app #page-video .video-media-stage {
-          min-height: 220px !important;
-          aspect-ratio: 16 / 10 !important;
-          padding: 12px !important;
-        }
-        #workspace-app #page-video .video-output-stage { min-height: 220px !important; }
-      }
-    `;
-    document.head.append(style);
-  }
   const form = $("#video-form");
   const input = $("#video-image");
   const preview = $("#video-image-preview");
