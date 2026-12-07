@@ -427,24 +427,38 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
     if (job.status === "completed" && typeof job.video_url === "string" &&
         job.video_url.startsWith("https://")) {
-      if (progressTitle) progressTitle.hidden = true;
-      if (progressDetail) progressDetail.hidden = true;
-      if (progressValue) progressValue.hidden = true;
-      if (progressBar) progressBar.hidden = true;
-      if (outputVideo && outputVideo.src !== job.video_url) {
-        outputVideo.src = job.video_url;
-        outputVideo.load();
+      if (progressTitle) {
+        progressTitle.hidden = false;
+        progressTitle.textContent = "ویدئو با موفقیت ساخته و ذخیره شد";
+      }
+      if (progressDetail) {
+        progressDetail.hidden = false;
+        progressDetail.textContent = "پردازش Wan 2.2، دریافت فایل MP4 و ذخیره در فضای خصوصی حساب کامل شد.";
+      }
+      if (progressValue) {
+        progressValue.hidden = false;
+        progressValue.textContent = "۱۰۰٪";
+      }
+      if (progressBar) {
+        progressBar.hidden = false;
+        progressBar.classList.remove("indeterminate");
+        progressBar.style.width = "100%";
+      }
+      if (outputVideo) {
+        outputVideo.controls = true;
+        outputVideo.preload = "auto";
+        outputVideo.playsInline = true;
+        outputVideo.setAttribute("webkit-playsinline", "");
+        if (outputVideo.src !== job.video_url) {
+          outputVideo.src = job.video_url;
+          outputVideo.load();
+        }
       }
       if (outputPreview && outputVideo && !outputPreview.querySelector(".video-playback-fallback")) {
         addPlaybackFallback(outputPreview, outputVideo, job.video_url);
       }
       if (outputPreview) outputPreview.hidden = false;
       if (outputEmpty) outputEmpty.hidden = true;
-      if (outputVideo) {
-        outputVideo.controls = true;
-        outputVideo.preload = "auto";
-        outputVideo.playsInline = true;
-      }
       return;
     }
     if (progressTitle) progressTitle.hidden = false;
