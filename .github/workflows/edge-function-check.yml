@@ -16,6 +16,7 @@ on:
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
       - "tests/alpha-video-contract.test.mjs"
+      - "tests/video-image-upload-proxy.test.ts"
       - "tests/alpha-video-reconciliation.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
       - "tests/alpha-video-transfer.integration.test.mjs"
@@ -139,6 +140,9 @@ jobs:
 
       - name: Type-check Alpha video worker
         run: deno check supabase/functions/alpha-video-worker/index.ts
+
+      - name: Test same-origin video image upload proxy
+        run: deno test tests/video-image-upload-proxy.test.ts
 
       - name: Test Alpha video integration contracts
         run: node --test tests/alpha-video-contract.test.mjs tests/alpha-video-reconciliation.test.mjs
