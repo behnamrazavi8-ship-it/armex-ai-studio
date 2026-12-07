@@ -113,7 +113,7 @@ function buildReadOnlyMatches(localJobs: Record<string, unknown>[], generations:
     const first = ranked[0]; const second = ranked[1];
     const uniqueNearest = !!first && (!second || Math.abs(second.delta!) - Math.abs(first.delta!) >= 120);
     const supported = !!first && first.similarity >= 0.2;
-    const assessment = !first ? "no_candidate" : uniqueNearest && (supported || ranked.length === 1) ? "likely" : "ambiguous";
+    const assessment = !first ? "no_candidate" : uniqueNearest && supported ? "likely" : "ambiguous";
     return { lokal_job_id: job.id, lokal_created_at: job.created_at, lokal_prompt: typeof job.prompt === "string" ? job.prompt.slice(0, 500) : null, lokal_status: job.status, candidates: ranked.slice(0, 3).map((candidate) => ({ alpha_generation_id: candidate.generation.id, alpha_status: candidate.generation.status, alpha_created_at: candidate.generation.created_at, delta_seconds: candidate.delta, prompt_similarity: Number(candidate.similarity.toFixed(3)) })), assessment };
   });
   const likelyIds = results.filter((item) => item.assessment === "likely").map((item) => (item.candidates as Record<string, unknown>[])[0]?.alpha_generation_id);
