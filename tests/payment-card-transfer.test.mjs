@@ -83,6 +83,8 @@ test("suspicious receipt signals are persisted and trigger a server-side admin e
   assert.match(api, /tracking_mismatch/);
   assert.match(api, /destination_card_mismatch/);
   assert.match(api, /duplicate_receipt_image/);
+  assert.match(api, /payment_request_reused_with_different_amount_or_tracking/);
+  assert.match(api, /duplicate_bank_tracking_number_or_request/);
   assert.match(api, /RESEND_API_KEY/);
   assert.match(api, /PAYMENT_ALERT_EMAIL/);
   assert.match(api, /PAYMENT_ALERT_FROM/);
