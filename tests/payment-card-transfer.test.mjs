@@ -11,6 +11,9 @@ test("card-to-card top-up uses server-calculated credits and request idempotency
   assert.match(api, /amountToman \* 10/);
   assert.match(api, /const credits = amountToman/);
   assert.match(api, /PAYMENT_USD_PER_TOMAN/);
+  assert.match(api, /const bankCardNumber = \(\): string => normalizeDigits\(/);
+  assert.match(api, /bankCardNumber\(\)/);
+  assert.match(api, /return decoded\?\.trim\(\) \|\| null/);
   assert.match(api, /request_id/);
   assert.match(api, /submitted_txid: tracking \|\| null/);
   assert.match(migration, /unique index if not exists armex_payment_orders_user_request_id_unique/);
