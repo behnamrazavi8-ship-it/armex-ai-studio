@@ -280,10 +280,8 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
     if (submitButton) submitButton.disabled = true;
     try {
       const session = await currentSession();
-      const paymentConfig = await callArmexApi(session, "?action=payment_config");
-      if (!paymentConfig?.bank_transfer?.enabled) {
-        throw new Error("پرداخت کارت‌به‌کارت هنوز در تنظیمات امن سرور فعال نشده است.");
-      }
+      // The create action is the authoritative server-side configuration check.
+      // Avoid a separate payment_config preflight that can block submission on a stale or inconsistent response.
       let pending = readPending();
       if (!pending || pending.amount_toman !== amountToman || pending.bank_tracking_number !== tracking) {
         pending = { request_id: crypto.randomUUID(), amount_toman: amountToman, bank_tracking_number: tracking, order_id: null };
