@@ -32,8 +32,9 @@ update public.armex_video_generations
 set credits_reserved = credits_reserved * 100
 where credits_reserved > 0;
 
--- Remove the obsolete duplicate profile counter; wallet balances are now
--- read only from armex_wallets.
+-- Remove the obsolete duplicate profile counter for existing and future users;
+-- wallet balances are now read only from armex_wallets.
+alter table public.profiles alter column credits set default 0;
 update public.profiles set credits = 0 where credits is distinct from 0;
 
 create or replace function public.armex_grant_credits(
