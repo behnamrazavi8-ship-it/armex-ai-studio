@@ -316,7 +316,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const uploadSignedImageWithProgress = (reservation, file) => new Promise((resolve, reject) => {
     const storageFile = supabase.storage.from(reservation.bucket);
-    const storageBase = String(storageFile.url || "").replace(/\\/$/, "");
+    const storageBase = String(storageFile.url || "").replace(/\/$/, "");
     const encodedPath = String(reservation.path).split("/").map((part) => encodeURIComponent(part)).join("/");
     if (!storageBase || !storageFile.bucketId) {
       reject(new Error("نشانی فضای ذخیره‌سازی در مرورگر در دسترس نیست."));
