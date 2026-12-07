@@ -12,6 +12,10 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   },
 });
 
+export async function onRequestGet() {
+  return json({ success: true, endpoint: "video-image-upload", accepts: "POST" });
+}
+
 export async function onRequestPost({ request }) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
@@ -45,8 +49,6 @@ export async function onRequestPost({ request }) {
     return json({ success: false, error: "فرمت تصویر پشتیبانی نمی‌شود یا حجم آن بیش از ۲۰ مگابایت است." }, 413);
   }
 
-  const upstreamForm = new FormData();
-  upstreamForm.append("file", file, file.name || "image-upload");
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const target = SUPABASE_URL + "/storage/v1/object/upload/sign/" +
     encodeURIComponent(bucket) + "/" + encodedPath + "?token=" + encodeURIComponent(token);
@@ -58,8 +60,9 @@ export async function onRequestPost({ request }) {
       headers: {
         apikey: apiKey,
         "x-upsert": "false",
+        "content-type": file.type,
       },
-      body: upstreamForm,
+      body: file,
       signal: AbortSignal.timeout(120000),
     });
   } catch {
