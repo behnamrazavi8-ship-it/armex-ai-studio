@@ -24,6 +24,7 @@ on:
       - "modules/prompt-lab/**"
       - "tests/prompt-lab-ui.test.mjs"
       - "tests/payment-unicode-env.test.mjs"
+      - "tests/support-assistant-isolation.test.mjs"
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
       - "supabase/staging/**"
@@ -162,6 +163,8 @@ jobs:
         run: node --test tests/chat-image-edit-intent.test.mjs
       - name: Test payment account Unicode environment decoding
         run: node --test tests/payment-unicode-env.test.mjs
+      - name: Test LOKAL AI support assistant isolation and cost controls
+        run: node --test tests/support-assistant-isolation.test.mjs
       - name: Syntax-check Smart Chat modules
         run: |
           node --input-type=module --check < modules/chat/chat.js
