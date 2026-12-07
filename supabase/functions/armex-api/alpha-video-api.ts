@@ -12,16 +12,7 @@ const validUuid = (value: unknown): value is string =>
 
 const VIDEO_PRICE_TOMAN = 10_000;
 
-const creditCost = (): number => {
-  // Match the official bank top-up conversion: toman -> rial, then floor(rial / rial-per-credit).
-  // Never accept a browser-supplied credit amount or a hard-coded exchange rate.
-  const rawRate = Deno.env.get("PAYMENT_IRR_PER_CREDIT")?.trim();
-  if (!rawRate) return 0;
-  const irrPerCredit = Number(rawRate);
-  if (!Number.isFinite(irrPerCredit) || irrPerCredit <= 0) return 0;
-  const credits = Math.floor((VIDEO_PRICE_TOMAN * 10) / irrPerCredit);
-  return Number.isSafeInteger(credits) && credits > 0 && credits <= 100_000 ? credits : 0;
-};
+const creditCost = (): number => VIDEO_PRICE_TOMAN;
 
 async function signedVideoUrl(db: SupabaseClient, path: string): Promise<string> {
   const { data, error } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(path, 3600);
@@ -79,7 +70,7 @@ export async function handleAlphaVideoApi(
       return fail("شناسه درخواست، تصویر و توضیح معتبر لازم است.", 400, cors);
     }
     if (!credits) {
-      return fail("هزینه اعتباری موتور ویدئو هنوز در تنظیمات امن سرور تعیین نشده است؛ هیچ اعتباری رزرو نشد.", 503, cors);
+      return fail("هزینه ساخت ویدئو هنوز در سرور تنظیم نشده است؛ هیچ مبلغی کسر نشد.", 503, cors);
     }
 
     const { data: attachment, error: attachmentError } = await db.from("armex_chat_attachments")
@@ -108,14 +99,14 @@ export async function handleAlphaVideoApi(
       return fail("ثبت درخواست ویدئو انجام نشد؛ اعتبار رزرو نشد.", 500, cors);
     }
     if (data.success !== true) {
-      if (data.code === "insufficient_credits") return fail("اعتبار کیف پول برای ساخت ویدئو کافی نیست.", 402, cors);
+      if (data.code === "insufficient_credits") return fail("موجودی کیف پول ویدیو برای ساخت ویدئو کافی نیست.", 402, cors);
       return fail("درخواست ویدئو پذیرفته نشد.", 409, cors);
     }
     return json({
       success: true,
       duplicate: data.duplicate === true,
       job: { id: data.job_id, status: data.status || "queued", conversation_id: data.conversation_id },
-      credits_reserved: data.credits_reserved,
+      amount_toman: data.credits_reserved,
       price_toman: VIDEO_PRICE_TOMAN,
       message: "درخواست در صف امن قرار گرفت؛ پس از تکمیل Worker خروجی را ذخیره می‌کند.",
     }, 202, cors);
