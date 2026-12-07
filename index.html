@@ -735,7 +735,7 @@ else{
    await pollImageJob(session,result.job.id);
   }catch(error){
    const raw=String(error?.message||"");
-   const friendly=/Insufficient credits/i.test(raw)?"موجودی تصویر کافی نیست؛ ابتدا هدیهٔ تصویر و سپس موجودی شارژشده مصرف می‌شود.":/not configured/i.test(raw)?"اتصال موتور تصویر هنوز در سرور تنظیم نشده است.":/Could not enqueue/i.test(raw)?"ثبت درخواست در صف موتور تصویر ناموفق بود.":raw||"ساخت تصویر ناموفق بود.";
+   const friendly=/Insufficient (?:credits|wallet balance)/i.test(raw)?"موجودی تصویر کافی نیست؛ ابتدا هدیهٔ تصویر و سپس موجودی شارژشده مصرف می‌شود.":/not configured/i.test(raw)?"اتصال موتور تصویر هنوز در سرور تنظیم نشده است.":/Could not enqueue/i.test(raw)?"ثبت درخواست در صف موتور تصویر ناموفق بود.":raw||"ساخت تصویر ناموفق بود.";
    setImageStatus(friendly,true);await loadWalletBalance(session);
   }finally{imageButton.disabled=false}
  });
@@ -801,7 +801,7 @@ else{
    window.dispatchEvent(new CustomEvent("lokal:ai-prompt-result",{detail:{answer,ir:result.ir,usage:result.usage||null}}));
   }catch(e){
    const raw=String(e?.message||"");
-   const friendly=/Insufficient credits/i.test(raw)?"موجودی کیف پول کافی نیست.":/Invalid or expired session/i.test(raw)?"نشست ورود منقضی شده است؛ دوباره وارد شو.":/PROMPT_IR_BLOCKED:/.test(raw)?"درخواست ابهام مهمی دارد؛ لطفاً توضیح دقیق‌تری وارد کن.":/PROMPT_TOO_LONG/.test(raw)?"پرامپت نهایی بیش از حد مجاز است؛ توضیح را کوتاه‌تر کن.":raw||"تحلیل هوشمند ناموفق بود؛ دوباره تلاش کن.";
+   const friendly=/Insufficient (?:credits|wallet balance)/i.test(raw)?"موجودی کیف پول کافی نیست.":/Invalid or expired session/i.test(raw)?"نشست ورود منقضی شده است؛ دوباره وارد شو.":/PROMPT_IR_BLOCKED:/.test(raw)?"درخواست ابهام مهمی دارد؛ لطفاً توضیح دقیق‌تری وارد کن.":/PROMPT_TOO_LONG/.test(raw)?"پرامپت نهایی بیش از حد مجاز است؛ توضیح را کوتاه‌تر کن.":raw||"تحلیل هوشمند ناموفق بود؛ دوباره تلاش کن.";
    if(!/still processing|already processing|failed to fetch|networkerror|load failed/i.test(raw))pendingPromptRequest=null;
    if(aiStatus){aiStatus.textContent=friendly;aiStatus.style.display="block"}
    window.dispatchEvent(new CustomEvent("lokal:ai-prompt-result",{detail:{error:friendly}}));
