@@ -24,9 +24,9 @@ unicode:0628 0647 0646 0627 0645 0020 0627 062F 06CC 0628 0020 0631 0636 0648 06
 
 The server strictly validates the sequence and converts it to Unicode before returning `account_name`. Malformed tagged values are treated as an unconfigured bank destination; they are not displayed as raw escape text. This format is only a transport-safe representation of the account name, not a payment-rate setting.
 
-- `PAYMENT_IRR_PER_CREDIT`: number of Iranian rials required for one credit. The bank API accepts toman and converts to rials by multiplying by 10.
+- Bank top-ups are denominated directly in toman: a verified ۱۰۰٬۰۰۰-toman transfer adds ۱۰۰٬۰۰۰ toman to the paid wallet. No `PAYMENT_IRR_PER_CREDIT` secret is used.
 - `PAYMENT_BEP20_ADDRESS`: receiving address on BNB Smart Chain (BEP20).
-- `PAYMENT_USD_PER_CREDIT`: USD value required for one credit.
+- `PAYMENT_USD_PER_TOMAN`: USD value represented by one toman for manual crypto crediting. Keep crypto disabled until this value and the BNB rate are verified.
 - `PAYMENT_BNB_USDT_RATE`: configured USD value of one BNB. This is a fixed operator-maintained rate; do not enable BNB submissions unless it is refreshed and disclosed appropriately.
 
 If a required destination or pricing secret is missing, the corresponding payment method must remain unavailable. No default conversion rates are embedded in the code.
@@ -38,13 +38,13 @@ If a required destination or pricing secret is missing, the corresponding paymen
 3. Crypto transaction hashes are unique across orders; submitting the same hash twice is rejected.
 4. Only the configured `PAYMENT_ADMIN_USER_ID` can list pending requests or approve/reject them.
 5. Approval calls `armex_review_payment_order`. The order status change and `armex_grant_credits` run in one database transaction. A stable per-order idempotency key prevents duplicate credit grants.
-6. Crypto transfers are not automatically verified on-chain in this first version. The administrator must independently confirm the transaction, destination address, network, token, amount, and confirmations before approving.
+6. Approved top-ups are credited to the paid wallet in toman. The paid wallet funds video from the first request and image generation after the image gift is exhausted.\n7. Crypto transfers are not automatically verified on-chain in this first version. The administrator must independently confirm the transaction, destination address, network, token, amount, and confirmations before approving.
 
 ## Required release gates
 
 - Reconcile this draft migration against the exact Production schema and migration history.
 - Apply and test it only in an isolated Supabase project first.
-- Add the wallet page forms and authenticated upload flow; the existing wallet page is still a visual placeholder.
+- Verify the separate image-gift and paid-wallet balances, the ۵٬۰۰۰-toman image debit, the ۱۰٬۰۰۰-toman video debit, and one-time referral rewards of ۲۰٬۰۰۰ toman per qualified invite.
 - Verify that the configured owner UUID is the intended account.
 - Set payment secrets only after the user explicitly authorizes the target environment.
 - Test bank upload, duplicate TXID, non-admin denial, concurrent approval, rejection, and one-time credit grant.
