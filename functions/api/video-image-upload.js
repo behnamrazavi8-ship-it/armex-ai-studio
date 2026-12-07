@@ -28,53 +28,58 @@ export async function onRequestPost({ request }) {
     return json({ success: false, error: "درخواست آپلود از مبدأ مجاز ارسال نشده است." }, 403);
   }
 
-  trace("request_received", { method: request.method, origin_ok: true, content_length: request.headers.get("content-length") || null });
+  trace("request_received", {
+    method: request.method,
+    origin_ok: true,
+    content_length: request.headers.get("content-length") || null,
+  });
   const apiKey = request.headers.get("apikey") || "";
   const authorization = request.headers.get("authorization") || "";
   if (!apiKey.startsWith("sb_publishable_") || !authorization.startsWith("Bearer ")) {
-    trace("credentials_rejected", { apikey_present: Boolean(apiKey), bearer_present: authorization.startsWith("Bearer ") });
+    trace("credentials_rejected", {
+      apikey_present: Boolean(apiKey),
+      bearer_present: authorization.startsWith("Bearer "),
+    });
     return json({ success: false, error: "نشست ورود یا کلید عمومی معتبر نیست." }, 401);
   }
 
-  let form;
-  try {
-    form = await request.formData();
-  } catch (error) {
-    trace("form_parse_failed", { error: String(error?.message || error) });
-    return json({ success: false, error: "اطلاعات فرم آپلود قابل خواندن نیست." }, 400);
-  }
-
-  const bucket = String(form.get("bucket") || "");
-  const path = String(form.get("path") || "");
-  const token = String(form.get("token") || "");
-  const file = form.get("file");
+  const bucket = request.headers.get("x-lokal-upload-bucket") || "";
+  const path = request.headers.get("x-lokal-upload-path") || "";
+  const token = request.headers.get("x-lokal-upload-token") || "";
+  const declaredSize = Number(request.headers.get("x-lokal-upload-size"));
+  const mimeType = request.headers.get("content-type") || "";
+  const contentLength = Number(request.headers.get("content-length") || 0);
 
   if (bucket !== ALLOWED_BUCKET ||
       !new RegExp("^" + UUID + "/" + UUID + "\\.(jpg|jpeg|png|webp)$", "i").test(path)) {
+    trace("path_validation_failed", { bucket_ok: bucket === ALLOWED_BUCKET });
     return json({ success: false, error: "مسیر یا مخزن آپلود معتبر نیست." }, 400);
   }
-  if (!token || token.length > 4096 || !file || typeof file.arrayBuffer !== "function" ||
-      typeof file.size !== "number" || typeof file.type !== "string") {
-    trace("file_validation_failed", {
+  if (!token || token.length > 4096 || !request.body ||
+      !Number.isSafeInteger(declaredSize) || declaredSize <= 0 ||
+      declaredSize > MAX_IMAGE_BYTES ||
+      (contentLength > 0 && contentLength !== declaredSize)) {
+    trace("request_validation_failed", {
       token_present: Boolean(token),
-      file_present: Boolean(file),
-      file_like: Boolean(file && typeof file.arrayBuffer === "function"),
+      body_present: Boolean(request.body),
+      declared_size: Number.isFinite(declaredSize) ? declaredSize : null,
+      content_length: contentLength || null,
     });
     return json({ success: false, error: "مجوز یا فایل تصویر کامل دریافت نشد." }, 400);
   }
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
-    return json({ success: false, error: "فرمت تصویر پشتیبانی نمی‌شود یا حجم آن بیش از ۲۰ مگابایت است." }, 413);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+    trace("mime_rejected", { mime_type: mimeType });
+    return json({ success: false, error: "فرمت تصویر پشتیبانی نمی‌شود." }, 415);
   }
 
-  trace("form_validated", { bucket, file_size: file.size, mime_type: file.type });
+  trace("stream_validated", { bucket, file_size: declaredSize, mime_type: mimeType });
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const target = SUPABASE_URL + "/storage/v1/object/upload/sign/" +
     encodeURIComponent(bucket) + "/" + encodedPath + "?token=" + encodeURIComponent(token);
 
   let upstream;
   const upstreamController = new AbortController();
-  const upstreamTimer = setTimeout(() => upstreamController.abort(), 120000);
+  const upstreamTimer = setTimeout(() => upstreamController.abort(), 300000);
   try {
     upstream = await fetch(target, {
       method: "PUT",
@@ -82,10 +87,11 @@ export async function onRequestPost({ request }) {
         apikey: apiKey,
         authorization,
         "x-upsert": "false",
-        "content-type": file.type,
+        "content-type": mimeType,
+        "content-length": String(declaredSize),
         "cache-control": "max-age=3600",
       },
-      body: file,
+      body: request.body,
       signal: upstreamController.signal,
     });
   } catch (error) {
