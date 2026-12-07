@@ -202,7 +202,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       setStatus("فایل ویدئو با موفقیت روی دستگاه دانلود شد.");
     } catch (error) {
       console.warn("Video download failed", error);
-      setStatus("دانلود فایل ویدئو روی دستگاه ناموفق بود؛ اتصال یا لینک موقت را بررسی کن و دوباره تلاش کن.", true);
+      setStatus("دانلود مستقیم ناموفق بود؛ از گزینهٔ «بازکردن ویدئو در صفحهٔ جداگانه» کنار پخش‌کننده استفاده کن.", true);
     } finally {
       downloadOutputButton.disabled = false;
     }
@@ -346,6 +346,26 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
   };
 
+  const addPlaybackFallback = (container, video, url) => {
+    const openLink = document.createElement("a");
+    openLink.href = url;
+    openLink.target = "_blank";
+    openLink.rel = "noopener noreferrer";
+    openLink.className = "video-playback-fallback";
+    openLink.textContent = "بازکردن ویدئو در صفحهٔ جداگانه";
+    container.append(openLink);
+    video.addEventListener("error", () => {
+      if (container.querySelector(".video-playback-error")) return;
+      const note = document.createElement("p");
+      note.className = "video-playback-error";
+      note.textContent = "پخش درون‌صفحه‌ای این فایل در مرورگر ناموفق شد؛ لینک بازکردن جداگانه را امتحان کن.";
+      container.prepend(note);
+    }, { once: true });
+    video.addEventListener("loadeddata", () => {
+      container.querySelector(".video-playback-error")?.remove();
+    }, { once: true });
+  };
+
   const renderCard = (job) => {
     if (job?.status !== "completed" || typeof job.video_url !== "string" ||
         !job.video_url.startsWith("https://")) return null;
@@ -355,9 +375,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     video.controls = true;
     video.preload = "metadata";
     video.playsInline = true;
-    video.src = job.video_url;
     video.setAttribute("aria-label", "ویدئوی ساخته‌شده");
+    video.src = job.video_url;
     card.append(video);
+    addPlaybackFallback(card, video, job.video_url);
+    video.load();
     return card;
   };
 
@@ -409,7 +431,13 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       if (progressDetail) progressDetail.hidden = true;
       if (progressValue) progressValue.hidden = true;
       if (progressBar) progressBar.hidden = true;
-      if (outputVideo && outputVideo.src !== job.video_url) outputVideo.src = job.video_url;
+      if (outputVideo && outputVideo.src !== job.video_url) {
+        outputVideo.src = job.video_url;
+        outputVideo.load();
+      }
+      if (outputPreview && outputVideo && !outputPreview.querySelector(".video-playback-fallback")) {
+        addPlaybackFallback(outputPreview, outputVideo, job.video_url);
+      }
       if (outputPreview) outputPreview.hidden = false;
       if (outputEmpty) outputEmpty.hidden = true;
       if (outputVideo) {
