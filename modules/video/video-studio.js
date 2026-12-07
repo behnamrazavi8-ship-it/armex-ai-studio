@@ -70,6 +70,35 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       empty.textContent = "در فهرست دریافتی، درخواست نامشخصی برای تطبیق پیدا نشد.";
       reconcileResult.append(empty);
     }
+    const detailHeading = document.createElement("strong");
+    detailHeading.textContent = "جزئیات مستقیم شناسه‌های آلفا";
+    reconcileResult.append(detailHeading);
+    (Array.isArray(result.details) ? result.details : []).forEach((detail) => {
+      const section = document.createElement("section");
+      section.className = "panel";
+      const title = document.createElement("strong");
+      title.textContent = "Alpha ID: " + String(detail.id || "—");
+      const lines = [
+        "جزئیات: " + String(detail.detail_status || "نامشخص"),
+        "مدل: " + String(detail.model || "نامشخص"),
+        "وضعیت: " + String(detail.status || "نامشخص"),
+        "زمان ثبت: " + (detail.created_at ? new Date(detail.created_at).toLocaleString("fa-IR") : "نامشخص"),
+        "زمان تکمیل: " + (detail.completed_at ? new Date(detail.completed_at).toLocaleString("fa-IR") : "ثبت نشده"),
+        "پرامپت سینمایی: " + String(detail.cinematic_prompt || "در پاسخ آلفا موجود نیست"),
+        "فایل خروجی: " + (detail.output_present ? "آدرس خروجی ثبت شده" : "آدرس خروجی وجود ندارد"),
+        "نوع خروجی: " + String(detail.output_type || "نامشخص"),
+        "پسوند: " + String(detail.output_extension || "نامشخص"),
+        "Content-Type: " + String(detail.output_content_type || "بررسی نشده"),
+        "تأیید MP4: " + (detail.mp4_verified === true ? "بله؛ HEAD با video/mp4 پاسخ داد" : detail.mp4_verified === false ? "خیر؛ فایل MP4 تأیید نشد" : "نامشخص؛ میزبان فایل امکان بررسی امن نداد"),
+      ];
+      section.append(title);
+      lines.forEach((line) => {
+        const p = document.createElement("p");
+        p.textContent = line;
+        section.append(p);
+      });
+      reconcileResult.append(section);
+    });
     const warning = document.createElement("p");
     warning.textContent = "این گزارش فقط‌خواندنی است؛ هیچ وضعیت، رزرو اعتبار یا موجودی کیف پول تغییر نکرده است. تطبیق محتمل هنوز تأیید قطعی پرداخت یا تحویل نیست.";
     reconcileResult.append(warning);
