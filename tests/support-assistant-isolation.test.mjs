@@ -39,8 +39,11 @@ test("support assistant uses the existing server-side OpenRouter model and bound
   assert.ok(api.includes('const DEFAULT_MODEL = "openai/gpt-4o-mini"'));
 });
 
-test("assistant preview origin is explicitly allowlisted", () => {
+test("canonical production and isolated assistant preview origins stay allowlisted", () => {
+  assert.ok(api.includes('"https://lokal-ai.net"'));
+  assert.ok(api.includes('"https://www.lokal-ai.net"'));
   assert.ok(api.includes('"https://feat-lokal-assistant-support.armex-ai-studio.pages.dev"'));
+  assert.ok(api.includes("...configured"));
 });
 
 test("assistant UI renders model output as text, not executable markup", () => {
