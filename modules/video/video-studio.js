@@ -334,7 +334,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       detail: "انتقال از مسیر اصلی ذخیره‌سازی Supabase انجام می‌شود.",
       percent: null,
     });
-    const uploadController = new AbortController();
     const uploadResult = await withUploadTimeout(async () => {
       const form = new FormData();
       form.append("bucket", reservation.bucket);
@@ -349,7 +348,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           Authorization: "Bearer " + session.access_token,
         },
         body: form,
-        signal: uploadController.signal,
+        signal: AbortSignal.timeout(120000),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.success !== true || result.uploaded !== true) {
