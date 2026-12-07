@@ -1,6 +1,19 @@
 import { onRequestPost } from "../functions/api/video-image-upload.js";
 
-Deno.test("video image proxy forwards a scoped signed upload as raw bytes", async () => {
+const bucket = "lokal-chat-media";
+const path = "9ed2a00a-6929-4440-b35f-f8c186d5f116/1dc14467-ed4a-4f99-a8c9-fb02bb4c45f7.jpg";
+const baseHeaders = {
+  origin: "https://preview.example",
+  apikey: "sb_publishable_test",
+  authorization: "Bearer user-session-token",
+  "x-lokal-upload-bucket": bucket,
+  "x-lokal-upload-path": path,
+  "x-lokal-upload-token": "signed-upload-token",
+  "x-lokal-upload-size": "4",
+  "content-type": "image/jpeg",
+};
+
+Deno.test("video image proxy streams the raw request body to a scoped signed Storage upload", async () => {
   const originalFetch = globalThis.fetch;
   const forwarded: Array<{ url: string; init: RequestInit }> = [];
   globalThis.fetch = async (input, init = {}) => {
@@ -13,20 +26,10 @@ Deno.test("video image proxy forwards a scoped signed upload as raw bytes", asyn
 
   try {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
-    const form = new FormData();
-    form.set("bucket", "lokal-chat-media");
-    form.set("path", "9ed2a00a-6929-4440-b35f-f8c186d5f116/1dc14467-ed4a-4f99-a8c9-fb02bb4c45f7.jpg");
-    form.set("token", "signed-upload-token");
-    form.set("file", new File([bytes], "reference.jpg", { type: "image/jpeg" }));
-
     const request = new Request("https://preview.example/api/video-image-upload", {
       method: "POST",
-      headers: {
-        origin: "https://preview.example",
-        apikey: "sb_publishable_test",
-        authorization: "Bearer user-session-token",
-      },
-      body: form,
+      headers: baseHeaders,
+      body: bytes,
     });
     const response = await onRequestPost({ request });
     const payload = await response.json();
@@ -40,7 +43,7 @@ Deno.test("video image proxy forwards a scoped signed upload as raw bytes", asyn
     if (target.hostname !== "znendbwkmcldttugvwnr.supabase.co") {
       throw new Error("Upload was forwarded to an unexpected host");
     }
-    if (target.pathname !== "/storage/v1/object/upload/sign/lokal-chat-media/9ed2a00a-6929-4440-b35f-f8c186d5f116/1dc14467-ed4a-4f99-a8c9-fb02bb4c45f7.jpg") {
+    if (target.pathname !== "/storage/v1/object/upload/sign/lokal-chat-media/" + path) {
       throw new Error("Signed upload path was changed");
     }
     if (target.searchParams.get("token") !== "signed-upload-token") {
@@ -51,8 +54,8 @@ Deno.test("video image proxy forwards a scoped signed upload as raw bytes", asyn
     if (headers.get("content-type") !== "image/jpeg") throw new Error("MIME type was not preserved");
     if (headers.get("authorization") !== "Bearer user-session-token") throw new Error("User authorization was not forwarded");
     const body = forwardedRequest.init.body;
-    if (!(body instanceof Blob)) throw new Error("Storage upload body must be raw file bytes, not multipart form data");
-    const received = new Uint8Array(await body.arrayBuffer());
+    if (!(body instanceof ReadableStream)) throw new Error("Storage upload body must be streamed, not buffered multipart data");
+    const received = new Uint8Array(await new Response(body).arrayBuffer());
     if (received.length !== bytes.length || received.some((value, index) => value !== bytes[index])) {
       throw new Error("Storage upload bytes do not match the selected file");
     }
@@ -69,19 +72,10 @@ Deno.test("video image proxy rejects cross-origin requests before contacting Sto
     return new Response(null, { status: 200 });
   };
   try {
-    const form = new FormData();
-    form.set("bucket", "lokal-chat-media");
-    form.set("path", "9ed2a00a-6929-4440-b35f-f8c186d5f116/1dc14467-ed4a-4f99-a8c9-fb02bb4c45f7.jpg");
-    form.set("token", "signed-upload-token");
-    form.set("file", new File([new Uint8Array([1])], "reference.jpg", { type: "image/jpeg" }));
     const request = new Request("https://preview.example/api/video-image-upload", {
       method: "POST",
-      headers: {
-        origin: "https://attacker.example",
-        apikey: "sb_publishable_test",
-        authorization: "Bearer user-session-token",
-      },
-      body: form,
+      headers: { ...baseHeaders, origin: "https://attacker.example" },
+      body: new Uint8Array([1, 2, 3, 4]),
     });
     const response = await onRequestPost({ request });
     if (response.status !== 403) throw new Error("Cross-origin request was not rejected");
@@ -89,4 +83,14 @@ Deno.test("video image proxy rejects cross-origin requests before contacting Sto
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+Deno.test("video image proxy rejects declared uploads larger than 20 MB", async () => {
+  const request = new Request("https://preview.example/api/video-image-upload", {
+    method: "POST",
+    headers: { ...baseHeaders, "x-lokal-upload-size": String(20 * 1024 * 1024 + 1) },
+    body: new Uint8Array([1, 2, 3, 4]),
+  });
+  const response = await onRequestPost({ request });
+  if (response.status !== 400) throw new Error("Oversized upload was not rejected");
 });
