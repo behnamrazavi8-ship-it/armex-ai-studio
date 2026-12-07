@@ -7,9 +7,10 @@ const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 test("card-to-card top-up uses server-calculated credits and request idempotency", async () => {
   const api = await read("supabase/functions/armex-api/payment-api.ts");
   const migration = await read("supabase/migrations/20261206225703_lokal_bank_receipt_review.sql");
-  assert.match(api, /PAYMENT_IRR_PER_CREDIT/);
+  assert.doesNotMatch(api, /PAYMENT_IRR_PER_CREDIT/);
   assert.match(api, /amountToman \* 10/);
-  assert.match(api, /Math\.floor\(amountIrr \/ irrPerCredit\)/);
+  assert.match(api, /const credits = amountToman/);
+  assert.match(api, /PAYMENT_USD_PER_TOMAN/);
   assert.match(api, /request_id/);
   assert.match(api, /submitted_txid: tracking \|\| null/);
   assert.match(migration, /unique index if not exists armex_payment_orders_user_request_id_unique/);
