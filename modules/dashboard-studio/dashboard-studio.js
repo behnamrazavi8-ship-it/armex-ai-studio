@@ -46,6 +46,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    const tile=document.createElement("button");
    tile.type="button";
    tile.className="lokal-video-tile is-square";
+   tile.setAttribute("aria-label","Play video "+(index+1));
+   const video=document.createElement("video");
    video.addEventListener("loadedmetadata",()=>{
     const width=video.videoWidth,height=video.videoHeight;
     if(!width||!height)return;
@@ -54,8 +56,6 @@ export function initDashboardStudio({supabase,callArmexApi}) {
     tile.classList.remove("is-wide","is-square","is-tall");
     tile.classList.add(shape);
    },{once:true});
-   tile.setAttribute("aria-label","Play video "+(index+1));
-   const video=document.createElement("video");
    video.src=url;
    video.muted=true;
    video.loop=true;
