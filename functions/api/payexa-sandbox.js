@@ -47,12 +47,15 @@ const handle = async ({ request }) => {
   let body;
   try { body = await readBody(request); } catch (error) { return json({ success: false, error: String(error?.message || error) }, 400); }
 
-  // Provider callbacks verify against Sandbox only and never mutate LOKAL AI records or wallet balances.
+  // Acknowledge the provider callback without consuming the one-time verification.
+  // The authenticated admin UI performs the first verify so it can observe first_verification=true.
   if (requestUrl.searchParams.get("callback") === "1") {
     const paymentId = String(requestUrl.searchParams.get("payment_id") || body.payment_id || "");
     if (!PAYMENT_ID.test(paymentId)) return json({ success: false, error: "Invalid Sandbox payment ID." }, 400);
-    const result = await verifyWithSandbox(paymentId);
-    return json(result, result.success ? 200 : 502);
+    return new Response(null, {
+      status: 303,
+      headers: { location: requestUrl.origin + "/#", "cache-control": "no-store" },
+    });
   }
   if (request.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
   if (request.headers.get("origin") !== requestUrl.origin) return json({ success: false, error: "Invalid request origin." }, 403);
