@@ -22,9 +22,12 @@ test("video wall contains only video tiles with no visible copy or Sora showcase
   assert.doesNotMatch(styles, /lokal-video-tile-caption|lokal-video-credit|lokal-video-wall-head/);
 });
 
-test("video wall supports vertical, horizontal and square windows", () => {
+test("dashboard gallery derives real video shape and displays square videos in vertical frames", () => {
+  assert.match(moduleSource, /video\.videoWidth/);
+  assert.match(moduleSource, /video\.videoHeight/);
+  assert.match(moduleSource, /ratio>1\.12\?"is-wide":ratio<0\.88\?"is-tall":"is-square"/);
   assert.match(styles, /\.lokal-video-tile\.is-wide\{grid-column:span 8;aspect-ratio:16\/9\}/);
-  assert.match(styles, /\.lokal-video-tile\.is-square\{grid-column:span 4;aspect-ratio:1\/1\}/);
+  assert.match(styles, /\.lokal-video-tile\.is-square\{grid-column:span 4;aspect-ratio:9\/16\}/);
   assert.match(styles, /\.lokal-video-tile\.is-tall\{grid-column:span 4;aspect-ratio:9\/16\}/);
   assert.match(styles, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });

@@ -163,6 +163,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   let pollingJobId = null;
   let pollController = null;
   let lastDownloadRevealPercent = 0;
+  let downloadStartedAt = 0;
   let lastJobRevealPercent = 0;
 
   const downloadOutputButton = $("#video-output-download");
@@ -188,10 +189,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (downloadOutputBar) downloadOutputBar.style.width =
       percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
     if (downloadOutputOverlay) {
-      if (state === "complete") lastDownloadRevealPercent = 100;
-      else if (percent != null) {
-        lastDownloadRevealPercent = Math.max(lastDownloadRevealPercent, Math.max(0, Math.min(99, percent)));
-      }
+      const elapsedMs = downloadStartedAt > 0 ? Math.max(0, Date.now() - downloadStartedAt) : 0;
+      const timePacedReveal = Math.min(94, Math.floor(elapsedMs / 300000 * 94));
+      const byteReveal = percent == null ? timePacedReveal : Math.min(99, Math.max(0, percent));
+      const visualReveal = state === "complete" ? 100 : Math.min(byteReveal, timePacedReveal);
+      lastDownloadRevealPercent = Math.max(lastDownloadRevealPercent, visualReveal);
       downloadOutputOverlay.hidden = false;
       downloadOutputOverlay.style.setProperty("--download-reveal", lastDownloadRevealPercent + "%");
       downloadOutputOverlay.classList.remove("is-indeterminate");
@@ -206,6 +208,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (!outputVideo?.src || downloadOutputButton.disabled) return;
     downloadOutputButton.disabled = true;
     lastDownloadRevealPercent = 0;
+    downloadStartedAt = Date.now();
     showDownloadProgress({ percent: null, received: 0 });
     try {
       const response = await fetch(outputVideo.currentSrc || outputVideo.src, { cache: "no-store" });
@@ -473,13 +476,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     video.preload = "metadata";
     video.playsInline = true;
     video.setAttribute("aria-label", "ویدئوی ساخته‌شده");
-    video.addEventListener("loadedmetadata", () => {
-      const ratio = video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
-      const isSquare = ratio >= 0.92 && ratio <= 1.08;
-      video.classList.toggle("is-square-video", isSquare);
-      // Keep square outputs in private history, but omit them from the dashboard gallery.
-      if (isSquare) card.remove();
-    }, { once: true });
     video.src = job.video_url;
     card.append(video);
     addPlaybackFallback(card, video, job.video_url);

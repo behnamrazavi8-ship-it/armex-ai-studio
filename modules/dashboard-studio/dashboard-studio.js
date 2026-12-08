@@ -45,8 +45,15 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    if(!url)return;
    const tile=document.createElement("button");
    tile.type="button";
-   const shape=index%5===0?"is-tall":index%5===1||index%5===4?"is-wide":"is-square";
-   tile.className="lokal-video-tile "+shape;
+   tile.className="lokal-video-tile is-square";
+   video.addEventListener("loadedmetadata",()=>{
+    const width=video.videoWidth,height=video.videoHeight;
+    if(!width||!height)return;
+    const ratio=width/height;
+    const shape=ratio>1.12?"is-wide":ratio<0.88?"is-tall":"is-square";
+    tile.classList.remove("is-wide","is-square","is-tall");
+    tile.classList.add(shape);
+   },{once:true});
    tile.setAttribute("aria-label","Play video "+(index+1));
    const video=document.createElement("video");
    video.src=url;
