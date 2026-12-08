@@ -140,6 +140,20 @@
 
 /* Dedicated LOKAL AI support workspace */
 .lokal-support-panel{max-width:900px;margin:0 auto;padding:18px}.lokal-support-heading{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}.lokal-support-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#173b3b,#142b4b);border:1px solid #35dcb9;color:#a6ffe8;font-weight:900}.lokal-support-heading b,.lokal-support-heading small{display:block}.lokal-support-heading b{font-size:13px}.lokal-support-heading small{font-size:10px;color:var(--muted);margin-top:5px}.lokal-support-messages{display:flex;flex-direction:column;gap:10px;min-height:300px;max-height:52vh;overflow:auto;padding:18px 2px}.lokal-support-message{max-width:min(90%,700px);padding:12px 14px;border:1px solid #263f49;border-radius:14px;font-size:12px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}.lokal-support-message.user{align-self:flex-start;background:#12372f;border-color:#236858}.lokal-support-message.assistant{align-self:flex-end;background:#101f2b}.lokal-support-message.error{border-color:#8b4650;color:#ffd2d7}.lokal-support-compose{border:1px solid #29434d;border-radius:14px;padding:12px;background:#071016}.lokal-support-compose textarea{width:100%;min-height:75px;max-height:180px;resize:vertical;border:0;outline:0;background:transparent;color:var(--text);font-size:12px;line-height:2}.lokal-support-compose-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.lokal-support-footnote,.lokal-support-status{font-size:10px;line-height:1.9;color:var(--muted);margin:12px 2px 0}.lokal-support-footnote a{color:var(--mint);text-decoration:none}.lokal-support-status:empty{display:none}
+
+.video-image-uploader{padding:18px;border:1px dashed #34776d;border-radius:18px;background:linear-gradient(145deg,#102a2a99,#09151dcc);transition:border-color .18s,background .18s}
+.video-image-uploader.is-dragging{border-color:#28e2b4;background:#12352f}
+.video-image-uploader-copy{display:flex;align-items:center;gap:13px;margin-bottom:15px}
+.video-image-uploader-icon{display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid #34776d;border-radius:15px;background:#12332c;color:#8fffe1;font-size:25px}
+.video-image-uploader-copy strong{display:block;font-size:13px;color:#effaf8}
+.video-image-uploader-copy p{margin:5px 0;color:#b5cbc7;font-size:11px;line-height:1.8}
+.video-image-uploader-copy small,.video-image-uploader-note{color:#8da9a7;font-size:10px;line-height:1.8}
+.video-image-uploader .video-image-open{min-height:48px}
+.video-image-uploader .video-image-selected{margin-top:12px}
+.video-image-uploader .video-studio-preview{max-height:300px}
+.video-image-uploader-note{margin:12px 0 0}
+@media(max-width:680px){.video-image-uploader{padding:14px}.video-image-uploader-copy{align-items:flex-start}}
+
 </style>
 <link rel="stylesheet" href="./styles/lokal-luxe-theme.css?v=lokal-ai-assets-1">
 <link rel="stylesheet" href="./modules/prompt-lab/prompt-lab.css?v=1">
@@ -300,22 +314,17 @@
   <form id="video-form" novalidate>
    <div class="video-studio-grid">
     <div>
-     <label class="field-label" for="video-image-open">تصویر شروع ویدئو · JPG / PNG / WebP</label>
-     <button class="btn btn-ghost video-image-open" id="video-image-open" type="button" aria-haspopup="dialog" aria-controls="video-image-dialog"><span aria-hidden="true">▧</span> انتخاب و ارسال تصویر</button>
-     <input id="video-image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-     <div class="video-image-selected"><span id="video-image-name" class="muted-copy">هنوز تصویری ارسال نشده است.</span><button class="btn btn-ghost btn-small" id="video-image-clear" type="button" hidden>حذف تصویر</button></div>
-     <img id="video-image-preview" class="video-studio-preview" alt="پیش‌نمایش تصویر شروع" hidden>
-     <div class="video-image-dialog" id="video-image-dialog" hidden>
-      <div class="video-image-dialog-backdrop" data-video-dialog-close></div>
-      <section class="video-image-dialog-card" role="dialog" aria-modal="true" aria-labelledby="video-image-dialog-title">
-       <div class="video-image-dialog-head"><div><span class="eyebrow">VIDEO INPUT</span><h3 id="video-image-dialog-title">ارسال تصویر شروع</h3></div><button class="video-image-dialog-close" id="video-image-close" type="button" aria-label="بستن پنجره">×</button></div>
-       <p class="muted-copy">یک تصویر JPG، PNG یا WebP تا حداکثر ۲۰ مگابایت انتخاب کن. تصویر پس از تأیید، در فضای خصوصی حساب بارگذاری می‌شود.</p>
-       <div class="video-image-dialog-preview"><img id="video-image-dialog-preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden><div id="video-image-dialog-empty">پیش‌نمایش تصویر اینجا نمایش داده می‌شود.</div></div>
-       <div class="video-image-dialog-actions"><button class="btn btn-ghost" id="video-image-browse" type="button">انتخاب از دستگاه</button><button class="btn" id="video-image-confirm" type="button" disabled>ارسال تصویر به فضای خصوصی</button></div>
-       <p class="video-image-dialog-status" id="video-image-dialog-status" role="status" aria-live="polite"></p>
-      </section>
-     </div>
-     <p class="muted-copy">حداکثر ۲۰ مگابایت؛ تصویر فقط در فضای خصوصی حساب ذخیره می‌شود.</p>
+     <section class="video-image-uploader" id="video-image-dropzone" aria-label="انتخاب تصویر شروع ویدئو">
+      <div class="video-image-uploader-copy">
+       <span class="video-image-uploader-icon" aria-hidden="true">▧</span>
+       <div><strong>تصویر شروع ویدئو</strong><p>عکس را اینجا رها کن یا از دستگاه انتخاب کن</p><small>JPG · PNG · WebP — حداکثر ۲۰ مگابایت</small></div>
+      </div>
+      <button class="btn btn-ghost video-image-open" id="video-image-open" type="button"><span aria-hidden="true">＋</span> انتخاب تصویر از دستگاه</button>
+      <input id="video-image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <div class="video-image-selected"><span id="video-image-name" class="muted-copy">هنوز تصویری انتخاب نشده است.</span><button class="btn btn-ghost btn-small" id="video-image-clear" type="button" hidden>حذف تصویر</button></div>
+      <img id="video-image-preview" class="video-studio-preview" alt="پیش‌نمایش تصویر شروع" hidden>
+      <p class="video-image-uploader-note">تصویر پس از انتخاب، به‌صورت خصوصی در حساب تو بارگذاری و تأیید می‌شود.</p>
+     </section>
     </div>
     <div>
      <label class="field-label" for="video-prompt">توضیح حرکت ویدئو</label>
