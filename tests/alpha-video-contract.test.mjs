@@ -363,7 +363,11 @@ test("ambiguous Alpha submissions are recovered by unique read-only matching wit
   assert.match(recovery, /match\.assessment !== "likely"/);
   assert.match(recovery, /\.eq\("status", "submission_unknown"\)/);
   assert.match(recovery, /alpha_generation_id: alphaId/);
+  assert.match(recovery, /Math\.abs\(Number\(candidate\.delta_seconds\)\) > 180/);
+  assert.match(recovery, /Number\(candidate\.prompt_similarity\) < 0\.5/);
   assert.doesNotMatch(recovery, /method: "POST"/);
+  const router = await read("supabase/functions/armex-api/index.ts");
+  assert.match(router, /"alpha_video_recover"/);
   assert.match(ui, /\?action=alpha_video_recover/);
   assert.match(ui, /job\.status === "submission_unknown"[\s\S]*?continue;/);
 });
