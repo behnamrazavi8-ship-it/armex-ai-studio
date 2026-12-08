@@ -361,19 +361,27 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
 
     setStatus("مرحله ۳ از ۳ · در حال آپلود مستقیم تصویر به Supabase Storage…");
-    const uploadResult = await withUploadTimeout(
-      () => supabase.storage.from(reservation.bucket).uploadToSignedUrl(
-        reservation.path,
-        reservation.token,
-        file,
-        { contentType: file.type, upsert: false }
-      ),
-      300000,
-      "آپلود مستقیم تصویر"
-    );
-    if (uploadResult?.error) {
-      throw new Error("آپلود تصویر ناموفق بود: " + uploadResult.error.message);
-    }
+    const uploadResult = await withUploadTimeout(async () => {
+      const response = await fetch("/api/video-image-upload", {
+        method: "POST",
+        headers: {
+          apikey: supabase.supabaseKey,
+          authorization: "Bearer " + session.access_token,
+          "x-lokal-upload-bucket": reservation.bucket,
+          "x-lokal-upload-path": reservation.path,
+          "x-lokal-upload-token": reservation.token,
+          "x-lokal-upload-size": String(file.size),
+          "content-type": file.type,
+        },
+        body: file,
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.success !== true || payload?.uploaded !== true) {
+        throw new Error(payload?.error || "آپلود تصویر از مسیر امن ناموفق بود (HTTP " + response.status + ").");
+      }
+      return payload;
+    }, 300000, "آپلود امن تصویر");
 
     setStatus("آپلود مستقیم انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
