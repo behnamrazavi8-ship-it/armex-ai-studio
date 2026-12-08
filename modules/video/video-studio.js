@@ -192,8 +192,15 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     downloadOutputButton.disabled = true;
     showDownloadProgress({ percent: null, received: 0 });
     try {
-      const response = await fetch(outputVideo.currentSrc || outputVideo.src);
-      if (!response.ok) throw new Error("Video download failed");
+      const response = await fetch(outputVideo.currentSrc || outputVideo.src, { cache: "no-store" });
+      if (response.status !== 200) throw new Error("دریافت کامل فایل ممکن نشد (HTTP " + response.status + ").");
+      const contentType = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (contentType !== "video/mp4" && contentType !== "application/octet-stream") {
+        throw new Error("سرور به‌جای فایل MP4، نوع محتوای نامعتبر برگرداند.");
+      }
+      if (response.headers.has("content-range")) {
+        throw new Error("سرور فقط بخشی از ویدئو را فرستاد؛ فایل ناقص ذخیره نشد.");
+      }
       const total = Number(response.headers.get("content-length") || 0);
       const chunks = [];
       let received = 0;
@@ -204,22 +211,32 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           if (done) break;
           chunks.push(value);
           received += value.byteLength;
-          showDownloadProgress({ percent: total > 0 ? Math.floor(received / total * 100) : null, received, total });
+          const percent = total > 0 ? Math.min(99, Math.floor(received / total * 100)) : null;
+          showDownloadProgress({ percent, received, total });
         }
       } else {
-        const blob = await response.blob();
-        chunks.push(new Uint8Array(await blob.arrayBuffer()));
-        received = blob.size;
+        const partialBlob = await response.blob();
+        chunks.push(new Uint8Array(await partialBlob.arrayBuffer()));
+        received = partialBlob.size;
+      }
+      if (total > 0 && received !== total) {
+        throw new Error("دانلود ناقص بود: " + formatBytes(received) + " از " + formatBytes(total) + " دریافت شد. فایل ذخیره نشد.");
       }
       const blob = new Blob(chunks, { type: "video/mp4" });
+      if (blob.size < 12) throw new Error("فایل دریافتی برای یک ویدئوی MP4 بیش از حد کوتاه است.");
+      const signature = new Uint8Array(await blob.slice(4, 8).arrayBuffer());
+      if (String.fromCharCode(...signature) !== "ftyp") {
+        throw new Error("ساختار فایل دریافتی MP4 معتبر نیست؛ فایل ذخیره نشد.");
+      }
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = "lokal-ai-video.mp4";
+      anchor.rel = "noopener";
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
       showDownloadProgress({ percent: 100, received, total: total || received, state: "complete" });
       setStatus("فایل ویدئو با موفقیت روی دستگاه دانلود شد.");
     } catch (error) {
@@ -424,10 +441,17 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   };
 
   const renderCard = (job) => {
-    if (job?.status !== "completed" || typeof job.video_url !== "string" ||
-        !job.video_url.startsWith("https://")) return null;
+    if (job?.status !== "completed") return null;
     const card = document.createElement("article");
     card.className = "video-history-card";
+    if (typeof job.video_url !== "string" || !job.video_url.startsWith("https://")) {
+      const title = document.createElement("strong");
+      title.textContent = "ویدئو ساخته و در فضای خصوصی ذخیره شده است";
+      const detail = document.createElement("p");
+      detail.textContent = "لینک پخش موقتاً آماده نیست؛ استودیو در حال دریافت دوبارهٔ لینک امن است. لازم نیست از برنامه خارج شوی.";
+      card.append(title, detail);
+      return card;
+    }
     const video = document.createElement("video");
     video.controls = true;
     video.preload = "metadata";
@@ -440,24 +464,43 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     return card;
   };
 
-  const loadHistory = async (session) => {
+  const loadHistory = async (session, retry = 0) => {
     if (!history) return;
     history.replaceChildren();
     history.setAttribute("aria-busy", "true");
+    let retryForMissingLinks = false;
     try {
       const result = await callArmexApi(session, "?action=alpha_video_history");
       const completed = (Array.isArray(result.jobs) ? result.jobs : [])
-        .filter((job) => job?.status === "completed" && typeof job.video_url === "string" &&
-          job.video_url.startsWith("https://"));
-      completed.forEach((job) => {
-        const card = renderCard(job);
-        if (card) history.append(card);
-      });
+        .filter((job) => job?.status === "completed");
+      if (!completed.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "هنوز ویدئوی تکمیل‌شده‌ای در تاریخچه نیست.";
+        history.append(empty);
+      } else {
+        completed.forEach((job) => {
+          const card = renderCard(job);
+          if (card) history.append(card);
+          if (typeof job.video_url !== "string" || !job.video_url.startsWith("https://")) {
+            retryForMissingLinks = true;
+          }
+        });
+      }
     } catch (error) {
-      history.replaceChildren();
+      const failed = document.createElement("div");
+      failed.className = "empty";
+      failed.textContent = "دریافت تاریخچه موقتاً ناموفق بود؛ دوباره تلاش می‌کنیم.";
+      history.append(failed);
       console.warn("Video history unavailable", error);
+      retryForMissingLinks = true;
     } finally {
       history.removeAttribute("aria-busy");
+    }
+    if (retryForMissingLinks && retry < 4) {
+      window.setTimeout(() => {
+        if (!document.hidden) void loadHistory(session, retry + 1);
+      }, 3000);
     }
   };
 
