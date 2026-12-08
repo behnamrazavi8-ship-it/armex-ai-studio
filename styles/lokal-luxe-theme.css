@@ -1285,3 +1285,14 @@ body,body#app-body{
 @media(max-width:680px){
  body,body#app-body{background-position:center top;background-attachment:scroll}
 }
+
+
+/* User-requested solid black app-wide backdrop.
+   Remove every wallpaper/image/gradient from the page canvas only;
+   preserve component surfaces, cards, panels, typography and layout. */
+html,body,body#app-body{
+  background:#000000!important;
+  background-color:#000000!important;
+  background-image:none!important;
+  background-attachment:initial!important;
+}
