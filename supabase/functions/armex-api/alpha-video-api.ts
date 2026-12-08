@@ -191,7 +191,9 @@ export async function handleAlphaVideoApi(
       for (const match of matches) {
         if (match.assessment !== "likely" || !Array.isArray(match.candidates)) continue;
         const candidate = match.candidates[0] as Record<string, unknown> | undefined;
-        if (!candidate || !["ready", "processing"].includes(String(candidate.alpha_status))) continue;
+        if (!candidate || !["ready", "processing"].includes(String(candidate.alpha_status)) ||
+            Math.abs(Number(candidate.delta_seconds)) > 180 ||
+            Number(candidate.prompt_similarity) < 0.5) continue;
         const localId = String(match.lokal_job_id || "");
         const alphaId = String(candidate.alpha_generation_id || "");
         if (!validUuid(localId) || !/^[A-Za-z0-9._:-]{1,120}$/.test(alphaId)) continue;
