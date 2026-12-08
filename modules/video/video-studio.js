@@ -698,19 +698,17 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
   };
 
+  const dropzone = $("#video-image-dropzone");
   imageOpen?.addEventListener("click", () => {
     if (!input || imageOpen.disabled) return;
     input.click();
   });
 
-  input?.addEventListener("change", () => {
-    const file = input.files?.[0] || null;
-    selectedFile = file;
-    input.value = "";
+  const acceptSelectedImage = (file) => {
+    selectedFile = file || null;
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 20 * 1024 * 1024) {
       selectedFile = null;
-      input.value = "";
       setImagePreview(null);
       setStatus("تصویر باید JPG، PNG یا WebP و حداکثر ۲۰ مگابایت باشد.", true);
       return;
@@ -726,6 +724,42 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (imageName) imageName.textContent = "در حال ارسال تصویر · ۰٪";
     if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
     void uploadSelectedImage();
+  };
+
+  input?.addEventListener("change", () => {
+    const file = input.files?.[0] || null;
+    input.value = "";
+    acceptSelectedImage(file);
+  });
+
+  dropzone?.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    dropzone.classList.add("is-dragging");
+  });
+  dropzone?.addEventListener("dragleave", (event) => {
+    if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove("is-dragging");
+  });
+  dropzone?.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dropzone.classList.remove("is-dragging");
+    acceptSelectedImage(event.dataTransfer?.files?.[0] || null);
+  });
+
+  imageClear?.addEventListener("click", () => {
+    if (uploadInProgress) return;
+    selectedFile = null;
+    uploadedReference = null;
+    if (input) input.value = "";
+    try { localStorage.removeItem(DRAFT_KEY); } catch {}
+    setImagePreview(null);
+    if (imageName) imageName.textContent = "هنوز تصویری انتخاب نشده است.";
+    if (imageClear) imageClear.hidden = true;
+    if (imageOpen) {
+      imageOpen.disabled = false;
+      imageOpen.textContent = "انتخاب تصویر از دستگاه";
+    }
+    if (imageUploadProgress) imageUploadProgress.panel.hidden = true;
+    setStatus("تصویر انتخاب‌شده پاک شد.");
   });
 
   form?.addEventListener("submit", async (event) => {
