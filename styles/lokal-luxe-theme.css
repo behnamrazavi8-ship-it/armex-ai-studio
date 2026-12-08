@@ -1296,3 +1296,14 @@ html,body,body#app-body{
   background-image:none!important;
   background-attachment:initial!important;
 }
+
+/* Mobile scroll performance: keep the glass colors, but avoid expensive live backdrop compositing.
+   The fixed SVG grain layer and repeated large-radius backdrop blurs can stall mobile GPUs while scrolling. */
+@media(max-width:760px){
+  body:before{display:none!important}
+  #workspace-app,
+  #workspace-app *{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+}
