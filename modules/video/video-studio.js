@@ -163,7 +163,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   let pollingJobId = null;
   let pollController = null;
   let lastDownloadRevealPercent = 0;
-  let downloadStartedAt = 0;
   let lastJobRevealPercent = 0;
 
   const downloadOutputButton = $("#video-output-download");
@@ -189,10 +188,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (downloadOutputBar) downloadOutputBar.style.width =
       percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
     if (downloadOutputOverlay) {
-      const elapsedMs = downloadStartedAt > 0 ? Math.max(0, Date.now() - downloadStartedAt) : 0;
-      const timePacedReveal = Math.min(94, Math.floor(elapsedMs / 300000 * 94));
-      const byteReveal = percent == null ? timePacedReveal : Math.min(99, Math.max(0, percent));
-      const visualReveal = state === "complete" ? 100 : Math.min(byteReveal, timePacedReveal);
+      // Only measured bytes advance the reveal; unknown total stays covered until complete.
+      const visualReveal = state === "complete" ? 100 : percent == null ? lastDownloadRevealPercent : Math.min(99, Math.max(0, percent));
       lastDownloadRevealPercent = Math.max(lastDownloadRevealPercent, visualReveal);
       downloadOutputOverlay.hidden = false;
       downloadOutputOverlay.style.setProperty("--download-reveal", lastDownloadRevealPercent + "%");
@@ -208,7 +205,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (!outputVideo?.src || downloadOutputButton.disabled) return;
     downloadOutputButton.disabled = true;
     lastDownloadRevealPercent = 0;
-    downloadStartedAt = Date.now();
     showDownloadProgress({ percent: null, received: 0 });
     try {
       const response = await fetch(outputVideo.currentSrc || outputVideo.src, { cache: "no-store" });
