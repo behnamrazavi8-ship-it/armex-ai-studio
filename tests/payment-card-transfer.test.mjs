@@ -114,7 +114,7 @@ test("Payexa integration is isolated to authenticated Sandbox probes and cannot 
   assert.match(endpoint, /amount:\s*TEST_AMOUNT_IRR/);
   assert.match(endpoint, /TEST_AMOUNT_IRR = 500000/);
   assert.match(endpoint, /lokal_payment_admin/);
-  assert.match(endpoint, /PAYMENT_ID = \/\^\[A-Za-z0-9_-\]\{16,80\}\//);
+  assert.ok(endpoint.includes("const PAYMENT_ID = /^[A-Za-z0-9_-]{16,80}$/;"));
   assert.match(endpoint, /\/verify/);
   assert.match(endpoint, /Acknowledge the provider callback without consuming the one-time verification/);
   assert.match(endpoint, /status: 303/);
