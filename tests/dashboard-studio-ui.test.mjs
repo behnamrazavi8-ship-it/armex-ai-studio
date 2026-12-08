@@ -23,6 +23,20 @@ test("video wall contains only video tiles with no visible copy or Sora showcase
   assert.doesNotMatch(styles, /lokal-video-tile-caption|lokal-video-credit|lokal-video-wall-head/);
 });
 
+test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2 and direct video-mode destinations", () => {
+  assert.match(html, /Video Studio · ابزارهای ویدئویی/);
+  assert.match(html, /data-video-tool="wan22"/);
+  assert.match(html, /data-video-tool="i2v"/);
+  assert.match(html, /data-video-tool="v2v"/);
+  assert.match(html, /data-video-tool="t2v"/);
+  assert.match(html, /class="app-tool video-tool video-tool--wide"[^>]*data-video-tool="i2v"/);
+  assert.match(html, /id="page-video-to-video"/);
+  assert.match(html, /id="page-text-to-video"/);
+  assert.match(html, /data-page="video-to-video"/);
+  assert.match(html, /data-page="text-to-video"/);
+  assert.match(html, /موتور تولید T2V هنوز به سرویس LOKAL AI متصل نشده است/);
+  assert.match(styles, /video-tool--wide/);
+});
 test("dashboard gallery derives real video shape and displays square videos in vertical frames", () => {
   assert.match(moduleSource, /video\.videoWidth/);
   assert.match(moduleSource, /video\.videoHeight/);
