@@ -381,6 +381,11 @@ test("video generation progress uses a top-down visual reveal instead of the lin
   assert.match(ui, /--video-reveal/);
   assert.match(ui, /progressBar\.parentElement\.hidden = true/);
   assert.match(html, /\.video-progress-track\[hidden\]\{display:none!important\}/);
+  assert.match(html, /video-reveal-down 18s linear forwards/);
+  assert.match(html, /@keyframes video-reveal-down/);
+  assert.match(html, /\.video-history-card video\.is-square-video\{display:none!important\}/);
+  assert.match(ui, /if \(isSquare\) card\.remove\(\)/);
+  assert.match(ui, /progressVisual\.classList\.toggle\("is-indeterminate"/);
   assert.match(html, /id="video-output-download-overlay"/);
   assert.doesNotMatch(html, /video-output-download-track/);
   assert.match(ui, /downloadOutputOverlay\.style\.setProperty\("--download-reveal"/);

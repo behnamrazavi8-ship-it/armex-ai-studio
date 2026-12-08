@@ -475,7 +475,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     video.setAttribute("aria-label", "ویدئوی ساخته‌شده");
     video.addEventListener("loadedmetadata", () => {
       const ratio = video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
-      video.classList.toggle("is-square-video", ratio >= 0.92 && ratio <= 1.08);
+      const isSquare = ratio >= 0.92 && ratio <= 1.08;
+      video.classList.toggle("is-square-video", isSquare);
+      // Keep square outputs in private history, but omit them from the dashboard gallery.
+      if (isSquare) card.remove();
     }, { once: true });
     video.src = job.video_url;
     card.append(video);
@@ -631,13 +634,19 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       progressBar.style.width = percent === null ? "" : Math.max(0, Math.min(100, percent)) + "%";
       progressBar.parentElement.hidden = true;
     }
+    if (job.status === "completed") {
+      percent = 100;
+      lastJobRevealPercent = 100;
+    }
     if (progressVisual) {
       progressVisual.hidden = false;
-      if (percent !== null) lastJobRevealPercent = Math.max(lastJobRevealPercent, Math.max(0, Math.min(99, percent)));
-      const reveal = percent === null ? lastJobRevealPercent : lastJobRevealPercent;
+      if (percent !== null) lastJobRevealPercent = Math.max(lastJobRevealPercent, Math.max(0, Math.min(100, percent)));
+      const reveal = lastJobRevealPercent;
       progressVisual.style.setProperty("--video-reveal", reveal + "%");
-      progressVisual.classList.remove("is-indeterminate");
-      if (progressVisualOverlay) progressVisualOverlay.setAttribute("aria-label", "پیشرفت دریافت ویدئو " + reveal + " درصد");
+      progressVisual.classList.toggle("is-indeterminate", percent === null && job.status !== "failed");
+      if (progressVisualOverlay) progressVisualOverlay.setAttribute("aria-label", percent === null
+        ? "پیشرفت در حال انجام است"
+        : "پیشرفت دریافت ویدئو " + reveal + " درصد");
     }
   };
 
