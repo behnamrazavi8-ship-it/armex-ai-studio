@@ -162,6 +162,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   let previewUrl = null;
   let pollingJobId = null;
   let pollController = null;
+  let lastDownloadRevealPercent = 0;
+  let lastJobRevealPercent = 0;
 
   const downloadOutputButton = $("#video-output-download");
   const downloadOutputPanel = $("#video-output-download-panel");
@@ -186,10 +188,13 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (downloadOutputBar) downloadOutputBar.style.width =
       percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
     if (downloadOutputOverlay) {
-      downloadOutputOverlay.hidden = state === "complete";
-      downloadOutputOverlay.style.setProperty("--download-reveal",
-        (percent == null ? 0 : Math.max(0, Math.min(100, percent))) + "%");
-      downloadOutputOverlay.classList.toggle("is-indeterminate", percent == null && state !== "failed");
+      if (state === "complete") lastDownloadRevealPercent = 100;
+      else if (percent != null) {
+        lastDownloadRevealPercent = Math.max(lastDownloadRevealPercent, Math.max(0, Math.min(99, percent)));
+      }
+      downloadOutputOverlay.hidden = false;
+      downloadOutputOverlay.style.setProperty("--download-reveal", lastDownloadRevealPercent + "%");
+      downloadOutputOverlay.classList.remove("is-indeterminate");
     }
     if (downloadOutputDetail) downloadOutputDetail.textContent =
       state === "complete" ? "دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد." :
@@ -200,6 +205,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   downloadOutputButton?.addEventListener("click", async () => {
     if (!outputVideo?.src || downloadOutputButton.disabled) return;
     downloadOutputButton.disabled = true;
+    lastDownloadRevealPercent = 0;
     showDownloadProgress({ percent: null, received: 0 });
     try {
       const response = await fetch(outputVideo.currentSrc || outputVideo.src, { cache: "no-store" });
@@ -467,6 +473,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     video.preload = "metadata";
     video.playsInline = true;
     video.setAttribute("aria-label", "ویدئوی ساخته‌شده");
+    video.addEventListener("loadedmetadata", () => {
+      const ratio = video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+      video.classList.toggle("is-square-video", ratio >= 0.92 && ratio <= 1.08);
+    }, { once: true });
     video.src = job.video_url;
     card.append(video);
     addPlaybackFallback(card, video, job.video_url);
@@ -623,15 +633,17 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
     if (progressVisual) {
       progressVisual.hidden = false;
-      const reveal = percent === null ? 0 : Math.max(0, Math.min(100, percent));
+      if (percent !== null) lastJobRevealPercent = Math.max(lastJobRevealPercent, Math.max(0, Math.min(99, percent)));
+      const reveal = percent === null ? lastJobRevealPercent : lastJobRevealPercent;
       progressVisual.style.setProperty("--video-reveal", reveal + "%");
-      progressVisual.classList.toggle("is-indeterminate", percent === null);
+      progressVisual.classList.remove("is-indeterminate");
       if (progressVisualOverlay) progressVisualOverlay.setAttribute("aria-label", "پیشرفت دریافت ویدئو " + reveal + " درصد");
     }
   };
 
   const pollJob = async (session, jobId) => {
     if (pollingJobId === jobId) return;
+    lastJobRevealPercent = 0;
     pollingJobId = jobId;
     pollController?.abort();
     pollController = new AbortController();
