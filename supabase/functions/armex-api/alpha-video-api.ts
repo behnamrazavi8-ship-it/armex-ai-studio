@@ -155,6 +155,63 @@ export async function handleAlphaVideoApi(
       return fail("ارتباط امن با فهرست آلفا برقرار نشد.", timedOut ? 504 : 502, cors);
     } finally { clearTimeout(timeout); }
   }
+  if (action === "alpha_video_recover") {
+    // Read Alpha's recent generations and adopt only a uniquely matched result.
+    // This never POSTs to Alpha, creates a generation, or changes wallet credits.
+    const apiKey = Deno.env.get("ALPHA_API_KEY")?.trim();
+    if (!apiKey) return fail("تنظیمات اتصال امن آلفا موجود نیست.", 503, cors);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch("https://api.appalpha.ir/v1/generations", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok) return fail("فهرست درخواست‌های آلفا فعلاً در دسترس نیست.", 502, cors);
+      const payload: unknown = await response.json();
+      const root = payload && typeof payload === "object" && !Array.isArray(payload)
+        ? payload as Record<string, unknown> : null;
+      const rows = Array.isArray(payload) ? payload
+        : root && Array.isArray(root.generations) ? root.generations
+        : root && Array.isArray(root.data) ? root.data
+        : root && Array.isArray(root.items) ? root.items
+        : root && Array.isArray(root.requests) ? root.requests : null;
+      if (!rows) return fail("ساختار پاسخ فهرست آلفا قابل‌تشخیص نیست.", 502, cors);
+      const generations = rows.map(safeProviderGeneration)
+        .filter((item): item is Record<string, unknown> => item !== null).slice(0, 50);
+      const { data: localRows, error: localError } = await db.from("armex_video_generations")
+        .select("id,prompt,model,status,created_at,alpha_generation_id")
+        .eq("user_id", userId).eq("status", "submission_unknown")
+        .is("alpha_generation_id", null).order("created_at", { ascending: true }).limit(20);
+      if (localError) return fail("درخواست‌های نامشخص LOKAL برای بازیابی در دسترس نیستند.", 503, cors);
+      const unknownJobs = (localRows ?? []).filter((job: Record<string, unknown>) => job.model === VIDEO_MODEL);
+      const matches = buildReadOnlyMatches(unknownJobs, generations);
+      const recovered: string[] = [];
+      for (const match of matches) {
+        if (match.assessment !== "likely" || !Array.isArray(match.candidates)) continue;
+        const candidate = match.candidates[0] as Record<string, unknown> | undefined;
+        if (!candidate || !["ready", "processing"].includes(String(candidate.alpha_status))) continue;
+        const localId = String(match.lokal_job_id || "");
+        const alphaId = String(candidate.alpha_generation_id || "");
+        if (!validUuid(localId) || !/^[A-Za-z0-9._:-]{1,120}$/.test(alphaId)) continue;
+        const { data: adopted, error: adoptError } = await db.from("armex_video_generations")
+          .update({ status: "processing", alpha_generation_id: alphaId })
+          .eq("id", localId).eq("user_id", userId).eq("status", "submission_unknown")
+          .is("alpha_generation_id", null).select("id").maybeSingle();
+        if (adoptError) {
+          console.error("Alpha video recovery update failed", { localId, code: adoptError.code });
+          continue;
+        }
+        if (adopted?.id) recovered.push(String(adopted.id));
+      }
+      return json({ success: true, recovered_job_ids: recovered, checked: unknownJobs.length }, 200, cors);
+    } catch (error) {
+      const timedOut = error instanceof Error && error.name === "AbortError";
+      console.error("Alpha video recovery failed", { code: timedOut ? "timeout" : "provider_request_failed" });
+      return fail("بازیابی امن درخواست از آلفا فعلاً ناموفق بود.", timedOut ? 504 : 502, cors);
+    } finally { clearTimeout(timeout); }
+  }
   if (action === "create_alpha_video") {
     if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
     const workerEnabled = Deno.env.get("ALPHA_VIDEO_WORKER_ENABLED")?.trim().toLowerCase() === "true";
