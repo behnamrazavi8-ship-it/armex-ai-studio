@@ -166,10 +166,14 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /create_media_upload/);
   assert.match(module, /reservation\.path/);
   assert.match(module, /reservation\.token/);
-  assert.match(module, /supabase\.storage\.from\(reservation\.bucket\)\.uploadToSignedUrl/);
-  assert.match(module, /آپلود مستقیم تصویر به Supabase Storage/);
-  assert.match(module, /complete_media_upload/);
-  assert.doesNotMatch(module, /\/api\/video-image-upload|x-lokal-upload-token|credentials: "same-origin"/);
+  assert.match(module, /fetch\("\/api\/video-image-upload"/);
+  assert.match(module, /"x-lokal-upload-bucket": reservation\.bucket/);
+  assert.match(module, /"x-lokal-upload-path": reservation\.path/);
+  assert.match(module, /"x-lokal-upload-token": reservation\.token/);
+  assert.match(module, /"x-lokal-upload-size": String\(file\.size\)/);
+  assert.match(module, /body: file/);
+  assert.match(module, /action: "complete_media_upload"/);
+  assert.doesNotMatch(module, /storage\.from\(reservation\.bucket\)\.uploadToSignedUrl/);
   assert.doesNotMatch(module, /ALPHA_API_KEY|provider_api_key/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
