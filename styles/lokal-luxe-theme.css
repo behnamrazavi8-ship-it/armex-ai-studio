@@ -1268,3 +1268,16 @@ body.lokal-chat-active #page-chat.active .chat-history-drawer{position:fixed;ins
  body.lokal-chat-active #page-chat.active .chat-conversation{padding:8px!important;border-radius:16px}
  body.lokal-chat-active #page-chat.active .chat-compose-box{max-height:38dvh}
 }
+
+
+/* Main app backdrop: user-selected deep-blue textured wallpaper.
+   Keep the existing component surfaces, typography, and controls unchanged. */
+body,body#app-body{
+ background:
+  linear-gradient(180deg,rgba(3,7,17,.48),rgba(3,8,19,.58)),
+  url("../assets/lokal-ai-main-background.jpg") center center / cover no-repeat fixed;
+ background-color:#050914;
+}
+@media(max-width:680px){
+ body,body#app-body{background-position:center top;background-attachment:scroll}
+}
