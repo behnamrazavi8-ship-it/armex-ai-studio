@@ -328,39 +328,22 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(reservation.error || "مجوز امن آپلود تصویر کامل دریافت نشد؛ دوباره تلاش کن.");
     }
 
-    setStatus("مرحله ۳ از ۳ · در حال انتقال مستقیم تصویر به فضای خصوصی…");
-    const uploadResult = await withUploadTimeout(async () => {
-      const uploadController = new AbortController();
-      const uploadTimer = setTimeout(() => uploadController.abort(), 300000);
-      let response;
-      try {
-        response = await fetch("/api/video-image-upload", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: {
-            apikey: supabase.supabaseKey,
-            Authorization: "Bearer " + session.access_token,
-            "x-lokal-upload-bucket": reservation.bucket,
-            "x-lokal-upload-path": reservation.path,
-            "x-lokal-upload-token": reservation.token,
-            "x-lokal-upload-size": String(file.size),
-            "content-type": file.type,
-          },
-          body: file,
-          signal: uploadController.signal,
-        });
-      } finally {
-        clearTimeout(uploadTimer);
-      }
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.success !== true || result.uploaded !== true) {
-        throw new Error(result.error || ("آپلود تصویر ناموفق بود (HTTP " + response.status + ")."));
-      }
-      return result;
-    }, 310000, "انتقال تصویر");
-    if (!uploadResult?.uploaded) throw new Error("آپلود تصویر تأیید نشد.");
+    setStatus("مرحله ۳ از ۳ · در حال آپلود مستقیم تصویر به Supabase Storage…");
+    const uploadResult = await withUploadTimeout(
+      () => supabase.storage.from(reservation.bucket).uploadToSignedUrl(
+        reservation.path,
+        reservation.token,
+        file,
+        { contentType: file.type, upsert: false }
+      ),
+      300000,
+      "آپلود مستقیم تصویر"
+    );
+    if (uploadResult?.error) {
+      throw new Error("آپلود تصویر ناموفق بود: " + uploadResult.error.message);
+    }
 
-    setStatus("انتقال فایل انجام شد؛ در حال تأیید امن تصویر…");
+    setStatus("آپلود مستقیم انجام شد؛ در حال تأیید امن تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
       attachment_id: reservation.attachment_id,
