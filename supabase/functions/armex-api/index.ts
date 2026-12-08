@@ -848,7 +848,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const alphaVideoGetAction = url.searchParams.get("action") || "";
-  if (request.method === "GET" && ["alpha_video_status", "alpha_video_history", "alpha_video_reconcile"].includes(alphaVideoGetAction)) {
+  if (request.method === "GET" && ["alpha_video_status", "alpha_video_history", "alpha_video_reconcile", "alpha_video_recover"].includes(alphaVideoGetAction)) {
     return await handleAlphaVideoApi(db, userId, alphaVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
