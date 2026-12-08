@@ -116,6 +116,9 @@ test("Payexa integration is isolated to authenticated Sandbox probes and cannot 
   assert.match(endpoint, /lokal_payment_admin/);
   assert.match(endpoint, /PAYMENT_ID = \/\^\[A-Za-z0-9_-\]\{16,80\}\//);
   assert.match(endpoint, /\/verify/);
+  assert.match(endpoint, /Acknowledge the provider callback without consuming the one-time verification/);
+  assert.match(endpoint, /status: 303/);
+  assert.doesNotMatch(endpoint, /if \(requestUrl\.searchParams\.get\("callback"\) === "1"\)[\s\S]{0,400}verifyWithSandbox\(paymentId\)/);
   assert.doesNotMatch(endpoint, /armex_grant_credits|armex_wallets|armex_credit_transactions|functions\/v1\/armex-api/);
   assert.match(html, /id="wallet-payexa-sandbox-panel"/);
   assert.match(html, /id="wallet-payexa-sandbox-create"/);
