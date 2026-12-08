@@ -234,9 +234,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       body: JSON.stringify(payload),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.success !== true) {
-      throw new Error(result.error || "ارتباط با محیط آزمایشی پی‌اکسا ناموفق بود.");
-    }
+    if (!response.ok || result.success !== true) throw new Error(result.error || "ارتباط با محیط آزمایشی پی‌اکسا ناموفق بود.");
     return result;
   };
   const createPayexaSandboxPayment = async () => {
@@ -246,9 +244,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
     try {
       const result = await callPayexaSandbox({ action: "create" });
       localStorage.setItem(PAYEXA_SANDBOX_PENDING_KEY, JSON.stringify({
-        payment_id: result.payment_id,
-        order_id: result.order_id,
-        created_at: new Date().toISOString(),
+        payment_id: result.payment_id, order_id: result.order_id, created_at: new Date().toISOString(),
       }));
       if (payexaSandboxLink && typeof result.payment_url === "string") {
         payexaSandboxLink.href = result.payment_url;
@@ -258,9 +254,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       setPayexaSandboxStatus("پرداخت آزمایشی ساخته شد؛ مبلغ ثابت ۵۰٬۰۰۰ تومان است و هیچ اعتباری در LOKAL AI شارژ نمی‌شود. صفحه پرداخت را باز کن و یکی از حالت‌های آزمایش را انتخاب کن.");
     } catch (error) {
       setPayexaSandboxStatus(String(error?.message || "ایجاد پرداخت آزمایشی ناموفق بود."), true);
-    } finally {
-      payexaSandboxCreate.disabled = false;
-    }
+    } finally { payexaSandboxCreate.disabled = false; }
   };
   const verifyPayexaSandboxPayment = async () => {
     if (!payexaSandboxVerify) return;
@@ -285,9 +279,7 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       }
     } catch (error) {
       setPayexaSandboxStatus(String(error?.message || "استعلام آزمایشی ناموفق بود."), true);
-    } finally {
-      payexaSandboxVerify.disabled = false;
-    }
+    } finally { payexaSandboxVerify.disabled = false; }
   };
   const savedPayexaSandboxPayment = readPayexaSandboxPayment();
   if (savedPayexaSandboxPayment && payexaSandboxVerify) payexaSandboxVerify.disabled = false;

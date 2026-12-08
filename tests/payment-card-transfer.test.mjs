@@ -110,8 +110,9 @@ test("Payexa integration is isolated to authenticated Sandbox probes and cannot 
   const html = await read("index.html");
   const wallet = await read("modules/wallet/wallet.js");
   assert.match(endpoint, /https:\/\/sandbox\.pexn\.ir\/v2\/payments/);
-  assert.match(endpoint, /Authorization: `Bearer PAYEXA`/);
-  assert.match(endpoint, /amount:\s*500000/);
+  assert.match(endpoint, /Bearer \\?\$\{PAYEXA_TEST_KEY\}/);
+  assert.match(endpoint, /amount:\s*TEST_AMOUNT_IRR/);
+  assert.match(endpoint, /TEST_AMOUNT_IRR = 500000/);
   assert.match(endpoint, /lokal_payment_admin/);
   assert.match(endpoint, /\/verify/);
   assert.doesNotMatch(endpoint, /armex_grant_credits|armex_wallets|armex_credit_transactions|functions\/v1\/armex-api/);

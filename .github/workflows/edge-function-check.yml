@@ -1,0 +1,303 @@
+name: Edge Function and frontend checks
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "modules/chat/**"
+      - "modules/video/**"
+      - "modules/wallet/**"
+      - "tests/payment-card-transfer.test.mjs"
+      - "tests/wallet-toman.test.mjs"
+      - "tests/wallet-toman-postgres.integration.sql"
+      - "tests/fixtures/wallet-toman-schema.sql"
+      - "supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql"
+      - "modules/dashboard-studio/**"
+      - "tests/dashboard-studio-ui.test.mjs"
+      - "supabase/functions/alpha-video-worker/**"
+      - "tests/alpha-video-contract.test.mjs"
+      - "tests/video-image-upload-proxy.test.ts"
+      - "tests/alpha-video-reconciliation.test.mjs"
+      - "tests/alpha-video-local-storage.integration.ts"
+      - "tests/alpha-video-transfer.integration.test.mjs"
+      - "supabase/config.toml"
+      - "docs/alpha-video/**"
+      - "docs/payments/**"
+      - "modules/prompt-lab/**"
+      - "tests/prompt-lab-ui.test.mjs"
+      - "tests/payment-unicode-env.test.mjs"
+      - ".github/workflows/edge-function-check.yml"
+      - "supabase/functions/armex-api/**"
+      - "supabase/staging/**"
+      - "supabase/migrations/**"
+      - "tests/fixtures/**"
+      - "tests/alpha-video-postgres.integration.sql"
+  push:
+    branches: [main, feat/lokal-popcorn-visual-only]
+    paths:
+      - "index.html"
+      - "modules/prompt-lab/**"
+      - "modules/video/**"
+      - "modules/wallet/**"
+      - "tests/payment-card-transfer.test.mjs"
+      - "tests/wallet-toman.test.mjs"
+      - "tests/wallet-toman-postgres.integration.sql"
+      - "tests/fixtures/wallet-toman-schema.sql"
+      - "supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql"
+      - "modules/dashboard-studio/**"
+      - "tests/dashboard-studio-ui.test.mjs"
+      - "supabase/functions/alpha-video-worker/**"
+      - "tests/alpha-video-local-storage.integration.ts"
+      - "supabase/config.toml"
+      - "tests/alpha-video-contract.test.mjs"
+      - "docs/alpha-video/**"
+      - "tests/prompt-lab-ui.test.mjs"
+      - ".github/workflows/edge-function-check.yml"
+      - "supabase/functions/armex-api/**"
+      - "supabase/migrations/**"
+      - "tests/fixtures/**"
+      - "tests/alpha-video-postgres.integration.sql"
+
+permissions:
+  contents: read
+
+jobs:
+  quality-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Verify chat history API contract
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          api = Path("supabase/functions/armex-api/index.ts").read_text(encoding="utf-8")
+          for contract in ['action") === "conversations"', 'action") === "conversation"', 'eq("user_id", userId)', 'eq("conversation_id", conversationId)']:
+              if contract not in api:
+                  raise SystemExit("Missing chat API contract: " + contract)
+          PY
+
+      # Guard the private upload, byte verification, owner scoping, and multimodal image path.
+      - name: Verify private chat media security contract
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          api = Path("supabase/functions/armex-api/index.ts").read_text(encoding="utf-8")
+          migration = Path("supabase/migrations/20261115000000_lokal_chat_media.sql").read_text(encoding="utf-8")
+          html = Path("index.html").read_text(encoding="utf-8")
+          chat = Path("modules/chat/chat.js").read_text(encoding="utf-8")
+          checks = {
+              "signed upload endpoint": "create_media_upload",
+              "upload finalization endpoint": "complete_media_upload",
+              "server-side media signature validation": "hasValidMediaSignature",
+              "owner-scoped attachment lookup": '.eq("user_id", userId)',
+              "private bucket": "public = false",
+              "attachment RLS enabled": "enable row level security",
+              "video size limit": "CHAT_MEDIA_MAX_VIDEO_BYTES",
+              "image attachment to multimodal model": "image_url: { url: imageSignedUrl }",
+              "signed browser upload": "uploadToSignedUrl",
+          }
+          sources = {"api": api, "migration": migration, "html": html, "chat module": chat}
+          for label, token in checks.items():
+              if not any(token in source for source in sources.values()):
+                  raise SystemExit("Missing media security contract: " + label)
+          PY
+
+      - name: Verify Production Prompt Intelligence image bridge
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          fn = Path("supabase/functions/prompt-understanding/index.ts").read_text(encoding="utf-8")
+          html = Path("index.html").read_text(encoding="utf-8")
+          config = Path("lokal-config.js").read_text(encoding="utf-8")
+          prompt_ui = html[html.find('window.addEventListener("lokal:generate-ai-prompt"'):]
+          checks = {
+              "Production token verification": 'createSupabaseContext(request, { auth: "user" })' in fn,
+              "private chat attachment lookup": 'from("armex_chat_attachments")' in fn,
+              "private chat bucket restriction": 'from("lokal-chat-media")' in fn,
+              "request idempotency": 'armex_prompt_intelligence_requests' in fn,
+              "server-side credit reservation": 'armex_debit_credits' in fn,
+              "multimodal image input": 'referenceImages.map((url)' in fn,
+              "Production endpoint": 'config.supabaseUrl.replace' in prompt_ui,
+              "Production public key": 'config.supabaseAnonKey' in prompt_ui,
+              "no legacy Staging endpoint": 'promptIntelligenceUrl' not in prompt_ui,
+              "no Staging project config": 'pismnyrbbdrreugpxjcj' not in config,
+              "no separate Staging keys": 'promptIntelligenceAnonKey' not in config,
+              "preview origin allowed": '"https://preview.lokal-ai.net"' in fn,
+          }
+          for label, valid in checks.items():
+              if not valid:
+                  raise SystemExit("Missing Production Prompt Intelligence contract: " + label)
+          PY
+
+      - name: Type-check Production Prompt Intelligence
+        run: deno check supabase/functions/prompt-understanding/index.ts
+
+      - name: Type-check armex-api
+        run: deno check supabase/functions/armex-api/index.ts
+
+      - name: Type-check Alpha video worker
+        run: deno check supabase/functions/alpha-video-worker/index.ts
+
+      - name: Test same-origin video image upload proxy
+        run: deno test tests/video-image-upload-proxy.test.ts
+
+      - name: Test Alpha video integration contracts
+        run: node --test tests/alpha-video-contract.test.mjs tests/alpha-video-reconciliation.test.mjs
+
+      - name: Test card-to-card wallet receipt contracts
+        run: node --test tests/payment-card-transfer.test.mjs
+
+      - name: Test toman wallet buckets and referral rewards
+        run: node --test tests/wallet-toman.test.mjs
+
+      - name: Syntax-check wallet payment module
+        run: node --input-type=module --check < modules/wallet/wallet.js
+
+      - name: Test verified Alpha MP4 transfer and private storage adapter
+        run: node --test tests/alpha-video-transfer.integration.test.mjs
+
+      - name: Test Dashboard Studio UI contracts
+        run: node --test tests/dashboard-studio-ui.test.mjs
+      - name: Test Prompt Factory integration contracts
+        run: node --test tests/prompt-lab-ui.test.mjs
+      - name: Test Smart Chat image-edit intent
+        run: node --test tests/chat-image-edit-intent.test.mjs
+      - name: Test payment account Unicode environment decoding
+        run: node --test tests/payment-unicode-env.test.mjs
+      - name: Syntax-check Smart Chat modules
+        run: |
+          node --input-type=module --check < modules/chat/chat.js
+          node --input-type=module --check < modules/prompt-lab/prompt-lab.js
+          node --input-type=module --check < modules/dashboard-studio/dashboard-studio.js
+          node --input-type=module --check < modules/chat/image-edit-intent.mjs
+          node --input-type=module --check < modules/image-editor/image-editor.js
+
+      - name: Syntax-check browser JavaScript
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          blocks = re.findall(r"<script([^>]*)>(.*?)</script>", html, re.S | re.I)
+          index = 0
+          for attrs, source in blocks:
+              if not source.strip():
+                  continue
+              is_module = 'type="module"' in attrs.lower()
+              suffix = "mjs" if is_module else "js"
+              pathlib.Path(f"/tmp/lokal-inline-{index}.{suffix}").write_text(source, encoding="utf-8")
+              index += 1
+          if index != 2:
+              raise SystemExit(f"Expected 2 inline scripts, found {index}")
+          ids = re.findall(r'\bid="([^"]+)"', html)
+          duplicates = sorted({item for item in ids if ids.count(item) > 1})
+          if duplicates:
+              raise SystemExit("Duplicate HTML ids: " + ", ".join(duplicates))
+          required = [
+              "public-site", "workspace-app", "auth-email", "auth-password",
+              "auth-signin", "auth-signup", "auth-reset", "auth-signout",
+              "generatePrompt", "generateAIPrompt", "promptResult",
+              "imageGiftBalance", "walletStat", "walletImageGiftBalance", "walletPaidBalance", "accountImageGiftBalance", "accountPaidBalance", "accountReferralCode", "copyReferralLink", "page-home", "page-prompt",
+              "page-projects", "page-account", "page-chat", "chat-list", "chat-messages", "chat-input", "chat-send", "chat-media-input", "chat-file-note"
+          ]
+          missing = [item for item in required if item not in ids]
+          if missing:
+              raise SystemExit("Missing required UI ids: " + ", ".join(missing))
+          PY
+          node --check /tmp/lokal-inline-0.js
+          node --check /tmp/lokal-inline-1.mjs
+
+  alpha-video-postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lokal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lokal_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Bootstrap disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/alpha-video-postgres-bootstrap.sql
+      - name: Apply recovered schema reference (test fixture only)
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/alpha-video-schema-reference.sql
+      - name: Apply additive retry migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_alpha_video_download_retry.sql
+      - name: Verify retry state machine, refund idempotency, and ACLs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/alpha-video-postgres.integration.sql
+      - name: Bootstrap disposable wallet schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/wallet-toman-schema.sql
+      - name: Apply toman wallet migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql
+      - name: Verify gift/referral amounts, split refunds, and video isolation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/wallet-toman-postgres.integration.sql
+
+
+  alpha-video-local-storage-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Prepare isolated local Supabase project
+        run: |
+          mkdir -p /tmp/lokal-ai-storage-ci/supabase
+          cp supabase/config.toml /tmp/lokal-ai-storage-ci/supabase/config.toml
+          # Email delivery is not part of this Storage integration test. Disable Inbucket
+          # so its default 54324 port cannot collide with runner-level services.
+          printf '\n[local_smtp]\nenabled = false\n' >> /tmp/lokal-ai-storage-ci/supabase/config.toml
+          supabase config validate --workdir /tmp/lokal-ai-storage-ci
+      - name: Start isolated local Supabase stack
+        run: cd /tmp/lokal-ai-storage-ci && supabase start
+      - name: Export local-only Supabase credentials
+        shell: bash
+        run: |
+          eval "$(cd /tmp/lokal-ai-storage-ci && supabase status -o env)"
+          test -n "$API_URL"
+          test -n "$SERVICE_ROLE_KEY"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Transfer existing Alpha MP4 through worker helper into disposable local Storage
+        env:
+          ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }}
+        run: |
+          test -n "$ALPHA_API_KEY" || {
+            echo "Repository secret ALPHA_API_KEY is not configured."
+            exit 1
+          }
+          deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
+      - name: Stop isolated local Supabase stack
+        if: always()
+        run: cd /tmp/lokal-ai-storage-ci && supabase stop --no-backup
