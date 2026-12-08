@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, moduleSource, styles] = await Promise.all([
+const [html, moduleSource, styles, videoModuleSource] = await Promise.all([
   readFile("index.html", "utf8"),
   readFile("modules/dashboard-studio/dashboard-studio.js", "utf8"),
   readFile("modules/dashboard-studio/dashboard-studio.css", "utf8"),
+  readFile("modules/video/video-studio.js", "utf8"),
 ]);
 
 test("dashboard loads its visual-only video wall module", () => {
@@ -60,4 +61,16 @@ test("all dashboard video entry points open the connected Alpha video studio", (
   assert.equal(routes.length, 3, "tool click, delegated click, and mobile pointer routes open video studio");
   assert.doesNotMatch(html, /Prompt Lab برای آماده‌سازی پرامپت ویدئو باز شد\. تولید خودکار ویدئو هنوز فعال نیست/);
   assert.match(html, /initVideoStudio\(\{\s*supabase,\s*callArmexApi,\s*loadWalletBalance\s*\}\)/);
+});
+
+
+test("Video Studio uploads the selected image through the same-origin proxy before finalizing", () => {
+  assert.match(videoModuleSource, /fetch\("\/api\/video-image-upload"/);
+  assert.match(videoModuleSource, /"x-lokal-upload-bucket": reservation\.bucket/);
+  assert.match(videoModuleSource, /"x-lokal-upload-path": reservation\.path/);
+  assert.match(videoModuleSource, /"x-lokal-upload-token": reservation\.token/);
+  assert.match(videoModuleSource, /"x-lokal-upload-size": String\(file\.size\)/);
+  assert.match(videoModuleSource, /body: file/);
+  assert.match(videoModuleSource, /action: "complete_media_upload"/);
+  assert.doesNotMatch(videoModuleSource, /storage\.from\(reservation\.bucket\)\.uploadToSignedUrl/);
 });
