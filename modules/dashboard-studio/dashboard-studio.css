@@ -18,3 +18,18 @@
  .lokal-video-viewer{padding:0}
 }
 @media(prefers-reduced-motion:reduce){#page-home .lokal-video-tile{transition:none}}
+
+/* Video Studio dashboard entries: preserve existing brand tokens and card language. */
+#page-home .video-studio-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#page-home .video-studio-tools-grid .video-tool{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:14px;min-width:0;min-height:124px}
+#page-home .video-studio-tools-grid .video-tool .feature-icon{width:54px;height:54px;margin:0}
+#page-home .video-studio-tools-grid .video-tool-copy{min-width:0}
+#page-home .video-studio-tools-grid .video-tool h4{margin:0 0 7px;font-size:13px}
+#page-home .video-studio-tools-grid .video-tool p{margin:0 0 8px}
+#page-home .video-studio-tools-grid .video-tool--wide{grid-column:1/-1;grid-template-columns:82px minmax(0,1fr);min-height:154px;padding:22px}
+#page-home .video-studio-tools-grid .video-tool--wide .feature-icon{width:76px;height:76px;border-radius:20px}
+#page-home .video-studio-tools-grid .video-tool--wide .feature-icon svg{width:48px;height:48px}
+@media(max-width:680px){
+ #page-home .video-studio-tools-grid{grid-template-columns:1fr}
+ #page-home .video-studio-tools-grid .video-tool--wide{grid-column:1;min-height:138px}
+}
