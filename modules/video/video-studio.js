@@ -7,7 +7,7 @@ const statusLabels = {
   processing: "Wan 2.2 در حال ساخت ویدئو است…",
   downloading: "ویدئو ساخته شد؛ در حال دریافت فایل و ذخیرهٔ امن…",
   saving: "دریافت کامل شد؛ در حال ذخیره در فضای خصوصی…",
-  submission_unknown: "پاسخ ارسال آلفا نامشخص است؛ برای جلوگیری از درخواست تکراری، ارسال مجدد انجام نمی‌شود.",
+  submission_unknown: "در حال بررسی وضعیت همان درخواست در آلفا؛ بدون ارسال دوباره و بدون رزرو اعتبار جدید…",
   completed: "ویدئو آماده و در تاریخچهٔ گفتگو ذخیره شد.",
   failed: "ساخت ویدئو ناموفق بود؛ مبلغ رزروشده به کیف پول ویدیو برگشت.",
 };
@@ -152,6 +152,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const progressValue = $("#video-progress-value");
   const progressDetail = $("#video-progress-detail");
   const progressBar = $("#video-progress-bar");
+  const progressVisual = $("#video-progress-visual");
+  const progressVisualImage = $("#video-progress-visual-image");
+  const progressVisualOverlay = $("#video-progress-visual-overlay");
   const outputPreview = $("#video-output-preview");
   const outputVideo = $("#video-output-video");
   let selectedFile = null;
@@ -506,12 +509,16 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const renderProgress = (job) => {
     if (!progressPanel) return;
-    const active = ["queued", "submitting", "processing", "completed"].includes(job?.status);
+    const active = ["queued", "submitting", "processing", "submission_unknown", "completed"].includes(job?.status);
     progressPanel.hidden = !active;
     if (!active) {
       if (outputPreview) outputPreview.hidden = true;
       if (outputEmpty) outputEmpty.hidden = false;
       return;
+    }
+    if (progressVisual) progressVisual.hidden = job.status === "completed";
+    if (progressVisualImage && preview?.src && progressVisualImage.src !== preview.src) {
+      progressVisualImage.src = preview.src;
     }
     if (job.status === "completed" && !job.video_url) {
       if (progressTitle) progressTitle.textContent = "ویدئو ساخته و ذخیره شد؛ در حال آماده‌سازی پخش";
@@ -569,7 +576,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     let title = "Wan 2.2 در حال ساخت ویدئو";
     let detail = "درخواست در حال پردازش است؛ پس از آماده‌شدن فایل، آن را در فضای خصوصی ذخیره می‌کنیم.";
     let percent = null;
-    if (job.download_stage === "downloading") {
+    if (job.status === "submission_unknown") {
+      title = "در حال پیدا کردن نتیجهٔ همان درخواست در آلفا";
+      detail = "برای جلوگیری از ساخت و کسر هزینهٔ تکراری، درخواست تازه‌ای ارسال نمی‌شود. نتیجهٔ قبلی به‌صورت امن بررسی می‌شود.";
+      percent = null;
+    } else if (job.download_stage === "downloading") {
       title = "در حال دریافت فایل ویدئو";
       detail = "فایل خروجی از موتور دریافت می‌شود.";
       percent = Number.isInteger(job.download_progress_percent) ? job.download_progress_percent : null;
@@ -598,6 +609,14 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (progressBar) {
       progressBar.classList.toggle("indeterminate", percent === null);
       progressBar.style.width = percent === null ? "" : Math.max(0, Math.min(100, percent)) + "%";
+      progressBar.parentElement.hidden = true;
+    }
+    if (progressVisual) {
+      progressVisual.hidden = false;
+      const reveal = percent === null ? 0 : Math.max(0, Math.min(100, percent));
+      progressVisual.style.setProperty("--video-reveal", reveal + "%");
+      progressVisual.classList.toggle("is-indeterminate", percent === null);
+      if (progressVisualOverlay) progressVisualOverlay.setAttribute("aria-label", "پیشرفت دریافت ویدئو " + reveal + " درصد");
     }
   };
 
@@ -651,8 +670,21 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
           return;
         }
         if (job.status === "submission_unknown") {
-          await loadHistory(session);
-          return;
+          if (attempt % 3 === 0) {
+            try {
+              const recovery = await callArmexApi(session, "?action=alpha_video_recover");
+              const recovered = recovery?.success === true &&
+                Array.isArray(recovery.recovered_job_ids) &&
+                recovery.recovered_job_ids.includes(jobId);
+              if (recovered) {
+                setStatus("درخواست قبلی در آلفا پیدا شد؛ بدون ارسال مجدد، پیگیری ساخت ادامه دارد.");
+              }
+            } catch (recoveryError) {
+              console.warn("Alpha video recovery check deferred", recoveryError);
+            }
+          }
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          continue;
         }
         await new Promise((resolve) => setTimeout(resolve, 5000));
       }
