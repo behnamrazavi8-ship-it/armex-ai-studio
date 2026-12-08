@@ -127,6 +127,12 @@
 .video-playback-error{display:block!important;color:#ffb8c2;font-size:11px;line-height:1.8;margin:8px 0}
 
 .video-output-preview video{display:block;width:100%;max-height:68vh;object-fit:contain;background:#000;border-radius:10px}
+.video-output-download-visual{position:relative;overflow:hidden;border-radius:10px;background:#000}
+.video-output-download-visual video{border-radius:10px}
+.video-output-download-overlay{position:absolute;z-index:2;inset:var(--download-reveal,0%) 0 0;background:linear-gradient(180deg,rgba(1,7,12,.76),rgba(1,7,12,.9));border-top:2px solid #45e7c4;box-shadow:0 -3px 16px #36e4c477;pointer-events:none;transition:inset .35s ease}
+.video-output-download-overlay[hidden]{display:none!important}
+.video-output-download-overlay.is-indeterminate{animation:video-reveal-pulse 2.4s ease-in-out infinite alternate}
+
 .video-output-actions{display:flex;align-items:center;gap:10px;justify-content:flex-start}
 .video-output-download{width:48px;height:44px;border:0;border-radius:12px;background:linear-gradient(120deg,#ff9a4a,#e86b25);color:#fff;font-size:25px;font-weight:900;flex:none}
 .video-output-download-hint{font-size:11px;color:#c5d6d5}
@@ -355,13 +361,15 @@
      <div class="video-progress-track"><div id="video-progress-bar" class="video-progress-bar"></div></div>
      <div id="video-output-empty" hidden></div>
      <div id="video-output-preview" class="video-output-preview" hidden>
-      <video id="video-output-video" controls playsinline preload="auto" aria-label="ویدئوی ساخته‌شده"></video>
+      <div class="video-output-download-visual" id="video-output-download-visual">
+       <video id="video-output-video" controls playsinline preload="auto" aria-label="ویدئوی ساخته‌شده"></video>
+       <div id="video-output-download-overlay" class="video-output-download-overlay" hidden></div>
+      </div>
       <div class="video-output-download-panel" id="video-output-download-panel" hidden aria-live="polite">
        <div class="video-output-download-heading">
         <strong id="video-output-download-title">آماده‌سازی دانلود ویدئو</strong>
         <span id="video-output-download-percent">۰٪</span>
        </div>
-       <div class="video-output-download-track"><div id="video-output-download-bar" class="video-output-download-bar"></div></div>
        <p id="video-output-download-detail">فایل نهایی ویدئو در حال آماده‌سازی است.</p>
       </div>
       <div class="video-output-actions">
