@@ -169,6 +169,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const downloadOutputPercent = $("#video-output-download-percent");
   const downloadOutputDetail = $("#video-output-download-detail");
   const downloadOutputBar = $("#video-output-download-bar");
+  const downloadOutputOverlay = $("#video-output-download-overlay");
   const formatBytes = (bytes) => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "—";
     return (bytes / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت";
@@ -184,6 +185,12 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       percent == null ? "…" : Math.max(0, Math.min(100, percent)).toLocaleString("fa-IR") + "٪";
     if (downloadOutputBar) downloadOutputBar.style.width =
       percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
+    if (downloadOutputOverlay) {
+      downloadOutputOverlay.hidden = state === "complete";
+      downloadOutputOverlay.style.setProperty("--download-reveal",
+        (percent == null ? 0 : Math.max(0, Math.min(100, percent))) + "%");
+      downloadOutputOverlay.classList.toggle("is-indeterminate", percent == null && state !== "failed");
+    }
     if (downloadOutputDetail) downloadOutputDetail.textContent =
       state === "complete" ? "دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد." :
       state === "failed" ? "دریافت کامل یا بررسی سلامت فایل ناموفق بود؛ فایل ناقص ذخیره نشد." :
