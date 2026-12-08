@@ -333,7 +333,7 @@ test("video studio distinguishes download from storage and recovers a completed 
   const fallback = ui.indexOf('else if (Number.isInteger(job.download_progress_percent))');
   assert.ok(downloading >= 0 && saving > downloading && fallback > saving,
     "saving stage must take precedence over a numeric download percentage");
-  assert.match(ui, /فایل ویدئو با موفقیت روی دستگاه دانلود شد/);
+  assert.match(ui, /دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد/);
   assert.match(ui, /دانلود فایل ویدئو روی دستگاه ناموفق بود/);
 });
 
@@ -349,4 +349,32 @@ test("Production Alpha video stays fail-closed until scheduler activation", asyn
   assert.ok(createHandler.indexOf("ALPHA_VIDEO_WORKER_ENABLED") < createHandler.indexOf("armex_create_video_job"));
   assert.match(worker, /ALPHA_VIDEO_WORKER_ENABLED/);
   assert.match(worker, /return new Response\(null, \{ status: 204 \}\)/);
+});
+
+test("ambiguous Alpha submissions are recovered by unique read-only matching without resubmitting", async () => {
+  const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
+  const ui = await read("modules/video/video-studio.js");
+  const recoveryStart = api.indexOf('action === "alpha_video_recover"');
+  const recoveryEnd = api.indexOf('action === "create_alpha_video"', recoveryStart);
+  const recovery = api.slice(recoveryStart, recoveryEnd);
+  assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart);
+  assert.match(recovery, /method: "GET"/);
+  assert.match(recovery, /buildReadOnlyMatches\(unknownJobs, generations\)/);
+  assert.match(recovery, /match\.assessment !== "likely"/);
+  assert.match(recovery, /\.eq\("status", "submission_unknown"\)/);
+  assert.match(recovery, /alpha_generation_id: alphaId/);
+  assert.doesNotMatch(recovery, /method: "POST"/);
+  assert.match(ui, /\?action=alpha_video_recover/);
+  assert.match(ui, /job\.status === "submission_unknown"[\s\S]*?continue;/);
+});
+
+test("video generation progress uses a top-down visual reveal instead of the linear bar", async () => {
+  const ui = await read("modules/video/video-studio.js");
+  const html = await read("index.html");
+  assert.match(html, /id="video-progress-visual"/);
+  assert.match(html, /id="video-progress-visual-image"/);
+  assert.match(html, /video-progress-visual-overlay/);
+  assert.match(ui, /--video-reveal/);
+  assert.match(ui, /progressBar\.parentElement\.hidden = true/);
+  assert.match(html, /\.video-progress-track\[hidden\]\{display:none!important\}/);
 });
