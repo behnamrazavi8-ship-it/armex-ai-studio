@@ -2,7 +2,7 @@ const SUPABASE_URL = "https://znendbwkmcldttugvwnr.supabase.co";
 const PAYEXA_SANDBOX_URL = "https://sandbox.pexn.ir/v2/payments";
 const PAYEXA_TEST_KEY = "PAYEXA";
 const TEST_AMOUNT_IRR = 500000;
-const PAYMENT_ID = /^[a-f0-9]{16,64}$/i;
+const PAYMENT_ID = /^[A-Za-z0-9_-]{16,80}$/;
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
