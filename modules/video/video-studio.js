@@ -182,8 +182,8 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     if (downloadOutputBar) downloadOutputBar.style.width =
       percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
     if (downloadOutputDetail) downloadOutputDetail.textContent =
-      state === "complete" ? "فایل MP4 با موفقیت روی دستگاه ذخیره شد." :
-      state === "failed" ? "اتصال دانلود قطع شد؛ دوباره تلاش کن." :
+      state === "complete" ? "دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد." :
+      state === "failed" ? "دریافت کامل یا بررسی سلامت فایل ناموفق بود؛ فایل ناقص ذخیره نشد." :
       total > 0 ? "دریافت‌شده: " + formatBytes(received) + " از " + formatBytes(total) :
       "دریافت‌شده: " + formatBytes(received) + " · حجم کل از سرور اعلام نشده است.";
   };
@@ -238,7 +238,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 120000);
       showDownloadProgress({ percent: 100, received, total: total || received, state: "complete" });
-      setStatus("فایل ویدئو با موفقیت روی دستگاه دانلود شد.");
+      setStatus("دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد.");
     } catch (error) {
       console.warn("Video download failed", error);
       showDownloadProgress({ percent: null, state: "failed" });
