@@ -1270,13 +1270,13 @@ body.lokal-chat-active #page-chat.active .chat-history-drawer{position:fixed;ins
 }
 
 
-/* Main app backdrop: user-selected deep-blue textured wallpaper.
+/* Main app backdrop: user-selected purple-pink wallpaper.
    Keep the existing component surfaces, typography, and controls unchanged. */
 body,body#app-body{
  background-color:#050914!important;
  background-image:
   linear-gradient(180deg,rgba(3,7,17,.48),rgba(3,8,19,.58)),
-  url("../assets/lokal-ai-main-background.jpg")!important;
+  url("../assets/lokal-ai-purple-pink-background.jpg")!important;
  background-position:center center;
  background-size:cover;
  background-repeat:no-repeat;
