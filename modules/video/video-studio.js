@@ -512,6 +512,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     const active = ["queued", "submitting", "processing", "submission_unknown", "completed"].includes(job?.status);
     progressPanel.hidden = !active;
     if (!active) {
+      if (progressVisual) progressVisual.hidden = true;
       if (outputPreview) outputPreview.hidden = true;
       if (outputEmpty) outputEmpty.hidden = false;
       return;
@@ -521,6 +522,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       progressVisualImage.src = preview.src;
     }
     if (job.status === "completed" && !job.video_url) {
+      if (progressVisual) progressVisual.hidden = true;
       if (progressTitle) progressTitle.textContent = "ویدئو ساخته و ذخیره شد؛ در حال آماده‌سازی پخش";
       if (progressDetail) progressDetail.textContent = "فایل نهایی در فضای خصوصی حساب ثبت شده است، اما لینک پخش هنوز آماده نیست. استودیو وضعیت لینک را دوباره بررسی می‌کند.";
       if (progressValue) progressValue.textContent = "۱۰۰٪";
@@ -534,6 +536,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
     if (job.status === "completed" && typeof job.video_url === "string" &&
         job.video_url.startsWith("https://")) {
+      if (progressVisual) progressVisual.hidden = true;
       if (progressTitle) {
         progressTitle.hidden = false;
         progressTitle.textContent = "ویدئو با موفقیت ساخته و ذخیره شد";
