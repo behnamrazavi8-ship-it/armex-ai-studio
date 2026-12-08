@@ -841,6 +841,20 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         imageName.textContent = uploadedReference.file_name;
         if (imageClear) imageClear.hidden = false;
         if (imageOpen) imageOpen.textContent = "ارسال تصویر";
+        // Restore only this user's already-uploaded start image for the visual progress preview.
+        try {
+          const conversation = await callArmexApi(session, "?action=conversation&id=" + encodeURIComponent(uploadedReference.conversation_id));
+          const attachment = Array.isArray(conversation.attachments)
+            ? conversation.attachments.find((item) => item.id === uploadedReference.attachment_id)
+            : null;
+          if (typeof attachment?.signed_url === "string" && attachment.signed_url.startsWith("https://")) {
+            if (preview) { preview.src = attachment.signed_url; preview.hidden = false; }
+            if (imageEmpty) imageEmpty.hidden = true;
+            if (progressVisualImage) progressVisualImage.src = attachment.signed_url;
+          }
+        } catch (previewError) {
+          console.warn("Video start-image preview restore deferred", previewError);
+        }
       }
       if (pending?.prompt && prompt && !prompt.value) prompt.value = pending.prompt;
       if (pending?.job_id) {
