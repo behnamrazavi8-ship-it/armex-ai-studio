@@ -39,6 +39,7 @@ test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2
 });
 test("dashboard gallery filters to landscape videos and uses compact horizontal tiles inside WAN glass panel", () => {
   assert.match(moduleSource, /video\.videoWidth>0&&video\.videoHeight>0&&video\.videoWidth\/video\.videoHeight>1\.12/);
+  assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source to avoid missed cached metadata");
   assert.match(moduleSource, /tile\.remove\(\)/);
   assert.match(moduleSource, /firstPreview\.append\(hub\)/);
   assert.match(styles, /data-preview-for="wan22".*lokal-video-wall/s);
