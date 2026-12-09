@@ -76,18 +76,38 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    if(video.readyState>=1)video.dispatchEvent(new Event("loadedmetadata"));
   });
  };
+ let loadSequence=0;
  const loadVideos=async()=>{
+  const sequence=++loadSequence;
   try{
    const {data:{session}}=await supabase.auth.getSession();
-   if(!session)return;
+   if(sequence!==loadSequence)return;
+   if(!session){grid.replaceChildren();return}
    const result=await callArmexApi(session,"?action=alpha_video_history");
-   const jobs=Array.isArray(result?.jobs)?result.jobs:[];
+   if(sequence!==loadSequence)return;
+   if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
+   const jobs=Array.isArray(result.jobs)?result.jobs:[];
    const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
    renderVideos(completed);
   }catch(error){
-   // Keep the visual-only wall empty if the private video feed is unavailable.
+   if(sequence===loadSequence)console.warn("LOKAL dashboard video history could not be loaded",error);
   }
  };
+ // The dashboard module initializes before the page's main auth listener. If the
+ // first history request runs before sign-in/session restoration, retry as soon
+ // as Supabase announces the authenticated session instead of leaving the wall
+ // permanently empty until another video-generation event occurs.
+ supabase.auth.onAuthStateChange((event,session)=>{
+  if(session&&["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event)){
+   void loadVideos();
+  }else if(event==="SIGNED_OUT"){
+   loadSequence++;
+   grid.replaceChildren();
+  }
+ });
+ document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")void loadVideos();
+ });
  window.addEventListener("lokal:video-generation-completed",()=>{void loadVideos()});
  void loadVideos();
 }
