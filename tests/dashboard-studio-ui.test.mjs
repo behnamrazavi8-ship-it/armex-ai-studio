@@ -75,6 +75,14 @@ test("dashboard video history reloads after authentication is restored or sign-i
   assert.match(moduleSource, /result\?\.success!==true/);
 });
 
+test("dashboard video previews remain visible after sign-out and when no session is available", () => {
+  assert.match(moduleSource, /if\\(!session\\)return/);
+  assert.match(moduleSource, /event==="SIGNED_OUT"[\\s\\S]*?loadSequence\\+\\+;/);
+  assert.doesNotMatch(moduleSource, /if\\(!session\\)\\{[^}]*replaceChildren/);
+  assert.doesNotMatch(moduleSource, /event==="SIGNED_OUT"[\\s\\S]*?replaceChildren/);
+  assert.doesNotMatch(moduleSource, /\\bgrid\\.replaceChildren/);
+});
+
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
   assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
 });
