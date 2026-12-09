@@ -37,18 +37,24 @@ test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2
   assert.match(html, /موتور تولید T2V هنوز به سرویس LOKAL AI متصل نشده است/);
   assert.match(styles, /video-tool--wide/);
 });
-test("dashboard gallery filters to landscape videos and uses compact horizontal tiles inside WAN glass panel", () => {
-  assert.match(moduleSource, /video\.videoWidth>0&&video\.videoHeight>0&&video\.videoWidth\/video\.videoHeight>1\.12/);
-  assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source to avoid missed cached metadata");
-  assert.match(moduleSource, /tile\.remove\(\)/);
-  assert.match(moduleSource, /firstPreview\.append\(hub\)/);
+test("dashboard gallery separates landscape and portrait videos into two horizontal glass panels", () => {
+  assert.match(moduleSource, /video\.videoWidth\/video\.videoHeight>1\.12/);
+  assert.match(moduleSource, /lokal-video-tile--landscape/);
+  assert.match(moduleSource, /lokal-video-tile--portrait/);
+  assert.match(moduleSource, /landscapeGrid\.replaceChildren\(\)/);
+  assert.match(moduleSource, /portraitGrid\.replaceChildren\(\)/);
+  assert.match(moduleSource, /data-preview-for="wan22"/);
+  assert.match(moduleSource, /data-preview-for="i2v"/);
+  assert.match(moduleSource, /landscapeGrid:portraitGrid/);
+  assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source");
   assert.match(styles, /data-preview-for="wan22".*lokal-video-wall/s);
+  assert.match(styles, /data-preview-for="i2v".*lokal-video-wall/s);
   assert.match(styles, /flex:0 0 220px/);
   assert.match(styles, /flex-basis:min\(58vw,220px\)/);
+  assert.match(styles, /lokal-video-tile--portrait/);
   assert.match(styles, /overflow-x:auto/);
   assert.match(styles, /object-fit:contain/);
 });
-
 test("completed AI video jobs render as autoplaying muted looping previews", () => {
   assert.match(moduleSource, /supabase\.auth\.getSession/);
   assert.match(moduleSource, /item\.video_url/);
