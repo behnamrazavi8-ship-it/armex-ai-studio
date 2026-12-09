@@ -22,6 +22,15 @@ test("Zharf T2V remains disabled by default and admin-only until LOKAL credit bi
   assert.match(index, /handleZharfVideoApi\(db, userId/);
 });
 
+test("Zharf video submission selects approved I2V/T2V models and requires an HTTPS image for I2V", () => {
+  assert.match(api, /const model = typeof body\.model === "string" \? body\.model : MODEL/);
+  assert.match(api, /longcat-distilled-image-to-video/);
+  assert.match(api, /longcat-image-to-video/);
+  assert.match(api, /model\.endsWith\("image-to-video"\)/);
+  assert.match(api, /image_url: imageUrl/);
+  assert.match(api, /پیوند امن تصویر ورودی/);
+});
+
 test("Zharf status polling uses the provider job id and does not resubmit generation", () => {
   assert.match(api, /action === "zharf_video_status"/);
   assert.match(api, /encodeURIComponent\(jobId\)/);
