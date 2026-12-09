@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, moduleSource, styles, videoModuleSource] = await Promise.all([
+const [html, moduleSource, styles, videoModuleSource, zharfModuleSource] = await Promise.all([
   readFile("index.html", "utf8"),
   readFile("modules/dashboard-studio/dashboard-studio.js", "utf8"),
   readFile("modules/dashboard-studio/dashboard-studio.css", "utf8"),
   readFile("modules/video/video-studio.js", "utf8"),
+  readFile("modules/video/zharf-video-studios.js", "utf8"),
 ]);
 
 test("dashboard loads its visual-only video wall module", () => {
@@ -27,6 +28,7 @@ test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2
   assert.match(html, /Video Studio · ابزارهای ویدئویی/);
   assert.match(html, /data-video-tool="wan22"/);
   assert.match(html, /data-video-tool="i2v"/);
+  assert.match(html, /data-page="image-to-video" data-video-tool="i2v"/);
   assert.match(html, /data-video-tool="v2v"/);
   assert.match(html, /data-video-tool="t2v"/);
   assert.match(html, /class="app-tool video-tool video-tool--wide"[^>]*data-video-tool="i2v"/);
@@ -34,7 +36,10 @@ test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2
   assert.match(html, /id="page-text-to-video"/);
   assert.match(html, /data-page="video-to-video"/);
   assert.match(html, /data-page="text-to-video"/);
-  assert.match(html, /موتور تولید T2V هنوز به سرویس LOKAL AI متصل نشده است/);
+  assert.match(html, /ZHARF VIDEO STUDIO · I2V/);
+  assert.match(html, /ZHARF VIDEO STUDIO · T2V/);
+  assert.match(html, /data-zharf-studio="i2v"/);
+  assert.match(html, /data-zharf-studio="t2v"/);
   assert.match(styles, /video-tool--wide/);
 });
 test("dashboard gallery separates landscape and portrait videos into two horizontal glass panels", () => {
@@ -94,11 +99,21 @@ test("video wall keeps the charcoal and copper theme and supports mobile", () =>
   assert.match(styles, /backdrop-filter:blur/);
 });
 
-test("all dashboard video entry points open the connected Alpha video studio", () => {
-  const routes = html.match(/showPage\('video'\)/g) || [];
-  assert.equal(routes.length, 3, "tool click, delegated click, and mobile pointer routes open video studio");
-  assert.doesNotMatch(html, /Prompt Lab برای آماده‌سازی پرامپت ویدئو باز شد\. تولید خودکار ویدئو هنوز فعال نیست/);
+test("WAN 2.2 stays on Alpha and Zharf I2V/T2V open their own studios", () => {
+  assert.match(html, /data-page="video" data-video-tool="wan22"/);
+  assert.match(html, /data-page="image-to-video" data-video-tool="i2v"/);
+  assert.match(html, /data-page="text-to-video" data-video-tool="t2v"/);
+  assert.match(html, /lokal:open-zharf-video-studio/);
   assert.match(html, /initVideoStudio\(\{\s*supabase,\s*callArmexApi,\s*loadWalletBalance\s*\}\)/);
+  assert.match(html, /رزرو اعتبار و تسویهٔ امن کیف پول LOKAL/);
+});
+
+test("Zharf studios read live prices and do not submit paid jobs before wallet billing is ready", () => {
+  assert.match(zharfModuleSource, /\/api\/video-pricing/);
+  assert.match(zharfModuleSource, /prices_valid_until/);
+  assert.match(zharfModuleSource, /price_toman/);
+  assert.doesNotMatch(zharfModuleSource, /create_zharf_video|video\/generations/);
+  assert.match(html, /button class="btn" type="button" disabled>تولید ویدئو · به‌زودی/);
 });
 
 
