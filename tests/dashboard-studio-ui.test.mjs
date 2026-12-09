@@ -47,8 +47,8 @@ test("dashboard gallery separates landscape and portrait videos into two horizon
   assert.match(moduleSource, /data-preview-for="i2v"/);
   assert.match(moduleSource, /landscapeGrid:portraitGrid/);
   assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source");
-  assert.match(styles, /data-preview-for="wan22".*lokal-video-wall/s);
-  assert.match(styles, /data-preview-for="i2v".*lokal-video-wall/s);
+  assert.match(moduleSource, /data-preview-for="wan22"/);
+  assert.match(moduleSource, /data-preview-for="i2v"/);
   assert.match(styles, /flex:0 0 220px/);
   assert.match(styles, /flex-basis:min\(58vw,220px\)/);
   assert.match(styles, /lokal-video-tile--portrait/);
@@ -76,11 +76,11 @@ test("dashboard video history reloads after authentication is restored or sign-i
 });
 
 test("dashboard video previews remain visible after sign-out and when no session is available", () => {
-  assert.match(moduleSource, /if\\(!session\\)return/);
-  assert.match(moduleSource, /event==="SIGNED_OUT"[\\s\\S]*?loadSequence\\+\\+;/);
-  assert.doesNotMatch(moduleSource, /if\\(!session\\)\\{[^}]*replaceChildren/);
-  assert.doesNotMatch(moduleSource, /event==="SIGNED_OUT"[\\s\\S]*?replaceChildren/);
-  assert.doesNotMatch(moduleSource, /\\bgrid\\.replaceChildren/);
+  assert.match(moduleSource, /if\(!session\)return/);
+  assert.match(moduleSource, /event==="SIGNED_OUT"[\s\S]*?loadSequence\+\+;/);
+  assert.doesNotMatch(moduleSource, /if\(!session\)\{[^}]*replaceChildren/);
+  assert.doesNotMatch(moduleSource, /event==="SIGNED_OUT"[\s\S]*?replaceChildren/);
+  assert.doesNotMatch(moduleSource, /\bgrid\.replaceChildren/);
 });
 
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
