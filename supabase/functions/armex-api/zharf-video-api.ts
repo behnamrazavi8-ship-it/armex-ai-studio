@@ -154,7 +154,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       const stored = await storeCompletedVideo(db, userId, local, provider);
       const { data: updated } = await db.from("armex_zharf_video_jobs").select("id,status,final_cost_toman,output_storage_path,error_code").eq("id", jobId).eq("user_id", userId).maybeSingle();
       let url: string | null = null;
-      if (updated?.output_storage_path && !stored.billing_review) {
+      if (updated?.output_storage_path) {
         const signed = await db.storage.from(BUCKET).createSignedUrl(String(updated.output_storage_path), 3600);
         if (!signed.error) url = signed.data?.signedUrl || null;
       }
