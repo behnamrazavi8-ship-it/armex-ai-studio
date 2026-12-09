@@ -81,7 +81,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   try{
    const {data:{session}}=await supabase.auth.getSession();
    if(sequence!==loadSequence)return;
-   if(!session){grid.replaceChildren();return}
+   if(!session){landscapeGrid.replaceChildren();
+    portraitGrid.replaceChildren();return}
    const result=await callArmexApi(session,"?action=alpha_video_history");
    if(sequence!==loadSequence)return;
    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
@@ -101,7 +102,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    void loadVideos();
   }else if(event==="SIGNED_OUT"){
    loadSequence++;
-   grid.replaceChildren();
+   landscapeGrid.replaceChildren();
+    portraitGrid.replaceChildren();
   }
  });
  document.addEventListener("visibilitychange",()=>{
