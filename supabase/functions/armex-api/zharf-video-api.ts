@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+
 const BASE_URL = "https://platform.zharf.ai/v1";
 const MODEL = "longcat-distilled-text-to-video";
 const MAX_PROMPT_CHARS = 1800;
@@ -25,14 +27,27 @@ function providerJob(payload: unknown) {
   };
 }
 
+async function isZharfVideoAdmin(db: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db.auth.admin.getUserById(userId);
+    return !error && data.user?.app_metadata?.lokal_payment_admin === true;
+  } catch { return false; }
+}
+
 export async function handleZharfVideoApi(
+  db: SupabaseClient,
+  userId: string,
   action: string,
   body: Record<string, unknown> | null,
   jobId: string,
   cors: HeadersInit,
 ): Promise<Response> {
+  if (Deno.env.get("ZHARF_VIDEO_ENABLED")?.trim().toLowerCase() !== "true") {
+    return fail("ساخت ویدئو با ژرف هنوز فعال نشده است؛ هیچ هزینه‌ای ایجاد نشد.", 503, cors);
+  }
+  if (!await isZharfVideoAdmin(db, userId)) return fail("این اتصال تا زمان تکمیل سیستم اعتبار LOKAL فقط برای مدیر مجاز است.", 403, cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
-  if (!apiKey) return fail("اتصال امن ژرف هنوز در سرور تنظیم نشده است.", 503, cors);
+  if (!apiKey) return fail("کلید امن ژرف هنوز در سرور تنظیم نشده است.", 503, cors);
   if (action === "create_zharf_video") {
     if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
