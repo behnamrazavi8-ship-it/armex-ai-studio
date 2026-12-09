@@ -898,8 +898,8 @@ const handle = async (request: Request): Promise<Response> => {
   if (body.action === "zharf_video_quote") {
     return await handleZharfVideoApi(db, userId, "zharf_video_quote", body, "", cors);
   }
-  if (body.action === "create_zharf_video") {
-    return await handleZharfVideoApi(db, userId, "create_zharf_video", body, "", cors);
+  if (body.action === "create_zharf_video" || body.action === "zharf_video_cancel") {
+    return await handleZharfVideoApi(db, userId, String(body.action), body, "", cors);
   }
   if (body.action === "create_alpha_video") {
     return await handleAlphaVideoApi(db, userId, "create_alpha_video", body, "", cors);
