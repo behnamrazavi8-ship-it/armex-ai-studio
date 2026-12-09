@@ -60,8 +60,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    video.preload="metadata";
    video.setAttribute("aria-hidden","true");
    video.addEventListener("loadedmetadata",()=>{
-    if(!video.videoWidth||!video.videoHeight)return;
-    const isLandscape=video.videoWidth/video.videoHeight>1.12;
+    const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
+    if(video.videoWidth<=0||video.videoHeight<=0)return;
     tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
     tile.hidden=false;
     (isLandscape?landscapeGrid:portraitGrid).append(tile);
@@ -81,8 +81,7 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   try{
    const {data:{session}}=await supabase.auth.getSession();
    if(sequence!==loadSequence)return;
-   if(!session){landscapeGrid.replaceChildren();
-    portraitGrid.replaceChildren();return}
+   if(!session)return;
    const result=await callArmexApi(session,"?action=alpha_video_history");
    if(sequence!==loadSequence)return;
    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
@@ -101,9 +100,9 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   if(session&&["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event)){
    void loadVideos();
   }else if(event==="SIGNED_OUT"){
+   // Keep the last successfully loaded previews visible on the dashboard.
+   // A sign-out must stop in-flight requests, not erase already rendered history.
    loadSequence++;
-   landscapeGrid.replaceChildren();
-    portraitGrid.replaceChildren();
   }
  });
  document.addEventListener("visibilitychange",()=>{
