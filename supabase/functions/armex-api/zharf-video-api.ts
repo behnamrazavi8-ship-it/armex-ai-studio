@@ -186,7 +186,7 @@ export async function handleZharfVideoApi(
     if (!validUuid(body?.job_id)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
     const { data: local, error } = await db.from("armex_zharf_video_jobs").select("id,provider_job_id,status").eq("id", body.job_id).eq("user_id", userId).maybeSingle();
     if (error || !local) return fail("درخواست پیدا نشد.", 404, cors);
-    if (!local.provider_job_id || ["completed", "failed", "canceled", "expired"].includes(local.status)) return fail("این درخواست دیگر قابل لغو نیست.", 409, cors);
+    if (!local.provider_job_id || !["processing", "submission_unknown"].includes(local.status)) return fail("این درخواست دیگر قابل لغو نیست.", 409, cors);
     try {
       const response = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(String(local.provider_job_id)), { method: "DELETE", signal: AbortSignal.timeout(15000) });
       if (!response.ok) return fail("ژرف درخواست لغو را تأیید نکرد.", 502, cors);
@@ -260,7 +260,10 @@ export async function handleZharfVideoApi(
   const { data: marked, error: markError } = await db.rpc("armex_mark_zharf_video_submission", {
     p_job_id: localJobId, p_status: "submitting", p_error_code: null,
   });
-  if (markError || marked !== true) return fail("رزرو ثبت شد اما شروع ارسال تأیید نشد؛ درخواست را دوباره با شناسهٔ تازه نفرست.", 503, cors);
+  if (markError || marked !== true) {
+    await refundJob(db, localJobId, "failed", "submission_start_not_confirmed");
+    return fail("شروع ارسال تأیید نشد؛ مبلغ رزروشده به کیف پول برگشت.", 503, cors);
+  }
 
   try {
     const response = await providerRequest(apiKey, "/video/generations", {
@@ -297,7 +300,10 @@ export async function handleZharfVideoApi(
     if (Math.ceil(maximum * 1000) + MARKUP_TOMAN > reserveToman) {
       await db.from("armex_zharf_video_jobs").update({ status: "billing_review", error_code: "provider_max_cost_exceeds_wallet_reservation", updated_at: new Date().toISOString() }).eq("id", localJobId);
       try {
-        await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(providerId), { method: "DELETE", signal: AbortSignal.timeout(15000) });
+          const canceled = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(providerId), { method: "DELETE", signal: AbortSignal.timeout(15000) });
+        if (canceled.ok) {
+          await refundJob(db, localJobId, "canceled", "provider_max_cost_exceeds_wallet_reservation");
+        }
       } catch { /* retain billing_review and reservation for reconciliation */ }
       return fail("سقف هزینهٔ اعلام‌شدهٔ ژرف از رزرو کیف پول بیشتر است؛ درخواست برای بررسی متوقف شد.", 409, cors);
     }
