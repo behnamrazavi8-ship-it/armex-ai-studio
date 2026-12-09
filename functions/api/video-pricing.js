@@ -53,7 +53,7 @@ const costFor = (pricing, duration) => {
   if (unit === "job") return unitPrice * 1000;
   return null;
 };
-const modelType = (id) => id.includes("image-to-video") ? "i2v" : id.includes("text-to-video") ? "t2v" : null;
+const modelType = (id) => id.includes("image-to-video") ? "i2v" : id.includes("text-to-video") ? "t2v" : null;\nconst pricingBasis = (pricing) => {\n  if (object(pricing?.media_price_by_duration)) return "duration";\n  const unit = String(pricing?.media_unit || "").toLowerCase();\n  return unit === "job" ? "job" : unit === "second" || unit === "minute" ? "duration" : "unknown";\n};
 
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
