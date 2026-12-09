@@ -675,6 +675,14 @@ else{
   }
 
   try {
+    const { initZharfVideoStudios } = await import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-1");
+    initZharfVideoStudios();
+  } catch (error) {
+    console.error("Zharf Video Studio initialization failed", error);
+    setMessage("استودیوی ژرف بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
+  }
+
+  try {
     const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=wallet-receipt-submit-2");
     initWalletPayments({ supabase, callArmexApi, loadWalletBalance });
     window.lokalLoadPayments?.(activeSession);
