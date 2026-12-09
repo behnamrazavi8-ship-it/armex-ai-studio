@@ -677,7 +677,7 @@ else{
 
   try {
     const { initZharfVideoStudios } = await import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-1");
-    initZharfVideoStudios();
+    initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalance });
   } catch (error) {
     console.error("Zharf Video Studio initialization failed", error);
     setMessage("استودیوی ژرف بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
