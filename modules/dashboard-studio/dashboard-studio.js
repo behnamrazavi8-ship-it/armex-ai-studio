@@ -5,19 +5,16 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  if(!toolsPanel)return;
  home.dataset.studioReady="true";
 
- const hub=document.createElement("section");
- hub.className="lokal-video-wall";
- hub.setAttribute("aria-label","AI video gallery");
- hub.innerHTML='<div class="lokal-video-grid" aria-live="polite"></div>';
- const firstPreview=toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]');
- if(firstPreview){
-  firstPreview.removeAttribute("aria-hidden");
-  firstPreview.append(hub);
- }else{
-  toolsPanel.insertAdjacentElement("afterend",hub);
- }
- const grid=hub.querySelector(".lokal-video-grid");
-
+ const makeWall=(preview,label)=>{
+  const wall=document.createElement("section");
+  wall.className="lokal-video-wall";
+  wall.setAttribute("aria-label",label);
+  wall.innerHTML='<div class="lokal-video-grid" aria-live="polite"></div>';
+  if(preview){preview.removeAttribute("aria-hidden");preview.append(wall);}
+  return wall.querySelector(".lokal-video-grid");
+ };
+ const landscapeGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]'),"ویدیوهای افقی");
+ const portraitGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی");
  const safeVideoUrl=value=>{
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
@@ -45,14 +42,15 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
  const renderVideos=videos=>{
-  grid.replaceChildren();
+  landscapeGrid.replaceChildren();
+  portraitGrid.replaceChildren();
   videos.forEach((item,index)=>{
    const url=safeVideoUrl(item.video_url||item.output_url||item.url);
    if(!url)return;
    const tile=document.createElement("button");
    tile.type="button";
    tile.className="lokal-video-tile";
-   tile.setAttribute("aria-label","Play horizontal video "+(index+1));
+   tile.setAttribute("aria-label","Play video "+(index+1));
    tile.hidden=true;
    const video=document.createElement("video");
    video.muted=true;
@@ -62,16 +60,17 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    video.preload="metadata";
    video.setAttribute("aria-hidden","true");
    video.addEventListener("loadedmetadata",()=>{
-    const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
-    if(!isLandscape){tile.remove();return;}
+    if(!video.videoWidth||!video.videoHeight)return;
+    const isLandscape=video.videoWidth/video.videoHeight>1.12;
+    tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
     tile.hidden=false;
+    (isLandscape?landscapeGrid:portraitGrid).append(tile);
     const play=video.play();
     if(play&&typeof play.catch==="function")play.catch(()=>{});
    },{once:true});
    video.addEventListener("error",()=>tile.remove(),{once:true});
    tile.append(video);
    tile.addEventListener("click",()=>openViewer(url));
-   grid.append(tile);
    video.src=url;
    if(video.readyState>=1)video.dispatchEvent(new Event("loadedmetadata"));
   });
