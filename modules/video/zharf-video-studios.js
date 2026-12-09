@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
+const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 6 });
 const fill = (select, values, placeholder) => {
   if (!select) return;
   select.replaceChildren();
@@ -54,6 +54,7 @@ export function initZharfVideoStudios() {
   const renderStudio = (config, type) => {
     const models = modelsFor(type);
     const modelSelect = $(config.model);
+    const previousModel = modelSelect?.value;
     fill(modelSelect, models.map((model) => model.id), "مدل فعالی برای این ابزار در کاتالوگ نیست");
     if (modelSelect && models.length) {
       [...modelSelect.options].forEach((option, index) => {
@@ -101,9 +102,12 @@ export function initZharfVideoStudios() {
     }
   };
   Object.entries(studios).forEach(([type, config]) => {
-    [config.model, config.duration].forEach((selector) => $(selector)?.addEventListener("change", () => {
+    $(config.model)?.addEventListener("change", () => {
       if (catalog) renderStudio(config, type);
-    }));
+    });
+    $(config.duration)?.addEventListener("change", () => {
+      if (catalog) renderPrice(config, type);
+    });
     if (config.image && config.imageName) {
       $(config.image)?.addEventListener("change", (event) => {
         const file = event.target.files?.[0];
