@@ -895,6 +895,9 @@ const handle = async (request: Request): Promise<Response> => {
   if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
   }
+  if (body.action === "zharf_video_quote") {
+    return await handleZharfVideoApi(db, userId, "zharf_video_quote", body, "", cors);
+  }
   if (body.action === "create_zharf_video") {
     return await handleZharfVideoApi(db, userId, "create_zharf_video", body, "", cors);
   }
