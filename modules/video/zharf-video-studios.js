@@ -170,6 +170,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     } catch (error) {
       setStatus(config, String(error?.message || "ساخت ویدئو ناموفق بود."), true);
       button.disabled = false;
+      if (error?.status === 402) {
+        const walletLink = document.querySelector('[data-page="wallet"]');
+        if (walletLink) walletLink.click();
+      }
     }
   };
   Object.entries(studios).forEach(([type, config]) => {
