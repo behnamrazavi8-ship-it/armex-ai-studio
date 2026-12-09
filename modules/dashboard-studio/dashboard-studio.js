@@ -55,16 +55,12 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    tile.setAttribute("aria-label","Play horizontal video "+(index+1));
    tile.hidden=true;
    const video=document.createElement("video");
-   video.src=url;
    video.muted=true;
    video.loop=true;
    video.autoplay=true;
    video.playsInline=true;
    video.preload="metadata";
    video.setAttribute("aria-hidden","true");
-   tile.append(video);
-   tile.addEventListener("click",()=>openViewer(url));
-   grid.append(tile);
    video.addEventListener("loadedmetadata",()=>{
     const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
     if(!isLandscape){tile.remove();return;}
@@ -73,6 +69,11 @@ export function initDashboardStudio({supabase,callArmexApi}) {
     if(play&&typeof play.catch==="function")play.catch(()=>{});
    },{once:true});
    video.addEventListener("error",()=>tile.remove(),{once:true});
+   tile.append(video);
+   tile.addEventListener("click",()=>openViewer(url));
+   grid.append(tile);
+   video.src=url;
+   if(video.readyState>=1)video.dispatchEvent(new Event("loadedmetadata"));
   });
  };
  const loadVideos=async()=>{
