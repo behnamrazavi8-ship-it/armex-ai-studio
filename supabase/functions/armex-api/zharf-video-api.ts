@@ -34,6 +34,46 @@ async function isZharfVideoAdmin(db: SupabaseClient, userId: string): Promise<bo
   } catch { return false; }
 }
 
+
+const T2V_PROVIDER_PRICES_TOMAN: Record<number, number> = {
+  5: 23197,
+  10: 46394,
+  15: 67013,
+  20: 90210,
+  30: 136604,
+};
+const ZHARF_MARKUP_TOMAN = 10_000;
+const ZHARF_PRICE_SNAPSHOT_DATE = "2026-12-09";
+
+function quoteZharfVideo(body: Record<string, unknown>, cors: HeadersInit): Response {
+  const model = typeof body.model === "string" ? body.model : MODEL;
+  const duration = Number(body.duration_seconds ?? 5);
+  if (![5, 10, 15, 20, 30].includes(duration)) {
+    return fail("مدت انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
+  }
+  let providerCost: number;
+  if (model === "longcat-distilled-text-to-video") {
+    providerCost = T2V_PROVIDER_PRICES_TOMAN[duration];
+  } else if (model === "longcat-distilled-image-to-video") {
+    providerCost = Math.round(duration * 4585.7);
+  } else if (model === "longcat-image-to-video") {
+    providerCost = Math.round(duration * 12887.2);
+  } else {
+    return fail("مدل انتخاب‌شده در فهرست قیمت تأییدشده نیست.", 400, cors);
+  }
+  return json({
+    success: true,
+    provider: "zharf",
+    model,
+    duration_seconds: duration,
+    provider_cost_toman: providerCost,
+    markup_toman: ZHARF_MARKUP_TOMAN,
+    price_toman: providerCost + ZHARF_MARKUP_TOMAN,
+    pricing_snapshot_date: ZHARF_PRICE_SNAPSHOT_DATE,
+    pricing_note: "قیمت پایه ژرف روزانه به‌روزرسانی می‌شود؛ پیش از فعال‌سازی تولید باید تعرفه روز بررسی شود.",
+  }, 200, cors);
+}
+
 export async function handleZharfVideoApi(
   db: SupabaseClient,
   userId: string,
@@ -42,6 +82,9 @@ export async function handleZharfVideoApi(
   jobId: string,
   cors: HeadersInit,
 ): Promise<Response> {
+  if (action === "zharf_video_quote") {
+    return body ? quoteZharfVideo(body, cors) : fail("مشخصات قیمت معتبر نیست.", 400, cors);
+  }
   if (Deno.env.get("ZHARF_VIDEO_ENABLED")?.trim().toLowerCase() !== "true") {
     return fail("ساخت ویدئو با ژرف هنوز فعال نشده است؛ هیچ هزینه‌ای ایجاد نشد.", 503, cors);
   }
