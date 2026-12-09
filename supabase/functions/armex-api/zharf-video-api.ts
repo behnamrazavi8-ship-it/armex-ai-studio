@@ -1,0 +1,98 @@
+const BASE_URL = "https://platform.zharf.ai/v1";
+const MODEL = "longcat-distilled-text-to-video";
+const MAX_PROMPT_CHARS = 1800;
+const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
+const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+function providerJob(payload: unknown) {
+  const root = record(payload);
+  const data = record(root?.data) ?? root;
+  if (!data) return null;
+  const output = record(data.output) ?? record(data.result);
+  const id = typeof data.id === "string" ? data.id : typeof data.job_id === "string" ? data.job_id : "";
+  const status = typeof data.status === "string" ? data.status.toLowerCase() : "unknown";
+  const outputUrl = [data.video_url, data.output_url, data.url, output?.video_url, output?.url]
+    .find((value) => typeof value === "string" && /^https:\/\//i.test(value as string));
+  return {
+    id,
+    status,
+    output_url: typeof outputUrl === "string" ? outputUrl : null,
+    model: typeof data.model === "string" ? data.model : MODEL,
+  };
+}
+
+export async function handleZharfVideoApi(
+  action: string,
+  body: Record<string, unknown> | null,
+  jobId: string,
+  cors: HeadersInit,
+): Promise<Response> {
+  const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
+  if (!apiKey) return fail("اتصال امن ژرف هنوز در سرور تنظیم نشده است.", 503, cors);
+  if (action === "create_zharf_video") {
+    if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
+    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const duration = Number(body.duration_seconds ?? 5);
+    const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "16:9";
+    const resolution = typeof body.resolution === "string" ? body.resolution : "720p";
+    if (!prompt || prompt.length > MAX_PROMPT_CHARS) return fail("توضیح ویدئو باید بین ۱ تا ۱۸۰۰ نویسه باشد.", 400, cors);
+    if (![5, 10, 15, 20, 30].includes(duration)) return fail("مدت انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
+    if (!["16:9", "9:16", "1:1"].includes(aspectRatio) || resolution !== "720p") {
+      return fail("نسبت تصویر یا وضوح انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(BASE_URL + "/video/generations", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ model: MODEL, prompt, duration_seconds: duration, aspect_ratio: aspectRatio, resolution }),
+        signal: controller.signal,
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        console.error("Zharf video submission failed", { status: response.status });
+        return fail("ژرف درخواست ساخت ویدئو را نپذیرفت. وضعیت و اعتبار حساب را بررسی کنید.", response.status === 429 ? 429 : 502, cors);
+      }
+      const job = providerJob(payload);
+      if (!job?.id) {
+        console.error("Zharf video submission response missing job id");
+        return fail("پاسخ ژرف شناسهٔ درخواست نداشت؛ برای جلوگیری از هزینهٔ تکراری، درخواست دوباره ارسال نکنید.", 502, cors);
+      }
+      return json({ success: true, provider: "zharf", job, message: "درخواست ساخت در ژرف ثبت شد." }, 202, cors);
+    } catch (error) {
+      const timedOut = error instanceof Error && error.name === "AbortError";
+      console.error("Zharf video submission transport failed", { code: timedOut ? "timeout" : "network_error" });
+      return fail("پاسخ ثبت درخواست از ژرف دریافت نشد؛ پیش از ارسال دوباره، شناسه و وضعیت درخواست را بررسی کنید.", timedOut ? 504 : 502, cors);
+    } finally { clearTimeout(timeout); }
+  }
+  if (action === "zharf_video_status") {
+    if (!jobId || !/^[A-Za-z0-9._:-]{1,160}$/.test(jobId)) return fail("شناسه درخواست ژرف معتبر نیست.", 400, cors);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(BASE_URL + "/video/generations/" + encodeURIComponent(jobId), {
+        method: "GET",
+        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+        signal: controller.signal,
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        console.error("Zharf video status lookup failed", { status: response.status });
+        return fail("وضعیت درخواست از ژرف دریافت نشد.", response.status === 404 ? 404 : 502, cors);
+      }
+      const job = providerJob(payload);
+      if (!job) return fail("پاسخ وضعیت ژرف قابل‌تشخیص نیست.", 502, cors);
+      return json({ success: true, provider: "zharf", job }, 200, cors);
+    } catch (error) {
+      const timedOut = error instanceof Error && error.name === "AbortError";
+      console.error("Zharf video status transport failed", { code: timedOut ? "timeout" : "network_error" });
+      return fail("ارتباط برای دریافت وضعیت ویدئو برقرار نشد.", timedOut ? 504 : 502, cors);
+    } finally { clearTimeout(timeout); }
+  }
+  return fail("عملیات ویدئوی ژرف نامعتبر است.", 400, cors);
+}
