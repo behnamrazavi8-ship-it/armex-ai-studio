@@ -19,6 +19,14 @@ const numericValues = (value) => {
   for (const key of ["enum", "options", "values", "allowed_values"]) {
     if (Array.isArray(row?.[key])) return row[key].map((item) => Number(typeof item === "object" ? item.value : item)).filter((n) => Number.isInteger(n) && n > 0 && n <= 120);
   }
+  const min = Number(row?.min ?? row?.minimum);
+  const max = Number(row?.max ?? row?.maximum);
+  const step = Number(row?.step ?? 1);
+  if (Number.isInteger(min) && Number.isInteger(max) && Number.isInteger(step) && min > 0 && max >= min && max <= 120 && step > 0) {
+    const values = [];
+    for (let value = min; value <= max && values.length <= 120; value += step) values.push(value);
+    return values;
+  }
   return [];
 };
 const formatParam = (params, key) => {
