@@ -3,6 +3,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { handleImageEditApi } from "./image-edit-api.ts";
 import { handleAlphaVideoApi } from "./alpha-video-api.ts";
 import { handlePaymentApi } from "./payment-api.ts";
+import { handleZharfVideoApi } from "./zharf-video-api.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
@@ -852,6 +853,11 @@ const handle = async (request: Request): Promise<Response> => {
     return await handleAlphaVideoApi(db, userId, alphaVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
+  const zharfVideoGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && zharfVideoGetAction === "zharf_video_status") {
+    return await handleZharfVideoApi(zharfVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
+  }
+
   const imageEditGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
     return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", openRouterKey, cors);
@@ -888,6 +894,9 @@ const handle = async (request: Request): Promise<Response> => {
   }
   if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
+  }
+  if (body.action === "create_zharf_video") {
+    return await handleZharfVideoApi("create_zharf_video", body, "", cors);
   }
   if (body.action === "create_alpha_video") {
     return await handleAlphaVideoApi(db, userId, "create_alpha_video", body, "", cors);
