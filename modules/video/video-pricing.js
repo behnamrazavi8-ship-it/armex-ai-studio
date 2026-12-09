@@ -1,4 +1,4 @@
-const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
+const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
 const modelLabel = (model) => model.type === "i2v" ? "مدل تصویر به ویدئو" : "مدل متن به ویدئو";
 
 function renderModel(model) {
@@ -17,7 +17,7 @@ function renderModel(model) {
     const price = document.createElement("b");
     price.textContent = format(quote.price_toman) + " تومان";
     const details = document.createElement("small");
-    details.textContent = "هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman);
+    details.textContent = quote.pricing_basis === "job"\n      ? "تعرفه ثابت هر ویدئو؛ مستقل از مدت · هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman)\n      : "هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman);
     const values = document.createElement("span");
     values.append(price, details);
     row.append(duration, values);
