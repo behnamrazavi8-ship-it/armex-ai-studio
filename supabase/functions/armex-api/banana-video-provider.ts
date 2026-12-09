@@ -1,22 +1,30 @@
 const BANANA_BASE = "https://api.bananaai.ir/api/v1";
-const T2V_MODELS = new Set([
-  "seedance-2-mini",
-  "seedance-2",
-  "seedance-2-5",
-  "seedance-2-5-flash",
-  "seedance-2-fast",
-  "grok-imagine-video",
-  "kling-v3-turbo",
-  "kling-4",
-  "kling-4-flash",
-  "veo-3.1",
-  "flux-3-video",
-  "gemini-omni-1-2",
-  "minimax-h3",
-  "happyhorse-1-1",
-  "magi-2",
-]);
+
+// Model IDs and duration windows are taken from Banana AI's public video API docs.
+// Keep the allowlist explicit so unsupported or newly-added provider models cannot
+// silently become billable from the LOKAL client.
+const T2V_DURATION_RULES: Record<string, { min: number; max: number; exact?: number[] }> = {
+  "seedance-2-mini": { min: 4, max: 15 },
+  "seedance-2": { min: 4, max: 15 },
+  "seedance-2-5": { min: 4, max: 30 },
+  "seedance-2-5-flash": { min: 4, max: 30 },
+  "seedance-2-fast": { min: 4, max: 15 },
+  "grok-imagine-video": { min: 6, max: 15 },
+  "kling-v3-turbo": { min: 3, max: 15 },
+  "kling-4": { min: 3, max: 30 },
+  "kling-4-flash": { min: 3, max: 20 },
+  "veo-3.1": { min: 4, max: 8, exact: [4, 6, 8] },
+  "flux-3-video": { min: 5, max: 20 },
+  "gemini-omni-1-2": { min: 3, max: 15 },
+  "minimax-h3": { min: 4, max: 15 },
+  "happyhorse-1-1": { min: 3, max: 15 },
+  "magi-2": { min: 4, max: 30 },
+  "wan-3": { min: 2, max: 30 },
+  "wan-3-prime": { min: 2, max: 30 },
+};
+const T2V_MODELS = new Set(Object.keys(T2V_DURATION_RULES));
 const V2V_MODELS = new Set(["seedance-2-5"]);
+const ALLOWED_RESOLUTIONS = new Set(["480p", "720p", "1080p", "4k", "768p", "2k", "draft"]);
 
 export type BananaVideoMode = "t2v" | "v2v";
 export type BananaVideoRequest = {
@@ -80,8 +88,17 @@ function validateRequest(input: BananaVideoRequest): void {
     throw new Error("BANANA_INVALID_PROMPT");
   }
   if (input.mode === "t2v") {
-    if (!T2V_MODELS.has(input.model)) throw new Error("BANANA_T2V_MODEL_NOT_ALLOWED");
+    const rule = T2V_DURATION_RULES[input.model];
+    if (!rule) throw new Error("BANANA_T2V_MODEL_NOT_ALLOWED");
     if (input.reference_video_urls?.length) throw new Error("BANANA_T2V_REFERENCE_NOT_ALLOWED");
+    if (input.duration !== undefined) {
+      if (!Number.isInteger(input.duration) || input.duration < rule.min || input.duration > rule.max) {
+        throw new Error("BANANA_INVALID_DURATION_FOR_MODEL");
+      }
+      if (rule.exact && !rule.exact.includes(input.duration)) {
+        throw new Error("BANANA_INVALID_DURATION_FOR_MODEL");
+      }
+    }
   } else {
     if (!V2V_MODELS.has(input.model)) throw new Error("BANANA_V2V_MODEL_NOT_ALLOWED");
     if (!Array.isArray(input.reference_video_urls) || input.reference_video_urls.length !== 1) {
@@ -92,16 +109,15 @@ function validateRequest(input: BananaVideoRequest): void {
       throw new Error("BANANA_INVALID_REFERENCE_VIDEO_URL");
     }
     if (!Number.isFinite(input.reference_video_duration_seconds) ||
-        Number(input.reference_video_duration_seconds) <= 0 ||
+        Number(input.reference_video_duration_seconds) < 4 ||
         Number(input.reference_video_duration_seconds) > 30) {
       throw new Error("BANANA_INVALID_REFERENCE_VIDEO_DURATION");
     }
+    // Seedance 2.5 video-edit mode derives output duration from the source video.
+    // Do not send a fixed output duration: the provider matches the source duration.
+    if (input.duration !== undefined) throw new Error("BANANA_V2V_DURATION_IS_SOURCE_DERIVED");
   }
-  if (input.duration !== undefined &&
-      (!Number.isInteger(input.duration) || input.duration < 3 || input.duration > 30)) {
-    throw new Error("BANANA_INVALID_DURATION");
-  }
-  if (input.resolution !== undefined && !["480p", "720p", "1080p", "4k"].includes(input.resolution)) {
+  if (input.resolution !== undefined && !ALLOWED_RESOLUTIONS.has(input.resolution)) {
     throw new Error("BANANA_INVALID_RESOLUTION");
   }
   if (input.aspect_ratio !== undefined && !["16:9", "9:16", "1:1", "auto"].includes(input.aspect_ratio)) {
@@ -121,7 +137,6 @@ function providerPayload(input: BananaVideoRequest): Record<string, unknown> {
   if (input.mode === "v2v") {
     payload.reference_video_urls = input.reference_video_urls;
     payload.reference_video_duration_seconds = input.reference_video_duration_seconds;
-    // Seedance 2.5 video-edit mode determines output duration and aspect from the source.
     payload.aspect_ratio = "adaptive";
   }
   return payload;
@@ -186,6 +201,7 @@ export const bananaVideoContract = {
   baseUrl: BANANA_BASE,
   t2vModels: [...T2V_MODELS],
   v2vModels: [...V2V_MODELS],
+  t2vDurationRules: T2V_DURATION_RULES,
   validateRequest,
   providerPayload,
   safeTask,
