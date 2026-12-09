@@ -64,3 +64,16 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
   assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
 });
+
+test("Zharf accepts omitted optional aspect ratio and resolution when the live model does not declare them", () => {
+  assert.match(api, /!Number\.isInteger\(duration\) \|\| duration < 1 \|\| duration > 120\) \{/);
+  assert.match(api, /aspectRatio \|\| "provider_default"/);
+  assert.match(api, /\.\.\.\(aspectRatio \? \{ aspect_ratio: aspectRatio \} : \{\}\)/);
+  assert.match(api, /\.\.\.\(resolution \? \{ resolution \} : \{\}\)/);
+});
+test("Zharf 4xx responses preserve safe provider error codes and explain paid-only rejection", () => {
+  assert.match(api, /providerErrorDetails/);
+  assert.match(api, /provider_rejected_/);
+  assert.match(api, /paidOnly/);
+  assert.match(api, /providerMessage/);
+});
