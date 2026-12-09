@@ -43,8 +43,8 @@ test("Zharf quotes use the live public model catalog and add exactly 10,000 toma
   assert.ok(api.includes("prices_valid_until"));
   assert.ok(api.includes("media_price_by_duration"));
   assert.ok(api.includes('pricing.media_unit'));
-  assert.ok(api.includes("provider_cost_toman: Math.round(providerCost)"));
-  assert.ok(api.includes("price_toman: Math.round(providerCost) + ZHARF_MARKUP_TOMAN"));
+  assert.ok(api.includes("provider_cost_toman: providerCost"));
+  assert.ok(api.includes("price_toman: providerCost + ZHARF_MARKUP_TOMAN"));
   assert.ok(api.includes("longcat-distilled-image-to-video"));
   assert.ok(api.includes("longcat-image-to-video"));
   assert.ok(api.includes("zharf_video_quote"));
