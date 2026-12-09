@@ -1,209 +1,297 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const BASE_URL = "https://platform.zharf.ai/v1";
-const MODEL = "longcat-distilled-text-to-video";
+const BUCKET = "lokal-zharf-videos";
+const MARKUP_TOMAN = 10_000;
 const MAX_PROMPT_CHARS = 1800;
-const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
-const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
-
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-}
-function providerJob(payload: unknown) {
-  const root = record(payload);
-  const data = record(root?.data) ?? root;
-  if (!data) return null;
-  const output = record(data.output) ?? record(data.result);
-  const id = typeof data.id === "string" ? data.id : typeof data.job_id === "string" ? data.job_id : "";
-  const status = typeof data.status === "string" ? data.status.toLowerCase() : "unknown";
-  const outputUrl = [data.video_url, data.output_url, data.url, output?.video_url, output?.url]
-    .find((value) => typeof value === "string" && /^https:\/\//i.test(value as string));
-  return {
-    id,
-    status,
-    output_url: typeof outputUrl === "string" ? outputUrl : null,
-    model: typeof data.model === "string" ? data.model : MODEL,
-  };
-}
-
-async function isZharfVideoAdmin(db: SupabaseClient, userId: string): Promise<boolean> {
-  try {
-    const { data, error } = await db.auth.admin.getUserById(userId);
-    return !error && data.user?.app_metadata?.lokal_payment_admin === true;
-  } catch { return false; }
-}
-
-
-const ZHARF_MARKUP_TOMAN = 10_000;
-const QUOTABLE_ZHARF_MODELS = new Set([
+const ALLOWED_MODELS = new Set([
   "longcat-distilled-text-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
 ]);
-
-function modelCatalogRows(payload: unknown): Record<string, unknown>[] {
-  if (Array.isArray(payload)) return payload.map(record).filter((row): row is Record<string, unknown> => !!row);
+const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
+const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
+const record = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+const validUuid = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const rowsFrom = (payload: unknown): Record<string, unknown>[] => {
   const root = record(payload);
-  const rows = Array.isArray(root?.data) ? root.data : Array.isArray(root?.models) ? root.models : [];
+  const rows = Array.isArray(payload) ? payload : Array.isArray(root?.data) ? root.data : Array.isArray(root?.models) ? root.models : [];
   return rows.map(record).filter((row): row is Record<string, unknown> => !!row);
-}
-
-function priceForDuration(pricing: Record<string, unknown>, duration: number): number | null {
+};
+const catalog = async () => {
+  const response = await fetch(BASE_URL + "/models", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error("CATALOG_UNAVAILABLE");
+  const payload = await response.json();
+  const root = record(payload);
+  return { root, models: rowsFrom(payload) };
+};
+const costFor = (pricing: Record<string, unknown>, duration: number): number | null => {
   const byDuration = record(pricing.media_price_by_duration);
   if (byDuration) {
-    const exact = byDuration[String(duration)] ?? byDuration[`${duration}s`];
-    const value = typeof exact === "number" ? exact : typeof exact === "string" ? Number(exact) : NaN;
+    const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
+    const value = Number(raw);
     return Number.isFinite(value) && value >= 0 ? value * 1000 : null;
   }
-  const unitPrice = typeof pricing.per_unit === "number"
-    ? pricing.per_unit
-    : typeof pricing.per_unit === "string" ? Number(pricing.per_unit) : NaN;
-  if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
   const unit = String(pricing.media_unit || "").toLowerCase();
-  if (unit === "second") return unitPrice * duration * 1000;
-  if (unit === "job") return unitPrice * 1000;
-  if (unit === "minute") return unitPrice * (duration / 60) * 1000;
+  const price = Number(pricing.per_unit);
+  if (!Number.isFinite(price) || price < 0) return null;
+  if (unit === "second") return price * duration * 1000;
+  if (unit === "minute") return price * duration / 60 * 1000;
+  if (unit === "job") return price * 1000;
   return null;
+};
+const allowedValues = (value: unknown): string[] => {
+  if (Array.isArray(value)) return value.map((item) => String(typeof item === "object" && item ? (item as Record<string, unknown>).value ?? item : item));
+  const row = record(value);
+  for (const key of ["enum", "options", "values", "allowed_values"]) {
+    if (Array.isArray(row?.[key])) return (row[key] as unknown[]).map((item) => String(typeof item === "object" && item ? (item as Record<string, unknown>).value ?? item : item));
+  }
+  return [];
+};
+const modelType = (model: string) => model.includes("image-to-video") ? "i2v" : model.includes("text-to-video") ? "t2v" : null;
+const providerData = (payload: unknown) => {
+  const root = record(payload);
+  return record(root?.data) ?? root;
+};
+const terminalStatus = (value: string) => ["succeeded", "failed", "canceled", "expired"].includes(value);
+const statusValue = (value: unknown) => typeof value === "string" ? value.toLowerCase() : "unknown";
+const safeJobId = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value) ? value : "";
+
+async function providerRequest(apiKey: string, path: string, init: RequestInit = {}) {
+  return await fetch(BASE_URL + path, {
+    ...init,
+    headers: { Authorization: "Bearer " + apiKey, Accept: "application/json", ...(init.headers || {}) },
+    signal: init.signal || AbortSignal.timeout(30000),
+  });
 }
 
-async function quoteZharfVideo(body: Record<string, unknown>, cors: HeadersInit): Promise<Response> {
-  const model = typeof body.model === "string" ? body.model : "longcat-distilled-text-to-video";
-  const duration = Number(body.duration_seconds ?? 5);
-  if (!QUOTABLE_ZHARF_MODELS.has(model)) {
-    return fail("مدل انتخاب‌شده در فهرست مدل‌های قیمت‌گذاری‌شده ژرف نیست.", 400, cors);
+async function quote(body: Record<string, unknown>, cors: HeadersInit) {
+  const model = typeof body.model === "string" ? body.model : "";
+  const duration = Number(body.duration_seconds);
+  if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < 1 || duration > 120) {
+    return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
-  if (!Number.isInteger(duration) || duration < 1 || duration > 120) {
-    return fail("مدت انتخاب‌شده معتبر نیست.", 400, cors);
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(BASE_URL + "/models", {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      console.error("Zharf model catalog unavailable", { status: response.status });
-      return fail("دریافت تعرفه روز ژرف ممکن نشد؛ فعلاً قیمت قابل اعلام نیست.", 503, cors);
-    }
-    const catalog = await response.json().catch(() => null);
-    const modelRow = modelCatalogRows(catalog).find((row) => row.id === model);
-    if (!modelRow) return fail("این مدل اکنون در فهرست قابل‌استفاده ژرف نیست.", 404, cors);
-    const pricing = record(modelRow.pricing);
-    if (!pricing) return fail("تعرفه معتبر برای این مدل از ژرف دریافت نشد.", 503, cors);
-    const providerCost = priceForDuration(pricing, duration);
-    if (providerCost == null || !Number.isSafeInteger(Math.round(providerCost))) {
-      return fail("تعرفه این مدت در فهرست رسمی ژرف مشخص نیست؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
-    }
-    const params = record(modelRow.params);
-    const root = record(catalog);
+    const live = await catalog();
+    const row = live.models.find((item) => item.id === model);
+    const pricing = record(row?.pricing);
+    if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ ژرف در دسترس نیست.", 503, cors);
+    const providerCost = costFor(pricing, duration);
+    if (providerCost === null || !Number.isSafeInteger(Math.ceil(providerCost))) return fail("تعرفهٔ معتبر برای این مدت از ژرف دریافت نشد.", 503, cors);
     return json({
-      success: true,
-      provider: "zharf",
-      model,
-      duration_seconds: duration,
-      provider_cost_toman: providerCost,
-      markup_toman: ZHARF_MARKUP_TOMAN,
-      price_toman: providerCost + ZHARF_MARKUP_TOMAN,
-      currency: "TOMAN",
-      prices_valid_until: typeof root?.prices_valid_until === "string" ? root.prices_valid_until : null,
-      model_params: params,
-      pricing_source: "live_zharf_model_catalog",
+      success: true, provider: "zharf", model, duration_seconds: duration,
+      provider_cost_toman: Math.ceil(providerCost), markup_toman: MARKUP_TOMAN,
+      price_toman: Math.ceil(providerCost) + MARKUP_TOMAN, currency: "TOMAN",
+      prices_valid_until: typeof live.root?.prices_valid_until === "string" ? live.root.prices_valid_until : null,
+      model_params: record(row.params) || {}, pricing_source: "live_zharf_model_catalog",
     }, 200, cors);
   } catch (error) {
-    console.error("Zharf quote lookup failed", { code: error instanceof Error && error.name === "AbortError" ? "timeout" : "network_error" });
-    return fail("ارتباط با فهرست تعرفه روز ژرف برقرار نشد؛ فعلاً قیمت قابل اعلام نیست.", 503, cors);
-  } finally {
-    clearTimeout(timeout);
+    console.error("Zharf quote unavailable", { code: error instanceof Error ? error.message : "unknown" });
+    return fail("دریافت تعرفهٔ زندهٔ ژرف ممکن نشد؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
+  }
+}
+
+async function refundJob(db: SupabaseClient, id: string, status: "failed" | "canceled" | "expired", reason: string) {
+  const { data, error } = await db.rpc("armex_fail_zharf_video_job", {
+    p_job_id: id, p_terminal_status: status, p_error_code: reason.slice(0, 80),
+  });
+  if (error || data !== true) throw new Error("Zharf refund could not be confirmed");
+}
+
+async function storeCompletedVideo(db: SupabaseClient, userId: string, job: Record<string, unknown>, provider: Record<string, unknown>) {
+  const usage = record(provider.usage);
+  const cost = Number(usage?.cost_zharf);
+  if (!Number.isFinite(cost) || cost < 0) throw new Error("PROVIDER_FINAL_COST_MISSING");
+  const providerId = String(job.provider_job_id || "");
+  const contentResponse = await providerRequest(String(Deno.env.get("ZHARF_API_KEY") || ""), 
+    "/video/generations/" + encodeURIComponent(providerId) + "/content/0",
+    { method: "GET", redirect: "follow", signal: AbortSignal.timeout(60000) });
+  if (!contentResponse.ok) throw new Error("PROVIDER_VIDEO_DOWNLOAD_FAILED");
+  const mime = (contentResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  if (!["video/mp4", "video/webm"].includes(mime)) throw new Error("PROVIDER_VIDEO_MIME_INVALID");
+  const blob = await contentResponse.blob();
+  if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error("PROVIDER_VIDEO_SIZE_INVALID");
+  const ext = mime === "video/webm" ? "webm" : "mp4";
+  const path = userId + "/" + String(job.id) + "." + ext;
+  const { error: uploadError } = await db.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: false });
+  if (uploadError && !String(uploadError.message || "").toLowerCase().includes("already exists")) {
+    throw new Error("PRIVATE_VIDEO_STORAGE_FAILED");
+  }
+  const { data: settled, error: settleError } = await db.rpc("armex_settle_zharf_video_job", {
+    p_job_id: job.id, p_provider_cost_zharf: cost, p_storage_path: path, p_mime_type: mime,
+  });
+  if (settleError || !settled?.success) {
+    if (settled?.code === "billing_review") return { billing_review: true, path, mime, final_cost_toman: settled.final_cost_toman };
+    throw new Error("VIDEO_SETTLEMENT_FAILED");
+  }
+  return { billing_review: false, path, mime, final_cost_toman: settled.final_cost_toman };
+}
+
+async function statusForUser(db: SupabaseClient, userId: string, jobId: string, apiKey: string, cors: HeadersInit) {
+  if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
+  const { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
+  if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
+  if (["completed", "failed", "canceled", "expired", "billing_review"].includes(local.status)) {
+    let url: string | null = null;
+    if (local.output_storage_path) {
+      const signed = await db.storage.from(BUCKET).createSignedUrl(String(local.output_storage_path), 3600);
+      if (!signed.error) url = signed.data?.signedUrl || null;
+    }
+    return json({ success: true, job: { id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman, error_code: local.error_code } }, 200, cors);
+  }
+  if (!local.provider_job_id) return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
+  try {
+    const response = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(String(local.provider_job_id)), { method: "GET", signal: AbortSignal.timeout(15000) });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) return fail("وضعیت درخواست از ژرف دریافت نشد.", 502, cors);
+    const provider = providerData(payload);
+    if (!provider) return fail("پاسخ وضعیت ژرف معتبر نیست.", 502, cors);
+    const status = statusValue(provider.status);
+    if (status === "succeeded") {
+      const stored = await storeCompletedVideo(db, userId, local, provider);
+      const { data: updated } = await db.from("armex_zharf_video_jobs").select("id,status,final_cost_toman,output_storage_path,error_code").eq("id", jobId).eq("user_id", userId).maybeSingle();
+      let url: string | null = null;
+      if (updated?.output_storage_path && !stored.billing_review) {
+        const signed = await db.storage.from(BUCKET).createSignedUrl(String(updated.output_storage_path), 3600);
+        if (!signed.error) url = signed.data?.signedUrl || null;
+      }
+      return json({ success: true, job: { id: jobId, status: updated?.status || "completed", video_url: url, final_cost_toman: updated?.final_cost_toman, error_code: updated?.error_code } }, 200, cors);
+    }
+    if (terminalStatus(status) && status !== "succeeded") {
+      await refundJob(db, jobId, status as "failed" | "canceled" | "expired", status);
+      return json({ success: true, job: { id: jobId, status, refunded: true } }, 200, cors);
+    }
+    await db.from("armex_zharf_video_jobs").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", jobId).eq("user_id", userId);
+    return json({ success: true, job: { id: jobId, status: "processing" } }, 200, cors);
+  } catch (error) {
+    console.error("Zharf video status processing failed", { jobId, code: error instanceof Error ? error.message : "unknown" });
+    return fail("بررسی یا ذخیرهٔ خروجی ویدئو هنوز کامل نشد؛ درخواست و رزرو اعتبار حفظ شده است.", 503, cors);
   }
 }
 
 export async function handleZharfVideoApi(
-  db: SupabaseClient,
-  userId: string,
-  action: string,
-  body: Record<string, unknown> | null,
-  jobId: string,
-  cors: HeadersInit,
+  db: SupabaseClient, userId: string, action: string,
+  body: Record<string, unknown> | null, jobId: string, cors: HeadersInit,
 ): Promise<Response> {
-  if (action === "zharf_video_quote") {
-    return body ? await quoteZharfVideo(body, cors) : fail("مشخصات قیمت معتبر نیست.", 400, cors);
-  }
-  if (Deno.env.get("ZHARF_VIDEO_ENABLED")?.trim().toLowerCase() !== "true") {
-    return fail("ساخت ویدئو با ژرف هنوز فعال نشده است؛ هیچ هزینه‌ای ایجاد نشد.", 503, cors);
-  }
-  if (!await isZharfVideoAdmin(db, userId)) return fail("این اتصال تا زمان تکمیل سیستم اعتبار LOKAL فقط برای مدیر مجاز است.", 403, cors);
+  if (action === "zharf_video_quote") return body ? await quote(body, cors) : fail("مشخصات قیمت معتبر نیست.", 400, cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
-  if (!apiKey) return fail("کلید امن ژرف هنوز در سرور تنظیم نشده است.", 503, cors);
-  if (action === "create_zharf_video") {
-    if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
-    const model = typeof body.model === "string" ? body.model : MODEL;
-    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-    const duration = Number(body.duration_seconds ?? 5);
-    const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "16:9";
-    const resolution = typeof body.resolution === "string" ? body.resolution : "720p";
-    const imageUrl = typeof body.image_url === "string" ? body.image_url.trim() : "";
-    const isImageToVideo = model.endsWith("image-to-video");
-    if (!QUOTABLE_ZHARF_MODELS.has(model)) return fail("مدل انتخاب‌شده برای استودیوهای ژرف مجاز نیست.", 400, cors);
-    if (!prompt || prompt.length > MAX_PROMPT_CHARS) return fail("توضیح ویدئو باید بین ۱ تا ۱۸۰۰ نویسه باشد.", 400, cors);
-    if (![5, 10, 15, 20, 30].includes(duration)) return fail("مدت انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
-    if (!["16:9", "9:16", "1:1"].includes(aspectRatio) || resolution !== "720p") {
-      return fail("نسبت تصویر یا وضوح انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
+  if (!apiKey) return fail("کلید امن ژرف در سرور تنظیم نشده است.", 503, cors);
+
+  if (action === "zharf_video_status") return await statusForUser(db, userId, jobId, apiKey, cors);
+
+  if (action === "zharf_video_cancel") {
+    if (!validUuid(body?.job_id)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
+    const { data: local, error } = await db.from("armex_zharf_video_jobs").select("id,provider_job_id,status").eq("id", body.job_id).eq("user_id", userId).maybeSingle();
+    if (error || !local) return fail("درخواست پیدا نشد.", 404, cors);
+    if (!local.provider_job_id || ["completed", "failed", "canceled", "expired"].includes(local.status)) return fail("این درخواست دیگر قابل لغو نیست.", 409, cors);
+    try {
+      const response = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(String(local.provider_job_id)), { method: "DELETE", signal: AbortSignal.timeout(15000) });
+      if (!response.ok) return fail("ژرف درخواست لغو را تأیید نکرد.", 502, cors);
+      await refundJob(db, String(local.id), "canceled", "user_canceled");
+      return json({ success: true, job: { id: local.id, status: "canceled", refunded: true } }, 200, cors);
+    } catch { return fail("لغو درخواست تأیید نشد؛ وضعیت و رزرو اعتبار حفظ شده است.", 503, cors); }
+  }
+
+  if (action !== "create_zharf_video" || !body) return fail("عملیات ویدئوی ژرف نامعتبر است.", 400, cors);
+  const requestId = validUuid(body.request_id) ? body.request_id : "";
+  const model = typeof body.model === "string" ? body.model : "";
+  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  const duration = Number(body.duration_seconds);
+  const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "";
+  const resolution = typeof body.resolution === "string" ? body.resolution : "";
+  const imageUrl = typeof body.image_url === "string" ? body.image_url : "";
+  const isI2V = modelType(model) === "i2v";
+  if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
+      !Number.isInteger(duration) || duration < 1 || duration > 120 || !aspectRatio || !resolution) {
+    return fail("مشخصات ساخت ویدئو معتبر نیست.", 400, cors);
+  }
+  if (isI2V !== Boolean(imageUrl) || (imageUrl && !/^https:\/\//i.test(imageUrl))) return fail("تصویر مرجع I2V معتبر نیست.", 400, cors);
+
+  let modelRow: Record<string, unknown>;
+  let providerCost: number;
+  try {
+    const live = await catalog();
+    const found = live.models.find((item) => item.id === model);
+    if (!found || !ALLOWED_MODELS.has(String(found.id))) return fail("مدل انتخاب‌شده اکنون در کاتالوگ ژرف فعال نیست.", 409, cors);
+    const params = record(found.params) || {};
+    const durationValues = allowedValues(params.duration_seconds ?? params.duration);
+    const ratioValues = allowedValues(params.aspect_ratio);
+    const resolutionValues = allowedValues(params.resolution);
+    if (durationValues.length && !durationValues.includes(String(duration))) return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
+    if (ratioValues.length && !ratioValues.includes(aspectRatio)) return fail("نسبت تصویر برای این مدل پشتیبانی نمی‌شود.", 400, cors);
+    if (resolutionValues.length && !resolutionValues.includes(resolution)) return fail("وضوح برای این مدل پشتیبانی نمی‌شود.", 400, cors);
+    const price = costFor(record(found.pricing) || {}, duration);
+    if (price === null || !Number.isSafeInteger(Math.ceil(price))) return fail("تعرفهٔ این ترکیب در کاتالوگ ژرف مشخص نیست.", 503, cors);
+    providerCost = Math.ceil(price);
+    modelRow = found;
+  } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
+
+  const reserveToman = providerCost + MARKUP_TOMAN;
+  const parameters = { duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isI2V ? { image_url: imageUrl } : {}) };
+  const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_video_job", {
+    p_user_id: userId, p_request_id: requestId, p_model: model, p_prompt: prompt,
+    p_parameters: parameters, p_duration_seconds: duration, p_aspect_ratio: aspectRatio,
+    p_resolution: resolution, p_reserved_toman: reserveToman,
+  });
+  if (reserveError || !reserved?.success) {
+    if (reserved?.code === "insufficient_credits") return fail("موجودی کیف پول کافی نیست؛ ابتدا کیف پول را شارژ کن.", 402, cors);
+    return fail("رزرو امن اعتبار انجام نشد؛ هیچ درخواست پولی به ژرف ارسال نشد.", 409, cors);
+  }
+  if (reserved.duplicate === true) {
+    return json({ success: true, duplicate: true, job: { id: reserved.job_id, status: reserved.status }, message: "این شناسهٔ درخواست قبلاً ثبت شده؛ درخواست تکراری به ژرف ارسال نشد." }, 200, cors);
+  }
+  const localJobId = String(reserved.job_id || "");
+  const { data: marked, error: markError } = await db.rpc("armex_mark_zharf_video_submission", {
+    p_job_id: localJobId, p_status: "submitting", p_error_code: null,
+  });
+  if (markError || marked !== true) return fail("رزرو ثبت شد اما شروع ارسال تأیید نشد؛ درخواست را دوباره با شناسهٔ تازه نفرست.", 503, cors);
+
+  try {
+    const response = await providerRequest(apiKey, "/video/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, prompt, duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isI2V ? { image_url: imageUrl } : {}) }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const payload = await response.json().catch(() => null);
+    const provider = providerData(payload);
+    if (!response.ok) {
+      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
+        await refundJob(db, localJobId, "failed", "provider_rejected_" + response.status);
+        return fail(response.status === 402 ? "اعتبار حساب ژرف کافی نیست؛ شارژ حساب تأمین‌کننده لازم است." : "ژرف درخواست ساخت ویدئو را نپذیرفت؛ مبلغ رزروشده آزاد شد.", response.status === 402 ? 402 : 502, cors);
+      }
+      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
+      return fail("پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. وضعیت را بررسی کن.", 503, cors);
     }
-    if (isImageToVideo && !/^https:\/\//i.test(imageUrl)) return fail("برای I2V باید پیوند امن تصویر ورودی ارسال شود.", 400, cors);
-    if (!isImageToVideo && imageUrl) return fail("مدل T2V ورودی تصویر نمی‌پذیرد.", 400, cors);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25000);
-    try {
-      const response = await fetch(BASE_URL + "/video/generations", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ model, prompt, duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isImageToVideo ? { image_url: imageUrl } : {}) }),
-        signal: controller.signal,
-      });
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        console.error("Zharf video submission failed", { status: response.status });
-        return fail("ژرف درخواست ساخت ویدئو را نپذیرفت. وضعیت و اعتبار حساب را بررسی کنید.", response.status === 429 ? 429 : 502, cors);
-      }
-      const job = providerJob(payload);
-      if (!job?.id) {
-        console.error("Zharf video submission response missing job id");
-        return fail("پاسخ ژرف شناسهٔ درخواست نداشت؛ برای جلوگیری از هزینهٔ تکراری، درخواست دوباره ارسال نکنید.", 502, cors);
-      }
-      return json({ success: true, provider: "zharf", job, message: "درخواست ساخت در ژرف ثبت شد." }, 202, cors);
-    } catch (error) {
-      const timedOut = error instanceof Error && error.name === "AbortError";
-      console.error("Zharf video submission transport failed", { code: timedOut ? "timeout" : "network_error" });
-      return fail("پاسخ ثبت درخواست از ژرف دریافت نشد؛ پیش از ارسال دوباره، شناسه و وضعیت درخواست را بررسی کنید.", timedOut ? 504 : 502, cors);
-    } finally { clearTimeout(timeout); }
+    const providerId = safeJobId(provider?.id);
+    const estimated = Number(provider?.estimated_cost_zharf);
+    const maximum = Number(provider?.max_cost_zharf);
+    if (!providerId || !Number.isFinite(estimated) || estimated < 0 || !Number.isFinite(maximum) || maximum < estimated) {
+      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_response_unverified" });
+      return fail("ژرف درخواست را ثبت کرد اما پاسخ هزینه یا شناسه کامل نبود؛ رزرو حفظ شد و درخواست دوباره ارسال نکن.", 503, cors);
+    }
+    const { data: saved, error: saveError } = await db.rpc("armex_set_zharf_video_provider_job", {
+      p_job_id: localJobId, p_provider_job_id: providerId,
+      p_estimated_cost_zharf: estimated, p_max_cost_zharf: maximum,
+    });
+    if (saveError || saved !== true) {
+      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_persistence_failed" });
+      return fail("ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ درخواست را دوباره نفرست.", 503, cors);
+    }
+    if (Math.ceil(maximum * 1000) + MARKUP_TOMAN > reserveToman) {
+      await db.from("armex_zharf_video_jobs").update({ status: "billing_review", error_code: "provider_max_cost_exceeds_wallet_reservation", updated_at: new Date().toISOString() }).eq("id", localJobId);
+      try {
+        await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(providerId), { method: "DELETE", signal: AbortSignal.timeout(15000) });
+      } catch { /* retain billing_review and reservation for reconciliation */ }
+      return fail("سقف هزینهٔ اعلام‌شدهٔ ژرف از رزرو کیف پول بیشتر است؛ درخواست برای بررسی متوقف شد.", 409, cors);
+    }
+    return json({ success: true, job: { id: localJobId, status: "processing" }, reserved_toman: reserveToman, message: "درخواست با رزرو امن ثبت شد؛ وضعیت و فایل خروجی به‌صورت امن پیگیری می‌شود." }, 202, cors);
+  } catch (error) {
+    console.error("Zharf submission outcome unknown", { jobId: localJobId, code: error instanceof Error ? error.name : "unknown" });
+    await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "submission_transport_unknown" });
+    return fail("پاسخ ثبت درخواست از ژرف نامشخص است؛ رزرو حفظ شد تا درخواست تکراری یا هزینهٔ دوباره ایجاد نشود.", 503, cors);
   }
-  if (action === "zharf_video_status") {
-    if (!jobId || !/^[A-Za-z0-9._:-]{1,160}$/.test(jobId)) return fail("شناسه درخواست ژرف معتبر نیست.", 400, cors);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    try {
-      const response = await fetch(BASE_URL + "/video/generations/" + encodeURIComponent(jobId), {
-        method: "GET",
-        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
-        signal: controller.signal,
-      });
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        console.error("Zharf video status lookup failed", { status: response.status });
-        return fail("وضعیت درخواست از ژرف دریافت نشد.", response.status === 404 ? 404 : 502, cors);
-      }
-      const job = providerJob(payload);
-      if (!job) return fail("پاسخ وضعیت ژرف قابل‌تشخیص نیست.", 502, cors);
-      return json({ success: true, provider: "zharf", job }, 200, cors);
-    } catch (error) {
-      const timedOut = error instanceof Error && error.name === "AbortError";
-      console.error("Zharf video status transport failed", { code: timedOut ? "timeout" : "network_error" });
-      return fail("ارتباط برای دریافت وضعیت ویدئو برقرار نشد.", timedOut ? 504 : 502, cors);
-    } finally { clearTimeout(timeout); }
-  }
-  return fail("عملیات ویدئوی ژرف نامعتبر است.", 400, cors);
 }
