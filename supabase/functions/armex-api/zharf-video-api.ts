@@ -202,13 +202,26 @@ export async function handleZharfVideoApi(
   const duration = Number(body.duration_seconds);
   const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "";
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  const imageUrl = typeof body.image_url === "string" ? body.image_url : "";
+  const attachmentId = validUuid(body.attachment_id) ? body.attachment_id : "";
   const isI2V = modelType(model) === "i2v";
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
       !Number.isInteger(duration) || duration < 1 || duration > 120 || !aspectRatio || !resolution) {
     return fail("مشخصات ساخت ویدئو معتبر نیست.", 400, cors);
   }
-  if (isI2V !== Boolean(imageUrl) || (imageUrl && !/^https:\/\//i.test(imageUrl))) return fail("تصویر مرجع I2V معتبر نیست.", 400, cors);
+  if (isI2V !== Boolean(attachmentId)) return fail("برای I2V باید تصویر مرجع امن انتخاب شود.", 400, cors);
+  let imageUrl = "";
+  if (isI2V) {
+    const { data: attachment, error: attachmentError } = await db.from("armex_chat_attachments")
+      .select("id,storage_path,mime_type,status,size_bytes")
+      .eq("id", attachmentId).eq("user_id", userId).eq("status", "ready").maybeSingle();
+    if (attachmentError || !attachment || !["image/jpeg","image/png","image/webp"].includes(String(attachment.mime_type)) ||
+        !String(attachment.storage_path || "").startsWith(userId + "/")) {
+      return fail("تصویر مرجع امن پیدا نشد یا آماده نیست.", 404, cors);
+    }
+    const signed = await db.storage.from("lokal-chat-media").createSignedUrl(String(attachment.storage_path), 1800);
+    if (signed.error || !signed.data?.signedUrl) return fail("دریافت پیوند موقت امن تصویر ناموفق بود.", 503, cors);
+    imageUrl = signed.data.signedUrl;
+  }
 
   let modelRow: Record<string, unknown>;
   let providerCost: number;
@@ -230,7 +243,7 @@ export async function handleZharfVideoApi(
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
   const reserveToman = providerCost + MARKUP_TOMAN;
-  const parameters = { duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isI2V ? { image_url: imageUrl } : {}) };
+  const parameters = { duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isI2V ? { attachment_id: attachmentId } : {}) };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_video_job", {
     p_user_id: userId, p_request_id: requestId, p_model: model, p_prompt: prompt,
     p_parameters: parameters, p_duration_seconds: duration, p_aspect_ratio: aspectRatio,
