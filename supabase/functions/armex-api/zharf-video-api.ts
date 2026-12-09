@@ -132,8 +132,18 @@ async function storeCompletedVideo(db: SupabaseClient, userId: string, job: Reco
 
 async function statusForUser(db: SupabaseClient, userId: string, jobId: string, apiKey: string, cors: HeadersInit) {
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
-  const { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
+  let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
+  if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
+    const retried = await db.rpc("armex_settle_zharf_video_job", {
+      p_job_id: local.id, p_provider_cost_zharf: local.provider_cost_zharf,
+      p_storage_path: local.output_storage_path, p_mime_type: local.output_mime_type,
+    });
+    if (!retried.error && retried.data?.success) {
+      const refreshed = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
+      if (refreshed.data) local = refreshed.data;
+    }
+  }
   if (["completed", "failed", "canceled", "expired", "billing_review"].includes(local.status)) {
     let url: string | null = null;
     if (local.output_storage_path) {
