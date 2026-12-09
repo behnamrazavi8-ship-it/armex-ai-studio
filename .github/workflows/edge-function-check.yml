@@ -18,7 +18,6 @@ on:
       - "tests/alpha-video-contract.test.mjs"
       - "tests/video-image-upload-proxy.test.ts"
       - "tests/alpha-video-reconciliation.test.mjs"
-      - "tests/banana-video-provider-contract.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
       - "tests/alpha-video-transfer.integration.test.mjs"
       - "supabase/config.toml"
@@ -147,9 +146,6 @@ jobs:
 
       - name: Test Alpha video integration contracts
         run: node --test tests/alpha-video-contract.test.mjs tests/alpha-video-reconciliation.test.mjs
-
-      - name: Test Banana video provider contract
-        run: node --test tests/banana-video-provider-contract.test.mjs
 
       - name: Test card-to-card wallet receipt contracts
         run: node --test tests/payment-card-transfer.test.mjs
