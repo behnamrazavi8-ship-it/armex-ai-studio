@@ -35,43 +35,90 @@ async function isZharfVideoAdmin(db: SupabaseClient, userId: string): Promise<bo
 }
 
 
-const T2V_PROVIDER_PRICES_TOMAN: Record<number, number> = {
-  5: 23197,
-  10: 46394,
-  15: 67013,
-  20: 90210,
-  30: 136604,
-};
 const ZHARF_MARKUP_TOMAN = 10_000;
-const ZHARF_PRICE_SNAPSHOT_DATE = "2026-12-09";
+const QUOTABLE_ZHARF_MODELS = new Set([
+  "longcat-distilled-text-to-video",
+  "longcat-distilled-image-to-video",
+  "longcat-image-to-video",
+]);
 
-function quoteZharfVideo(body: Record<string, unknown>, cors: HeadersInit): Response {
-  const model = typeof body.model === "string" ? body.model : MODEL;
+function modelCatalogRows(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) return payload.map(record).filter((row): row is Record<string, unknown> => !!row);
+  const root = record(payload);
+  const rows = Array.isArray(root?.data) ? root.data : Array.isArray(root?.models) ? root.models : [];
+  return rows.map(record).filter((row): row is Record<string, unknown> => !!row);
+}
+
+function priceForDuration(pricing: Record<string, unknown>, duration: number): number | null {
+  const byDuration = record(pricing.media_price_by_duration);
+  if (byDuration) {
+    const exact = byDuration[String(duration)] ?? byDuration[`${duration}s`];
+    const value = typeof exact === "number" ? exact : typeof exact === "string" ? Number(exact) : NaN;
+    return Number.isFinite(value) && value >= 0 ? value * 1000 : null;
+  }
+  const unitPrice = typeof pricing.per_unit === "number"
+    ? pricing.per_unit
+    : typeof pricing.per_unit === "string" ? Number(pricing.per_unit) : NaN;
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
+  const unit = String(pricing.media_unit || "").toLowerCase();
+  if (unit === "second") return unitPrice * duration * 1000;
+  if (unit === "job") return unitPrice * 1000;
+  if (unit === "minute") return unitPrice * (duration / 60) * 1000;
+  return null;
+}
+
+async function quoteZharfVideo(body: Record<string, unknown>, cors: HeadersInit): Promise<Response> {
+  const model = typeof body.model === "string" ? body.model : "longcat-distilled-text-to-video";
   const duration = Number(body.duration_seconds ?? 5);
-  if (![5, 10, 15, 20, 30].includes(duration)) {
-    return fail("مدت انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
+  if (!QUOTABLE_ZHARF_MODELS.has(model)) {
+    return fail("مدل انتخاب‌شده در فهرست مدل‌های قیمت‌گذاری‌شده ژرف نیست.", 400, cors);
   }
-  let providerCost: number;
-  if (model === "longcat-distilled-text-to-video") {
-    providerCost = T2V_PROVIDER_PRICES_TOMAN[duration];
-  } else if (model === "longcat-distilled-image-to-video") {
-    providerCost = Math.round(duration * 4585.7);
-  } else if (model === "longcat-image-to-video") {
-    providerCost = Math.round(duration * 12887.2);
-  } else {
-    return fail("مدل انتخاب‌شده در فهرست قیمت تأییدشده نیست.", 400, cors);
+  if (!Number.isInteger(duration) || duration < 1 || duration > 120) {
+    return fail("مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
-  return json({
-    success: true,
-    provider: "zharf",
-    model,
-    duration_seconds: duration,
-    provider_cost_toman: providerCost,
-    markup_toman: ZHARF_MARKUP_TOMAN,
-    price_toman: providerCost + ZHARF_MARKUP_TOMAN,
-    pricing_snapshot_date: ZHARF_PRICE_SNAPSHOT_DATE,
-    pricing_note: "قیمت پایه ژرف روزانه به‌روزرسانی می‌شود؛ پیش از فعال‌سازی تولید باید تعرفه روز بررسی شود.",
-  }, 200, cors);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(BASE_URL + "/models", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.error("Zharf model catalog unavailable", { status: response.status });
+      return fail("دریافت تعرفه روز ژرف ممکن نشد؛ فعلاً قیمت قابل اعلام نیست.", 503, cors);
+    }
+    const catalog = await response.json().catch(() => null);
+    const modelRow = modelCatalogRows(catalog).find((row) => row.id === model);
+    if (!modelRow) return fail("این مدل اکنون در فهرست قابل‌استفاده ژرف نیست.", 404, cors);
+    const pricing = record(modelRow.pricing);
+    if (!pricing) return fail("تعرفه معتبر برای این مدل از ژرف دریافت نشد.", 503, cors);
+    const providerCost = priceForDuration(pricing, duration);
+    if (providerCost == null || !Number.isSafeInteger(Math.round(providerCost))) {
+      return fail("تعرفه این مدت در فهرست رسمی ژرف مشخص نیست؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
+    }
+    const params = record(modelRow.params);
+    const root = record(catalog);
+    return json({
+      success: true,
+      provider: "zharf",
+      model,
+      duration_seconds: duration,
+      provider_cost_toman: Math.round(providerCost),
+      markup_toman: ZHARF_MARKUP_TOMAN,
+      price_toman: Math.round(providerCost) + ZHARF_MARKUP_TOMAN,
+      currency: "TOMAN",
+      prices_valid_until: typeof root?.prices_valid_until === "string" ? root.prices_valid_until : null,
+      model_params: params,
+      pricing_source: "live_zharf_model_catalog",
+    }, 200, cors);
+  } catch (error) {
+    console.error("Zharf quote lookup failed", { code: error instanceof Error && error.name === "AbortError" ? "timeout" : "network_error" });
+    return fail("ارتباط با فهرست تعرفه روز ژرف برقرار نشد؛ فعلاً قیمت قابل اعلام نیست.", 503, cors);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export async function handleZharfVideoApi(
@@ -83,7 +130,7 @@ export async function handleZharfVideoApi(
   cors: HeadersInit,
 ): Promise<Response> {
   if (action === "zharf_video_quote") {
-    return body ? quoteZharfVideo(body, cors) : fail("مشخصات قیمت معتبر نیست.", 400, cors);
+    return body ? await quoteZharfVideo(body, cors) : fail("مشخصات قیمت معتبر نیست.", 400, cors);
   }
   if (Deno.env.get("ZHARF_VIDEO_ENABLED")?.trim().toLowerCase() !== "true") {
     return fail("ساخت ویدئو با ژرف هنوز فعال نشده است؛ هیچ هزینه‌ای ایجاد نشد.", 503, cors);
