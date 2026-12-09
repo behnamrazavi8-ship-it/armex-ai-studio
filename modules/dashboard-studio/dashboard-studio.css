@@ -34,35 +34,34 @@
  #page-home .video-studio-tools-grid .video-tool--wide{grid-column:1;min-height:138px}
 }
 
-
-/* Dedicated cinematic glass preview windows under each existing home tool icon.
-   Deliberately scoped: existing icon dimensions, colors, effects and positions remain untouched. */
-#page-home .video-studio-tools-grid .video-tool .lokal-tool-preview{
- grid-column:1/-1;position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:12px;
- width:100%;min-width:0;min-height:88px;margin-top:3px;padding:14px 16px;overflow:hidden;
- border:1px solid rgba(174,210,239,.22);border-radius:16px;
- background:linear-gradient(112deg,rgba(13,25,38,.88),rgba(22,31,45,.58) 48%,rgba(15,22,34,.82));
- box-shadow:inset 0 1px 0 rgba(255,255,255,.11),inset 0 -18px 34px rgba(0,0,0,.2),0 10px 28px rgba(0,0,0,.18);
- -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);text-align:right;
+/* Standalone cinematic preview panels: separate siblings below each existing tool button. */
+#page-home .video-studio-tools-grid .video-tool-unit{
+ display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0;
 }
-#page-home .video-studio-tools-grid .video-tool .lokal-tool-preview::before{
+#page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1/-1}
+#page-home .video-studio-tools-grid .video-tool-unit>.video-tool{width:100%;flex:0 0 auto}
+#page-home .video-studio-tools-grid .lokal-tool-preview{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:8px;
+ width:100%;min-width:0;min-height:176px;aspect-ratio:16/6;padding:20px 22px;overflow:hidden;
+ border:1px solid rgba(174,210,239,.24);border-radius:20px;
+ background:linear-gradient(112deg,rgba(8,18,30,.94),rgba(17,31,47,.72) 48%,rgba(9,17,29,.92));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -28px 48px rgba(0,0,0,.24),0 16px 38px rgba(0,0,0,.22);
+ -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+}
+#page-home .video-studio-tools-grid .lokal-tool-preview::before{
  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
- background:radial-gradient(ellipse at 12% 110%,rgba(63,164,231,.2),transparent 48%),radial-gradient(ellipse at 88% -20%,rgba(244,153,112,.17),transparent 45%),linear-gradient(115deg,transparent 24%,rgba(255,255,255,.045) 48%,transparent 68%);
+ background:radial-gradient(ellipse at 12% 110%,rgba(56,158,236,.28),transparent 48%),radial-gradient(ellipse at 88% -20%,rgba(245,148,105,.2),transparent 46%),linear-gradient(115deg,transparent 25%,rgba(255,255,255,.075) 48%,transparent 68%);
 }
-#page-home .video-studio-tools-grid .video-tool .lokal-tool-preview::after{
- content:"";position:absolute;inset:7px;z-index:-1;pointer-events:none;border:1px solid rgba(255,255,255,.055);border-radius:10px;
+#page-home .video-studio-tools-grid .lokal-tool-preview::after{
+ content:"";position:absolute;inset:9px;z-index:-1;pointer-events:none;border:1px solid rgba(255,255,255,.075);border-radius:13px;
 }
-#page-home .video-studio-tools-grid .video-tool .lokal-tool-preview__light{
- position:absolute;top:-34px;left:16%;width:34%;height:90px;pointer-events:none;
- background:linear-gradient(90deg,transparent,rgba(109,194,255,.12),transparent);filter:blur(16px);transform:rotate(-12deg);
+#page-home .video-studio-tools-grid .lokal-tool-preview__eyebrow{
+ color:rgba(190,216,237,.68);font-size:9px;font-weight:700;letter-spacing:.16em;
 }
-#page-home .video-studio-tools-grid .video-tool .lokal-tool-preview__label{
- position:relative;color:rgba(235,244,251,.86);font-size:11px;font-weight:650;letter-spacing:.02em;
-}
-#page-home .video-studio-tools-grid .video-tool .lokal-tool-preview__status{
- position:relative;flex:0 0 auto;padding:5px 9px;border:1px solid rgba(255,255,255,.12);border-radius:999px;
- background:rgba(255,255,255,.055);color:rgba(197,214,228,.62);font-size:9px;white-space:nowrap;
+#page-home .video-studio-tools-grid .lokal-tool-preview__caption{
+ color:rgba(242,247,252,.9);font-size:13px;font-weight:600;
 }
 @media(max-width:680px){
- #page-home .video-studio-tools-grid .video-tool .lokal-tool-preview{min-height:82px;padding:12px 13px;border-radius:14px}
+ #page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1}
+ #page-home .video-studio-tools-grid .lokal-tool-preview{min-height:154px;aspect-ratio:16/7;padding:17px;border-radius:16px}
 }
