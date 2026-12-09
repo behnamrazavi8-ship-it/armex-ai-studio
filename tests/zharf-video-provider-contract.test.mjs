@@ -28,12 +28,17 @@ test("Zharf status polling uses the provider job id and does not resubmit genera
   assert.match(api, /method: "GET"/);
 });
 
-test("Zharf quotes add exactly 10,000 toman to the approved provider price snapshot", () => {
+test("Zharf quotes use the live public model catalog and add exactly 10,000 toman", () => {
   assert.match(api, /ZHARF_MARKUP_TOMAN = 10_000/);
-  assert.match(api, /T2V_PROVIDER_PRICES_TOMAN/);
-  assert.match(api, /provider_cost_toman: providerCost/);
-  assert.match(api, /price_toman: providerCost \+ ZHARF_MARKUP_TOMAN/);
+  assert.match(api, /BASE_URL \\+ "\/models"/);
+  assert.match(api, /prices_valid_until/);
+  assert.match(api, /media_price_by_duration/);
+  assert.match(api, /pricing\\.media_unit/);
+  assert.match(api, /provider_cost_toman: Math\\.round\\(providerCost\\)/);
+  assert.match(api, /price_toman: Math\\.round\\(providerCost\\) \\+ ZHARF_MARKUP_TOMAN/);
   assert.match(api, /longcat-distilled-image-to-video/);
   assert.match(api, /longcat-image-to-video/);
   assert.match(api, /zharf_video_quote/);
+  assert.doesNotMatch(api, /T2V_PROVIDER_PRICES_TOMAN/);
+  assert.doesNotMatch(api, /ZHARF_PRICE_SNAPSHOT_DATE/);
 });
