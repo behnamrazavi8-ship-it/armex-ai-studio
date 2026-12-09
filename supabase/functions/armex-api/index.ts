@@ -855,7 +855,7 @@ const handle = async (request: Request): Promise<Response> => {
 
   const zharfVideoGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && zharfVideoGetAction === "zharf_video_status") {
-    return await handleZharfVideoApi(zharfVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
+    return await handleZharfVideoApi(db, userId, zharfVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
   const imageEditGetAction = url.searchParams.get("action") || "";
@@ -896,7 +896,7 @@ const handle = async (request: Request): Promise<Response> => {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
   }
   if (body.action === "create_zharf_video") {
-    return await handleZharfVideoApi("create_zharf_video", body, "", cors);
+    return await handleZharfVideoApi(db, userId, "create_zharf_video", body, "", cors);
   }
   if (body.action === "create_alpha_video") {
     return await handleAlphaVideoApi(db, userId, "create_alpha_video", body, "", cors);
