@@ -17,7 +17,9 @@ function renderModel(model) {
     const price = document.createElement("b");
     price.textContent = format(quote.price_toman) + " تومان";
     const details = document.createElement("small");
-    details.textContent = quote.pricing_basis === "job"\n      ? "تعرفه ثابت هر ویدئو؛ مستقل از مدت · هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman)\n      : "هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman);
+    details.textContent = quote.pricing_basis === "job"
+      ? "تعرفه ثابت هر ویدئو؛ مستقل از مدت · هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman)
+      : "هزینه مدل " + format(quote.provider_cost_toman) + " + کارمزد ثابت " + format(quote.markup_toman);
     const values = document.createElement("span");
     values.append(price, details);
     row.append(duration, values);
