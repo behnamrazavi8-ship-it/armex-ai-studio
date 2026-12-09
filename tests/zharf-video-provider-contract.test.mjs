@@ -38,7 +38,7 @@ test("Zharf status polling uses the provider job id and does not resubmit genera
 });
 
 test("Zharf quotes use the live public model catalog and add exactly 10,000 toman", () => {
-  assert.ok(api.includes("ZHARF_MARKUP_TOMAN = 10_000"));
+  assert.ok(api.includes("MARKUP_TOMAN = 10_000"));
   assert.ok(api.includes('BASE_URL + "/models"'));
   assert.ok(api.includes("prices_valid_until"));
   assert.ok(api.includes("media_price_by_duration"));
