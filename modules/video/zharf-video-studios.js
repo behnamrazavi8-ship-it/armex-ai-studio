@@ -61,12 +61,21 @@ export function initZharfVideoStudios() {
         const model = models[index];
         option.textContent = model?.name ? model.name + " · " + model.id : option.value;
       });
+      if (models.some((model) => model.id === previousModel)) modelSelect.value = previousModel;
     }
     const model = models.find((item) => item.id === modelSelect?.value) || models[0];
-    if (modelSelect && model) modelSelect.value = model.id;
-    fill($(config.duration), (model?.durations || []).map((item) => item.duration_seconds), "مدت پشتیبانی‌شده موجود نیست");
-    fill($(config.ratio), unique(model?.aspect_ratios), "نسبت تصویر اعلام نشده");
-    fill($(config.resolution), unique(model?.resolutions), "وضوح اعلام نشده");
+    const durationSelect = $(config.duration);
+    const previousDuration = durationSelect?.value;
+    fill(durationSelect, (model?.durations || []).map((item) => item.duration_seconds), "مدت پشتیبانی‌شده موجود نیست");
+    if (durationSelect && model?.durations?.some((item) => String(item.duration_seconds) === previousDuration)) durationSelect.value = previousDuration;
+    const ratioSelect = $(config.ratio);
+    const previousRatio = ratioSelect?.value;
+    fill(ratioSelect, unique(model?.aspect_ratios), "نسبت تصویر اعلام نشده");
+    if (ratioSelect && [...ratioSelect.options].some((option) => option.value === previousRatio)) ratioSelect.value = previousRatio;
+    const resolutionSelect = $(config.resolution);
+    const previousResolution = resolutionSelect?.value;
+    fill(resolutionSelect, unique(model?.resolutions), "وضوح اعلام نشده");
+    if (resolutionSelect && [...resolutionSelect.options].some((option) => option.value === previousResolution)) resolutionSelect.value = previousResolution;
     renderPrice(config, type);
   };
   const loadCatalog = async () => {
