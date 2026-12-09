@@ -5,49 +5,62 @@ import { readFile } from "node:fs/promises";
 const api = await readFile(new URL("../supabase/functions/armex-api/zharf-video-api.ts", import.meta.url), "utf8");
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 
-test("Zharf T2V uses the documented server-side video endpoint and model", () => {
+test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /https:\/\/platform\.zharf\.ai\/v1/);
   assert.match(api, /\/video\/generations/);
   assert.match(api, /longcat-distilled-text-to-video/);
+  assert.match(api, /longcat-distilled-image-to-video/);
+  assert.match(api, /longcat-image-to-video/);
   assert.match(api, /duration_seconds/);
   assert.match(api, /aspect_ratio/);
   assert.match(api, /resolution/);
 });
 
-test("Zharf T2V remains disabled by default and admin-only until LOKAL credit billing exists", () => {
-  assert.match(api, /ZHARF_VIDEO_ENABLED/);
-  assert.match(api, /!== "true"/);
-  assert.match(api, /lokal_payment_admin/);
+test("Zharf generation reserves wallet credit before any provider POST", () => {
   assert.match(api, /ZHARF_API_KEY/);
+  assert.match(api, /armex_reserve_zharf_video_job/);
+  assert.match(api, /armex_mark_zharf_video_submission/);
+  assert.ok(api.indexOf("armex_reserve_zharf_video_job") < api.indexOf('providerRequest(apiKey, "/video/generations"'));
+  assert.match(api, /insufficient_credits/);
+  assert.doesNotMatch(api, /ZHARF_VIDEO_ENABLED|lokal_payment_admin/);
   assert.match(index, /handleZharfVideoApi\(db, userId/);
 });
 
-test("Zharf video submission selects approved I2V/T2V models and requires an HTTPS image for I2V", () => {
-  assert.match(api, /const model = typeof body\.model === "string" \? body\.model : MODEL/);
-  assert.match(api, /longcat-distilled-image-to-video/);
-  assert.match(api, /longcat-image-to-video/);
-  assert.match(api, /model\.endsWith\("image-to-video"\)/);
+test("Zharf I2V accepts only the caller's private, finalized image attachment", () => {
+  assert.match(api, /armex_chat_attachments/);
+  assert.match(api, /eq\("user_id", userId\)/);
+  assert.match(api, /eq\("status", "ready"\)/);
+  assert.match(api, /createSignedUrl/);
   assert.match(api, /image_url: imageUrl/);
-  assert.match(api, /پیوند امن تصویر ورودی/);
+  assert.match(api, /attachment_id/);
 });
 
-test("Zharf status polling uses the provider job id and does not resubmit generation", () => {
+test("Zharf status polling is user-scoped, downloads output, and settles actual provider cost", () => {
   assert.match(api, /action === "zharf_video_status"/);
-  assert.match(api, /encodeURIComponent\(jobId\)/);
-  assert.match(api, /method: "GET"/);
+  assert.match(api, /eq\("user_id", userId\)/);
+  assert.match(api, /provider_job_id/);
+  assert.match(api, /armex_settle_zharf_video_job/);
+  assert.match(api, /cost_zharf/);
+  assert.match(api, /\/content\/0/);
+  assert.match(api, /lokal-zharf-videos/);
+  assert.match(api, /createSignedUrl/);
+  assert.match(api, /armex_fail_zharf_video_job/);
 });
 
-test("Zharf quotes use the live public model catalog and add exactly 10,000 toman", () => {
+test("Zharf cancel uses provider DELETE and returns reserved credits only after cancellation", () => {
+  assert.match(api, /zharf_video_cancel/);
+  assert.match(api, /method: "DELETE"/);
+  assert.match(api, /refundJob\(db, String\(local\.id\), "canceled"/);
+  assert.match(index, /body\.action === "zharf_video_cancel"/);
+});
+
+test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
   assert.ok(api.includes("MARKUP_TOMAN = 10_000"));
   assert.ok(api.includes('BASE_URL + "/models"'));
   assert.ok(api.includes("prices_valid_until"));
   assert.ok(api.includes("media_price_by_duration"));
   assert.ok(api.includes('pricing.media_unit'));
-  assert.ok(api.includes("provider_cost_toman: providerCost"));
-  assert.ok(api.includes("price_toman: providerCost + ZHARF_MARKUP_TOMAN"));
-  assert.ok(api.includes("longcat-distilled-image-to-video"));
-  assert.ok(api.includes("longcat-image-to-video"));
-  assert.ok(api.includes("zharf_video_quote"));
+  assert.ok(api.includes("price_toman: Math.ceil(providerCost) + MARKUP_TOMAN"));
   assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
   assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
 });
