@@ -56,6 +56,17 @@ const providerData = (payload: unknown) => {
   const root = record(payload);
   return record(root?.data) ?? root;
 };
+const providerErrorDetails = (payload: unknown) => {
+  const root = record(payload);
+  const error = record(root?.error) ?? record(record(root?.data)?.error) ?? root;
+  const rawCode = error?.code ?? error?.type ?? root?.code ?? root?.type;
+  const rawMessage = error?.message ?? error?.detail ?? root?.message ?? root?.detail;
+  const code = typeof rawCode === "string" ? rawCode.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) : "";
+  const message = typeof rawMessage === "string"
+    ? rawMessage.replace(/https?:\/\/\S+/gi, "[link]").replace(/[\r\n\t]+/g, " ").slice(0, 240)
+    : "";
+  return { code, message };
+};
 const terminalStatus = (value: string) => ["succeeded", "failed", "canceled", "expired"].includes(value);
 const statusValue = (value: unknown) => typeof value === "string" ? value.toLowerCase() : "unknown";
 const safeJobId = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value) ? value : "";
@@ -215,7 +226,7 @@ export async function handleZharfVideoApi(
   const attachmentId = validUuid(body.attachment_id) ? body.attachment_id : "";
   const isI2V = modelType(model) === "i2v";
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
-      !Number.isInteger(duration) || duration < 1 || duration > 120 || !aspectRatio || !resolution) {
+      !Number.isInteger(duration) || duration < 1 || duration > 120) {
     return fail("مشخصات ساخت ویدئو معتبر نیست.", 400, cors);
   }
   if (isI2V !== Boolean(attachmentId)) return fail("برای I2V باید تصویر مرجع امن انتخاب شود.", 400, cors);
@@ -244,8 +255,8 @@ export async function handleZharfVideoApi(
     const ratioValues = allowedValues(params.aspect_ratio);
     const resolutionValues = allowedValues(params.resolution);
     if (durationValues.length && !durationValues.includes(String(duration))) return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    if (ratioValues.length && !ratioValues.includes(aspectRatio)) return fail("نسبت تصویر برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    if (resolutionValues.length && !resolutionValues.includes(resolution)) return fail("وضوح برای این مدل پشتیبانی نمی‌شود.", 400, cors);
+    if (ratioValues.length && (!aspectRatio || !ratioValues.includes(aspectRatio))) return fail("نسبت تصویر برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
+    if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) return fail("وضوح برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
     const price = costFor(record(found.pricing) || {}, duration);
     if (price === null || !Number.isSafeInteger(Math.ceil(price))) return fail("تعرفهٔ این ترکیب در کاتالوگ ژرف مشخص نیست.", 503, cors);
     providerCost = Math.ceil(price);
@@ -253,10 +264,10 @@ export async function handleZharfVideoApi(
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
   const reserveToman = providerCost + MARKUP_TOMAN;
-  const parameters = { duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isI2V ? { attachment_id: attachmentId } : {}) };
+  const parameters = { duration_seconds: duration, ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}), ...(resolution ? { resolution } : {}), ...(isI2V ? { attachment_id: attachmentId } : {}) };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_video_job", {
     p_user_id: userId, p_request_id: requestId, p_model: model, p_prompt: prompt,
-    p_parameters: parameters, p_duration_seconds: duration, p_aspect_ratio: aspectRatio,
+    p_parameters: parameters, p_duration_seconds: duration, p_aspect_ratio: aspectRatio || "provider_default",
     p_resolution: resolution, p_reserved_toman: reserveToman,
   });
   if (reserveError || !reserved?.success) {
@@ -279,15 +290,27 @@ export async function handleZharfVideoApi(
     const response = await providerRequest(apiKey, "/video/generations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model, prompt, duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isI2V ? { image_url: imageUrl } : {}) }),
+      body: JSON.stringify({ model, prompt, duration_seconds: duration, ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}), ...(resolution ? { resolution } : {}), ...(isI2V ? { image_url: imageUrl } : {}) }),
       signal: AbortSignal.timeout(30000),
     });
     const payload = await response.json().catch(() => null);
     const provider = providerData(payload);
     if (!response.ok) {
+      const providerError = providerErrorDetails(payload);
+      console.warn("Zharf rejected video submission", {
+        status: response.status, providerCode: providerError.code || "not_provided",
+        providerMessage: providerError.message || "not_provided", model,
+      });
       if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
-        await refundJob(db, localJobId, "failed", "provider_rejected_" + response.status);
-        return fail(response.status === 402 ? "اعتبار حساب ژرف کافی نیست؛ شارژ حساب تأمین‌کننده لازم است." : "ژرف درخواست ساخت ویدئو را نپذیرفت؛ مبلغ رزروشده آزاد شد.", response.status === 402 ? 402 : 502, cors);
+        const errorCode = "provider_rejected_" + response.status + (providerError.code ? "_" + providerError.code : "");
+        await refundJob(db, localJobId, "failed", errorCode);
+        const paidOnly = response.status === 403 && /paid[_ -]?only/i.test(providerError.code + " " + providerError.message);
+        const message = response.status === 402
+          ? "اعتبار حساب ژرف کافی نیست؛ شارژ حساب تأمین‌کننده لازم است. مبلغ رزروشده آزاد شد."
+          : paidOnly
+            ? "ژرف اعلام کرده این مدل فقط برای حساب‌های دارای پرداخت فعال است؛ حساب ژرف باید واجد شرایط تولید ویدئو باشد. مبلغ رزروشده آزاد شد."
+            : "ژرف درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
+        return fail(message, 502, cors);
       }
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
       return fail("پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. وضعیت را بررسی کن.", 503, cors);
