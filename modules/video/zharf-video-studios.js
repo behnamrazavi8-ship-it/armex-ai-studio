@@ -57,7 +57,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (resolutionSelect && [...resolutionSelect.options].some((option) => option.value === previousResolution)) resolutionSelect.value = previousResolution;
     renderPrice(config, type);
     const button = $(config.button);
-    if (button) button.disabled = !model || !model.durations?.length || !model.aspect_ratios?.length || !model.resolutions?.length;
+    if (button) button.disabled = !model || !model.durations?.length;
   };
   const loadCatalog = async () => {
     if (catalog) return catalog;
@@ -151,7 +151,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const ratio = String($(config.ratio)?.value || "");
       const resolution = String($(config.resolution)?.value || "");
       const quote = model.durations?.find((item) => Number(item.duration_seconds) === duration);
-      if (!quote || !model.aspect_ratios?.includes(ratio) || !model.resolutions?.includes(resolution)) throw new Error("ترکیب مدل و مشخصات خروجی در کاتالوگ زنده تأیید نشد.");
+      const supportedRatios = unique(model.aspect_ratios);
+      const supportedResolutions = unique(model.resolutions);
+      if (!quote || (supportedRatios.length && !supportedRatios.includes(ratio)) || (supportedResolutions.length && !supportedResolutions.includes(resolution))) {
+        throw new Error("مدت یا مشخصات انتخاب‌شده با کاتالوگ زندهٔ این مدل سازگار نیست.");
+      }
       setStatus(config, "قیمت زنده: "+format(quote.price_toman)+" تومان · در حال بررسی و رزرو اعتبار کیف پول…");
       let attachmentId = "";
       if (type === "i2v") {
@@ -161,7 +165,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const requestId = crypto.randomUUID();
       const result = await callArmexApi(session, "", {
         action:"create_zharf_video", request_id:requestId, model:model.id, prompt,
-        duration_seconds:duration, aspect_ratio:ratio, resolution,
+        duration_seconds:duration,
+        ...(ratio ? { aspect_ratio:ratio } : {}),
+        ...(resolution ? { resolution } : {}),
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
@@ -191,6 +197,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
     try {
       await loadCatalog(); renderStudio(config,type);
+      setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است.");
       const price = $(config.price);
       if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
     } catch (error) {
