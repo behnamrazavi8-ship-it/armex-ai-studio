@@ -140,22 +140,28 @@ export async function handleZharfVideoApi(
   if (!apiKey) return fail("کلید امن ژرف هنوز در سرور تنظیم نشده است.", 503, cors);
   if (action === "create_zharf_video") {
     if (!body) return fail("درخواست ساخت ویدئو معتبر نیست.", 400, cors);
+    const model = typeof body.model === "string" ? body.model : MODEL;
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const duration = Number(body.duration_seconds ?? 5);
     const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "16:9";
     const resolution = typeof body.resolution === "string" ? body.resolution : "720p";
+    const imageUrl = typeof body.image_url === "string" ? body.image_url.trim() : "";
+    const isImageToVideo = model.endsWith("image-to-video");
+    if (!QUOTABLE_ZHARF_MODELS.has(model)) return fail("مدل انتخاب‌شده برای استودیوهای ژرف مجاز نیست.", 400, cors);
     if (!prompt || prompt.length > MAX_PROMPT_CHARS) return fail("توضیح ویدئو باید بین ۱ تا ۱۸۰۰ نویسه باشد.", 400, cors);
     if (![5, 10, 15, 20, 30].includes(duration)) return fail("مدت انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
     if (!["16:9", "9:16", "1:1"].includes(aspectRatio) || resolution !== "720p") {
       return fail("نسبت تصویر یا وضوح انتخاب‌شده پشتیبانی نمی‌شود.", 400, cors);
     }
+    if (isImageToVideo && !/^https:\/\//i.test(imageUrl)) return fail("برای I2V باید پیوند امن تصویر ورودی ارسال شود.", 400, cors);
+    if (!isImageToVideo && imageUrl) return fail("مدل T2V ورودی تصویر نمی‌پذیرد.", 400, cors);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     try {
       const response = await fetch(BASE_URL + "/video/generations", {
         method: "POST",
         headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ model: MODEL, prompt, duration_seconds: duration, aspect_ratio: aspectRatio, resolution }),
+        body: JSON.stringify({ model, prompt, duration_seconds: duration, aspect_ratio: aspectRatio, resolution, ...(isImageToVideo ? { image_url: imageUrl } : {}) }),
         signal: controller.signal,
       });
       const payload: unknown = await response.json().catch(() => null);
