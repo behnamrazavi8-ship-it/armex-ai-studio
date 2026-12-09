@@ -37,14 +37,15 @@ test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2
   assert.match(html, /موتور تولید T2V هنوز به سرویس LOKAL AI متصل نشده است/);
   assert.match(styles, /video-tool--wide/);
 });
-test("dashboard gallery derives real video shape and displays square videos in vertical frames", () => {
-  assert.match(moduleSource, /video\.videoWidth/);
-  assert.match(moduleSource, /video\.videoHeight/);
-  assert.match(moduleSource, /ratio>1\.12\?"is-wide":ratio<0\.88\?"is-tall":"is-square"/);
-  assert.match(styles, /\.lokal-video-tile\.is-wide\{grid-column:span 8;aspect-ratio:16\/9\}/);
-  assert.match(styles, /\.lokal-video-tile\.is-square\{grid-column:span 4;aspect-ratio:9\/16\}/);
-  assert.match(styles, /\.lokal-video-tile\.is-tall\{grid-column:span 4;aspect-ratio:9\/16\}/);
-  assert.match(styles, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+test("dashboard gallery filters to landscape videos and uses compact horizontal tiles inside WAN glass panel", () => {
+  assert.match(moduleSource, /video\.videoWidth>0&&video\.videoHeight>0&&video\.videoWidth\/video\.videoHeight>1\.12/);
+  assert.match(moduleSource, /tile\.remove\(\)/);
+  assert.match(moduleSource, /firstPreview\.append\(hub\)/);
+  assert.match(styles, /data-preview-for="wan22".*lokal-video-wall/s);
+  assert.match(styles, /flex:0 0 220px/);
+  assert.match(styles, /flex-basis:min\(58vw,220px\)/);
+  assert.match(styles, /overflow-x:auto/);
+  assert.match(styles, /object-fit:contain/);
 });
 
 test("completed AI video jobs render as autoplaying muted looping previews", () => {
