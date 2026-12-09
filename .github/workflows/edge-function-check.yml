@@ -6,6 +6,8 @@ on:
       - "index.html"
       - "modules/chat/**"
       - "modules/video/**"
+      - "functions/api/video-pricing.js"
+      - "tests/video-pricing-ui.test.mjs"
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
       - "tests/wallet-toman.test.mjs"
@@ -150,6 +152,14 @@ jobs:
 
       - name: Test Zharf video provider contract and safety gates
         run: node --test tests/zharf-video-provider-contract.test.mjs
+
+      - name: Test public video tariff catalog and UI
+        run: node --test tests/video-pricing-ui.test.mjs
+
+      - name: Syntax-check public video tariff endpoint and UI
+        run: |
+          node --check functions/api/video-pricing.js
+          node --input-type=module --check < modules/video/video-pricing.js
 
       - name: Test card-to-card wallet receipt contracts
         run: node --test tests/payment-card-transfer.test.mjs
