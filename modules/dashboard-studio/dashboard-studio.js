@@ -10,8 +10,12 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  hub.setAttribute("aria-label","AI video gallery");
  hub.innerHTML='<div class="lokal-video-grid" aria-live="polite"></div>';
  const firstPreview=toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]');
- if(firstPreview)firstPreview.insertAdjacentElement("afterend",hub);
- else toolsPanel.insertAdjacentElement("afterend",hub);
+ if(firstPreview){
+  firstPreview.removeAttribute("aria-hidden");
+  firstPreview.append(hub);
+ }else{
+  toolsPanel.insertAdjacentElement("afterend",hub);
+ }
  const grid=hub.querySelector(".lokal-video-grid");
 
  const safeVideoUrl=value=>{
@@ -47,8 +51,9 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    if(!url)return;
    const tile=document.createElement("button");
    tile.type="button";
-   tile.className="lokal-video-tile is-wide";
-   tile.setAttribute("aria-label","Play video "+(index+1));
+   tile.className="lokal-video-tile";
+   tile.setAttribute("aria-label","Play horizontal video "+(index+1));
+   tile.hidden=true;
    const video=document.createElement("video");
    video.src=url;
    video.muted=true;
@@ -60,8 +65,14 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    tile.append(video);
    tile.addEventListener("click",()=>openViewer(url));
    grid.append(tile);
-   const play=video.play();
-   if(play&&typeof play.catch==="function")play.catch(()=>{});
+   video.addEventListener("loadedmetadata",()=>{
+    const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
+    if(!isLandscape){tile.remove();return;}
+    tile.hidden=false;
+    const play=video.play();
+    if(play&&typeof play.catch==="function")play.catch(()=>{});
+   },{once:true});
+   video.addEventListener("error",()=>tile.remove(),{once:true});
   });
  };
  const loadVideos=async()=>{
