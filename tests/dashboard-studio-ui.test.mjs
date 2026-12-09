@@ -108,14 +108,18 @@ test("WAN 2.2 stays on Alpha and Zharf I2V/T2V open their own studios", () => {
   assert.match(html, /رزرو اعتبار و تسویهٔ امن کیف پول LOKAL/);
 });
 
-test("Zharf studios read live prices and do not submit paid jobs before wallet billing is ready", () => {
+test("Zharf studios use live prices and authenticated wallet-backed generation", () => {
   assert.match(zharfModuleSource, /\/api\/video-pricing/);
   assert.match(zharfModuleSource, /prices_valid_until/);
   assert.match(zharfModuleSource, /price_toman/);
-  assert.doesNotMatch(zharfModuleSource, /create_zharf_video|video\/generations/);
-  assert.match(html, /button class="btn" type="button" disabled>تولید ویدئو · به‌زودی/);
+  assert.match(zharfModuleSource, /create_zharf_video/);
+  assert.match(zharfModuleSource, /zharf_video_status/);
+  assert.match(zharfModuleSource, /create_media_upload/);
+  assert.match(zharfModuleSource, /video-image-upload/);
+  assert.match(html, /id="zharf-i2v-generate"/);
+  assert.match(html, /id="zharf-t2v-generate"/);
+  assert.match(html, /initZharfVideoStudios\(\{ supabase, callArmexApi, loadWalletBalance \}\)/);
 });
-
 
 test("Video Studio uploads the selected image through the same-origin proxy before finalizing", () => {
   assert.match(videoModuleSource, /fetch\("\/api\/video-image-upload"/);
