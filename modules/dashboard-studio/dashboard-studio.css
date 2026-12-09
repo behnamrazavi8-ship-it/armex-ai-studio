@@ -56,3 +56,11 @@
  #page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1}
  #page-home .video-studio-tools-grid .lokal-tool-preview{min-height:164px;aspect-ratio:16/7;padding:0;border-radius:16px}
 }
+
+/* Orientation-specific galleries; both use horizontal scrolling. */
+#page-home .lokal-video-wall{width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 9px;scrollbar-width:thin;scrollbar-color:#426b78 #0a151c}
+#page-home .lokal-video-grid{display:flex;flex-flow:row nowrap;align-items:stretch;gap:10px;width:max-content;min-width:100%;height:100%}
+#page-home .lokal-video-tile--landscape{flex:0 0 220px;width:220px;aspect-ratio:16/9;align-self:center}
+#page-home .lokal-video-tile--portrait{flex:0 0 108px;width:108px;height:100%;max-height:100%;aspect-ratio:9/16;align-self:center}
+#page-home .lokal-video-tile--portrait video{object-fit:contain}
+@media(max-width:760px){#page-home .lokal-video-grid{gap:8px}#page-home .lokal-video-tile--landscape{flex-basis:min(58vw,220px);width:min(58vw,220px)}#page-home .lokal-video-tile--portrait{flex-basis:92px;width:92px}}
