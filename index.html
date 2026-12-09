@@ -422,7 +422,7 @@
   // Apply chat viewport mode even when navigation resolves to the already-active page.
   document.body.classList.toggle('lokal-chat-active',target==='chat');
   const current=$('.page.active')?.id.replace('page-','');
-  if(current===target){if(target==='chat')window.scrollTo(0,0);if(target==='video')window.dispatchEvent(new CustomEvent('lokal:open-video-studio'));if(target==='image-to-video'||target==='text-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-video-studio',{detail:{type:target==='image-to-video'?'i2v':'t2v'}}));if(target==='image-to-video'||target==='text-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-video-studio',{detail:{type:target==='image-to-video'?'i2v':'t2v'}}));return;}
+  if(current===target){if(target==='chat')window.scrollTo(0,0);if(target==='video')window.dispatchEvent(new CustomEvent('lokal:open-video-studio'));if(target==='image-to-video'||target==='text-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-video-studio',{detail:{type:target==='image-to-video'?'i2v':'t2v'}}));return;}
   $$('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+target));
   $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===target));
   const dockHome=$('.mobile-nav [data-open-workspace]');if(dockHome)dockHome.classList.toggle('active',target==='home');
