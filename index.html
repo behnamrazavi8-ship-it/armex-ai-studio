@@ -432,6 +432,7 @@
   if(target==='projects')renderProjects();
   if(target==='image')window.dispatchEvent(new CustomEvent('lokal:open-image-studio'));
   if(target==='video')window.dispatchEvent(new CustomEvent('lokal:open-video-studio'));
+  if(target==='image-to-video'||target==='text-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-video-studio',{detail:{type:target==='image-to-video'?'i2v':'t2v'}}));
    if(target==='chat'){window.scrollTo(0,0);window.dispatchEvent(new CustomEvent('lokal:open-chat'));}
  }
  window.lokalShowPage=showPage;
