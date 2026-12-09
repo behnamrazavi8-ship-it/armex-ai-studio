@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+
 const BASE_URL = "https://platform.zharf.ai/v1";
 const MODEL = "longcat-distilled-text-to-video";
 const MAX_PROMPT_CHARS = 1800;
