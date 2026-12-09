@@ -61,6 +61,14 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
 });
 
+test("dashboard video history reloads after authentication is restored or sign-in completes", () => {
+  assert.match(moduleSource, /supabase\.auth\.onAuthStateChange/);
+  assert.match(moduleSource, /INITIAL_SESSION/);
+  assert.match(moduleSource, /SIGNED_IN/);
+  assert.match(moduleSource, /visibilitychange/);
+  assert.match(moduleSource, /result\?\.success!==true/);
+});
+
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
   assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
 });
