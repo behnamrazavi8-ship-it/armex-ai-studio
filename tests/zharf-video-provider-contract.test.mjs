@@ -29,16 +29,16 @@ test("Zharf status polling uses the provider job id and does not resubmit genera
 });
 
 test("Zharf quotes use the live public model catalog and add exactly 10,000 toman", () => {
-  assert.match(api, /ZHARF_MARKUP_TOMAN = 10_000/);
-  assert.match(api, /BASE_URL \\+ "\/models"/);
-  assert.match(api, /prices_valid_until/);
-  assert.match(api, /media_price_by_duration/);
-  assert.match(api, /pricing\\.media_unit/);
-  assert.match(api, /provider_cost_toman: Math\\.round\\(providerCost\\)/);
-  assert.match(api, /price_toman: Math\\.round\\(providerCost\\) \\+ ZHARF_MARKUP_TOMAN/);
-  assert.match(api, /longcat-distilled-image-to-video/);
-  assert.match(api, /longcat-image-to-video/);
-  assert.match(api, /zharf_video_quote/);
-  assert.doesNotMatch(api, /T2V_PROVIDER_PRICES_TOMAN/);
-  assert.doesNotMatch(api, /ZHARF_PRICE_SNAPSHOT_DATE/);
+  assert.ok(api.includes("ZHARF_MARKUP_TOMAN = 10_000"));
+  assert.ok(api.includes('BASE_URL + "/models"'));
+  assert.ok(api.includes("prices_valid_until"));
+  assert.ok(api.includes("media_price_by_duration"));
+  assert.ok(api.includes('pricing.media_unit'));
+  assert.ok(api.includes("provider_cost_toman: Math.round(providerCost)"));
+  assert.ok(api.includes("price_toman: Math.round(providerCost) + ZHARF_MARKUP_TOMAN"));
+  assert.ok(api.includes("longcat-distilled-image-to-video"));
+  assert.ok(api.includes("longcat-image-to-video"));
+  assert.ok(api.includes("zharf_video_quote"));
+  assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
+  assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
 });
