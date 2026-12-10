@@ -85,3 +85,14 @@
 #page-home .dashboard-robot-video.is-ready{opacity:1}
 #page-home .dashboard-robot-video.is-ready~.art-city-overlay{opacity:.22}
 @media(prefers-reduced-motion:reduce){#page-home .dashboard-robot-video{transition:none}}
+
+
+/* Four independent preview strips: preserve the existing four tool-card positions. */
+#page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1/-1}
+#page-home .video-studio-tools-grid .lokal-tool-preview{min-height:210px;aspect-ratio:16/7}
+#page-home .video-studio-tools-grid .lokal-tool-preview[hidden]{display:none!important}
+#page-home .video-studio-tools-grid .lokal-tool-preview>.lokal-video-wall{width:100%;height:100%;min-height:inherit}
+@media(max-width:680px){
+ #page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1}
+ #page-home .video-studio-tools-grid .lokal-tool-preview{min-height:164px;aspect-ratio:16/7}
+}
