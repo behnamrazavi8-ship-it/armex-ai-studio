@@ -100,6 +100,10 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
    const result=await response.json().catch(()=>({}));
    const heroUrl=safeVideoUrl(result?.video_url);
    if(response.ok&&result?.success===true&&heroUrl){
+    // The Luxe theme keeps the Hero video transparent until its first frame is decoded.
+    // Reveal it only after the browser has actual video data to paint.
+    hero.addEventListener("loadeddata",()=>hero.classList.add("is-ready"),{once:true});
+    hero.addEventListener("error",()=>hero.classList.remove("is-ready"),{once:true});
     hero.src=heroUrl;
     hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
     hero.load();
