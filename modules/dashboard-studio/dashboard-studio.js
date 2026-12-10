@@ -1,4 +1,4 @@
-export function initDashboardStudio({supabase,callArmexApi}) {
+export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  const home=document.querySelector("#page-home");
  if(!home||home.dataset.studioReady==="true")return;
  const toolsPanel=home.querySelector(".panel");
@@ -95,7 +95,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   const hero=document.querySelector(".hero-robot-video");
   if(!hero||hero.dataset.videoJobId==="37c29f56-463e-4ec9-a6b4-731693b0a698")return;
   try{
-   const response=await fetch("/api/armex-api?action=public_lokal_hero_video");
+   if(typeof publicApiKey!=="string"||!publicApiKey.startsWith("sb_publishable_"))throw new Error("Public API key is unavailable");
+   const response=await fetch("/api/armex-api?action=public_lokal_hero_video",{headers:{apikey:publicApiKey}});
    const result=await response.json().catch(()=>({}));
    const heroUrl=safeVideoUrl(result?.video_url);
    if(response.ok&&result?.success===true&&heroUrl){
