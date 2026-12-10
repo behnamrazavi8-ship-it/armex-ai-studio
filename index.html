@@ -423,8 +423,6 @@
   if(target!=='home'&&workspaceRoot?.hidden){window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:target}}));return;}
   // Apply chat viewport mode even when navigation resolves to the already-active page.
   document.body.classList.toggle('lokal-chat-active',target==='chat');
-  const current=$('.page.active')?.id.replace('page-','');
-  if(current===target){if(target==='chat')window.scrollTo(0,0);if(target==='video')window.dispatchEvent(new CustomEvent('lokal:open-video-studio'));if(target==='video-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-v2v-studio'));else if(target==='image-to-video'||target==='text-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-video-studio',{detail:{type:target==='image-to-video'?'i2v':'t2v'}}));return;}
   // Keep the workspace route and its rendered page in sync even if a stale
   // hidden attribute or display style survived a previous mobile navigation.
   const pageElement=document.getElementById('page-'+target);
