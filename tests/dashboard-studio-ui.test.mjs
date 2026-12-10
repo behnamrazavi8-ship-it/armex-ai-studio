@@ -110,7 +110,7 @@ test("dashboard tool cards use vivid balanced gold-blue glass; video preview fra
   assert.match(theme, /rgba\(77,184,216,.44\)/);
   assert.match(theme, /stroke:#ffc08f!important/);
   assert.match(theme, /stroke:#8ce9f4!important/);
-  assert.match(theme, /#workspace-app #page-home \\.app-tool/);
+  assert.match(theme, /#workspace-app #page-home \.app-tool/);
 });
 
 test("video wall keeps the charcoal and copper theme and supports mobile", () => {
