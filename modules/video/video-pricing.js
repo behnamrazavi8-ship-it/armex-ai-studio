@@ -1,5 +1,5 @@
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
-const modelLabel = (model) => model.type === "i2v" ? "مدل تصویر به ویدئو" : "مدل متن به ویدئو";
+const modelLabel = (model) => model.type === "i2v" ? "مدل تصویر به ویدئو" : model.type === "v2v" ? "مدل ویدئو به ویدئو" : "مدل متن به ویدئو";
 
 function renderModel(model) {
   const section = document.createElement("section");
@@ -38,6 +38,52 @@ function renderModel(model) {
   return section;
 }
 
+function renderV2VModel(model, markupToman) {
+  const section = document.createElement("section");
+  section.className = "video-tariff-model";
+  const heading = document.createElement("strong");
+  heading.textContent = model.name || modelLabel(model);
+  section.append(heading);
+
+  const minSeconds = Number(model.source_duration_min_seconds || 4);
+  const maxSeconds = Number(model.source_duration_max_seconds || 30);
+  const markup = Number(markupToman || 10000);
+  const table = document.createElement("div");
+  table.className = "video-tariff-rows";
+
+  for (const rate of model.resolution_rates || []) {
+    const perSecond = Number(rate.provider_cost_per_second_toman);
+    if (!Number.isFinite(perSecond) || perSecond < 0 || !rate.resolution) continue;
+    const minTotal = Math.ceil(perSecond * minSeconds) + markup;
+    const maxTotal = Math.ceil(perSecond * maxSeconds) + markup;
+    const row = document.createElement("div");
+    row.className = "video-tariff-row";
+    const resolution = document.createElement("span");
+    resolution.textContent = rate.resolution;
+    const price = document.createElement("b");
+    price.textContent = format(minTotal) + " تا " + format(maxTotal) + " تومان";
+    const details = document.createElement("small");
+    details.textContent = format(Math.ceil(perSecond)) + " تومان برای هر ثانیهٔ مدل + " +
+      format(markup) + " تومان کارمزد ثابت؛ برآورد برای ورودی " +
+      format(minSeconds) + " تا " + format(maxSeconds) + " ثانیه";
+    const values = document.createElement("span");
+    values.append(price, details);
+    row.append(resolution, values);
+    table.append(row);
+  }
+  section.append(table);
+  const audio = Array.isArray(model.audio_options) && model.audio_options.length
+    ? "صدا: " + model.audio_options.map((value) => String(value) === "true" ? "با صدای تولیدشده" : "بدون صدای تولیدشده").join("، ")
+    : "";
+  if (audio) {
+    const note = document.createElement("small");
+    note.className = "video-tariff-params";
+    note.textContent = audio;
+    section.append(note);
+  }
+  return section;
+}
+
 async function loadVideoTariffs() {
   const targets = [...document.querySelectorAll("[data-video-tariff]")];
   const refresh = document.getElementById("refresh-video-tariffs");
@@ -59,7 +105,7 @@ async function loadVideoTariffs() {
         target.textContent = "فعلاً قیمت معتبر و قابل‌اعلامی برای این ابزار از ژرف دریافت نشد.";
         continue;
       }
-      models.forEach((model) => target.append(renderModel(model)));
+      models.forEach((model) => target.append(type === "v2v"\n        ? renderV2VModel(model, result.markup_toman)\n        : renderModel(model)));
     }
     if (validity) {
       const validUntil = result.prices_valid_until ? new Date(result.prices_valid_until) : null;
