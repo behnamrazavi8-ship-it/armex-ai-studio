@@ -383,7 +383,7 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(isV2V
-        ? { model, prompt, video_url: videoUrl, ...(resolution ? { resolution } : {}), audio }
+        ? { model, prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
         : { model, prompt, duration_seconds: duration, ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}), ...(resolution ? { resolution } : {}), ...(isI2V ? { image_url: imageUrl } : {}) }),
       signal: AbortSignal.timeout(30000),
     });
