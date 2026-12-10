@@ -157,7 +157,8 @@ export function initDashboardStudio() {
     tileById.set(id,tile);
     const provisionalGrid=allGrids[index%allGrids.length];
     provisionalGrid.append(tile);
-    provisionalGrid.closest(".lokal-tool-preview").hidden=false;
+    const previewSection=provisionalGrid.closest(".lokal-tool-preview");
+    if(previewSection)previewSection.hidden=false;
     if(observer)observer.observe(tile);
     if(!pendingTiles.includes(tile))pendingTiles.push(tile);
     pumpVideoLoads();
@@ -203,6 +204,6 @@ export function initDashboardStudio() {
  };
  // This is an owner-curated catalog, not user history. It is rendered before auth
  // restoration and never listens to user-generation events or private history.
- void loadVideos();
+ try{loadVideos()}catch(error){console.error("LOKAL fixed video gallery initialization failed",error)}
 
 }
