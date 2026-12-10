@@ -18,6 +18,8 @@ test("dashboard loads its visual-only video wall module", () => {
 
 test("video wall contains only video tiles with no visible copy or Sora showcase", () => {
   assert.match(moduleSource, /lokal-video-grid/);
+  assert.match(moduleSource, /preview\.hidden=true/);
+  assert.match(moduleSource, /targetGrid\.closest\("\.lokal-tool-preview"\)\.hidden=false/);
   assert.match(moduleSource, /lokal-video-tile/);
   assert.match(moduleSource, /\?action=alpha_video_history/);
   assert.doesNotMatch(moduleSource, /showcaseVideos|cdn\.openai\.com|sora|caption|eyebrow|به‌روزرسانی|نمونه‌های/);
@@ -104,6 +106,7 @@ test("dashboard tool cards use vivid balanced gold-blue glass; video preview fra
   const theme = await readFile(new URL("../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
   assert.match(styles, /min-height:240px/);
   assert.match(styles, /border:0!important;border-radius:0!important;background:transparent!important/);
+  assert.match(styles, /\.lokal-tool-preview\[hidden\]/);
   assert.match(styles, /overflow-x:auto;overflow-y:hidden/);
   assert.match(styles, /lokal-video-tile--portrait/);
   assert.match(theme, /rgba\(255,163,111,.64\)/);
