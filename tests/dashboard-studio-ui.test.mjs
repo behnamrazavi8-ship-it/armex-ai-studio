@@ -13,7 +13,8 @@ const [html, moduleSource, styles, videoModuleSource, zharfModuleSource, publicV
 
 test("dashboard loads its visual-only video wall module", () => {
   assert.match(html, /dashboard-studio\.css/);
-  assert.match(html, /import\("\.\/modules\/dashboard-studio\/dashboard-studio\.js"\)\.then\(\(\{initDashboardStudio\}\)=>initDashboardStudio\(\)\)\.catch\(error=>/);\n  assert.doesNotMatch(html, /import \{ initDashboardStudio \} from/);
+  assert.match(html, /import\("\.\/modules\/dashboard-studio\/dashboard-studio\.js"\)\.then\(\(\{initDashboardStudio\}\)=>initDashboardStudio\(\)\)\.catch\(error=>/);
+  assert.doesNotMatch(html, /import \{ initDashboardStudio \} from/);
   assert.match(moduleSource, /lokal-video-wall/);
 });
 
@@ -94,7 +95,8 @@ test("the dashboard keeps its static artwork and never reuses a history video as
 test("the fixed dashboard catalog loads independently of authentication and history refresh", () => {
   assert.match(moduleSource, /try\{loadVideos\(\)\}catch/);
   assert.doesNotMatch(moduleSource, /onAuthStateChange|alpha_video_history|lastHistoryLoadAt/);
-  assert.match(html, /import\("\.\/modules\/dashboard-studio\/dashboard-studio\.js"\)\.then\(\(\{initDashboardStudio\}\)=>initDashboardStudio\(\)\)\.catch\(error=>/);\n  assert.doesNotMatch(html, /import \{ initDashboardStudio \} from/);
+  assert.match(html, /import\("\.\/modules\/dashboard-studio\/dashboard-studio\.js"\)\.then\(\(\{initDashboardStudio\}\)=>initDashboardStudio\(\)\)\.catch\(error=>/);
+  assert.doesNotMatch(html, /import \{ initDashboardStudio \} from/);
 });
 
 test("all owner-selected videos are rendered on dashboard startup", () => {
