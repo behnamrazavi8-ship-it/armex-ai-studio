@@ -53,7 +53,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  const visibleTiles=new Map();
  const pendingTiles=[];
  let activeVideoLoads=0;
- const maxConcurrentVideoLoads=2;
+ const maxConcurrentVideoLoads=4;
  const syncPreviewPlayback=()=>{
   const candidate=[...visibleTiles.entries()]
    .filter(([tile,ratio])=>tile.isConnected&&ratio>0&&tile.querySelector("video")?.readyState>=2)
@@ -106,7 +106,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   });
   syncPreviewPlayback();
   pumpVideoLoads();
- },{root:null,rootMargin:"80px",threshold:[0,0.1,0.35,0.7]}):null;
+ },{root:null,rootMargin:"300px",threshold:[0,0.1,0.35,0.7]}):null;
  const placeTile=(tile,isLandscape)=>{
   const current=tile.dataset.galleryOrientation;
   const next=isLandscape?"landscape":"portrait";
@@ -198,80 +198,31 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  };
  let loadPromise=null;
  let lastHistoryLoadAt=0;
- const loadPublicHeroVideo=async()=>{
+ const curatedVideoIds=["355188f6-e0c2-410a-bc89-2aa6da3698bb","37c29f56-463e-4ec9-a6b4-731693b0a698","8d15447c-39e9-4497-97e1-d3c28e3afc8d","21a81933-74e6-4de3-a29b-0726060a2677","c4b28d7d-ebfc-499e-948f-b2078ccf88ae","4c56480d-aaf1-4250-b6ae-909866d7f4fd","2c84bd30-5351-430e-a151-a7900cb3fb10","88feb594-ed86-4bf9-b1bc-6227d4b1cc58","4d8a1c40-c77a-4299-90ac-66787e0bc9ca","7b9977e9-a12f-4013-8f3d-b507a32f5007","0df27fd9-039e-4348-bb82-e1e5ddb4f4fd","7cfd2f7b-1594-42ce-a5a8-f694a26f67fb"];
+ const publicVideoUrl=id=>"/functions/v1/armex-api?action=public_lokal_dashboard_video&video_id="+encodeURIComponent(id);
+ const loadPublicHeroVideo=()=>{
   const hero=document.querySelector(".hero-robot-video");
   const heroId="37c29f56-463e-4ec9-a6b4-731693b0a698";
-  if(!hero||hero.dataset.videoJobId===heroId&&hero.classList.contains("is-ready"))return;
-  if(hero.dataset.videoRequestPending==="true")return;
-  if(Date.now()-Number(hero.dataset.videoLastAttemptAt||0)<10000)return;
-  hero.dataset.videoRequestPending="true";
-  hero.dataset.videoLastAttemptAt=String(Date.now());
-  try{
-   if(typeof publicApiKey!=="string"||!publicApiKey.startsWith("sb_publishable_"))throw new Error("Public API key is unavailable");
-   const response=await fetch("/api/armex-api?action=public_lokal_hero_video",{headers:{apikey:publicApiKey},cache:"no-store"});
-   const result=await response.json().catch(()=>({}));
-   const heroUrl=safeVideoUrl(result?.video_url);
-   if(!response.ok||result?.success!==true||!heroUrl)throw new Error("Public Hero video URL was not returned");
-   hero.muted=true;
-   hero.autoplay=true;
-   hero.loop=true;
-   hero.playsInline=true;
-   hero.preload="auto";
-   const reveal=()=>{
-    hero.classList.add("is-ready");
-    hero.dataset.videoJobId=heroId;
-   };
-   ["loadedmetadata","loadeddata","canplay","playing"].forEach(eventName=>hero.addEventListener(eventName,reveal,{once:true}));
-   hero.addEventListener("error",()=>{
-    hero.classList.remove("is-ready");
-    delete hero.dataset.videoJobId;
-    console.warn("LOKAL Hero video media error",{code:hero.error?.code||null});
-   },{once:true});
-   hero.src=heroUrl;
-   hero.load();
-   const play=hero.play();
-   if(play&&typeof play.catch==="function")play.catch(error=>console.warn("LOKAL Hero autoplay was blocked",error?.name||"play_error"));
-  }catch(error){
-   console.warn("LOKAL public hero video could not be loaded",error);
-  }finally{
-   hero.dataset.videoRequestPending="false";
-  }
+  if(!hero||hero.dataset.videoJobId===heroId)return;
+  hero.muted=true;
+  hero.autoplay=true;
+  hero.loop=true;
+  hero.playsInline=true;
+  hero.preload="auto";
+  const reveal=()=>{hero.classList.add("is-ready");hero.dataset.videoJobId=heroId};
+  ["loadedmetadata","loadeddata","canplay","playing"].forEach(name=>hero.addEventListener(name,reveal,{once:true}));
+  hero.addEventListener("error",()=>{hero.classList.remove("is-ready");delete hero.dataset.videoJobId;console.warn("LOKAL fixed Hero video could not be decoded",{code:hero.error?.code||null})},{once:true});
+  hero.src=publicVideoUrl(heroId);
+  hero.load();
+  const play=hero.play();
+  if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
- const loadVideos=async(force=false)=>{
-  void loadPublicHeroVideo();
-  if(loadPromise)return loadPromise;
-  if(!force&&Date.now()-lastHistoryLoadAt<30000)return;
-  loadPromise=(async()=>{
-   try{
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session)return;
-    const result=await callArmexApi(session,"?action=alpha_video_history");
-    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
-    const jobs=Array.isArray(result.jobs)?result.jobs:[];
-    const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
-    renderVideos(completed);
-    lastHistoryLoadAt=Date.now();
-   }catch(error){
-    console.warn("LOKAL dashboard video history could not be loaded",error);
-   }
-  })();
-  try{return await loadPromise}finally{loadPromise=null}
+ const loadVideos=()=>{
+  renderVideos(curatedVideoIds.map((id,index)=>({id,video_url:publicVideoUrl(id),status:"completed",created_at:index})));
+  loadPublicHeroVideo();
  };
- // The dashboard module initializes before the page's main auth listener. If the
- // first history request runs before sign-in/session restoration, retry as soon
- // as Supabase announces the authenticated session instead of leaving the wall
- // permanently empty until another video-generation event occurs.
- supabase.auth.onAuthStateChange((event,session)=>{
-  if(session&&["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event)){
-   void loadVideos(true);
-  }else if(event==="SIGNED_OUT"){
-   // Keep the last successfully loaded previews visible on the dashboard.
-   // No in-flight gallery refresh is started on sign-out.
-  }
- });
- document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible")void loadVideos();
- });
- window.addEventListener("lokal:video-generation-completed",()=>{void loadVideos(true)});
+ // This is an owner-curated catalog, not user history. It is rendered before auth
+ // restoration and never listens to user-generation events or alpha_video_history.
  void loadVideos();
+
 }

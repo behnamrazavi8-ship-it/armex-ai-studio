@@ -21,7 +21,7 @@ test("video wall contains only video tiles with no visible copy or Sora showcase
   assert.match(moduleSource, /provisionalGrid\.closest\("\.lokal-tool-preview"\)\.hidden=false/);
   assert.match(moduleSource, /preview\.hidden=grid\.children\.length===0/);
   assert.match(moduleSource, /lokal-video-tile/);
-  assert.match(moduleSource, /\?action=alpha_video_history/);
+  assert.doesNotMatch(moduleSource, /alpha_video_history|lokal:video-generation-completed/);
   assert.doesNotMatch(moduleSource, /showcaseVideos|cdn\.openai\.com|sora|caption|eyebrow|به‌روزرسانی|نمونه‌های/);
   assert.doesNotMatch(styles, /lokal-video-tile-caption|lokal-video-credit|lokal-video-wall-head/);
 });
@@ -62,22 +62,21 @@ test("dashboard video galleries are attached to all four original tool cards by 
   assert.match(styles, /object-fit:contain/);
 });
 
-test("completed AI video jobs render as autoplaying muted looping previews", () => {
-  assert.match(moduleSource, /supabase\.auth\.getSession/);
-  assert.match(moduleSource, /item\.video_url/);
-  assert.match(moduleSource, /item\.status/);
+test("the dashboard renders only the fixed owner-curated video catalog without user history APIs", () => {
+  assert.match(moduleSource, /curatedVideoIds/);
+  assert.match(moduleSource, /public_lokal_dashboard_video/);
+  assert.doesNotMatch(moduleSource, /alpha_video_history|supabase\.auth\.getSession|lokal:video-generation-completed/);
   assert.match(moduleSource, /video\.muted=true/);
   assert.match(moduleSource, /video\.loop=true/);
   assert.match(moduleSource, /observer\.observe\(tile\)/);
-  assert.match(moduleSource, /maxConcurrentVideoLoads=2/);
+  assert.match(moduleSource, /maxConcurrentVideoLoads=4/);
   assert.match(moduleSource, /pumpVideoLoads/);
-  assert.match(moduleSource, /rootMargin:"80px"/);
+  assert.match(moduleSource, /rootMargin:"300px"/);
   assert.match(moduleSource, /syncPreviewPlayback/);
   assert.match(moduleSource, /video\.preload="none"/);
   assert.match(moduleSource, /entry\.isIntersecting/);
   assert.match(moduleSource, /controls autoplay playsinline/);
-  assert.match(moduleSource, /lokal:video-generation-completed/);
-  assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
+
 });
 
 test("the dashboard keeps its static artwork and never reuses a history video as its hero", () => {
@@ -86,22 +85,15 @@ test("the dashboard keeps its static artwork and never reuses a history video as
   assert.doesNotMatch(moduleSource, /dashboard-robot-video|heroVideoAssigned/);
 });
 
-test("dashboard video history reloads after authentication is restored or sign-in completes", () => {
-  assert.match(moduleSource, /supabase\.auth\.onAuthStateChange/);
-  assert.match(moduleSource, /INITIAL_SESSION/);
-  assert.match(moduleSource, /SIGNED_IN/);
-  assert.match(moduleSource, /visibilitychange/);
-  assert.match(moduleSource, /result\?\.success!==true/);
+test("the fixed dashboard catalog loads independently of authentication and history refresh", () => {
+  assert.match(moduleSource, /void loadVideos\(\)/);
+  assert.doesNotMatch(moduleSource, /onAuthStateChange|alpha_video_history|lastHistoryLoadAt/);
 });
 
-test("dashboard video previews remain visible after sign-out and when no session is available", () => {
-  assert.match(moduleSource, /if\(!session\)return/);
-  assert.match(moduleSource, /event==="SIGNED_OUT"[\s\S]*?No in-flight gallery refresh/);
-  assert.doesNotMatch(moduleSource, /if\(!session\)\{[^}]*replaceChildren/);
-  assert.doesNotMatch(moduleSource, /event==="SIGNED_OUT"[\s\S]*?replaceChildren/);
+test("all owner-selected videos are rendered on dashboard startup", () => {
+  assert.match(moduleSource, /curatedVideoIds\.map/);
   assert.match(moduleSource, /allGrids\.forEach/);
-  assert.match(moduleSource, /if\(loadPromise\)return loadPromise/);
-  assert.match(moduleSource, /lastHistoryLoadAt<30000/);
+  assert.doesNotMatch(moduleSource, /loadPromise|lastHistoryLoadAt|SIGNED_OUT/);
 });
 
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
@@ -114,10 +106,9 @@ test("public hero is full-bleed and all four dashboard tools retain their own vi
   assert.ok(html.includes('class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.ok(html.includes(`data-preview-for="${tool}"`));
   assert.ok(moduleSource.includes('const hero=document.querySelector(".hero-robot-video")'));
-  assert.ok(moduleSource.includes('/api/armex-api?action=public_lokal_hero_video'));
-  assert.ok(moduleSource.includes('publicApiKey.startsWith("sb_publishable_")'));
-  assert.ok(moduleSource.includes('headers:{apikey:publicApiKey}'));
-  assert.ok(moduleSource.includes('result?.video_url'));
+  assert.ok(moduleSource.includes('public_lokal_dashboard_video'));
+  assert.ok(moduleSource.includes('const curatedVideoIds='));
+  assert.ok(moduleSource.includes('hero.src=publicVideoUrl(heroId)'));
   assert.ok(moduleSource.includes("hero.src=heroUrl"));
   assert.match(moduleSource, /loadPublicHeroVideo=async/);
   assert.doesNotMatch(moduleSource, /alpha_video_status&job_id=37c29f56-463e-4ec9-a6b4-731693b0a698/);
