@@ -222,7 +222,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   loadPublicHeroVideo();
  };
  // This is an owner-curated catalog, not user history. It is rendered before auth
- // restoration and never listens to user-generation events or alpha_video_history.
+ // restoration and never listens to user-generation events or private history.
  void loadVideos();
 
 }
