@@ -1443,3 +1443,24 @@ html,body,body#app-body{
 @media(max-width:760px){
   #public-site .pricing-grid-four{grid-template-columns:minmax(0,1fr);max-width:520px;margin-inline:auto}
 }
+
+
+#global-mobile-nav .mobile-nav-icon{
+  color:var(--lokal-blue)!important;
+  text-shadow:0 0 12px rgba(105,184,213,.24);
+}
+#global-mobile-nav button.active .mobile-nav-icon{
+  color:var(--lokal-gold)!important;
+}
+#public-site .lokal-hero-logo{
+  border-color:rgba(139,181,201,.30)!important;
+  background:linear-gradient(132deg,rgba(80,61,49,.42),rgba(25,45,58,.72))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.10),0 12px 38px rgba(0,0,0,.32)!important;
+}
+#public-site .lokal-hero-logo svg{
+  filter:hue-rotate(88deg) saturate(.72) drop-shadow(0 0 16px rgba(105,184,213,.22))!important;
+}
+#public-site .lokal-hero-wordmark{
+  background:linear-gradient(100deg,#f0d2b0,#d9b48f 52%,#75bfd9)!important;
+  -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;
+}
