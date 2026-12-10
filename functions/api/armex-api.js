@@ -33,30 +33,38 @@ const handle = async ({ request }) => {
     return json({ success: false, error: "Method not allowed" }, 405);
   }
 
-  const apiKey = request.headers.get("apikey") || "";
-  const authorization = request.headers.get("authorization") || "";
-  // Only this exact fixed-video read is public; every other API action remains authenticated.
-  const isPublicHeroVideoRequest =
+  const action = requestUrl.searchParams.get("action") || "";
+  const videoId = requestUrl.searchParams.get("video_id") || "";
+  const isPublicCuratedVideoRequest =
     request.method === "GET" &&
     requestUrl.pathname === "/api/armex-api" &&
-    requestUrl.searchParams.get("action") === "public_lokal_hero_video" &&
-    [...requestUrl.searchParams.keys()].length === 1;
+    action === "public_lokal_dashboard_video" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(videoId) &&
+    [...requestUrl.searchParams.keys()].every((key) => ["action", "video_id", "apikey"].includes(key));
+
+  const apiKey = request.headers.get("apikey") || requestUrl.searchParams.get("apikey") || "";
+  const authorization = request.headers.get("authorization") || "";
   if (!apiKey.startsWith("sb_publishable_") ||
-      (!isPublicHeroVideoRequest && !authorization.startsWith("Bearer "))) {
+      (!isPublicCuratedVideoRequest && !authorization.startsWith("Bearer "))) {
     return json({ success: false, error: "نشست ورود یا کلید عمومی معتبر نیست." }, 401);
   }
 
   const headers = new Headers({
     apikey: apiKey,
-    accept: "application/json",
+    accept: "application/json, video/mp4, */*",
   });
   if (authorization.startsWith("Bearer ")) headers.set("authorization", authorization);
   const contentType = request.headers.get("content-type");
   if (request.method === "POST" && contentType) headers.set("content-type", contentType);
 
+  const upstreamUrl = new URL(SUPABASE_URL + "/functions/v1/armex-api");
+  requestUrl.searchParams.forEach((value, key) => {
+    if (key !== "apikey") upstreamUrl.searchParams.append(key, value);
+  });
+
   let upstream;
   try {
-    upstream = await fetch(SUPABASE_URL + "/functions/v1/armex-api" + requestUrl.search, {
+    upstream = await fetch(upstreamUrl.toString(), {
       method: request.method,
       headers,
       body: request.method === "POST" ? request.body : undefined,
@@ -68,11 +76,13 @@ const handle = async ({ request }) => {
   }
 
   const responseHeaders = new Headers({
-    "cache-control": "no-store",
+    "cache-control": upstream.headers.get("cache-control") || "no-store",
     "x-content-type-options": "nosniff",
   });
-  const upstreamType = upstream.headers.get("content-type");
-  if (upstreamType) responseHeaders.set("content-type", upstreamType);
+  for (const name of ["content-type", "location", "content-length", "content-range", "accept-ranges"]) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 };
 
