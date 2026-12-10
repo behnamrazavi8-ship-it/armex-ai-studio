@@ -12,7 +12,7 @@ const [html, moduleSource, styles, videoModuleSource, zharfModuleSource] = await
 
 test("dashboard loads its visual-only video wall module", () => {
   assert.match(html, /dashboard-studio\.css/);
-  assert.match(html, /initDashboardStudio\\(\\{supabase,callArmexApi,publicApiKey:config\\.supabaseAnonKey\\}\\)/);
+  assert.match(html, /initDashboardStudio\(\{supabase,callArmexApi,publicApiKey:config\.supabaseAnonKey\}\)/);
   assert.match(moduleSource, /lokal-video-wall/);
 });
 
