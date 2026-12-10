@@ -18,6 +18,10 @@ test("homepage pricing section is video tariffs, not proposed monthly membership
   assert.doesNotMatch(section, /ماهانه|اشتراک|پایه|حرفه‌ای|ویژه/);
   assert.match(section, /data-video-tariff="i2v"/);
   assert.match(section, /data-video-tariff="t2v"/);
+  const v2vSection = html.slice(html.indexOf('id="v2v-pricing"'), html.indexOf("</section>", html.indexOf('id="v2v-pricing"')));
+  assert.match(v2vSection, /تعرفهٔ مستقل ویدئو به ویدئو/);
+  assert.match(v2vSection, /data-video-tariff="v2v"/);
+  assert.match(v2vSection, /SEEDANCE 2\.5/);
 });
 
 test("homepage loads and refreshes the live tariff renderer", () => {
@@ -28,6 +32,10 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /price_toman/);
   assert.match(ui, /تعرفهٔ زنده/);
   assert.match(ui, /قیمت حدسی نمایش داده نمی‌شود/);
+  assert.match(ui, /renderV2VModel/);
+  assert.match(ui, /resolution_rates/);
+  assert.match(ui, /source_duration_min_seconds/);
+  assert.match(ui, /data-video-tariff/);
 });
 
 test("public tariff endpoint reads the Zharf catalog and applies exact 10,000 toman markup", () => {
@@ -35,6 +43,8 @@ test("public tariff endpoint reads the Zharf catalog and applies exact 10,000 to
   assert.match(endpoint, /MARKUP_TOMAN = 10000/);
   assert.match(endpoint, /provider_cost_toman: providerCost/);
   assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
+  assert.match(endpoint, /provider_cost_per_second_toman/);
+  assert.match(endpoint, /resolution_rates/);
   assert.match(endpoint, /prices_valid_until/);
   assert.match(endpoint, /Cache-Control.*no-store/);
   assert.doesNotMatch(endpoint, /Authorization|ZHARF_API_KEY|video\/generations/);
