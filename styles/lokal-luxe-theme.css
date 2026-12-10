@@ -1459,3 +1459,40 @@ html,body,body#app-body{
     0 0 34px rgba(255,145,89,.19),
     0 0 26px rgba(77,184,216,.10)!important;
 }
+
+
+/* Final unified tool-card treatment: reuse the vivid approved homepage feature-card spectrum.
+   Apply only to actual tool cards on the public landing page and inside the workspace.
+   Keep ordinary content panels, empty previews, pricing cards and general panels untouched. */
+#public-site .feature,
+#public-site .tool,
+#workspace-app .app-tool,
+#workspace-app .dashboard-shortcut,
+#workspace-app .video-tool{
+  position:relative;
+  isolation:isolate;
+  border:1px solid rgba(255,190,135,.54)!important;
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(255,163,111,.50),transparent 60%),
+    radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.22),transparent 55%),
+    linear-gradient(145deg,rgba(76,53,43,.66),rgba(24,29,35,.46) 55%,rgba(10,15,22,.58))!important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.20),
+    0 16px 42px rgba(0,0,0,.26),
+    0 0 28px rgba(255,145,89,.15),
+    0 0 22px rgba(77,184,216,.07)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(155%)!important;
+  backdrop-filter:blur(28px) saturate(155%)!important;
+}
+#public-site .feature:hover,
+#public-site .tool:hover,
+#workspace-app .app-tool:hover,
+#workspace-app .dashboard-shortcut:hover,
+#workspace-app .video-tool:hover{
+  border-color:rgba(255,205,163,.66)!important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.24),
+    0 22px 52px rgba(0,0,0,.30),
+    0 0 34px rgba(255,145,89,.19),
+    0 0 26px rgba(77,184,216,.10)!important;
+}
