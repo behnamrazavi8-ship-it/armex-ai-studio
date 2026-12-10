@@ -52,7 +52,7 @@ test("dashboard gallery separates landscape and portrait videos into two horizon
   assert.match(moduleSource, /portraitGrid\.replaceChildren\(\)/);
   assert.match(moduleSource, /data-preview-for="wan22"/);
   assert.match(moduleSource, /data-preview-for="i2v"/);
-  assert.match(moduleSource, /landscapeGrid:portraitGrid/);
+  assert.match(moduleSource, /targetGrids=isLandscape\\?landscapeGrids:portraitGrids/);\n  assert.match(moduleSource, /landscapeIndex\\+\\+%landscapeGrids\\.length/);\n  assert.match(moduleSource, /portraitIndex\\+\\+%portraitGrids\\.length/);
   assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source");
   assert.match(moduleSource, /data-preview-for="wan22"/);
   assert.match(moduleSource, /data-preview-for="i2v"/);
@@ -78,7 +78,7 @@ test("the second portrait video is reused as the dashboard hero robot animation"
   assert.match(html, /class="art-city-photo dashboard-robot-fallback"/);
   assert.match(html, /class="art-city-photo dashboard-robot-video" muted autoplay loop playsinline/);
   assert.match(moduleSource, /const heroRobot=home\.querySelector\("\.dashboard-robot-video"\)/);
-  assert.match(moduleSource, /portraitHeroCandidateCount===2&&heroRobot&&!heroRobotAssigned/);
+  assert.match(moduleSource, /if\\(!isLandscape&&!heroVideoAssigned\\)/);
   assert.match(moduleSource, /heroRobot\.classList\.add\("is-ready"\)/);
 });
 
