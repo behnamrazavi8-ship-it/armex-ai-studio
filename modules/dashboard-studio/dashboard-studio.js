@@ -102,6 +102,18 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
    const jobs=Array.isArray(result.jobs)?result.jobs:[];
    const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
+   // The public landing hero uses only the exact LOKAL AI robot video selected
+   // from the user's latest confirmed generation; never use arbitrary history.
+   const hero=document.querySelector(".hero-robot-video");
+   const heroJob=completed.find(item=>item.id==="37c29f56-463e-4ec9-a6b4-731693b0a698");
+   const heroUrl=safeVideoUrl(heroJob?.video_url);
+   if(hero&&heroUrl&&hero.dataset.videoJobId!=="37c29f56-463e-4ec9-a6b4-731693b0a698"){
+    hero.src=heroUrl;
+    hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
+    hero.load();
+    const play=hero.play();
+    if(play&&typeof play.catch==="function")play.catch(()=>{});
+   }
    renderVideos(completed);
   }catch(error){
    if(sequence===loadSequence)console.warn("LOKAL dashboard video history could not be loaded",error);
