@@ -73,7 +73,7 @@ test("the dashboard renders only the fixed owner-curated video catalog without u
   assert.match(moduleSource, /video\.muted=true/);
   assert.match(moduleSource, /video\.loop=true/);
   assert.match(moduleSource, /observer\.observe\(tile\)/);
-  assert.match(moduleSource, /maxConcurrentVideoLoads=2/);
+  assert.match(moduleSource, /maxConcurrentVideoLoads=4/);
   assert.match(moduleSource, /pumpVideoLoads/);
   assert.match(moduleSource, /rootMargin:"300px"/);
   assert.match(moduleSource, /syncPreviewPlayback/);
@@ -88,7 +88,7 @@ test("the dashboard renders only the fixed owner-curated video catalog without u
 });
 
 test("fixed gallery videos are not fetched until visible and concurrency stays mobile-safe", () => {
-  assert.match(moduleSource, /const maxConcurrentVideoLoads=2/);
+  assert.match(moduleSource, /const maxConcurrentVideoLoads=4/);
   assert.match(moduleSource, /if\(!tile\?\.isConnected\|\|!visibleTiles\.has\(tile\)\)continue/);
   assert.match(moduleSource, /video\.preload="none"/);
   assert.match(moduleSource, /if\(observer\)observer\.observe\(tile\)/);
@@ -96,6 +96,24 @@ test("fixed gallery videos are not fetched until visible and concurrency stays m
   assert.match(moduleSource, /hero\.preload="metadata"/);
 });
 
+test("dashboard video previews use lightweight static encodes and keep multiple visible tiles moving", () => {
+  assert.match(moduleSource, /maxConcurrentPreviewPlayback=4/);
+  assert.match(moduleSource, /\.slice\(0,maxConcurrentPreviewPlayback\)/);
+  assert.match(moduleSource, /video\.src=tile\.dataset\.previewUrl\|\|tile\.dataset\.videoUrl/);
+  assert.match(moduleSource, /staticPreviewUrl=id=>"\/assets\/lokal-curated-videos\/previews\//);
+  assert.match(moduleSource, /preview_url:staticPreviewUrl\(id\)/);
+  assert.match(moduleSource, /openViewer\(tile\.dataset\.videoUrl\|\|url\)/);
+  assert.match(moduleSource, /pendingTiles\.sort\(\(a,b\)=>\(visibleTiles\.get\(b\)\|\|0\)-\(visibleTiles\.get\(a\)\|\|0\)\)/);
+});
+
+test("build pipeline creates small fast-start H264 previews for all fixed dashboard videos", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/vendor-curated-dashboard-videos.yml", import.meta.url), "utf8");
+  assert.match(workflow, /assets\/lokal-curated-videos\/previews/);
+  assert.match(workflow, /scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=18/);
+  assert.match(workflow, /-profile:v baseline/);
+  assert.match(workflow, /-movflags \+faststart/);
+  assert.match(workflow, /-an/);
+});
 test("core authentication and navigation initialize before optional feature modules", () => {
   assert.doesNotMatch(html, /await import\(/);
   assert.ok(html.indexOf("supabase.auth.onAuthStateChange") < html.indexOf("const initializeOptionalModules"));
