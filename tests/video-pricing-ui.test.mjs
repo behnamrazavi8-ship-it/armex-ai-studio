@@ -35,7 +35,7 @@ test("shared app surfaces and icons use the champagne-gold and cool-blue system"
   assert.match(theme, /#public-site \.feature-icon/);
   assert.match(theme, /#workspace-app \.feature-icon/);
   assert.match(theme, /#workspace-app \.panel/);
-  assert.match(theme, /#workspace-app \.mobile-nav-create/);
+  assert.match(theme, /#global-mobile-nav \.mobile-nav-create/);
   assert.match(theme, /pricing-grid-four/);
 });
 
