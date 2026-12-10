@@ -8,20 +8,35 @@ const [html, ui, endpoint] = await Promise.all([
   readFile("functions/api/video-pricing.js", "utf8"),
 ]);
 
-test("homepage pricing section is video tariffs, not proposed monthly memberships", () => {
-  const section = html.slice(html.indexOf('id="pricing"'), html.indexOf("</section>", html.indexOf('id="pricing"')));
+test("all four video tariffs share one consecutive pricing grid", () => {
+  const sectionStart = html.indexOf('id="pricing"');
+  const sectionEnd = html.indexOf("</section>", sectionStart);
+  const section = html.slice(sectionStart, sectionEnd);
   assert.match(section, /تعرفهٔ شفاف ساخت ویدئو/);
+  assert.match(section, /class="pricing-grid pricing-grid-four"/);
   assert.match(section, /WAN 2\.2/);
   assert.match(section, /۱۰٬۰۰۰ تومان/);
   assert.match(section, /تصویر به ویدئو · I2V/);
   assert.match(section, /متن به ویدئو · T2V/);
+  assert.match(section, /ویدئو به ویدئو · V2V/);
   assert.doesNotMatch(section, /ماهانه|اشتراک|پایه|حرفه‌ای|ویژه/);
-  assert.match(section, /data-video-tariff="i2v"/);
-  assert.match(section, /data-video-tariff="t2v"/);
-  const v2vSection = html.slice(html.indexOf('id="v2v-pricing"'), html.indexOf("</section>", html.indexOf('id="v2v-pricing"')));
-  assert.match(v2vSection, /تعرفهٔ مستقل ویدئو به ویدئو/);
-  assert.match(v2vSection, /data-video-tariff="v2v"/);
-  assert.match(v2vSection, /SEEDANCE 2\.5/);
+  for (const type of ["i2v", "t2v", "v2v"]) {
+    assert.match(section, new RegExp('data-video-tariff="' + type + '"'));
+  }
+  assert.match(section, /SEEDANCE 2\.5/);
+  assert.doesNotMatch(html, /id="v2v-pricing"/);
+  assert.doesNotMatch(html, /تعرفهٔ مستقل ویدئو به ویدئو/);
+});
+
+test("shared app surfaces and icons use the champagne-gold and cool-blue system", async () => {
+  const theme = await readFile("styles/lokal-luxe-theme.css", "utf8");
+  assert.match(theme, /--lokal-gold:#e5c29e/);
+  assert.match(theme, /--lokal-blue:#75bfd9/);
+  assert.match(theme, /#public-site \.feature-icon/);
+  assert.match(theme, /#workspace-app \.feature-icon/);
+  assert.match(theme, /#workspace-app \.panel/);
+  assert.match(theme, /#workspace-app \.mobile-nav-create/);
+  assert.match(theme, /pricing-grid-four/);
 });
 
 test("V2V is an authorized workspace destination and opens its dedicated studio", () => {
