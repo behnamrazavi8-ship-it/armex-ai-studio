@@ -139,3 +139,11 @@ test("Zharf I2V can be submitted when the provider omits optional aspect ratio o
   assert.match(zharfModuleSource, /\.\.\.\(ratio \? \{ aspect_ratio:ratio \} : \{\}\)/);
   assert.match(zharfModuleSource, /کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است/);
 });
+
+test("workspace route explicitly restores the selected page visibility after mobile navigation", () => {
+  assert.match(html, /const pageElement=document\.getElementById\('page-'\+target\)/);
+  assert.match(html, /p\.hidden=!selected/);
+  assert.match(html, /p\.style\.display=selected\?'block':'none'/);
+  assert.match(html, /pageElement\.hidden=false/);
+  assert.match(html, /pageElement\.style\.display='block'/);
+});
