@@ -1544,3 +1544,27 @@ html,body,body#app-body{
 #workspace-app #page-home .app-tool .feature-icon svg{
  filter:drop-shadow(0 0 7px rgba(255,163,111,.24)) drop-shadow(0 0 9px rgba(77,184,216,.24))!important;
 }
+
+
+/* LOKAL AI hero video: full-bleed cinematic media, existing panel dimensions retained. */
+#public-site .hero-desktop-panel{
+ position:relative!important;display:block!important;isolation:isolate;overflow:hidden;
+ padding:0!important;border-radius:26px;
+ background:linear-gradient(145deg,#101820,#080d12) url("../assets/lokal-ai-dashboard-human-ai.webp") center/cover no-repeat!important;
+}
+#public-site .hero-desktop-panel .hero-robot-video{
+ position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;
+ object-fit:cover;object-position:center 45%;opacity:0;transition:opacity .35s ease;
+}
+#public-site .hero-desktop-panel .hero-robot-video.is-ready{opacity:1}
+#public-site .hero-desktop-panel .hero-robot-overlay{
+ position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(180deg,rgba(3,8,13,.08),rgba(3,8,13,.18)),radial-gradient(ellipse at 50% 45%,transparent 35%,rgba(3,8,13,.24) 100%);
+}
+@media(max-width:700px){#public-site .hero-desktop-panel{padding:0!important;border-radius:25px}#public-site .hero-desktop-panel .hero-robot-video{object-position:center center}}
+@media(prefers-reduced-motion:reduce){#public-site .hero-desktop-panel .hero-robot-video{transition:none}}
+
+/* Keep the approved gold-and-blue icon spectrum vivid and distinct in the dashboard. */
+#workspace-app #page-home .app-tool .feature-icon svg [stroke="#67f0d0"]{stroke:#ffc08f!important;filter:drop-shadow(0 0 7px rgba(255,163,111,.92))}
+#workspace-app #page-home .app-tool .feature-icon svg [stroke="#69b8ff"]{stroke:#8ce9f4!important;filter:drop-shadow(0 0 8px rgba(77,184,216,.96))}
+#workspace-app #page-home .app-tool .feature-icon{box-shadow:inset 0 1px rgba(255,255,255,.3),0 8px 24px rgba(0,0,0,.25),0 0 24px rgba(255,145,89,.25),0 0 22px rgba(77,184,216,.22)!important}
