@@ -65,7 +65,8 @@ test("dashboard video galleries are attached to all four original tool cards by 
 
 test("the dashboard renders only the fixed owner-curated video catalog without user history APIs", () => {
   assert.match(moduleSource, /curatedVideoIds/);
-  assert.match(moduleSource, /public_lokal_dashboard_video/);
+  assert.doesNotMatch(moduleSource, /public_lokal_dashboard_video|publicVideoUrl|publicApiKey/);
+  assert.match(moduleSource, /assets\\/lokal-curated-videos\\//);
   assert.doesNotMatch(moduleSource, /alpha_video_history|supabase\.auth\.getSession|lokal:video-generation-completed/);
   assert.match(moduleSource, /video\.muted=true/);
   assert.match(moduleSource, /video\.loop=true/);
@@ -74,7 +75,7 @@ test("the dashboard renders only the fixed owner-curated video catalog without u
   assert.match(moduleSource, /pumpVideoLoads/);
   assert.match(moduleSource, /rootMargin:"300px"/);
   assert.match(moduleSource, /syncPreviewPlayback/);
-  assert.match(moduleSource, /video\.preload="none"/);
+  assert.match(moduleSource, /video\.preload="auto"/);
   assert.match(moduleSource, /entry\.isIntersecting/);
   assert.match(moduleSource, /if\(!tile\?\.isConnected\)continue/);
   assert.match(moduleSource, /if\(!pendingTiles\.includes\(tile\)\)pendingTiles\.push\(tile\)/);
@@ -110,10 +111,10 @@ test("public hero is full-bleed and all four dashboard tools retain their own vi
   assert.ok(html.includes('class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.ok(html.includes(`data-preview-for="${tool}"`));
   assert.ok(moduleSource.includes('const hero=document.querySelector(".hero-robot-video")'));
-  assert.ok(moduleSource.includes('public_lokal_dashboard_video'));
+  assert.ok(moduleSource.includes('staticVideoUrl(heroId)'));
   assert.ok(moduleSource.includes('const curatedVideoIds='));
-  assert.ok(moduleSource.includes('hero.src=publicVideoUrl(heroId)'));
-  assert.match(moduleSource, /hero.src=publicVideoUrl\(heroId\)/);
+  assert.ok(moduleSource.includes('hero.src=staticVideoUrl(heroId)'));
+  assert.match(moduleSource, /hero.src=staticVideoUrl\(heroId\)/);
   assert.match(moduleSource, /loadPublicHeroVideo=\(\)=>/);
   assert.doesNotMatch(moduleSource, /alpha_video_status&job_id=37c29f56-463e-4ec9-a6b4-731693b0a698/);
   assert.doesNotMatch(moduleSource, /heroJob=completed\.find|item\.id==="37c29f56-463e-4ec9-a6b4-731693b0a698"/);
@@ -221,11 +222,9 @@ test("public feature cards and dashboard video tools retain distinct destination
 });
 
 
-test("curated video proxy forwards public authorization and preserves signed-media redirects", () => {
-  assert.match(moduleSource, /&apikey="\+encodeURIComponent\(publicApiKey\|\|""\)/);
-  assert.match(publicVideoProxy, /action === "public_lokal_dashboard_video"/);
-  assert.match(publicVideoProxy, /requestUrl\.searchParams\.get\("apikey"\)/);
-  assert.match(publicVideoProxy, /if \(key !== "apikey"\)/);
-  assert.match(publicVideoProxy, /\["content-type", "location", "content-length", "content-range", "accept-ranges"\]/);
-  assert.match(publicVideoProxy, /redirect: "manual"/);
+test("curated dashboard video playback uses static CDN assets and never calls the API proxy", () => {
+  assert.match(moduleSource, /const staticVideoUrl=id=>"/assets/lokal-curated-videos/"/);
+  assert.match(moduleSource, /renderVideos\(curatedVideoIds\.map\(\(id,index\)=>\(\{id,video_url:staticVideoUrl\(id\)/);
+  assert.match(moduleSource, /hero\.src=staticVideoUrl\(heroId\)/);
+  assert.doesNotMatch(moduleSource, /public_lokal_dashboard_video|\/api\/armex-api|signedAt|apikey/);
 });
