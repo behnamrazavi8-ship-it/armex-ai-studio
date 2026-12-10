@@ -140,7 +140,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
     video.muted=true;
     video.loop=true;
     video.playsInline=true;
-    video.preload="none";
+    video.preload="auto";
     video.setAttribute("muted","");
     video.setAttribute("playsinline","");
     video.setAttribute("aria-hidden","true");
@@ -162,24 +162,8 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
     if(!pendingTiles.includes(tile))pendingTiles.push(tile);
     pumpVideoLoads();
    }else{
-    const video=tile.querySelector("video");
-    const signedAt=Number(tile.dataset.signedAt||0);
-    // Keep an already playing source stable; renew only before its one-hour URL expires.
-    if(Date.now()-signedAt>45*60*1000||tile.dataset.mediaError==="true"){
-     tile.dataset.videoUrl=url;
-     tile.dataset.signedAt=String(Date.now());
-     if(video){
-      video.pause();
-      tile.classList.remove("is-ready");
-      video.preload="auto";
-      video.src=url;
-      video.load();
-      syncPreviewPlayback();
-      delete tile.dataset.mediaError;
-     }
-    }
+    // Static CDN URLs do not expire; keep the already-started media request stable.
    }
-   if(!tile.dataset.signedAt)tile.dataset.signedAt=String(Date.now());
   });
   for(const [id,tile] of tileById){
    if(!activeIds.has(id)){
@@ -194,7 +178,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   });
  };
  const curatedVideoIds=["355188f6-e0c2-410a-bc89-2aa6da3698bb","37c29f56-463e-4ec9-a6b4-731693b0a698","8d15447c-39e9-4497-97e1-d3c28e3afc8d","21a81933-74e6-4de3-a29b-0726060a2677","c4b28d7d-ebfc-499e-948f-b2078ccf88ae","4c56480d-aaf1-4250-b6ae-909866d7f4fd","2c84bd30-5351-430e-a151-a7900cb3fb10","88feb594-ed86-4bf9-b1bc-6227d4b1cc58","4d8a1c40-c77a-4299-90ac-66787e0bc9ca","7b9977e9-a12f-4013-8f3d-b507a32f5007","0df27fd9-039e-4348-bb82-e1e5ddb4f4fd","7cfd2f7b-1594-42ce-a5a8-f694a26f67fb"];
- const publicVideoUrl=id=>"/api/armex-api?action=public_lokal_dashboard_video&video_id="+encodeURIComponent(id)+"&apikey="+encodeURIComponent(publicApiKey||"");
+ const staticVideoUrl=id=>"/assets/lokal-curated-videos/"+encodeURIComponent(id)+".mp4";
  const loadPublicHeroVideo=()=>{
   const hero=document.querySelector(".hero-robot-video");
   const heroId="37c29f56-463e-4ec9-a6b4-731693b0a698";
@@ -207,13 +191,13 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   const reveal=()=>{hero.classList.add("is-ready");hero.dataset.videoJobId=heroId};
   ["loadedmetadata","loadeddata","canplay","playing"].forEach(name=>hero.addEventListener(name,reveal,{once:true}));
   hero.addEventListener("error",()=>{hero.classList.remove("is-ready");delete hero.dataset.videoJobId;console.warn("LOKAL fixed Hero video could not be decoded",{code:hero.error?.code||null})},{once:true});
-  hero.src=publicVideoUrl(heroId);
+  hero.src=staticVideoUrl(heroId);
   hero.load();
   const play=hero.play();
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
  const loadVideos=()=>{
-  renderVideos(curatedVideoIds.map((id,index)=>({id,video_url:publicVideoUrl(id),status:"completed",created_at:index})));
+  renderVideos(curatedVideoIds.map((id,index)=>({id,video_url:staticVideoUrl(id),status:"completed",created_at:index})));
   loadPublicHeroVideo();
  };
  // This is an owner-curated catalog, not user history. It is rendered before auth
