@@ -17,6 +17,7 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  const portraitGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی");
  const heroRobot=home.querySelector(".dashboard-robot-video");
  let heroRobotAssigned=false;
+ let portraitHeroCandidateCount=0;
  const safeVideoUrl=value=>{
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
@@ -65,7 +66,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
     const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
     if(video.videoWidth<=0||video.videoHeight<=0)return;
     tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
-    if(!isLandscape&&heroRobot&&!heroRobotAssigned){
+    if(!isLandscape)portraitHeroCandidateCount++;
+    if(!isLandscape&&portraitHeroCandidateCount===2&&heroRobot&&!heroRobotAssigned){
      heroRobotAssigned=true;
      heroRobot.src=url;
      heroRobot.addEventListener("loadeddata",()=>{
