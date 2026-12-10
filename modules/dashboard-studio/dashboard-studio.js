@@ -91,32 +91,30 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   });
  };
  let loadSequence=0;
+ const loadPublicHeroVideo=async()=>{
+  const hero=document.querySelector(".hero-robot-video");
+  if(!hero||hero.dataset.videoJobId==="37c29f56-463e-4ec9-a6b4-731693b0a698")return;
+  try{
+   const response=await fetch("/api/armex-api?action=public_lokal_hero_video");
+   const result=await response.json().catch(()=>({}));
+   const heroUrl=safeVideoUrl(result?.video_url);
+   if(response.ok&&result?.success===true&&heroUrl){
+    hero.src=heroUrl;
+    hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
+    hero.load();
+    const play=hero.play();
+    if(play&&typeof play.catch==="function")play.catch(()=>{});
+   }
+  }catch(error){console.warn("LOKAL public hero video could not be loaded",error)}
+ };
  const loadVideos=async()=>{
   const sequence=++loadSequence;
+  void loadPublicHeroVideo();
   try{
    const {data:{session}}=await supabase.auth.getSession();
    if(sequence!==loadSequence)return;
    if(!session)return;
-   // Public landing hero: request only this explicitly selected job by ID.
-   // This is a single-job status lookup, never a history/gallery selection.
-   const hero=document.querySelector(".hero-robot-video");
-   if(hero&&hero.dataset.videoJobId!=="37c29f56-463e-4ec9-a6b4-731693b0a698"){
-    try{
-     const heroResult=await callArmexApi(session,"?action=alpha_video_status&job_id=37c29f56-463e-4ec9-a6b4-731693b0a698");
-     if(sequence!==loadSequence)return;
-     const heroUrl=safeVideoUrl(heroResult?.job?.video_url);
-     if(heroResult?.success===true&&heroUrl){
-      hero.src=heroUrl;
-      hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
-      hero.load();
-      const play=hero.play();
-      if(play&&typeof play.catch==="function")play.catch(()=>{});
-     }
-    }catch(error){
-     console.warn("LOKAL public hero video could not be loaded",error);
-    }
-   }
-   // The existing history request remains only for the dashboard's four tool galleries.
+   // History is used only for the four dashboard galleries, never for the public Hero.
    const result=await callArmexApi(session,"?action=alpha_video_history");
    if(sequence!==loadSequence)return;
    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
