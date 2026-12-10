@@ -96,3 +96,31 @@
  #page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1}
  #page-home .video-studio-tools-grid .lokal-tool-preview{min-height:164px;aspect-ratio:16/7}
 }
+
+
+/* Enlarge the owner-curated dashboard video windows without changing tool-card order,
+   gallery routing, preview encoding, or the full-screen viewer. */
+#page-home .video-studio-tools-grid .lokal-tool-preview{
+ min-height:280px;
+}
+#page-home .lokal-video-tile--landscape{
+ flex-basis:340px;
+ width:340px;
+}
+#page-home .lokal-video-tile--portrait{
+ flex-basis:164px;
+ width:164px;
+}
+@media(max-width:760px){
+ #page-home .video-studio-tools-grid .lokal-tool-preview{
+  min-height:230px;
+ }
+ #page-home .lokal-video-tile--landscape{
+  flex-basis:min(82vw,340px);
+  width:min(82vw,340px);
+ }
+ #page-home .lokal-video-tile--portrait{
+  flex-basis:145px;
+  width:145px;
+ }
+}
