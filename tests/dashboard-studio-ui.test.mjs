@@ -51,7 +51,7 @@ test("dashboard gallery separates landscape and portrait videos into two horizon
   assert.match(moduleSource, /landscapeGrid\.replaceChildren\(\)/);
   assert.match(moduleSource, /portraitGrid\.replaceChildren\(\)/);
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
-  assert.match(moduleSource, /data-preview-for="i2v"/);
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
   assert.match(moduleSource, /allGrids\.forEach/);
   assert.match(moduleSource, /landscapeGrids/);
   assert.match(moduleSource, /portraitGrids/);
@@ -60,7 +60,7 @@ test("dashboard gallery separates landscape and portrait videos into two horizon
   assert.match(moduleSource, /portraitIndex\+\+%portraitGrids\.length/);
   assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source");
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
-  assert.match(moduleSource, /data-preview-for="i2v"/);
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
   assert.match(styles, /flex:0 0 220px/);
   assert.match(styles, /flex-basis:min\(58vw,220px\)/);
   assert.match(styles, /lokal-video-tile--portrait/);
@@ -79,7 +79,7 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
 });
 
-test("the second portrait video is reused as the dashboard hero robot animation", () => {
+test("the first portrait video is reused as the dashboard hero robot animation", () => {
   assert.match(html, /class="art-city-photo dashboard-robot-fallback"/);
   assert.match(html, /class="art-city-photo dashboard-robot-video" muted autoplay loop playsinline/);
   assert.match(moduleSource, /const heroRobot=home\.querySelector\("\.dashboard-robot-video"\)/);
@@ -107,7 +107,7 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
   assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
 });
 
-test("public hero is a full-bleed robot video panel and the first two dashboard tools own the video galleries", () => {
+test("public hero is full-bleed and all four dashboard tools retain their own video galleries", () => {
   assert.match(html, /class="hero-desktop-panel" aria-label="ویدیوی سینمایی ربات LOKAL AI"><video class="hero-robot-video" muted autoplay loop playsinline/);
   assert.doesNotMatch(html, /<h2>فضای خلاقیت تو، یک‌جا<\/h2>/);
   assert.match(html, /class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"/);
