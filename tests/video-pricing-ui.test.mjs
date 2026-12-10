@@ -28,7 +28,7 @@ test("all four video tariffs share one consecutive pricing grid", () => {
   assert.doesNotMatch(html, /تعرفهٔ مستقل ویدئو به ویدئو/);
 });
 
-test("only tool icons use the approved gold-blue accents; panels and non-featured tariffs stay neutral", async () => {
+test("pricing, landing, sign-in and tool icons use the approved V2V spectrum while ordinary panels stay neutral", async () => {
   const theme = await readFile("styles/lokal-luxe-theme.css", "utf8");
   const goldGlow = "rgba(255,163,111,.20)";
   const blueGlow = "rgba(77,184,216,.11)";
@@ -36,7 +36,7 @@ test("only tool icons use the approved gold-blue accents; panels and non-feature
   assert.ok(theme.includes(goldGlow));
   assert.ok(theme.includes(blueGlow));
   assert.ok(theme.includes(baseGlass));
-  const iconOnlyBlock = theme.slice(theme.lastIndexOf("/* Tool icon accents only:"));
+  const iconOnlyBlock = theme.slice(theme.lastIndexOf("/* Scoped approved V2V spectrum:"));
   assert.match(iconOnlyBlock, /#public-site \.feature-icon/);
   assert.match(iconOnlyBlock, /#workspace-app \.app-tool \.feature-icon/);
   assert.doesNotMatch(iconOnlyBlock, /#workspace-app \.panel|#workspace-app \.app-tool,|#public-site \.pricing-grid-four \.pricing-card/);
