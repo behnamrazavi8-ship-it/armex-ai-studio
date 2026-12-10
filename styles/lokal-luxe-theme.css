@@ -1397,12 +1397,12 @@ html,body,body#app-body{
   border-color:var(--lokal-blue)!important;
   box-shadow:0 0 0 3px rgba(105,184,213,.16)!important;
 }
-#workspace-app .mobile-nav{
+#global-mobile-nav{
   background:linear-gradient(115deg,rgba(30,27,26,.97),rgba(6,14,22,.98))!important;
   border-top:1px solid rgba(139,181,201,.28)!important;
 }
-#workspace-app .mobile-nav button.active{color:var(--lokal-gold)!important}
-#workspace-app .mobile-nav-create{
+#global-mobile-nav button.active{color:var(--lokal-gold)!important}
+#global-mobile-nav .mobile-nav-create{
   background:linear-gradient(125deg,#d9ad84,#e8c9a6 48%,#69b8d5)!important;
   color:#17191d!important;
   border:1px solid rgba(236,209,179,.55)!important;
