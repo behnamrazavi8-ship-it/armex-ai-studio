@@ -37,13 +37,13 @@ test("only tool icons use the approved gold-blue accents; panels and non-feature
   assert.ok(theme.includes(blueGlow));
   assert.ok(theme.includes(baseGlass));
   const iconOnlyBlock = theme.slice(theme.lastIndexOf("/* Tool icon accents only:"));
-  assert.match(iconOnlyBlock, /#public-site \\.feature-icon/);
-  assert.match(iconOnlyBlock, /#workspace-app \\.app-tool \\.feature-icon/);
-  assert.doesNotMatch(iconOnlyBlock, /#workspace-app \\.panel|#workspace-app \\.app-tool,|#public-site \\.pricing-grid-four \\.pricing-card/);
+  assert.match(iconOnlyBlock, /#public-site \.feature-icon/);
+  assert.match(iconOnlyBlock, /#workspace-app \.app-tool \.feature-icon/);
+  assert.doesNotMatch(iconOnlyBlock, /#workspace-app \.panel|#workspace-app \.app-tool,|#public-site \.pricing-grid-four \.pricing-card/);
   assert.doesNotMatch(theme, /Glass v2 — stronger visible glass tint/);
   assert.doesNotMatch(theme, /--lokal-gold|--lokal-blue|#d9ad84|#e8c9a6|#75bfd9/);
-  assert.match(html, /\\.pricing-card\\.pricing-featured/);
-  assert.match(html, /\\.pricing-card:before/);
+  assert.match(html, /\.pricing-card\.pricing-featured/);
+  assert.match(html, /\.pricing-card:before/);
   assert.match(theme, /pricing-grid-four/);
 });
 
