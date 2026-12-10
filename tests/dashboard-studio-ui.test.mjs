@@ -142,8 +142,8 @@ test("Zharf I2V can be submitted when the provider omits optional aspect ratio o
 
 test("workspace route iterates all pages with the NodeList selector and restores selected visibility", () => {
   assert.match(html, /const pageElement=document\.getElementById\('page-'\+target\)/);
-  assert.match(html, /\$\$\('\.page'\)\.forEach/);
-  assert.doesNotMatch(html, /\$\('\.page'\)\.forEach/);
+  assert.match(html, /document\.querySelectorAll\('\.page'\)\.forEach/);
+  assert.doesNotMatch(html, /document\.querySelector\('\.page'\)\.forEach/);
   assert.match(html, /p\.hidden=!selected/);
   assert.match(html, /if\(pageElement\)pageElement\.hidden=false/);
 });
