@@ -432,12 +432,8 @@
    const selected=p===pageElement;
    p.classList.toggle('active',selected);
    p.hidden=!selected;
-   p.style.display=selected?'block':'none';
   });
-  if(pageElement){
-   pageElement.hidden=false;
-   pageElement.style.display='block';
-  }
+  if(pageElement)pageElement.hidden=false;
   $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===target));
   const dockHome=$('.mobile-nav [data-open-workspace]');if(dockHome)dockHome.classList.toggle('active',target==='home');
   if(options.history!==false&&workspaceRoot&&!workspaceRoot.hidden){
