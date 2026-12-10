@@ -102,6 +102,16 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
   assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
 });
 
+test("public hero is a full-bleed robot video panel and the first two dashboard tools own the video galleries", () => {
+  assert.match(html, /class="hero-desktop-panel" aria-label="ویدیوی سینمایی ربات LOKAL AI"><video class="hero-robot-video" muted autoplay loop playsinline/);
+  assert.doesNotMatch(html, /<h2>فضای خلاقیت تو، یک‌جا<\/h2>/);
+  assert.match(html, /class="video-tool-unit"><button class="app-tool video-tool" data-page="image-to-video" data-video-tool="i2v"/);
+  assert.doesNotMatch(html, /video-tool-unit--wide|video-tool--wide/);
+  assert.match(moduleSource, /data-preview-for=\\?"wan22/);
+  assert.match(moduleSource, /data-preview-for=\\?"i2v/);
+  assert.match(moduleSource, /publicHeroRobot\.src=url/);
+});
+
 test("dashboard tool cards use vivid balanced gold-blue glass; video preview frames are removed without changing scrolling", async () => {
   const theme = await readFile(new URL("../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
   assert.match(styles, /min-height:240px/);
