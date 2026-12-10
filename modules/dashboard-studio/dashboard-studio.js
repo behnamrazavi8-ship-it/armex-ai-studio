@@ -48,24 +48,65 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
  const tileById=new Map();
+ // Keep first-frame downloads bounded on mobile: only two previews may fetch at once,
+ // and only the most visible ready preview is allowed to play automatically.
+ const visibleTiles=new Map();
+ const pendingTiles=[];
+ let activeVideoLoads=0;
+ const maxConcurrentVideoLoads=2;
+ const syncPreviewPlayback=()=>{
+  const candidate=[...visibleTiles.entries()]
+   .filter(([tile,ratio])=>tile.isConnected&&ratio>0&&tile.querySelector("video")?.readyState>=2)
+   .sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+  tileById.forEach(tile=>{
+   const video=tile.querySelector("video");
+   if(!video)return;
+   if(tile===candidate){
+    const play=video.play();
+    if(play&&typeof play.catch==="function")play.catch(()=>{});
+   }else video.pause();
+  });
+ };
+ const pumpVideoLoads=()=>{
+  while(activeVideoLoads<maxConcurrentVideoLoads&&pendingTiles.length){
+   const tile=pendingTiles.shift();
+   if(!tile?.isConnected||!visibleTiles.has(tile))continue;
+   const video=tile.querySelector("video");
+   if(!video||video.src||video.dataset.loading==="true")continue;
+   activeVideoLoads++;
+   video.dataset.loading="true";
+   let settled=false;
+   const finish=()=>{
+    if(settled)return;
+    settled=true;
+    activeVideoLoads=Math.max(0,activeVideoLoads-1);
+    delete video.dataset.loading;
+    syncPreviewPlayback();
+    pumpVideoLoads();
+   };
+   video.addEventListener("loadeddata",finish,{once:true});
+   video.addEventListener("error",finish,{once:true});
+   video.preload="auto";
+   video.src=tile.dataset.videoUrl||"";
+   video.load();
+  }
+ };
  const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
   entries.forEach(entry=>{
    const tile=entry.target;
    const video=tile.querySelector("video");
    if(!video)return;
    if(entry.isIntersecting){
-    if(!video.src){
-     video.preload="metadata";
-     video.src=tile.dataset.videoUrl||"";
-     video.load();
-    }
-    const play=video.play();
-    if(play&&typeof play.catch==="function")play.catch(()=>{});
+    visibleTiles.set(tile,entry.intersectionRatio||0);
+    if(!video.src&&video.dataset.loading!=="true"&&!pendingTiles.includes(tile))pendingTiles.push(tile);
    }else{
+    visibleTiles.delete(tile);
     video.pause();
    }
   });
- },{root:null,rootMargin:"180px",threshold:0.01}):null;
+  syncPreviewPlayback();
+  pumpVideoLoads();
+ },{root:null,rootMargin:"80px",threshold:[0,0.1,0.35,0.7]}):null;
  const placeTile=(tile,isLandscape)=>{
   const current=tile.dataset.galleryOrientation;
   const next=isLandscape?"landscape":"portrait";
@@ -119,9 +160,9 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
     provisionalGrid.closest(".lokal-tool-preview").hidden=false;
     if(observer)observer.observe(tile);
     else{
-     video.preload="metadata";
-     video.src=url;
-     video.load();
+     visibleTiles.set(tile,1);
+     if(!pendingTiles.includes(tile))pendingTiles.push(tile);
+     pumpVideoLoads();
     }
    }else{
     const video=tile.querySelector("video");
@@ -133,11 +174,10 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
      if(video){
       video.pause();
       tile.classList.remove("is-ready");
-      video.preload="metadata";
+      video.preload="auto";
       video.src=url;
       video.load();
-      const play=video.play();
-      if(play&&typeof play.catch==="function")play.catch(()=>{});
+      syncPreviewPlayback();
       delete tile.dataset.mediaError;
      }
     }
