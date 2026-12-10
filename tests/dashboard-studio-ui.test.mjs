@@ -103,11 +103,11 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
 test("dashboard tool cards use vivid balanced gold-blue glass; video preview frames are removed without changing scrolling", async () => {
   const theme = await readFile(new URL("../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
   assert.match(styles, /min-height:240px/);
-  assert.match(styles, /border:0!important;background:transparent!important/);
+  assert.match(styles, /border:0!important;border-radius:0!important;background:transparent!important/);
   assert.match(styles, /overflow-x:auto;overflow-y:hidden/);
   assert.match(styles, /lokal-video-tile--portrait/);
-  assert.match(theme, /rgba\\(255,163,111,.64\\)/);
-  assert.match(theme, /rgba\\(77,184,216,.44\\)/);
+  assert.match(theme, /rgba\(255,163,111,.64\)/);
+  assert.match(theme, /rgba\(77,184,216,.44\)/);
   assert.match(theme, /stroke:#ffc08f!important/);
   assert.match(theme, /stroke:#8ce9f4!important/);
   assert.match(theme, /#workspace-app #page-home \\.app-tool/);
