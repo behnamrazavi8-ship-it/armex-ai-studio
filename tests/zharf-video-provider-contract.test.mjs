@@ -81,7 +81,7 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 
 test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
   assert.match(api, /seedance-2-5-video-edit/);
-  assert.match(api, /video_url:\s*videoUrl/);
+  assert.match(api, /video:\s*videoUrl/);
   assert.match(api, /input_video_path/);
   assert.match(api, /duration < minDuration/);
   assert.match(api, /duration > maxDuration/);
