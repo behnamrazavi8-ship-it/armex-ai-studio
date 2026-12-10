@@ -127,7 +127,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
     const video=tile.querySelector("video");
     const signedAt=Number(tile.dataset.signedAt||0);
     // Keep an already playing source stable; renew only before its one-hour URL expires.
-    if(Date.now()-signedAt>45*60*1000){
+    if(Date.now()-signedAt>45*60*1000||tile.dataset.mediaError==="true"){
      tile.dataset.videoUrl=url;
      tile.dataset.signedAt=String(Date.now());
      if(video){
