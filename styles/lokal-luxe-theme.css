@@ -1375,3 +1375,42 @@ html,body,body#app-body{
   -webkit-backdrop-filter:blur(26px) saturate(155%)!important;
   backdrop-filter:blur(26px) saturate(155%)!important;
 }
+
+
+/* Dashboard empty-state glass panels: larger, neutral and frosted. */
+#workspace-app .panel:has(> .empty),
+#workspace-app .panel:has(> div > .empty){
+  min-height:clamp(230px,28vh,340px);
+  padding:clamp(22px,3vw,34px);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  background:
+    linear-gradient(145deg,rgba(230,236,240,.105),rgba(151,164,174,.045) 48%,rgba(15,21,27,.42)),
+    rgba(24,31,38,.48)!important;
+  border:1px solid rgba(218,229,236,.20)!important;
+  backdrop-filter:blur(28px) saturate(115%);
+  -webkit-backdrop-filter:blur(28px) saturate(115%);
+  box-shadow:0 20px 52px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.13);
+}
+#workspace-app .empty{
+  min-height:clamp(180px,22vh,260px);
+  padding:clamp(34px,4vw,52px) 24px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid rgba(218,229,236,.20)!important;
+  border-radius:18px;
+  color:#c2cbd1;
+  background:
+    linear-gradient(145deg,rgba(230,236,240,.10),rgba(151,164,174,.035) 52%,rgba(15,21,27,.34)),
+    rgba(24,31,38,.42)!important;
+  backdrop-filter:blur(26px) saturate(112%);
+  -webkit-backdrop-filter:blur(26px) saturate(112%);
+  box-shadow:0 16px 40px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.12);
+}
+@media(max-width:700px){
+  #workspace-app .panel:has(> .empty),
+  #workspace-app .panel:has(> div > .empty){min-height:210px;padding:18px}
+  #workspace-app .empty{min-height:170px;padding:30px 18px}
+}
