@@ -1343,3 +1343,35 @@ html,body,body#app-body{
     linear-gradient(145deg,rgba(67,52,44,.56),rgba(24,29,35,.48) 55%,rgba(10,15,22,.62))!important;
   border-color:rgba(255,190,135,.50)!important;
 }
+
+
+/* Restore visible frosted-glass blur on tool cards and shared glass windows.
+   Keep the gold/blue lighting, but reduce opaque fill so the backdrop can show through. */
+#public-site .feature,
+#public-site .tool,
+#workspace-app .app-tool,
+#workspace-app .dashboard-shortcut{
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.22),transparent 54%),
+    radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.15),transparent 48%),
+    linear-gradient(125deg,rgba(255,255,255,.075),transparent 50%),
+    linear-gradient(145deg,rgba(67,52,44,.34),rgba(24,29,35,.30) 55%,rgba(10,15,22,.40))!important;
+  -webkit-backdrop-filter:blur(28px) saturate(165%)!important;
+  backdrop-filter:blur(28px) saturate(165%)!important;
+}
+#workspace-app .panel,
+#workspace-app .stat,
+#workspace-app .sidebar,
+#workspace-app .dashboard-intro,
+#workspace-app .dashboard-bot-wrap,
+#workspace-app .chat-history-panel,
+#workspace-app .chat-conversation,
+#workspace-app .image-studio-panel,
+#workspace-app .image-preview,
+#workspace-app .image-gallery-card,
+#workspace-app .compiler-review,
+#public-site .auth-wrap,
+#public-site .hero-desktop-panel{
+  -webkit-backdrop-filter:blur(26px) saturate(155%)!important;
+  backdrop-filter:blur(26px) saturate(155%)!important;
+}
