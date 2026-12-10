@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p assets/lokal-curated-videos
+          mkdir -p assets/lokal-curated-videos/previews
           SUPABASE_URL="https://znendbwkmcldttugvwnr.supabase.co"
           PUBLIC_KEY="$(sed -n 's/.*supabaseAnonKey: "\([^"]*\)".*/\1/p' lokal-config.js)"
           test -n "$PUBLIC_KEY"
@@ -69,7 +69,10 @@ jobs:
             fi
             test -s "$out"
             test "$(stat -c%s "$out")" -le 24000000 || { echo "Static asset exceeds Cloudflare Pages per-file limit: $id"; exit 1; }
-            echo "Prepared $id: $(stat -c%s "$out") bytes"
+            preview="assets/lokal-curated-videos/previews/${id}.mp4"
+            ffmpeg -y -i "$out" -vf "scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=18" -c:v libx264 -profile:v baseline -level 3.1 -pix_fmt yuv420p -preset veryfast -crf 30 -an -movflags +faststart "$preview" >/dev/null 2>&1
+            test -s "$preview"
+            echo "Prepared $id: original=$(stat -c%s "$out") preview=$(stat -c%s "$preview") bytes"
           done
 
       - name: Commit static video assets to the same preview branch
