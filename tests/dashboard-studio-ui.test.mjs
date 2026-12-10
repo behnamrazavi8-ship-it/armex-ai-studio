@@ -50,11 +50,16 @@ test("dashboard gallery separates landscape and portrait videos into two horizon
   assert.match(moduleSource, /lokal-video-tile--portrait/);
   assert.match(moduleSource, /landscapeGrid\.replaceChildren\(\)/);
   assert.match(moduleSource, /portraitGrid\.replaceChildren\(\)/);
-  assert.match(moduleSource, /data-preview-for="wan22"/);
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
   assert.match(moduleSource, /data-preview-for="i2v"/);
-  assert.match(moduleSource, /targetGrids=isLandscape\\?landscapeGrids:portraitGrids/);\n  assert.match(moduleSource, /landscapeIndex\\+\\+%landscapeGrids\\.length/);\n  assert.match(moduleSource, /portraitIndex\\+\\+%portraitGrids\\.length/);
+  assert.match(moduleSource, /allGrids\.forEach/);
+  assert.match(moduleSource, /landscapeGrids/);
+  assert.match(moduleSource, /portraitGrids/);
+  assert.match(moduleSource, /targetGrids=isLandscape/);
+  assert.match(moduleSource, /landscapeIndex\+\+%landscapeGrids\.length/);
+  assert.match(moduleSource, /portraitIndex\+\+%portraitGrids\.length/);
   assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=url'), "metadata listener must be registered before video source");
-  assert.match(moduleSource, /data-preview-for="wan22"/);
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
   assert.match(moduleSource, /data-preview-for="i2v"/);
   assert.match(styles, /flex:0 0 220px/);
   assert.match(styles, /flex-basis:min\(58vw,220px\)/);
@@ -105,9 +110,9 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
 test("public hero is a full-bleed robot video panel and the first two dashboard tools own the video galleries", () => {
   assert.match(html, /class="hero-desktop-panel" aria-label="ویدیوی سینمایی ربات LOKAL AI"><video class="hero-robot-video" muted autoplay loop playsinline/);
   assert.doesNotMatch(html, /<h2>فضای خلاقیت تو، یک‌جا<\/h2>/);
-  assert.match(html, /class="video-tool-unit"><button class="app-tool video-tool" data-page="image-to-video" data-video-tool="i2v"/);
-  assert.doesNotMatch(html, /video-tool-unit--wide|video-tool--wide/);
-  assert.match(moduleSource, /data-preview-for=\\?"wan22/);
+  assert.match(html, /class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"/);
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(html, new RegExp(`data-preview-for="${tool}"`));
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(moduleSource, new RegExp(`data-preview-for="${tool}"`));
   assert.match(moduleSource, /data-preview-for=\\?"i2v/);
   assert.match(moduleSource, /publicHeroRobot\.src=url/);
 });
