@@ -15,6 +15,8 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  };
  const landscapeGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]'),"ویدیوهای افقی");
  const portraitGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی");
+ const heroRobot=home.querySelector(".dashboard-robot-video");
+ let heroRobotAssigned=false;
  const safeVideoUrl=value=>{
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
@@ -63,6 +65,15 @@ export function initDashboardStudio({supabase,callArmexApi}) {
     const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
     if(video.videoWidth<=0||video.videoHeight<=0)return;
     tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
+    if(!isLandscape&&heroRobot&&!heroRobotAssigned){
+     heroRobotAssigned=true;
+     heroRobot.src=url;
+     heroRobot.addEventListener("loadeddata",()=>{
+      heroRobot.classList.add("is-ready");
+      const heroPlay=heroRobot.play();
+      if(heroPlay&&typeof heroPlay.catch==="function")heroPlay.catch(()=>{});
+     },{once:true});
+    }
     tile.hidden=false;
     (isLandscape?landscapeGrid:portraitGrid).append(tile);
     const play=video.play();
