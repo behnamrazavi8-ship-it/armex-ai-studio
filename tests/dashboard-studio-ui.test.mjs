@@ -13,7 +13,7 @@ const [html, moduleSource, styles, videoModuleSource, zharfModuleSource, publicV
 
 test("dashboard loads its visual-only video wall module", () => {
   assert.match(html, /dashboard-studio\.css/);
-  assert.match(html, /initDashboardStudio\(\{supabase,callArmexApi,publicApiKey:config\.supabaseAnonKey\}\)/);
+  assert.match(html, /try\{initDashboardStudio\(\)\}catch\(error\)/);
   assert.match(moduleSource, /lokal-video-wall/);
 });
 
