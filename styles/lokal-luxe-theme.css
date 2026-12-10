@@ -348,29 +348,31 @@ a{color:inherit}
   linear-gradient(180deg,rgba(255,255,255,.012),transparent 60%)
 }
 #public-site .hero-desktop-panel{
- background:
-  linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.018) 38%,rgba(9,15,21,.58)),
-  radial-gradient(ellipse at 20% 10%,rgba(80,198,226,.20),transparent 47%),
-  radial-gradient(ellipse at 90% 92%,rgba(255,133,76,.17),transparent 46%),
-  rgba(14,21,28,.55);
- border:1px solid rgba(220,239,248,.22);
- backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
- box-shadow:0 36px 90px rgba(0,0,0,.42),0 0 60px rgba(57,177,216,.10),inset 0 1px rgba(255,255,255,.17),inset 0 -1px rgba(255,255,255,.035);
+ background:linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58));
+ border:1px solid rgba(255,190,135,.46);
+ backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);
+ box-shadow:inset 0 1px rgba(255,255,255,.2),0 22px 58px rgba(0,0,0,.34),0 0 30px rgba(255,145,89,.09);
 }
 #public-site .hero-desktop-panel:after{
- background:
-  radial-gradient(ellipse at 24% 15%,rgba(93,216,232,.22),transparent 32%),
-  radial-gradient(ellipse at 78% 78%,rgba(255,142,83,.20),transparent 39%),
-  linear-gradient(125deg,transparent 30%,rgba(255,255,255,.07) 48%,transparent 58%);
- filter:blur(2px)
+ background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%);
+ filter:none
 }
-#public-site .feature,#public-site .tool,#public-site .step,#public-site .cta,
-#public-site .auth-wrap{
+#public-site .feature,#public-site .tool,#public-site .step,#public-site .cta{
  position:relative;overflow:hidden;
  background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 48%,rgba(7,12,17,.35)),rgba(18,25,32,.48);
  border:1px solid var(--glass-edge);
  backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%);
  box-shadow:0 18px 52px rgba(0,0,0,.20),inset 0 1px rgba(255,255,255,.11)
+}
+#public-site .auth-wrap{
+ position:relative;overflow:hidden;border:1px solid rgba(255,190,135,.46);
+ background:linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58));
+ backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);
+ box-shadow:inset 0 1px rgba(255,255,255,.2),0 22px 58px rgba(0,0,0,.34),0 0 30px rgba(255,145,89,.09)
+}
+#public-site .auth-wrap:before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%)
 }
 #public-site .feature:before,#public-site .tool:before,#public-site .step:before,
 #workspace-app .panel:before,#workspace-app .stat:before,#workspace-app .dashboard-shortcut:before,
@@ -554,7 +556,7 @@ a{color:inherit}
 #public-site .hero-panel-foot{gap:8px}
 #public-site .hero-panel-foot span{padding:7px 11px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(240,245,246,.09);color:#d4d9da;backdrop-filter:blur(14px)}
 /* Consistent tactile glass tiles and icon capsules across landing + workspace. */
-#public-site .feature,#public-site .tool,#public-site .step,#public-site .auth-wrap,
+#public-site .feature,#public-site .tool,#public-site .step,
 #workspace-app .dashboard-shortcut,#workspace-app .stat,#workspace-app .panel,
 #workspace-app .app-tool,#workspace-app .sidebar,#workspace-app .dashboard-bot-wrap,
 #workspace-app .image-studio-panel,#workspace-app .image-preview,
@@ -569,7 +571,7 @@ a{color:inherit}
 #workspace-app .dashboard-shortcut:before,#workspace-app .stat:before,
 #workspace-app .panel:before,#workspace-app .app-tool:before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse at 0 0,rgba(84,191,218,.13),transparent 55%),radial-gradient(ellipse at 100% 100%,rgba(255,135,83,.09),transparent 52%);
+  background:linear-gradient(132deg,rgba(255,255,255,.07),transparent 24% 72%,rgba(255,255,255,.025));
 }
 #public-site .feature:hover,#public-site .tool:hover,#workspace-app .dashboard-shortcut:hover,#workspace-app .app-tool:hover{
   transform:translateY(-3px);border-color:rgba(255,174,124,.48)!important;
@@ -1266,8 +1268,8 @@ html,body,body#app-body{
 }
 
 
-/* Tool icon accents only: preserve the approved gold/copper + blue V2V light spectrum.
-   Cards, panels, dashboard surfaces and pricing cards keep their own original neutral glass styles. */
+/* Scoped approved V2V spectrum: pricing cards, landing hero, sign-in card, and tool icons only.
+   Ordinary tool cards/panels retain neutral glass. */
 #public-site .feature-icon,
 #workspace-app .app-tool .feature-icon,
 #workspace-app .dashboard-shortcut>span{
