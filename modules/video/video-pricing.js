@@ -105,7 +105,9 @@ async function loadVideoTariffs() {
         target.textContent = "فعلاً قیمت معتبر و قابل‌اعلامی برای این ابزار از ژرف دریافت نشد.";
         continue;
       }
-      models.forEach((model) => target.append(type === "v2v"\n        ? renderV2VModel(model, result.markup_toman)\n        : renderModel(model)));
+      models.forEach((model) => target.append(type === "v2v"
+        ? renderV2VModel(model, result.markup_toman)
+        : renderModel(model)));
     }
     if (validity) {
       const validUntil = result.prices_valid_until ? new Date(result.prices_valid_until) : null;
