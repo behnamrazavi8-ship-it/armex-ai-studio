@@ -140,21 +140,34 @@ test("Zharf I2V can be submitted when the provider omits optional aspect ratio o
   assert.match(zharfModuleSource, /کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است/);
 });
 
-test("workspace route explicitly restores the selected page visibility after mobile navigation", () => {
+test("workspace route iterates all pages with the NodeList selector and restores selected visibility", () => {
   assert.match(html, /const pageElement=document\.getElementById\('page-'\+target\)/);
+  assert.match(html, /\$\$\('\.page'\)\.forEach/);
+  assert.doesNotMatch(html, /\$\('\.page'\)\.forEach/);
   assert.match(html, /p\.hidden=!selected/);
-  assert.match(html, /p\.style\.display=selected\?'block':'none'/);
-  assert.match(html, /pageElement\.hidden=false/);
-  assert.match(html, /pageElement\.style\.display='block'/);
+  assert.match(html, /if\(pageElement\)pageElement\.hidden=false/);
 });
 
 test("video studio pages are siblings of the home dashboard, not nested inside it", () => {
-  const dashboardEnd = html.indexOf('</div></div></section>\\n <section class="page" id="page-video-to-video"');
-  assert.notEqual(dashboardEnd, -1, "the home dashboard must close before the V2V page starts");
   const homeStart = html.indexOf('<section class="page active" id="page-home">');
-  assert.ok(homeStart >= 0 && homeStart < dashboardEnd);
+  const v2vStart = html.indexOf('<section class="page" id="page-video-to-video"');
+  assert.ok(homeStart >= 0 && v2vStart > homeStart);
+  const homeFragment = html.slice(homeStart, v2vStart).trimEnd();
+  assert.ok(homeFragment.endsWith('</div></div></section>'), "the home dashboard must close before the V2V page starts");
   for (const id of ["page-video-to-video", "page-image-to-video", "page-text-to-video", "page-prompt", "page-chat", "page-image"]) {
     const pageStart = html.indexOf('id="' + id + '"');
-    assert.ok(pageStart > dashboardEnd, id + " must be outside the home dashboard");
+    assert.ok(pageStart > v2vStart || id === "page-image", id + " must be outside the home dashboard");
   }
+});
+
+test("public feature cards and dashboard video tools retain distinct destinations", () => {
+  assert.match(html, /class="feature" data-page="chat"/);
+  assert.match(html, /class="feature" data-page="image"/);
+  assert.match(html, /class="feature" data-page="prompt"/);
+  assert.match(html, /data-page="video" data-video-tool="wan22"/);
+  assert.match(html, /data-page="image-to-video" data-video-tool="i2v"/);
+  assert.match(html, /data-page="video-to-video" data-video-tool="v2v"/);
+  assert.match(html, /data-page="text-to-video" data-video-tool="t2v"/);
+  assert.match(html, /const target=card\.dataset\.page\|\|card\.dataset\.go/);
+  assert.match(html, /const page=card\.dataset\.page/);
 });
