@@ -94,7 +94,7 @@ test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL
 
 test("Zharf V2V input files are private MP4 uploads bounded to 50 MB", () => {
   assert.match(api, /MAX_VIDEO_BYTES = 50 \* 1024 \* 1024/);
-  assert.match(api, /userId \/ "input" \/ crypto\.randomUUID\(\)/);
+  assert.match(api, /userId \+ "\/input\/" \+ crypto\.randomUUID\(\)/);
   assert.match(api, /createSignedUrl\(inputVideoPath, 3600\)/);
   assert.match(api, /cleanupInputVideo/);
 });

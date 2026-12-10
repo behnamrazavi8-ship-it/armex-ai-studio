@@ -108,8 +108,9 @@ async function createVideoUpload(db: SupabaseClient, userId: string, body: Recor
 }
 
 async function deleteVideoUpload(db: SupabaseClient, userId: string, body: Record<string, unknown> | null, cors: HeadersInit) {
-  if (!validInputVideoPath(userId, body?.input_video_path)) return fail("مسیر ویدئوی ورودی معتبر نیست.", 400, cors);
-  const { error } = await db.storage.from(BUCKET).remove([body.input_video_path]);
+  const path = body?.input_video_path;
+  if (!validInputVideoPath(userId, path)) return fail("مسیر ویدئوی ورودی معتبر نیست.", 400, cors);
+  const { error } = await db.storage.from(BUCKET).remove([path]);
   if (error) return fail("پاک‌سازی فایل موقت ویدئو ناموفق بود.", 503, cors);
   return json({ success: true }, 200, cors);
 }
@@ -136,6 +137,10 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
     const row = live.models.find((item) => item.id === model);
     const pricing = record(row?.pricing);
     if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ ژرف در دسترس نیست.", 503, cors);
+    const resolutionValues = allowedValues(record(row.params)?.resolution);
+    if (modelType(model) === "v2v" && (!resolution || (resolutionValues.length && !resolutionValues.includes(resolution)))) {
+      return fail("وضوح انتخاب‌شده برای این مدل V2V معتبر نیست.", 400, cors);
+    }
     const providerCost = costFor(pricing, duration, resolution);
     if (providerCost === null || !Number.isSafeInteger(Math.ceil(providerCost))) return fail("تعرفهٔ معتبر برای این مدت از ژرف دریافت نشد.", 503, cors);
     return json({
