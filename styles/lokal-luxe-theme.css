@@ -857,27 +857,6 @@ a{color:inherit}
 }
 
 
-/* Glass v2 — stronger visible glass tint; geometry and spacing remain unchanged. */
-#public-site .feature,
-#workspace-app .app-tool{
-  background:
-    radial-gradient(ellipse at 12% 0%,rgba(167,222,237,.30),transparent 62%),
-    linear-gradient(145deg,rgba(177,211,224,.30),rgba(74,101,119,.58) 48%,rgba(28,39,50,.72))!important;
-  border:1px solid rgba(225,244,250,.34)!important;
-  box-shadow:
-    0 16px 38px rgba(0,0,0,.24),
-    inset 0 1px rgba(255,255,255,.30),
-    inset 0 -1px rgba(255,255,255,.08),
-    0 0 24px rgba(92,183,211,.09)!important;
-  -webkit-backdrop-filter:blur(24px) saturate(165%)!important;
-  backdrop-filter:blur(24px) saturate(165%)!important;
-}
-#public-site .feature:hover,
-#workspace-app .app-tool:hover{
-  background:
-    radial-gradient(ellipse at 12% 0%,rgba(184,231,243,.34),transparent 62%),
-    linear-gradient(145deg,rgba(190,222,233,.34),rgba(83,113,131,.62) 48%,rgba(31,43,54,.72))!important;
-}
 #workspace-app .art-city-photo{
   filter:saturate(.92) contrast(1.04) brightness(.84);
 }
@@ -1287,73 +1266,24 @@ html,body,body#app-body{
 }
 
 
-/* Reuse the approved V2V featured pricing-card glass treatment verbatim.
-   Source of truth: index.html .pricing-card.pricing-featured and :before. */
-#public-site .feature,
-#public-site .tool,
-#public-site .step,
-#public-site .cta,
-#public-site .auth-wrap,
-#workspace-app .dashboard-bot-wrap,
-#workspace-app .dashboard-intro,
-#workspace-app .stat,
-#workspace-app .panel,
-#workspace-app .dashboard-shortcut,
-#workspace-app .app-tool,
-#workspace-app .image-studio-panel,
-#workspace-app .image-preview,
-#workspace-app .image-gallery-card,
-#workspace-app .compiler-review,
-#workspace-app .account-card,
-#workspace-app .account-details>div,
-#workspace-app .chat-list-item,
-#workspace-app .chat-compose,
-#workspace-app .chat-attachment-card,
-#workspace-app .signup-dialog{
-  border:1px solid rgba(222,235,240,.22)!important;
-  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%),linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
-  box-shadow:inset 0 1px rgba(255,255,255,.2),0 22px 58px rgba(0,0,0,.34)!important;
-  -webkit-backdrop-filter:blur(24px) saturate(155%);
-  backdrop-filter:blur(24px) saturate(155%);
-}
+/* Tool icon accents only: preserve the approved gold/copper + blue V2V light spectrum.
+   Cards, panels, dashboard surfaces and pricing cards keep their own original neutral glass styles. */
 #public-site .feature-icon,
-#workspace-app .feature-icon,
+#workspace-app .app-tool .feature-icon,
 #workspace-app .dashboard-shortcut>span{
-  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%),linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),
+    radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),
+    linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%),
+    linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
   border:1px solid rgba(222,235,240,.22)!important;
   box-shadow:inset 0 1px rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.24)!important;
 }
 #public-site .feature-icon svg *,
-#workspace-app .feature-icon svg *,
-#workspace-app .nav-btn svg,
-#global-mobile-nav .mobile-nav-icon{
-  filter:drop-shadow(0 0 5px rgba(77,184,216,.11));
+#workspace-app .app-tool .feature-icon svg *,
+#workspace-app .dashboard-shortcut>span svg{
+  filter:drop-shadow(0 0 5px rgba(77,184,216,.18));
 }
-#public-site .btn,
-#workspace-app .btn,
-#global-mobile-nav .mobile-nav-create{
-  border-color:rgba(255,190,135,.46)!important;
-  box-shadow:inset 0 1px rgba(255,255,255,.2),0 9px 26px rgba(0,0,0,.25)!important;
-}
-#public-site .eyebrow,
-#workspace-app .eyebrow,
-#public-site .pricing-kicker,
-#public-site .pricing-price{
-  color:#ffa36f!important;
-}
-#workspace-app .nav-btn.active,
-#global-mobile-nav button.active{
-  color:#ffa36f!important;
-  border-color:rgba(77,184,216,.11)!important;
-}
-/* All four tariff cards reuse the exact V2V featured-card glass treatment. */
-#public-site .pricing-grid-four .pricing-card{
-  border:1px solid rgba(222,235,240,.22)!important;
-  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%),linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
-  box-shadow:inset 0 1px rgba(255,255,255,.2),0 22px 58px rgba(0,0,0,.34)!important;
-}
-#public-site .pricing-grid-four .pricing-card::before{background:none!important}
-#workspace-app .nav-btn svg,#global-mobile-nav .mobile-nav-icon{color:#ffa36f!important}
 @media(min-width:761px) and (max-width:1120px){
   #public-site .pricing-grid-four{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
