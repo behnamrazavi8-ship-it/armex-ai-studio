@@ -652,63 +652,6 @@ else{
  };
 
 
-  // Optional feature modules must not block core auth and workspace controls.
-  try {
-    const { initSmartChat } = await import("./modules/chat/chat.js?v=lokal-smart-chat-4");
-    initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensureSecureApi });
-  } catch (error) {
-    console.error("Smart Chat initialization failed", error);
-    setMessage("ماژول چت بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
-  }
-  try {
-    const { initLokalSupport } = await import("./modules/support/support.js?v=lokal-support-1");
-    initLokalSupport({ supabase, callArmexApi });
-  } catch (error) {
-    console.error("LOKAL AI Support initialization failed", error);
-    setMessage("بخش پشتیبانی بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
-  }
-  try {
-    const { initImageEditor } = await import("./modules/image-editor/image-editor.js?v=lokal-image-editor-2");
-    initImageEditor({ supabase, callArmexApi });
-  } catch (error) {
-    // Image Editor is an optional, route-scoped module. Do not surface its startup
-    // failure in the global status banner on the public landing page.
-    console.error("Image Editor initialization failed", error);
-  }
-
-  try {
-    const { initVideoStudio } = await import("./modules/video/video-studio.js?v=alpha-wan22-9");
-    initVideoStudio({ supabase, callArmexApi, loadWalletBalance });
-  } catch (error) {
-    console.error("Video Studio initialization failed", error);
-    setMessage("استودیوی ویدئو بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
-  }
-
-  try {
-    const { initZharfVideoStudios } = await import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-1");
-    initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalance });
-  } catch (error) {
-    console.error("Zharf Video Studio initialization failed", error);
-    setMessage("استودیوی ژرف بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
-  }
-
-  try {
-    const { initZharfV2VStudio } = await import("./modules/video/zharf-v2v-studio.js?v=zharf-v2v-1");
-    initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance });
-  } catch (error) {
-    console.error("Zharf V2V Studio initialization failed", error);
-    setMessage("استودیوی V2V بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
-  }
-
-  try {
-    const { initWalletPayments } = await import("./modules/wallet/wallet.js?v=wallet-receipt-submit-2");
-    initWalletPayments({ supabase, callArmexApi, loadWalletBalance });
-    window.lokalLoadPayments?.(activeSession);
-  } catch (error) {
-    console.error("Wallet payment module initialization failed", error);
-    setMessage("ماژول پرداخت کیف پول بارگذاری نشد؛ موجودی و سایر بخش‌ها همچنان در دسترس‌اند.", true);
-  }
-
  const imageButton=document.getElementById("generateImage");
  const imageStatus=document.getElementById("imageStatus");
  const imageGallery=document.getElementById("imageGallery");
@@ -1024,6 +967,25 @@ else{
  });
  document.getElementById("auth-signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)return setMessage(translateError(error),true);renderSession(null);history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+'#top');setMessage("از حساب خارج شدی.")});
  const {data:{session}}=await supabase.auth.getSession();if(!session)history.replaceState(location.hash.startsWith('#workspace-')?{lokalRoute:'workspace',lokalWorkspacePage:'home'}:{lokalRoute:'public'},'',location.pathname+location.search+(location.hash||'#top'));renderSession(session);if(session){window.lokalShowPage?.("home");if(location.hash.startsWith("#access_token")||location.hash.startsWith("#refresh_token"))history.replaceState(null,"",location.pathname+location.search)}supabase.auth.onAuthStateChange((event,next)=>{renderSession(next);if(next&&(event==="SIGNED_IN"||event==="INITIAL_SESSION")){window.lokalShowPage?.("home");if(location.hash.startsWith("#access_token")||location.hash.startsWith("#refresh_token"))history.replaceState(null,"",location.pathname+location.search)}});
+
+ // Start optional feature modules only after auth, routing, and core controls are live.
+ // Load them concurrently so one slow module cannot delay the rest of the app.
+ const initializeOptionalModules=async()=>{
+  const results=await Promise.allSettled([
+   import("./modules/chat/chat.js?v=lokal-smart-chat-4").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
+   import("./modules/support/support.js?v=lokal-support-1").then(({initLokalSupport})=>initLokalSupport({supabase,callArmexApi})),
+   import("./modules/image-editor/image-editor.js?v=lokal-image-editor-2").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi})),
+   import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
+   import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-1").then(({initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})),
+   import("./modules/video/zharf-v2v-studio.js?v=zharf-v2v-1").then(({initZharfV2VStudio})=>initZharfV2VStudio({supabase,callArmexApi,loadWalletBalance})),
+   import("./modules/wallet/wallet.js?v=wallet-receipt-submit-2").then(({initWalletPayments})=>initWalletPayments({supabase,callArmexApi,loadWalletBalance}))
+  ]);
+  results.forEach((result,index)=>{
+   if(result.status==="rejected")console.error("LOKAL optional module initialization failed",index,result.reason);
+  });
+  window.lokalLoadPayments?.(activeSession);
+ };
+ void initializeOptionalModules();
 }
 </script>
 <script type="module" src="./modules/prompt-lab/prompt-lab.js?v=1"></script>
