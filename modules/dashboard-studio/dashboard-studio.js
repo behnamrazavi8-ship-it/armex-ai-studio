@@ -16,6 +16,7 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  const landscapeGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]'),"ویدیوهای افقی");
  const portraitGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی");
  const heroRobot=home.querySelector(".dashboard-robot-video");
+ const publicHeroRobot=document.querySelector("#public-site .hero-robot-video");
  let heroRobotAssigned=false;
  let portraitHeroCandidateCount=0;
  const safeVideoUrl=value=>{
@@ -77,6 +78,14 @@ export function initDashboardStudio({supabase,callArmexApi}) {
       const heroPlay=heroRobot.play();
       if(heroPlay&&typeof heroPlay.catch==="function")heroPlay.catch(()=>{});
      },{once:true});
+     if(publicHeroRobot){
+      publicHeroRobot.src=url;
+      publicHeroRobot.addEventListener("loadeddata",()=>{
+       publicHeroRobot.classList.add("is-ready");
+       const publicPlay=publicHeroRobot.play();
+       if(publicPlay&&typeof publicPlay.catch==="function")publicPlay.catch(()=>{});
+      },{once:true});
+     }
     }
     tile.hidden=false;
     const targetGrid=isLandscape?landscapeGrid:portraitGrid;
