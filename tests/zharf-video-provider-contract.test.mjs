@@ -66,7 +66,7 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
 });
 
 test("Zharf accepts omitted optional aspect ratio and resolution when the live model does not declare them", () => {
-  assert.match(api, /!Number\.isInteger\(duration\) \|\| duration < 1 \|\| duration > 120\) \{/);
+  assert.match(api, /!Number\.isInteger\(duration\) \|\| duration < minDuration \|\| duration > maxDuration\) \{/);
   assert.match(api, /aspectRatio \|\| "provider_default"/);
   assert.match(api, /\.\.\.\(aspectRatio \? \{ aspect_ratio: aspectRatio \} : \{\}\)/);
   assert.match(api, /\.\.\.\(resolution \? \{ resolution \} : \{\}\)/);
