@@ -35,15 +35,22 @@ const handle = async ({ request }) => {
 
   const apiKey = request.headers.get("apikey") || "";
   const authorization = request.headers.get("authorization") || "";
-  if (!apiKey.startsWith("sb_publishable_") || !authorization.startsWith("Bearer ")) {
+  // Only this exact fixed-video read is public; every other API action remains authenticated.
+  const isPublicHeroVideoRequest =
+    request.method === "GET" &&
+    requestUrl.pathname === "/api/armex-api" &&
+    requestUrl.searchParams.get("action") === "public_lokal_hero_video" &&
+    [...requestUrl.searchParams.keys()].length === 1;
+  if (!apiKey.startsWith("sb_publishable_") ||
+      (!isPublicHeroVideoRequest && !authorization.startsWith("Bearer "))) {
     return json({ success: false, error: "نشست ورود یا کلید عمومی معتبر نیست." }, 401);
   }
 
   const headers = new Headers({
     apikey: apiKey,
-    authorization,
     accept: "application/json",
   });
+  if (authorization.startsWith("Bearer ")) headers.set("authorization", authorization);
   const contentType = request.headers.get("content-type");
   if (request.method === "POST" && contentType) headers.set("content-type", contentType);
 
