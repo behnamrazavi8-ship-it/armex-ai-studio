@@ -69,6 +69,10 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /video\.muted=true/);
   assert.match(moduleSource, /video\.loop=true/);
   assert.match(moduleSource, /observer\.observe\(tile\)/);
+  assert.match(moduleSource, /maxConcurrentVideoLoads=2/);
+  assert.match(moduleSource, /pumpVideoLoads/);
+  assert.match(moduleSource, /rootMargin:"80px"/);
+  assert.match(moduleSource, /syncPreviewPlayback/);
   assert.match(moduleSource, /video\.preload="none"/);
   assert.match(moduleSource, /entry\.isIntersecting/);
   assert.match(moduleSource, /controls autoplay playsinline/);
