@@ -428,7 +428,7 @@
   // Keep the workspace route and its rendered page in sync even if a stale
   // hidden attribute or display style survived a previous mobile navigation.
   const pageElement=document.getElementById('page-'+target);
-  $('.page').forEach(p=>{
+  document.querySelectorAll('.page').forEach(p=>{
    const selected=p===pageElement;
    p.classList.toggle('active',selected);
    p.hidden=!selected;
