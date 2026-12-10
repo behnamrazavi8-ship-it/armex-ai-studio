@@ -1554,7 +1554,7 @@ html,body,body#app-body{
 }
 #public-site .hero-desktop-panel .hero-robot-video{
  position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;
- object-fit:cover;object-position:center 45%;opacity:0;transition:opacity .35s ease;
+ object-fit:cover;object-position:center 45%;opacity:1;transition:opacity .35s ease;
 }
 #public-site .hero-desktop-panel .hero-robot-video.is-ready{opacity:1}
 #public-site .hero-desktop-panel .hero-robot-overlay{
