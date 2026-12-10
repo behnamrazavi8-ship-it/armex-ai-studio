@@ -23,7 +23,6 @@ export function initDashboardStudio({supabase,callArmexApi}) {
  ];
  const heroRobot=home.querySelector(".dashboard-robot-video");
  const publicHeroRobot=document.querySelector("#public-site .hero-robot-video");
- let heroRobotAssigned=false;
  let heroVideoAssigned=false;
  const safeVideoUrl=value=>{
   if(typeof value!=="string"||!value.trim())return "";
