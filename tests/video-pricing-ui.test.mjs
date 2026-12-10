@@ -25,7 +25,7 @@ test("homepage pricing section is video tariffs, not proposed monthly membership
 });
 
 test("V2V is an authorized workspace destination and opens its dedicated studio", () => {
-  assert.match(html, /workspacePages=new Set\(\[[^\]]*"video-to-video"/);
+  assert.match(html, /workspacePages=new Set\(\[[^\]]*[\'"]video-to-video[\'"]/);
   assert.match(html, /data-page="video-to-video" data-video-tool="v2v"/);
   assert.match(html, /id="page-video-to-video" data-zharf-studio="v2v"/);
   assert.match(html, /lokal:open-zharf-v2v-studio/);
