@@ -1496,3 +1496,51 @@ html,body,body#app-body{
     0 0 34px rgba(255,145,89,.19),
     0 0 26px rgba(77,184,216,.10)!important;
 }
+
+
+/* Final approved vivid gold-and-blue spectrum — tool cards only.
+   Warm copper remains balanced by a clearly visible turquoise counter-glow. */
+#public-site .feature,
+#public-site .tool,
+#workspace-app #page-home .app-tool{
+ position:relative;isolation:isolate;overflow:hidden;
+ border:1px solid rgba(255,190,135,.62)!important;
+ background:
+  radial-gradient(ellipse at 8% 0%,rgba(255,163,111,.64),transparent 58%),
+  radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.44),transparent 54%),
+  linear-gradient(145deg,rgba(67,52,44,.58),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
+ box-shadow:
+  inset 0 1px rgba(255,255,255,.22),
+  0 16px 42px rgba(0,0,0,.26),
+  0 0 30px rgba(255,145,89,.18),
+  0 0 28px rgba(77,184,216,.13)!important;
+ -webkit-backdrop-filter:blur(28px) saturate(165%)!important;
+ backdrop-filter:blur(28px) saturate(165%)!important;
+}
+#public-site .feature:hover,
+#public-site .tool:hover,
+#workspace-app #page-home .app-tool:hover{
+ border-color:rgba(255,207,166,.76)!important;
+ box-shadow:inset 0 1px rgba(255,255,255,.26),0 22px 52px rgba(0,0,0,.3),0 0 36px rgba(255,145,89,.22),0 0 32px rgba(77,184,216,.17)!important;
+}
+#public-site .feature-icon,
+#workspace-app #page-home .app-tool .feature-icon{
+ background:
+  radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.48),transparent 58%),
+  radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.38),transparent 56%),
+  linear-gradient(145deg,rgba(67,52,44,.62),rgba(24,29,35,.55) 58%,rgba(10,15,22,.66))!important;
+ border:1px solid rgba(255,195,151,.62)!important;
+ box-shadow:inset 0 1px rgba(255,255,255,.27),0 8px 24px rgba(0,0,0,.25),0 0 20px rgba(255,145,89,.17),0 0 18px rgba(77,184,216,.14)!important;
+}
+#public-site .feature-icon svg [stroke="#67f0d0"],
+#workspace-app #page-home .app-tool .feature-icon svg [stroke="#67f0d0"]{
+ stroke:#ffc08f!important;filter:drop-shadow(0 0 5px rgba(255,163,111,.72));
+}
+#public-site .feature-icon svg [stroke="#69b8ff"],
+#workspace-app #page-home .app-tool .feature-icon svg [stroke="#69b8ff"]{
+ stroke:#8ce9f4!important;filter:drop-shadow(0 0 6px rgba(77,184,216,.78));
+}
+#public-site .feature-icon svg,
+#workspace-app #page-home .app-tool .feature-icon svg{
+ filter:drop-shadow(0 0 7px rgba(255,163,111,.24)) drop-shadow(0 0 9px rgba(77,184,216,.24))!important;
+}
