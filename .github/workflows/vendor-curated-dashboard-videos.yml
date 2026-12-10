@@ -26,6 +26,9 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
 
+      - name: Install media tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Download the 12 owner-curated MP4s from private Storage
         shell: bash
         run: |
