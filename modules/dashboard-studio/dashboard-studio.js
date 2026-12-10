@@ -47,88 +47,174 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   const play=player.play();
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
- const renderVideos=videos=>{
-  const allGrids=[...landscapeGrids,...portraitGrids];
-  allGrids.forEach(grid=>{
-   grid.replaceChildren();
-   grid.closest(".lokal-tool-preview").hidden=true;
-  });
-  let landscapeIndex=0;
-  let portraitIndex=0;
-  videos.forEach((item,index)=>{
-   const url=safeVideoUrl(item.video_url||item.output_url||item.url);
-   if(!url)return;
-   const tile=document.createElement("button");
-   tile.type="button";
-   tile.className="lokal-video-tile";
-   tile.setAttribute("aria-label","Play video "+(index+1));
-   tile.hidden=true;
-   const video=document.createElement("video");
-   video.muted=true;
-   video.loop=true;
-   video.autoplay=true;
-   video.playsInline=true;
-   video.preload="metadata";
-   video.setAttribute("aria-hidden","true");
-   video.addEventListener("loadedmetadata",()=>{
-    if(video.videoWidth<=0||video.videoHeight<=0)return;
-    const isLandscape=video.videoWidth/video.videoHeight>1.12;
-    tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
-    const targetGrids=isLandscape?landscapeGrids:portraitGrids;
-    const targetIndex=isLandscape?landscapeIndex++%landscapeGrids.length:portraitIndex++%portraitGrids.length;
-    const targetGrid=targetGrids[targetIndex];
-    tile.hidden=false;
-    targetGrid.append(tile);
-    targetGrid.closest(".lokal-tool-preview").hidden=false;
+ const tileById=new Map();
+ const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   const tile=entry.target;
+   const video=tile.querySelector("video");
+   if(!video)return;
+   if(entry.isIntersecting){
+    if(!video.src){
+     video.preload="metadata";
+     video.src=tile.dataset.videoUrl||"";
+     video.load();
+    }
     const play=video.play();
     if(play&&typeof play.catch==="function")play.catch(()=>{});
-   },{once:true});
-   video.addEventListener("error",()=>tile.remove(),{once:true});
-   tile.append(video);
-   tile.addEventListener("click",()=>openViewer(url));
-   video.src=url;
-   if(video.readyState>=1)video.dispatchEvent(new Event("loadedmetadata"));
+   }else{
+    video.pause();
+   }
+  });
+ },{root:null,rootMargin:"180px",threshold:0.01}):null;
+ const placeTile=(tile,isLandscape)=>{
+  const current=tile.dataset.galleryOrientation;
+  const next=isLandscape?"landscape":"portrait";
+  if(current===next)return;
+  tile.classList.remove("lokal-video-tile--landscape","lokal-video-tile--portrait");
+  tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
+  tile.dataset.galleryOrientation=next;
+  const grids=isLandscape?landscapeGrids:portraitGrids;
+  const key=isLandscape?"landscape":"portrait";
+  const index=Number(tile.dataset.galleryIndex||0);
+  const target=grids[index%grids.length];
+  if(tile.parentElement!==target)target.append(tile);
+ };
+ const renderVideos=videos=>{
+  const activeIds=new Set();
+  const allGrids=[...landscapeGrids,...portraitGrids];
+  videos.forEach((item,index)=>{
+   const id=String(item.id||"");
+   const url=safeVideoUrl(item.video_url||item.output_url||item.url);
+   if(!id||!url)return;
+   activeIds.add(id);
+   let tile=tileById.get(id);
+   if(!tile){
+    tile=document.createElement("button");
+    tile.type="button";
+    tile.className="lokal-video-tile";
+    tile.setAttribute("aria-label","Play video");
+    tile.dataset.videoId=id;
+    tile.dataset.galleryIndex=String(index);
+    tile.dataset.videoUrl=url;
+    const video=document.createElement("video");
+    video.muted=true;
+    video.loop=true;
+    video.playsInline=true;
+    video.preload="none";
+    video.setAttribute("muted","");
+    video.setAttribute("playsinline","");
+    video.setAttribute("aria-hidden","true");
+    video.addEventListener("loadedmetadata",()=>{
+     if(video.videoWidth>0&&video.videoHeight>0)placeTile(tile,video.videoWidth/video.videoHeight>1.12);
+    },{once:true});
+    video.addEventListener("loadeddata",()=>tile.classList.add("is-ready"),{once:true});
+    video.addEventListener("error",()=>{
+     tile.classList.remove("is-ready");
+     tile.dataset.mediaError="true";
+    });
+    tile.append(video);
+    tile.addEventListener("click",()=>openViewer(tile.dataset.videoUrl||url));
+    tileById.set(id,tile);
+    const provisionalGrid=allGrids[index%allGrids.length];
+    provisionalGrid.append(tile);
+    provisionalGrid.closest(".lokal-tool-preview").hidden=false;
+    if(observer)observer.observe(tile);
+    else{
+     video.preload="metadata";
+     video.src=url;
+     video.load();
+    }
+   }else{
+    const video=tile.querySelector("video");
+    const signedAt=Number(tile.dataset.signedAt||0);
+    // Keep an already playing source stable; renew only before its one-hour URL expires.
+    if(Date.now()-signedAt>45*60*1000){
+     tile.dataset.videoUrl=url;
+     tile.dataset.signedAt=String(Date.now());
+     if(video&&tile.dataset.mediaError==="true"){
+      video.removeAttribute("src");
+      video.load();
+      video.preload="metadata";
+      video.src=url;
+      video.load();
+      delete tile.dataset.mediaError;
+     }
+    }
+   }
+   if(!tile.dataset.signedAt)tile.dataset.signedAt=String(Date.now());
+  });
+  for(const [id,tile] of tileById){
+   if(!activeIds.has(id)){
+    observer?.unobserve(tile);
+    tile.remove();
+    tileById.delete(id);
+   }
+  }
+  allGrids.forEach(grid=>{
+   const preview=grid.closest(".lokal-tool-preview");
+   if(preview)preview.hidden=grid.children.length===0;
   });
  };
- let loadSequence=0;
+ let loadPromise=null;
+ let lastHistoryLoadAt=0;
  const loadPublicHeroVideo=async()=>{
   const hero=document.querySelector(".hero-robot-video");
-  if(!hero||hero.dataset.videoJobId==="37c29f56-463e-4ec9-a6b4-731693b0a698")return;
+  const heroId="37c29f56-463e-4ec9-a6b4-731693b0a698";
+  if(!hero||hero.dataset.videoJobId===heroId&&hero.classList.contains("is-ready"))return;
+  if(hero.dataset.videoRequestPending==="true")return;
+  if(Date.now()-Number(hero.dataset.videoLastAttemptAt||0)<10000)return;
+  hero.dataset.videoRequestPending="true";
+  hero.dataset.videoLastAttemptAt=String(Date.now());
   try{
    if(typeof publicApiKey!=="string"||!publicApiKey.startsWith("sb_publishable_"))throw new Error("Public API key is unavailable");
-   const response=await fetch("/api/armex-api?action=public_lokal_hero_video",{headers:{apikey:publicApiKey}});
+   const response=await fetch("/api/armex-api?action=public_lokal_hero_video",{headers:{apikey:publicApiKey},cache:"no-store"});
    const result=await response.json().catch(()=>({}));
    const heroUrl=safeVideoUrl(result?.video_url);
-   if(response.ok&&result?.success===true&&heroUrl){
-    // The Luxe theme keeps the Hero video transparent until its first frame is decoded.
-    // Reveal it only after the browser has actual video data to paint.
-    hero.addEventListener("loadeddata",()=>hero.classList.add("is-ready"),{once:true});
-    hero.addEventListener("error",()=>hero.classList.remove("is-ready"),{once:true});
-    hero.src=heroUrl;
-    hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
-    hero.load();
-    const play=hero.play();
-    if(play&&typeof play.catch==="function")play.catch(()=>{});
-   }
-  }catch(error){console.warn("LOKAL public hero video could not be loaded",error)}
- };
- const loadVideos=async()=>{
-  const sequence=++loadSequence;
-  void loadPublicHeroVideo();
-  try{
-   const {data:{session}}=await supabase.auth.getSession();
-   if(sequence!==loadSequence)return;
-   if(!session)return;
-   // History is used only for the four dashboard galleries, never for the public Hero.
-   const result=await callArmexApi(session,"?action=alpha_video_history");
-   if(sequence!==loadSequence)return;
-   if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
-   const jobs=Array.isArray(result.jobs)?result.jobs:[];
-   const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
-   renderVideos(completed);
+   if(!response.ok||result?.success!==true||!heroUrl)throw new Error("Public Hero video URL was not returned");
+   hero.muted=true;
+   hero.autoplay=true;
+   hero.loop=true;
+   hero.playsInline=true;
+   hero.preload="auto";
+   const reveal=()=>{
+    hero.classList.add("is-ready");
+    hero.dataset.videoJobId=heroId;
+   };
+   ["loadedmetadata","loadeddata","canplay","playing"].forEach(eventName=>hero.addEventListener(eventName,reveal,{once:true}));
+   hero.addEventListener("error",()=>{
+    hero.classList.remove("is-ready");
+    delete hero.dataset.videoJobId;
+    console.warn("LOKAL Hero video media error",{code:hero.error?.code||null});
+   },{once:true});
+   hero.src=heroUrl;
+   hero.load();
+   const play=hero.play();
+   if(play&&typeof play.catch==="function")play.catch(error=>console.warn("LOKAL Hero autoplay was blocked",error?.name||"play_error"));
   }catch(error){
-   if(sequence===loadSequence)console.warn("LOKAL dashboard video history could not be loaded",error);
+   console.warn("LOKAL public hero video could not be loaded",error);
+  }finally{
+   hero.dataset.videoRequestPending="false";
   }
+ };
+ const loadVideos=async(force=false)=>{
+  void loadPublicHeroVideo();
+  if(loadPromise)return loadPromise;
+  if(!force&&Date.now()-lastHistoryLoadAt<30000)return;
+  loadPromise=(async()=>{
+   try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)return;
+    const result=await callArmexApi(session,"?action=alpha_video_history");
+    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
+    const jobs=Array.isArray(result.jobs)?result.jobs:[];
+    const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
+    renderVideos(completed);
+    lastHistoryLoadAt=Date.now();
+   }catch(error){
+    console.warn("LOKAL dashboard video history could not be loaded",error);
+   }
+  })();
+  try{return await loadPromise}finally{loadPromise=null}
  };
  // The dashboard module initializes before the page's main auth listener. If the
  // first history request runs before sign-in/session restoration, retry as soon
@@ -146,6 +232,6 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible")void loadVideos();
  });
- window.addEventListener("lokal:video-generation-completed",()=>{void loadVideos()});
+ window.addEventListener("lokal:video-generation-completed",()=>{void loadVideos(true)});
  void loadVideos();
 }
