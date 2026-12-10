@@ -7,6 +7,12 @@ on:
     paths:
       - "modules/dashboard-studio/dashboard-studio.js"
       - ".github/workflows/vendor-curated-dashboard-videos.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "modules/dashboard-studio/dashboard-studio.js"
+      - ".github/workflows/vendor-curated-dashboard-videos.yml"
   workflow_dispatch:
 
 permissions:
