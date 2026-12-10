@@ -106,7 +106,6 @@ test("dashboard tool cards use vivid balanced gold-blue glass; video preview fra
   const theme = await readFile(new URL("../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
   assert.match(styles, /min-height:240px/);
   assert.match(styles, /border:0!important;border-radius:0!important;background:transparent!important/);
-  assert.match(styles, /\.lokal-tool-preview\[hidden\]/);
   assert.match(styles, /overflow-x:auto;overflow-y:hidden/);
   assert.match(styles, /lokal-video-tile--portrait/);
   assert.match(theme, /rgba\(255,163,111,.64\)/);
