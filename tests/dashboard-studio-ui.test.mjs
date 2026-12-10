@@ -70,12 +70,15 @@ test("the dashboard renders only the fixed owner-curated video catalog without u
   assert.match(moduleSource, /video\.muted=true/);
   assert.match(moduleSource, /video\.loop=true/);
   assert.match(moduleSource, /observer\.observe\(tile\)/);
-  assert.match(moduleSource, /maxConcurrentVideoLoads=4/);
+  assert.match(moduleSource, /maxConcurrentVideoLoads=8/);
   assert.match(moduleSource, /pumpVideoLoads/);
   assert.match(moduleSource, /rootMargin:"300px"/);
   assert.match(moduleSource, /syncPreviewPlayback/);
   assert.match(moduleSource, /video\.preload="none"/);
   assert.match(moduleSource, /entry\.isIntersecting/);
+  assert.match(moduleSource, /if\(!tile\?\.isConnected\)continue/);
+  assert.match(moduleSource, /if\(!pendingTiles\.includes\(tile\)\)pendingTiles\.push\(tile\)/);
+  assert.doesNotMatch(moduleSource, /!visibleTiles\.has\(tile\)\)continue/);
   assert.match(moduleSource, /controls autoplay playsinline/);
 
 });
