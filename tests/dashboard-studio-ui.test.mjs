@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, moduleSource, styles, videoModuleSource, zharfModuleSource] = await Promise.all([
+const [html, moduleSource, styles, videoModuleSource, zharfModuleSource, publicVideoProxy] = await Promise.all([
   readFile("index.html", "utf8"),
   readFile("modules/dashboard-studio/dashboard-studio.js", "utf8"),
   readFile("modules/dashboard-studio/dashboard-studio.css", "utf8"),
   readFile("modules/video/video-studio.js", "utf8"),
   readFile("modules/video/zharf-video-studios.js", "utf8"),
+  readFile("functions/api/armex-api.js", "utf8"),
 ]);
 
 test("dashboard loads its visual-only video wall module", () => {
@@ -214,4 +215,14 @@ test("public feature cards and dashboard video tools retain distinct destination
   assert.match(html, /data-page="text-to-video" data-video-tool="t2v"/);
   assert.match(html, /const target=card\.dataset\.page\|\|card\.dataset\.go/);
   assert.match(html, /const page=card\.dataset\.page/);
+});
+
+
+test("curated video proxy forwards public authorization and preserves signed-media redirects", () => {
+  assert.match(moduleSource, /&apikey="\+encodeURIComponent\(publicApiKey\|\|""\)/);
+  assert.match(publicVideoProxy, /action === "public_lokal_dashboard_video"/);
+  assert.match(publicVideoProxy, /requestUrl\.searchParams\.get\("apikey"\)/);
+  assert.match(publicVideoProxy, /if \(key !== "apikey"\)/);
+  assert.match(publicVideoProxy, /\["content-type", "location", "content-length", "content-range", "accept-ranges"\]/);
+  assert.match(publicVideoProxy, /redirect: "manual"/);
 });
