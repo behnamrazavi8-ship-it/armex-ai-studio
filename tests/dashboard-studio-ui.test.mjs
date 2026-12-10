@@ -180,7 +180,7 @@ test("Zharf studios use live prices and authenticated wallet-backed generation",
   assert.match(zharfModuleSource, /video-image-upload/);
   assert.match(html, /id="zharf-i2v-generate"/);
   assert.match(html, /id="zharf-t2v-generate"/);
-  assert.match(html, /initZharfVideoStudios\(\{ supabase, callArmexApi, loadWalletBalance \}\)/);
+  assert.ok(html.includes('initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})'));
 });
 
 test("Video Studio uploads the selected image through the same-origin proxy before finalizing", () => {
