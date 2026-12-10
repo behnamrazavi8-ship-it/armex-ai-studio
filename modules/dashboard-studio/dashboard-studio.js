@@ -13,12 +13,18 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   if(preview){preview.hidden=true;preview.removeAttribute("aria-hidden");preview.append(wall);}
   return wall.querySelector(".lokal-video-grid");
  };
- const landscapeGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]'),"ویدیوهای افقی");
- const portraitGrid=makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی");
+ const landscapeGrids=[
+  makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="wan22"]'),"ویدیوهای افقی ابزار اول"),
+  makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="v2v"]'),"ویدیوهای افقی ابزار سوم")
+ ];
+ const portraitGrids=[
+  makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی ابزار دوم"),
+  makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="t2v"]'),"ویدیوهای عمودی ابزار چهارم")
+ ];
  const heroRobot=home.querySelector(".dashboard-robot-video");
  const publicHeroRobot=document.querySelector("#public-site .hero-robot-video");
  let heroRobotAssigned=false;
- let portraitHeroCandidateCount=0;
+ let heroVideoAssigned=false;
  const safeVideoUrl=value=>{
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
@@ -46,10 +52,13 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
  const renderVideos=videos=>{
-  landscapeGrid.replaceChildren();
-  portraitGrid.replaceChildren();
-  landscapeGrid.closest(".lokal-tool-preview").hidden=true;
-  portraitGrid.closest(".lokal-tool-preview").hidden=true;
+  const allGrids=[...landscapeGrids,...portraitGrids];
+  allGrids.forEach(grid=>{
+   grid.replaceChildren();
+   grid.closest(".lokal-tool-preview").hidden=true;
+  });
+  let landscapeIndex=0;
+  let portraitIndex=0;
   videos.forEach((item,index)=>{
    const url=safeVideoUrl(item.video_url||item.output_url||item.url);
    if(!url)return;
@@ -66,29 +75,27 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    video.preload="metadata";
    video.setAttribute("aria-hidden","true");
    video.addEventListener("loadedmetadata",()=>{
-    const isLandscape=video.videoWidth>0&&video.videoHeight>0&&video.videoWidth/video.videoHeight>1.12;
     if(video.videoWidth<=0||video.videoHeight<=0)return;
+    const isLandscape=video.videoWidth/video.videoHeight>1.12;
     tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
-    if(!isLandscape)portraitHeroCandidateCount++;
-    if(!isLandscape&&portraitHeroCandidateCount===2&&heroRobot&&!heroRobotAssigned){
-     heroRobotAssigned=true;
-     heroRobot.src=url;
-     heroRobot.addEventListener("loadeddata",()=>{
-      heroRobot.classList.add("is-ready");
-      const heroPlay=heroRobot.play();
-      if(heroPlay&&typeof heroPlay.catch==="function")heroPlay.catch(()=>{});
-     },{once:true});
-     if(publicHeroRobot){
-      publicHeroRobot.src=url;
-      publicHeroRobot.addEventListener("loadeddata",()=>{
-       publicHeroRobot.classList.add("is-ready");
-       const publicPlay=publicHeroRobot.play();
-       if(publicPlay&&typeof publicPlay.catch==="function")publicPlay.catch(()=>{});
+    const targetGrids=isLandscape?landscapeGrids:portraitGrids;
+    const targetIndex=isLandscape?landscapeIndex++%landscapeGrids.length:portraitIndex++%portraitGrids.length;
+    const targetGrid=targetGrids[targetIndex];
+    if(!isLandscape&&!heroVideoAssigned){
+     heroVideoAssigned=true;
+     const assignHero=(hero)=>{
+      if(!hero)return;
+      hero.src=url;
+      hero.addEventListener("loadeddata",()=>{
+       hero.classList.add("is-ready");
+       const play=hero.play();
+       if(play&&typeof play.catch==="function")play.catch(()=>{});
       },{once:true});
-     }
+     };
+     assignHero(heroRobot);
+     assignHero(publicHeroRobot);
     }
     tile.hidden=false;
-    const targetGrid=isLandscape?landscapeGrid:portraitGrid;
     targetGrid.append(tile);
     targetGrid.closest(".lokal-tool-preview").hidden=false;
     const play=video.play();
