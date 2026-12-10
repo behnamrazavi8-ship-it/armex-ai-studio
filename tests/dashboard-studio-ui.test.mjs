@@ -73,12 +73,10 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
 });
 
-test("the first portrait video is reused as the dashboard hero robot animation", () => {
+test("the dashboard keeps its static artwork and never reuses a history video as its hero", () => {
   assert.match(html, /class="art-city-photo dashboard-robot-fallback"/);
-  assert.match(html, /class="art-city-photo dashboard-robot-video" muted autoplay loop playsinline/);
-  assert.ok(moduleSource.includes('const heroRobot=home.querySelector(".dashboard-robot-video")'));
-  assert.ok(moduleSource.includes("if(!isLandscape&&!heroVideoAssigned)"));
-  assert.ok(moduleSource.includes('hero.classList.add("is-ready")'));
+  assert.doesNotMatch(html, /dashboard-robot-video/);
+  assert.doesNotMatch(moduleSource, /dashboard-robot-video|heroVideoAssigned/);
 });
 
 test("dashboard video history reloads after authentication is restored or sign-in completes", () => {
@@ -106,7 +104,9 @@ test("public hero is full-bleed and all four dashboard tools retain their own vi
   assert.doesNotMatch(html, /<h2>فضای خلاقیت تو، یک‌جا<\/h2>/);
   assert.ok(html.includes('class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.ok(html.includes(`data-preview-for="${tool}"`));
-  assert.ok(moduleSource.includes("publicHeroRobot.src=url"));
+  assert.ok(moduleSource.includes('const hero=document.querySelector(".hero-robot-video")'));
+  assert.ok(moduleSource.includes('item.id==="37c29f56-463e-4ec9-a6b4-731693b0a698"'));
+  assert.ok(moduleSource.includes("hero.src=heroUrl"));
 });
 
 test("dashboard tool cards use vivid balanced gold-blue glass; video preview frames are removed without changing scrolling", async () => {
