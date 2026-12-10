@@ -74,7 +74,6 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
   tile.classList.add(isLandscape?"lokal-video-tile--landscape":"lokal-video-tile--portrait");
   tile.dataset.galleryOrientation=next;
   const grids=isLandscape?landscapeGrids:portraitGrids;
-  const key=isLandscape?"landscape":"portrait";
   const index=Number(tile.dataset.galleryIndex||0);
   const target=grids[index%grids.length];
   if(tile.parentElement!==target)target.append(tile);
@@ -131,12 +130,14 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
     if(Date.now()-signedAt>45*60*1000){
      tile.dataset.videoUrl=url;
      tile.dataset.signedAt=String(Date.now());
-     if(video&&tile.dataset.mediaError==="true"){
-      video.removeAttribute("src");
-      video.load();
+     if(video){
+      video.pause();
+      tile.classList.remove("is-ready");
       video.preload="metadata";
       video.src=url;
       video.load();
+      const play=video.play();
+      if(play&&typeof play.catch==="function")play.catch(()=>{});
       delete tile.dataset.mediaError;
      }
     }
@@ -222,11 +223,10 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  // permanently empty until another video-generation event occurs.
  supabase.auth.onAuthStateChange((event,session)=>{
   if(session&&["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event)){
-   void loadVideos();
+   void loadVideos(true);
   }else if(event==="SIGNED_OUT"){
    // Keep the last successfully loaded previews visible on the dashboard.
-   // A sign-out must stop in-flight requests, not erase already rendered history.
-   loadSequence++;
+   // No in-flight gallery refresh is started on sign-out.
   }
  });
  document.addEventListener("visibilitychange",()=>{
