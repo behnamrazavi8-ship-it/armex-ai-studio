@@ -92,7 +92,8 @@ test("the dashboard keeps its static artwork and never reuses a history video as
 
 test("the fixed dashboard catalog loads independently of authentication and history refresh", () => {
   assert.match(moduleSource, /try\{loadVideos\(\)\}catch/);
-  assert.doesNotMatch(moduleSource, /onAuthStateChange|alpha_video_history|lastHistoryLoadAt/);\n  assert.match(html, /try\{initDashboardStudio\(\)\}catch\(error\)/);
+  assert.doesNotMatch(moduleSource, /onAuthStateChange|alpha_video_history|lastHistoryLoadAt/);
+  assert.match(html, /try\{initDashboardStudio\(\)\}catch\(error\)/);
 });
 
 test("all owner-selected videos are rendered on dashboard startup", () => {
