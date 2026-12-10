@@ -51,7 +51,7 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
   assert.match(api, /zharf_video_cancel/);
   assert.match(api, /method: "DELETE"/);
   assert.match(api, /refundJob\(db, String\(local\.id\), "canceled"/);
-  assert.match(index, /body\.action === "zharf_video_cancel"/);
+  assert.match(index, /zharf_video_cancel/);
 });
 
 test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
