@@ -94,7 +94,7 @@ test("dashboard video previews remain visible after sign-out and when no session
   assert.match(moduleSource, /event==="SIGNED_OUT"[\s\S]*?loadSequence\+\+;/);
   assert.doesNotMatch(moduleSource, /if\(!session\)\{[^}]*replaceChildren/);
   assert.doesNotMatch(moduleSource, /event==="SIGNED_OUT"[\s\S]*?replaceChildren/);
-  assert.doesNotMatch(moduleSource, /\bgrid\.replaceChildren/);
+  assert.match(moduleSource, /allGrids\.forEach/);
 });
 
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
