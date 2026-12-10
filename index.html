@@ -664,8 +664,9 @@ else{
     const { initImageEditor } = await import("./modules/image-editor/image-editor.js?v=lokal-image-editor-2");
     initImageEditor({ supabase, callArmexApi });
   } catch (error) {
+    // Image Editor is an optional, route-scoped module. Do not surface its startup
+    // failure in the global status banner on the public landing page.
     console.error("Image Editor initialization failed", error);
-    setMessage("ویرایشگر تصویر بارگذاری نشد؛ سایر بخش‌های برنامه همچنان در دسترس‌اند.", true);
   }
 
   try {
