@@ -53,7 +53,7 @@ export function initDashboardStudio() {
  const visibleTiles=new Map();
  const pendingTiles=[];
  let activeVideoLoads=0;
- const maxConcurrentVideoLoads=8;
+ const maxConcurrentVideoLoads=2;
  const syncPreviewPlayback=()=>{
   const candidate=[...visibleTiles.entries()]
    .filter(([tile,ratio])=>tile.isConnected&&ratio>0&&tile.querySelector("video")?.readyState>=2)
@@ -70,7 +70,7 @@ export function initDashboardStudio() {
  const pumpVideoLoads=()=>{
   while(activeVideoLoads<maxConcurrentVideoLoads&&pendingTiles.length){
    const tile=pendingTiles.shift();
-   if(!tile?.isConnected)continue;
+   if(!tile?.isConnected||!visibleTiles.has(tile))continue;
    const video=tile.querySelector("video");
    if(!video||video.src||video.dataset.loading==="true")continue;
    activeVideoLoads++;
@@ -140,7 +140,7 @@ export function initDashboardStudio() {
     video.muted=true;
     video.loop=true;
     video.playsInline=true;
-    video.preload="auto";
+    video.preload="none";
     video.setAttribute("muted","");
     video.setAttribute("playsinline","");
     video.setAttribute("aria-hidden","true");
@@ -160,8 +160,11 @@ export function initDashboardStudio() {
     const previewSection=provisionalGrid.closest(".lokal-tool-preview");
     if(previewSection)previewSection.hidden=false;
     if(observer)observer.observe(tile);
-    if(!pendingTiles.includes(tile))pendingTiles.push(tile);
-    pumpVideoLoads();
+    else{
+     visibleTiles.set(tile,1);
+     if(!pendingTiles.includes(tile))pendingTiles.push(tile);
+     pumpVideoLoads();
+    }
    }else{
     // Static CDN URLs do not expire; keep the already-started media request stable.
    }
@@ -189,7 +192,7 @@ export function initDashboardStudio() {
   hero.autoplay=true;
   hero.loop=true;
   hero.playsInline=true;
-  hero.preload="auto";
+  hero.preload="metadata";
   const reveal=()=>{hero.classList.add("is-ready");hero.dataset.videoJobId=heroId};
   ["loadedmetadata","loadeddata","canplay","playing"].forEach(name=>hero.addEventListener(name,reveal,{once:true}));
   hero.addEventListener("error",()=>{hero.classList.remove("is-ready");delete hero.dataset.videoJobId;console.warn("LOKAL fixed Hero video could not be decoded",{code:hero.error?.code||null})},{once:true});
