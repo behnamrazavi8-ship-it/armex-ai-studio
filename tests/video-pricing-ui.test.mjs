@@ -28,7 +28,7 @@ test("all four video tariffs share one consecutive pricing grid", () => {
   assert.doesNotMatch(html, /تعرفهٔ مستقل ویدئو به ویدئو/);
 });
 
-test("shared app surfaces and icons reuse the exact approved V2V featured-card gradient", async () => {
+test("only tool icons use the approved gold-blue accents; panels and non-featured tariffs stay neutral", async () => {
   const theme = await readFile("styles/lokal-luxe-theme.css", "utf8");
   const goldGlow = "rgba(255,163,111,.20)";
   const blueGlow = "rgba(77,184,216,.11)";
@@ -36,12 +36,15 @@ test("shared app surfaces and icons reuse the exact approved V2V featured-card g
   assert.ok(theme.includes(goldGlow));
   assert.ok(theme.includes(blueGlow));
   assert.ok(theme.includes(baseGlass));
-  assert.match(theme, /#public-site \.feature-icon/);
-  assert.match(theme, /#workspace-app \.feature-icon/);
-  assert.match(theme, /#workspace-app \.panel/);
-  assert.match(theme, /#global-mobile-nav \.mobile-nav-create/);
-  assert.match(theme, /pricing-grid-four/);
+  const iconOnlyBlock = theme.slice(theme.lastIndexOf("/* Tool icon accents only:"));
+  assert.match(iconOnlyBlock, /#public-site \\.feature-icon/);
+  assert.match(iconOnlyBlock, /#workspace-app \\.app-tool \\.feature-icon/);
+  assert.doesNotMatch(iconOnlyBlock, /#workspace-app \\.panel|#workspace-app \\.app-tool,|#public-site \\.pricing-grid-four \\.pricing-card/);
+  assert.doesNotMatch(theme, /Glass v2 — stronger visible glass tint/);
   assert.doesNotMatch(theme, /--lokal-gold|--lokal-blue|#d9ad84|#e8c9a6|#75bfd9/);
+  assert.match(html, /\\.pricing-card\\.pricing-featured/);
+  assert.match(html, /\\.pricing-card:before/);
+  assert.match(theme, /pricing-grid-four/);
 });
 
 test("V2V is an authorized workspace destination and opens its dedicated studio", () => {
