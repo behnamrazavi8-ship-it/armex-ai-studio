@@ -47,9 +47,9 @@ test("workspace dashboard is a dedicated Video Studio hub with preserved WAN 2.2
 test("dashboard video galleries are attached to all four original tool cards by orientation", () => {
   assert.ok(moduleSource.includes("landscapeGrids"));
   assert.ok(moduleSource.includes("portraitGrids"));
-  assert.ok(moduleSource.includes("targetGrids=isLandscape?landscapeGrids:portraitGrids"));
-  assert.ok(moduleSource.includes("landscapeIndex++%landscapeGrids.length"));
-  assert.ok(moduleSource.includes("portraitIndex++%portraitGrids.length"));
+  assert.ok(moduleSource.includes('const grids=isLandscape?landscapeGrids:portraitGrids'));
+  assert.ok(moduleSource.includes("placeTile(tile,video.videoWidth/video.videoHeight>1.12)"));
+  assert.ok(moduleSource.includes("allGrids[index%allGrids.length]"));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) {
     assert.ok(html.includes(`data-preview-for="${tool}"`));
     assert.ok(moduleSource.includes(`data-preview-for="${tool}"`));
