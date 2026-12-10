@@ -18,3 +18,7 @@ file_size_limit = "50MiB"
 public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["video/mp4"]
+
+[functions.armex-api]
+# The Edge Function enforces user JWTs in createSupabaseContext; the fixed public hero route is allow-listed before that check.
+verify_jwt = false
