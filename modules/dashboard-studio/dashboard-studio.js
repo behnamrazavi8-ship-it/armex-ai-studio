@@ -53,7 +53,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  const visibleTiles=new Map();
  const pendingTiles=[];
  let activeVideoLoads=0;
- const maxConcurrentVideoLoads=4;
+ const maxConcurrentVideoLoads=8;
  const syncPreviewPlayback=()=>{
   const candidate=[...visibleTiles.entries()]
    .filter(([tile,ratio])=>tile.isConnected&&ratio>0&&tile.querySelector("video")?.readyState>=2)
@@ -70,7 +70,7 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
  const pumpVideoLoads=()=>{
   while(activeVideoLoads<maxConcurrentVideoLoads&&pendingTiles.length){
    const tile=pendingTiles.shift();
-   if(!tile?.isConnected||!visibleTiles.has(tile))continue;
+   if(!tile?.isConnected)continue;
    const video=tile.querySelector("video");
    if(!video||video.src||video.dataset.loading==="true")continue;
    activeVideoLoads++;
@@ -159,11 +159,8 @@ export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
     provisionalGrid.append(tile);
     provisionalGrid.closest(".lokal-tool-preview").hidden=false;
     if(observer)observer.observe(tile);
-    else{
-     visibleTiles.set(tile,1);
-     if(!pendingTiles.includes(tile))pendingTiles.push(tile);
-     pumpVideoLoads();
-    }
+    if(!pendingTiles.includes(tile))pendingTiles.push(tile);
+    pumpVideoLoads();
    }else{
     const video=tile.querySelector("video");
     const signedAt=Number(tile.dataset.signedAt||0);
