@@ -97,23 +97,31 @@ export function initDashboardStudio({supabase,callArmexApi}) {
    const {data:{session}}=await supabase.auth.getSession();
    if(sequence!==loadSequence)return;
    if(!session)return;
+   // Public landing hero: request only this explicitly selected job by ID.
+   // This is a single-job status lookup, never a history/gallery selection.
+   const hero=document.querySelector(".hero-robot-video");
+   if(hero&&hero.dataset.videoJobId!=="37c29f56-463e-4ec9-a6b4-731693b0a698"){
+    try{
+     const heroResult=await callArmexApi(session,"?action=alpha_video_status&job_id=37c29f56-463e-4ec9-a6b4-731693b0a698");
+     if(sequence!==loadSequence)return;
+     const heroUrl=safeVideoUrl(heroResult?.job?.video_url);
+     if(heroResult?.success===true&&heroUrl){
+      hero.src=heroUrl;
+      hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
+      hero.load();
+      const play=hero.play();
+      if(play&&typeof play.catch==="function")play.catch(()=>{});
+     }
+    }catch(error){
+     console.warn("LOKAL public hero video could not be loaded",error);
+    }
+   }
+   // The existing history request remains only for the dashboard's four tool galleries.
    const result=await callArmexApi(session,"?action=alpha_video_history");
    if(sequence!==loadSequence)return;
    if(result?.success!==true)throw new Error(result?.error||"Video history request was not successful");
    const jobs=Array.isArray(result.jobs)?result.jobs:[];
    const completed=jobs.filter(item=>["completed","complete","success","succeeded","done"].includes(String(item.status||"").toLowerCase()));
-   // The public landing hero uses only the exact LOKAL AI robot video selected
-   // from the user's latest confirmed generation; never use arbitrary history.
-   const hero=document.querySelector(".hero-robot-video");
-   const heroJob=completed.find(item=>item.id==="37c29f56-463e-4ec9-a6b4-731693b0a698");
-   const heroUrl=safeVideoUrl(heroJob?.video_url);
-   if(hero&&heroUrl&&hero.dataset.videoJobId!=="37c29f56-463e-4ec9-a6b4-731693b0a698"){
-    hero.src=heroUrl;
-    hero.dataset.videoJobId="37c29f56-463e-4ec9-a6b4-731693b0a698";
-    hero.load();
-    const play=hero.play();
-    if(play&&typeof play.catch==="function")play.catch(()=>{});
-   }
    renderVideos(completed);
   }catch(error){
    if(sequence===loadSequence)console.warn("LOKAL dashboard video history could not be loaded",error);
