@@ -36,10 +36,10 @@ test("shared app surfaces and icons reuse the exact approved V2V featured-card g
   assert.ok(theme.includes(goldGlow));
   assert.ok(theme.includes(blueGlow));
   assert.ok(theme.includes(baseGlass));
-  assert.match(theme, /#public-site \\.feature-icon/);
-  assert.match(theme, /#workspace-app \\.feature-icon/);
-  assert.match(theme, /#workspace-app \\.panel/);
-  assert.match(theme, /#global-mobile-nav \\.mobile-nav-create/);
+  assert.match(theme, /#public-site \.feature-icon/);
+  assert.match(theme, /#workspace-app \.feature-icon/);
+  assert.match(theme, /#workspace-app \.panel/);
+  assert.match(theme, /#global-mobile-nav \.mobile-nav-create/);
   assert.match(theme, /pricing-grid-four/);
   assert.doesNotMatch(theme, /--lokal-gold|--lokal-blue|#d9ad84|#e8c9a6|#75bfd9/);
 });
