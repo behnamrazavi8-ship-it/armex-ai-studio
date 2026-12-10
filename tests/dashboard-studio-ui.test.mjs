@@ -72,11 +72,11 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
 });
 
-test("the first portrait video is reused as the dashboard hero robot animation", () => {
+test("the second portrait video is reused as the dashboard hero robot animation", () => {
   assert.match(html, /class="art-city-photo dashboard-robot-fallback"/);
   assert.match(html, /class="art-city-photo dashboard-robot-video" muted autoplay loop playsinline/);
   assert.match(moduleSource, /const heroRobot=home\.querySelector\("\.dashboard-robot-video"\)/);
-  assert.match(moduleSource, /if\(!isLandscape&&heroRobot&&!heroRobotAssigned\)/);
+  assert.match(moduleSource, /portraitHeroCandidateCount===2&&heroRobot&&!heroRobotAssigned/);
   assert.match(moduleSource, /heroRobot\.classList\.add\("is-ready"\)/);
 });
 
