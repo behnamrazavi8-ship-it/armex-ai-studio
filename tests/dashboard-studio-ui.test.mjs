@@ -73,17 +73,33 @@ test("the dashboard renders only the fixed owner-curated video catalog without u
   assert.match(moduleSource, /video\.muted=true/);
   assert.match(moduleSource, /video\.loop=true/);
   assert.match(moduleSource, /observer\.observe\(tile\)/);
-  assert.match(moduleSource, /maxConcurrentVideoLoads=8/);
+  assert.match(moduleSource, /maxConcurrentVideoLoads=2/);
   assert.match(moduleSource, /pumpVideoLoads/);
   assert.match(moduleSource, /rootMargin:"300px"/);
   assert.match(moduleSource, /syncPreviewPlayback/);
-  assert.match(moduleSource, /video\.preload="auto"/);
+  assert.match(moduleSource, /video\.preload="none"/);\n  assert.match(moduleSource, /video\.preload="auto"/);
   assert.match(moduleSource, /entry\.isIntersecting/);
-  assert.match(moduleSource, /if\(!tile\?\.isConnected\)continue/);
+  assert.match(moduleSource, /if\(!tile\?\.isConnected\|\|!visibleTiles\.has\(tile\)\)continue/);
   assert.match(moduleSource, /if\(!pendingTiles\.includes\(tile\)\)pendingTiles\.push\(tile\)/);
-  assert.doesNotMatch(moduleSource, /!visibleTiles\.has\(tile\)\)continue/);
+  assert.match(moduleSource, /!visibleTiles\.has\(tile\)\)continue/);
   assert.match(moduleSource, /controls autoplay playsinline/);
 
+});
+
+test("fixed gallery videos are not fetched until visible and concurrency stays mobile-safe", () => {
+  assert.match(moduleSource, /const maxConcurrentVideoLoads=2/);
+  assert.match(moduleSource, /if\(!tile\?\.isConnected\|\|!visibleTiles\.has\(tile\)\)continue/);
+  assert.match(moduleSource, /video\.preload="none"/);
+  assert.match(moduleSource, /if\(observer\)observer\.observe\(tile\)/);
+  assert.doesNotMatch(moduleSource, /if\(!pendingTiles\.includes\(tile\)\)pendingTiles\.push\(tile\);\s*pumpVideoLoads\(\);\s*\}else/);
+  assert.match(moduleSource, /hero\.preload="metadata"/);
+});
+
+test("core authentication and navigation initialize before optional feature modules", () => {
+  assert.doesNotMatch(html, /await import\(/);
+  assert.ok(html.indexOf("supabase.auth.onAuthStateChange") < html.indexOf("const initializeOptionalModules"));
+  assert.match(html, /Promise\.allSettled\(\[/);
+  assert.match(html, /void initializeOptionalModules\(\)/);
 });
 
 test("the dashboard keeps its static artwork and never reuses a history video as its hero", () => {
