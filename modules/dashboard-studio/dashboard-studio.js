@@ -21,9 +21,6 @@ export function initDashboardStudio({supabase,callArmexApi}) {
   makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="i2v"]'),"ویدیوهای عمودی ابزار دوم"),
   makeWall(toolsPanel.querySelector('.lokal-tool-preview[data-preview-for="t2v"]'),"ویدیوهای عمودی ابزار چهارم")
  ];
- const heroRobot=home.querySelector(".dashboard-robot-video");
- const publicHeroRobot=document.querySelector("#public-site .hero-robot-video");
- let heroVideoAssigned=false;
  const safeVideoUrl=value=>{
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
@@ -80,20 +77,6 @@ export function initDashboardStudio({supabase,callArmexApi}) {
     const targetGrids=isLandscape?landscapeGrids:portraitGrids;
     const targetIndex=isLandscape?landscapeIndex++%landscapeGrids.length:portraitIndex++%portraitGrids.length;
     const targetGrid=targetGrids[targetIndex];
-    if(!isLandscape&&!heroVideoAssigned){
-     heroVideoAssigned=true;
-     const assignHero=(hero)=>{
-      if(!hero)return;
-      hero.src=url;
-      hero.addEventListener("loadeddata",()=>{
-       hero.classList.add("is-ready");
-       const play=hero.play();
-       if(play&&typeof play.catch==="function")play.catch(()=>{});
-      },{once:true});
-     };
-     assignHero(heroRobot);
-     assignHero(publicHeroRobot);
-    }
     tile.hidden=false;
     targetGrid.append(tile);
     targetGrid.closest(".lokal-tool-preview").hidden=false;
