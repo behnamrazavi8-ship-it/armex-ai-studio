@@ -105,8 +105,10 @@ test("public hero is full-bleed and all four dashboard tools retain their own vi
   assert.ok(html.includes('class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.ok(html.includes(`data-preview-for="${tool}"`));
   assert.ok(moduleSource.includes('const hero=document.querySelector(".hero-robot-video")'));
-  assert.ok(moduleSource.includes('item.id==="37c29f56-463e-4ec9-a6b4-731693b0a698"'));
+  assert.ok(moduleSource.includes('?action=alpha_video_status&job_id=37c29f56-463e-4ec9-a6b4-731693b0a698'));
+  assert.ok(moduleSource.includes('heroResult?.job?.video_url'));
   assert.ok(moduleSource.includes("hero.src=heroUrl"));
+  assert.doesNotMatch(moduleSource, /heroJob=completed\.find|item\.id==="37c29f56-463e-4ec9-a6b4-731693b0a698"/);
 });
 
 test("dashboard tool cards use vivid balanced gold-blue glass; video preview frames are removed without changing scrolling", async () => {
