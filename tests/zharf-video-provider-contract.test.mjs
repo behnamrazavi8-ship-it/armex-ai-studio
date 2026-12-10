@@ -77,3 +77,24 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
   assert.match(api, /paidOnly/);
   assert.match(api, /providerMessage/);
 });
+
+
+test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
+  assert.match(api, /seedance-2-5-video-edit/);
+  assert.match(api, /video_url:\s*videoUrl/);
+  assert.match(api, /input_video_path/);
+  assert.match(api, /duration < minDuration/);
+  assert.match(api, /duration > maxDuration/);
+  assert.match(api, /createSignedUploadUrl/);
+  assert.match(api, /resolution/);
+  assert.match(api, /audio/);
+  assert.match(index, /zharf_video_upload/);
+  assert.match(index, /zharf_video_delete_upload/);
+});
+
+test("Zharf V2V input files are private MP4 uploads bounded to 50 MB", () => {
+  assert.match(api, /MAX_VIDEO_BYTES = 50 \* 1024 \* 1024/);
+  assert.match(api, /userId \/ "input" \/ crypto\.randomUUID\(\)/);
+  assert.match(api, /createSignedUrl\(inputVideoPath, 3600\)/);
+  assert.match(api, /cleanupInputVideo/);
+});

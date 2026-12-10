@@ -898,7 +898,7 @@ const handle = async (request: Request): Promise<Response> => {
   if (body.action === "zharf_video_quote") {
     return await handleZharfVideoApi(db, userId, "zharf_video_quote", body, "", cors);
   }
-  if (body.action === "create_zharf_video" || body.action === "zharf_video_cancel") {
+  if (["create_zharf_video", "zharf_video_cancel", "zharf_video_upload", "zharf_video_delete_upload"].includes(String(body.action || ""))) {
     return await handleZharfVideoApi(db, userId, String(body.action), body, "", cors);
   }
   if (body.action === "create_alpha_video") {

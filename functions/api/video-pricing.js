@@ -4,6 +4,7 @@ const MODELS = new Set([
   "longcat-distilled-text-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
+  "seedance-2-5-video-edit",
 ]);
 
 const object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
@@ -38,7 +39,14 @@ const formatParam = (params, key) => {
   }
   return [];
 };
-const costFor = (pricing, duration) => {
+const costFor = (pricing, duration, resolution = "") => {
+  const byResolution = Array.isArray(pricing?.media_price_by_resolution)
+    ? pricing.media_price_by_resolution.find((row) => String(row?.resolution || "").toLowerCase() === String(resolution).toLowerCase())
+    : null;
+  if (byResolution) {
+    const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
+    return Number.isFinite(rate) && rate >= 0 ? rate * duration * 1000 : null;
+  }
   const byDuration = object(pricing?.media_price_by_duration);
   if (byDuration) {
     const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
@@ -53,7 +61,10 @@ const costFor = (pricing, duration) => {
   if (unit === "job") return unitPrice * 1000;
   return null;
 };
-const modelType = (id) => id.includes("image-to-video") ? "i2v" : id.includes("text-to-video") ? "t2v" : null;
+const modelType = (id, row) => id.includes("image-to-video") ? "i2v"
+  : id.includes("text-to-video") ? "t2v"
+  : Array.isArray(row?.operations) && row.operations.includes("video-to-video") ? "v2v"
+  : null;
 const pricingBasis = (pricing) => {
   if (object(pricing?.media_price_by_duration)) return "duration";
   const unit = String(pricing?.media_unit || "").toLowerCase();
@@ -83,6 +94,7 @@ export async function onRequestGet({ request }) {
       const durations = [...new Set(durationOptions.length ? durationOptions : byDuration
         ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, ""))).filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
         : [])].sort((a, b) => a - b);
+      const type = modelType(id, row);
       const quotes = durations.map((duration) => {
         const providerCost = costFor(pricing, duration);
         return providerCost == null ? null : {
@@ -92,17 +104,27 @@ export async function onRequestGet({ request }) {
           price_toman: providerCost + MARKUP_TOMAN,
         };
       }).filter(Boolean);
+      const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
+        ? pricing.media_price_by_resolution.map((rate) => ({
+            resolution: String(rate.resolution || ""),
+            provider_cost_per_second_toman: Number(rate.per_second_zharf) * 1000,
+          })).filter((rate) => rate.resolution && Number.isFinite(rate.provider_cost_per_second_toman) && rate.provider_cost_per_second_toman >= 0)
+        : [];
       return {
         id,
-        type: modelType(id),
+        type,
         name: String(row.name || row.title || id),
         description: String(row.description || ""),
         durations: quotes,
         aspect_ratios: formatParam(params, "aspect_ratio"),
         resolutions: formatParam(params, "resolution"),
+        resolution_rates: resolutionRates,
+        audio_options: formatParam(params, "audio"),
+        source_duration_min_seconds: type === "v2v" && id === "seedance-2-5-video-edit" ? 4 : null,
+        source_duration_max_seconds: type === "v2v" && id === "seedance-2-5-video-edit" ? 30 : null,
         params,
       };
-    }).filter((row) => row.type && row.durations.length);
+    }).filter((row) => row.type && (row.type === "v2v" ? row.resolution_rates.length > 0 : row.durations.length > 0));
     return Response.json({
       success: true,
       provider: "zharf",
