@@ -93,7 +93,7 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
 });
 
 test("dashboard video tool cards stay neutral while empty preview windows use larger colorless frosted glass", async () => {
-  const theme = await readFile(new URL("../../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
+  const theme = await readFile(new URL("../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
   const previewStart = styles.indexOf("/* Empty video preview panels");
   const previewEnd = styles.indexOf("/* Orientation-specific galleries", previewStart);
   assert.ok(previewStart >= 0 && previewEnd > previewStart);
