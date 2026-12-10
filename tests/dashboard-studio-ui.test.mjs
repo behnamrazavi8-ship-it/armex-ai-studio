@@ -109,8 +109,8 @@ test("public hero is full-bleed and all four dashboard tools retain their own vi
   assert.ok(moduleSource.includes('public_lokal_dashboard_video'));
   assert.ok(moduleSource.includes('const curatedVideoIds='));
   assert.ok(moduleSource.includes('hero.src=publicVideoUrl(heroId)'));
-  assert.ok(moduleSource.includes("hero.src=heroUrl"));
-  assert.match(moduleSource, /loadPublicHeroVideo=async/);
+  assert.match(moduleSource, /hero.src=publicVideoUrl\(heroId\)/);
+  assert.match(moduleSource, /loadPublicHeroVideo=\(\)=>/);
   assert.doesNotMatch(moduleSource, /alpha_video_status&job_id=37c29f56-463e-4ec9-a6b4-731693b0a698/);
   assert.doesNotMatch(moduleSource, /heroJob=completed\.find|item\.id==="37c29f56-463e-4ec9-a6b4-731693b0a698"/);
 });
