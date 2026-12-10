@@ -53,22 +53,28 @@ export function initDashboardStudio() {
  const visibleTiles=new Map();
  const pendingTiles=[];
  let activeVideoLoads=0;
- const maxConcurrentVideoLoads=2;
+ const maxConcurrentVideoLoads=4;
+ const maxConcurrentPreviewPlayback=4;
  const syncPreviewPlayback=()=>{
-  const candidate=[...visibleTiles.entries()]
+  const activeTiles=new Set([...visibleTiles.entries()]
    .filter(([tile,ratio])=>tile.isConnected&&ratio>0&&tile.querySelector("video")?.readyState>=2)
-   .sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+   .sort((a,b)=>b[1]-a[1])
+   .slice(0,maxConcurrentPreviewPlayback)
+   .map(([tile])=>tile));
   tileById.forEach(tile=>{
    const video=tile.querySelector("video");
    if(!video)return;
-   if(tile===candidate){
-    const play=video.play();
-    if(play&&typeof play.catch==="function")play.catch(()=>{});
-   }else video.pause();
+   if(activeTiles.has(tile)){
+    if(video.paused){
+     const play=video.play();
+     if(play&&typeof play.catch==="function")play.catch(()=>{});
+    }
+   }else if(!video.paused)video.pause();
   });
  };
  const pumpVideoLoads=()=>{
   while(activeVideoLoads<maxConcurrentVideoLoads&&pendingTiles.length){
+   pendingTiles.sort((a,b)=>(visibleTiles.get(b)||0)-(visibleTiles.get(a)||0));
    const tile=pendingTiles.shift();
    if(!tile?.isConnected||!visibleTiles.has(tile))continue;
    const video=tile.querySelector("video");
@@ -87,7 +93,7 @@ export function initDashboardStudio() {
    video.addEventListener("loadeddata",finish,{once:true});
    video.addEventListener("error",finish,{once:true});
    video.preload="auto";
-   video.src=tile.dataset.videoUrl||"";
+   video.src=tile.dataset.previewUrl||tile.dataset.videoUrl||"";
    video.load();
   }
  };
@@ -136,6 +142,7 @@ export function initDashboardStudio() {
     tile.dataset.videoId=id;
     tile.dataset.galleryIndex=String(index);
     tile.dataset.videoUrl=url;
+    tile.dataset.previewUrl=safeVideoUrl(item.preview_url)||url;
     const video=document.createElement("video");
     video.muted=true;
     video.loop=true;
@@ -184,6 +191,7 @@ export function initDashboardStudio() {
  const curatedVideoIds=["355188f6-e0c2-410a-bc89-2aa6da3698bb","37c29f56-463e-4ec9-a6b4-731693b0a698","8d15447c-39e9-4497-97e1-d3c28e3afc8d","21a81933-74e6-4de3-a29b-0726060a2677","c4b28d7d-ebfc-499e-948f-b2078ccf88ae","4c56480d-aaf1-4250-b6ae-909866d7f4fd","2c84bd30-5351-430e-a151-a7900cb3fb10","88feb594-ed86-4bf9-b1bc-6227d4b1cc58","4d8a1c40-c77a-4299-90ac-66787e0bc9ca","7b9977e9-a12f-4013-8f3d-b507a32f5007","0df27fd9-039e-4348-bb82-e1e5ddb4f4fd","7cfd2f7b-1594-42ce-a5a8-f694a26f67fb"];
  // Fixed owner videos are shipped with the site and never fetched through the runtime API.
  const staticVideoUrl=id=>"/assets/lokal-curated-videos/"+encodeURIComponent(id)+".mp4";
+ const staticPreviewUrl=id=>"/assets/lokal-curated-videos/previews/"+encodeURIComponent(id)+".mp4";
  const loadPublicHeroVideo=()=>{
   const hero=document.querySelector(".hero-robot-video");
   const heroId="37c29f56-463e-4ec9-a6b4-731693b0a698";
@@ -202,7 +210,7 @@ export function initDashboardStudio() {
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
  const loadVideos=()=>{
-  renderVideos(curatedVideoIds.map((id,index)=>({id,video_url:staticVideoUrl(id),status:"completed",created_at:index})));
+  renderVideos(curatedVideoIds.map((id,index)=>({id,video_url:staticVideoUrl(id),preview_url:staticPreviewUrl(id),status:"completed",created_at:index})));
   loadPublicHeroVideo();
  };
  // This is an owner-curated catalog, not user history. It is rendered before auth
