@@ -1568,3 +1568,18 @@ html,body,body#app-body{
 #workspace-app #page-home .app-tool .feature-icon svg [stroke="#67f0d0"]{stroke:#ffc08f!important;filter:drop-shadow(0 0 7px rgba(255,163,111,.92))}
 #workspace-app #page-home .app-tool .feature-icon svg [stroke="#69b8ff"]{stroke:#8ce9f4!important;filter:drop-shadow(0 0 8px rgba(77,184,216,.96))}
 #workspace-app #page-home .app-tool .feature-icon{box-shadow:inset 0 1px rgba(255,255,255,.3),0 8px 24px rgba(0,0,0,.25),0 0 24px rgba(255,145,89,.25),0 0 22px rgba(77,184,216,.22)!important}
+
+
+/* Small entry action anchored to the lower-right corner of the public Hero video. */
+#public-site .hero-desktop-panel .hero-studio-entry{
+ position:absolute;right:18px;bottom:18px;z-index:3;pointer-events:auto;
+ border:1px solid rgba(255,198,150,.78);border-radius:13px;
+ padding:11px 17px;color:#fff4e8;font:700 12px Tahoma,Arial,sans-serif;
+ background:linear-gradient(115deg,rgba(132,78,43,.94),rgba(25,112,151,.94));
+ box-shadow:0 8px 26px rgba(0,0,0,.32),0 0 20px rgba(255,163,111,.18),0 0 18px rgba(77,184,216,.16);
+ backdrop-filter:blur(14px) saturate(145%);-webkit-backdrop-filter:blur(14px) saturate(145%);
+ transition:transform .18s ease,filter .18s ease,border-color .18s ease;
+}
+#public-site .hero-desktop-panel .hero-studio-entry:hover{transform:translateY(-2px);filter:brightness(1.12);border-color:rgba(255,220,184,.95)}
+#public-site .hero-desktop-panel .hero-studio-entry:focus-visible{outline:2px solid #8ce9f4;outline-offset:3px}
+@media(max-width:700px){#public-site .hero-desktop-panel .hero-studio-entry{right:12px;bottom:12px;padding:10px 13px;font-size:11px;border-radius:11px}}
