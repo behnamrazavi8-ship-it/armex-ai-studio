@@ -1268,7 +1268,7 @@ html,body,body#app-body{
 }
 
 
-/* Exact pricing-card glass treatment, applied to tool icon frames only.
+/* Scoped approved V2V spectrum: exact pricing-card glass treatment on tool icon frames only.
    Keep the surrounding feature/tool cards neutral. */
 #public-site .feature-icon,
 #workspace-app .app-tool .feature-icon,
