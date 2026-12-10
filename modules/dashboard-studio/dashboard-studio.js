@@ -1,4 +1,4 @@
-export function initDashboardStudio({supabase,callArmexApi,publicApiKey}) {
+export function initDashboardStudio() {
  const home=document.querySelector("#page-home");
  if(!home||home.dataset.studioReady==="true")return;
  const toolsPanel=home.querySelector(".panel");
