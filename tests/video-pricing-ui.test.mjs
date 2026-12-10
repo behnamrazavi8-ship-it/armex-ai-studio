@@ -36,7 +36,9 @@ test("pricing, landing, sign-in and tool icons use the approved V2V spectrum whi
   assert.ok(theme.includes(goldGlow));
   assert.ok(theme.includes(blueGlow));
   assert.ok(theme.includes(baseGlass));
-  const iconOnlyBlock = theme.slice(theme.lastIndexOf("/* Scoped approved V2V spectrum:"));
+  const iconOnlyStart = theme.lastIndexOf("/* Scoped approved V2V spectrum:");
+  const nextThemeBlock = theme.indexOf("\n\n/*", iconOnlyStart + 1);
+  const iconOnlyBlock = theme.slice(iconOnlyStart, nextThemeBlock === -1 ? theme.length : nextThemeBlock);
   assert.match(iconOnlyBlock, /#public-site \.feature-icon/);
   assert.match(iconOnlyBlock, /#workspace-app \.app-tool \.feature-icon/);
   assert.doesNotMatch(iconOnlyBlock, /#workspace-app \.panel|#workspace-app \.app-tool,|#public-site \.pricing-grid-four \.pricing-card/);
