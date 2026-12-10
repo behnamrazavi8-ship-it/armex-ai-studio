@@ -424,7 +424,19 @@
   document.body.classList.toggle('lokal-chat-active',target==='chat');
   const current=$('.page.active')?.id.replace('page-','');
   if(current===target){if(target==='chat')window.scrollTo(0,0);if(target==='video')window.dispatchEvent(new CustomEvent('lokal:open-video-studio'));if(target==='video-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-v2v-studio'));else if(target==='image-to-video'||target==='text-to-video')window.dispatchEvent(new CustomEvent('lokal:open-zharf-video-studio',{detail:{type:target==='image-to-video'?'i2v':'t2v'}}));return;}
-  $$('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+target));
+  // Keep the workspace route and its rendered page in sync even if a stale
+  // hidden attribute or display style survived a previous mobile navigation.
+  const pageElement=document.getElementById('page-'+target);
+  $('.page').forEach(p=>{
+   const selected=p===pageElement;
+   p.classList.toggle('active',selected);
+   p.hidden=!selected;
+   p.style.display=selected?'block':'none';
+  });
+  if(pageElement){
+   pageElement.hidden=false;
+   pageElement.style.display='block';
+  }
   $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===target));
   const dockHome=$('.mobile-nav [data-open-workspace]');if(dockHome)dockHome.classList.toggle('active',target==='home');
   if(options.history!==false&&workspaceRoot&&!workspaceRoot.hidden){
