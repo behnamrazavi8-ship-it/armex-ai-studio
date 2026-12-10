@@ -144,6 +144,7 @@ test("workspace route iterates all pages with the NodeList selector and restores
   assert.match(html, /const pageElement=document\.getElementById\('page-'\+target\)/);
   assert.match(html, /document\.querySelectorAll\('\.page'\)\.forEach/);
   assert.doesNotMatch(html, /document\.querySelector\('\.page'\)\.forEach/);
+  assert.doesNotMatch(html, /\$\('\.page'\)\.forEach/);
   assert.match(html, /p\.hidden=!selected/);
   assert.match(html, /if\(pageElement\)pageElement\.hidden=false/);
 });
