@@ -72,6 +72,14 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
 });
 
+test("the first portrait video is reused as the dashboard hero robot animation", () => {
+  assert.match(html, /class="art-city-photo dashboard-robot-fallback"/);
+  assert.match(html, /class="art-city-photo dashboard-robot-video" muted autoplay loop playsinline/);
+  assert.match(moduleSource, /const heroRobot=home\.querySelector\("\.dashboard-robot-video"\)/);
+  assert.match(moduleSource, /if\(!isLandscape&&heroRobot&&!heroRobotAssigned\)/);
+  assert.match(moduleSource, /heroRobot\.classList\.add\("is-ready"\)/);
+});
+
 test("dashboard video history reloads after authentication is restored or sign-in completes", () => {
   assert.match(moduleSource, /supabase\.auth\.onAuthStateChange/);
   assert.match(moduleSource, /INITIAL_SESSION/);
@@ -92,20 +100,17 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
   assert.match(moduleSource, /url\.protocol==="https:"\|\|url\.origin===location\.origin/);
 });
 
-test("dashboard video tool cards stay neutral while empty preview windows use larger colorless frosted glass", async () => {
+test("dashboard tool cards use vivid balanced gold-blue glass; video preview frames are removed without changing scrolling", async () => {
   const theme = await readFile(new URL("../styles/lokal-luxe-theme.css", import.meta.url), "utf8");
-  const previewStart = styles.indexOf("/* Empty video preview panels");
-  const previewEnd = styles.indexOf("/* Orientation-specific galleries", previewStart);
-  assert.ok(previewStart >= 0 && previewEnd > previewStart);
-  const preview = styles.slice(previewStart, previewEnd);
-  assert.match(preview, /min-height:240px/);
-  assert.match(preview, /rgba\(230,236,240/);
-  assert.doesNotMatch(preview, /rgba\(56,158,236|rgba\(245,148,105|#4db8d8|#ff6538/);
-  const cardBlock = theme.slice(theme.indexOf("/* Keep surrounding tool cards neutral"));
-  assert.match(cardBlock, /#workspace-app \.app-tool/);
-  assert.match(cardBlock, /rgba\(218,229,236/);
-  assert.doesNotMatch(cardBlock, /rgba\(255,163,111|rgba\(77,184,216/);
-  assert.match(theme, /#workspace-app \.app-tool \.feature-icon/);
+  assert.match(styles, /min-height:240px/);
+  assert.match(styles, /border:0!important;background:transparent!important/);
+  assert.match(styles, /overflow-x:auto;overflow-y:hidden/);
+  assert.match(styles, /lokal-video-tile--portrait/);
+  assert.match(theme, /rgba\\(255,163,111,.64\\)/);
+  assert.match(theme, /rgba\\(77,184,216,.44\\)/);
+  assert.match(theme, /stroke:#ffc08f!important/);
+  assert.match(theme, /stroke:#8ce9f4!important/);
+  assert.match(theme, /#workspace-app #page-home \\.app-tool/);
 });
 
 test("video wall keeps the charcoal and copper theme and supports mobile", () => {
