@@ -1311,35 +1311,15 @@ html,body,body#app-body{
 #workspace-app .chat-attachment-card,
 #workspace-app .signup-dialog{
   border:1px solid rgba(222,235,240,.22)!important;
-  background:linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
+  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%),linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
   box-shadow:inset 0 1px rgba(255,255,255,.2),0 22px 58px rgba(0,0,0,.34)!important;
   -webkit-backdrop-filter:blur(24px) saturate(155%);
   backdrop-filter:blur(24px) saturate(155%);
 }
-#public-site .feature::before,
-#public-site .tool::before,
-#public-site .step::before,
-#public-site .cta::before,
-#public-site .auth-wrap::before,
-#workspace-app .dashboard-bot-wrap::before,
-#workspace-app .dashboard-intro::before,
-#workspace-app .stat::before,
-#workspace-app .panel::before,
-#workspace-app .dashboard-shortcut::before,
-#workspace-app .app-tool::before,
-#workspace-app .image-studio-panel::before,
-#workspace-app .image-preview::before,
-#workspace-app .image-gallery-card::before,
-#workspace-app .compiler-review::before,
-#workspace-app .account-card::before,
-#workspace-app .chat-list-item::before,
-#workspace-app .chat-compose::before{
-  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%)!important;
-}
 #public-site .feature-icon,
 #workspace-app .feature-icon,
 #workspace-app .dashboard-shortcut>span{
-  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%)!important;
+  background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(125deg,rgba(255,255,255,.09),transparent 50%),linear-gradient(145deg,rgba(67,52,44,.52),rgba(24,29,35,.44) 55%,rgba(10,15,22,.58))!important;
   border:1px solid rgba(222,235,240,.22)!important;
   box-shadow:inset 0 1px rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.24)!important;
 }
