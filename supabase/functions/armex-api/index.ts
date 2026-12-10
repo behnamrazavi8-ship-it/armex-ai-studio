@@ -1,4 +1,5 @@
 import { createSupabaseContext } from "npm:@supabase/server@1";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { handleImageEditApi } from "./image-edit-api.ts";
 import { handleAlphaVideoApi } from "./alpha-video-api.ts";
@@ -197,8 +198,7 @@ const generateImage = async (
   if (!openRouterKey) return fail("Image prompt intelligence is temporarily unavailable; no credits were reserved", 503, cors);
   let compiledPrompt = "";
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController();    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch(OPENROUTER_URL + "/chat/completions", {
         method: "POST",
@@ -397,8 +397,7 @@ const createChatMediaUpload = async (
   const { data: signedUpload, error: signingError } = await db.storage
     .from(CHAT_MEDIA_BUCKET).createSignedUploadUrl(storagePath, { upsert: false });
   if (signingError || !signedUpload?.token) {
-    await db.from("armex_chat_attachments").delete().eq("id", attachmentId).eq("user_id", userId);
-    return fail("Could not prepare a secure upload", 503, cors);
+    await db.from("armex_chat_attachments").delete().eq("id", attachmentId).eq("user_id", userId);    return fail("Could not prepare a secure upload", 503, cors);
   }
   return json({
     success: true,
@@ -597,8 +596,7 @@ const handleSupportChat = async (
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const row = item as Record<string, unknown>;
     if ((row.role !== "user" && row.role !== "assistant") ||
-        typeof row.content !== "string" || !row.content.trim()) continue;
-    history.push({ role: row.role, content: row.content.trim().slice(0, 4000) });
+        typeof row.content !== "string" || !row.content.trim()) continue;    history.push({ role: row.role, content: row.content.trim().slice(0, 4000) });
   }
 
   const requestId = crypto.randomUUID();
@@ -694,6 +692,41 @@ const handle = async (request: Request): Promise<Response> => {
       secure_api: true,
       features: ["supabase_auth", "wallet_billing", "conversation_history", "usage_ledger", "image_generation", "private_image_storage", "private_chat_media", "lokal_ai_support"],
     }, 200, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "public_lokal_hero_video") {
+    // Public playback is deliberately allow-listed to one completed LOKAL AI hero asset.
+    // The bucket remains private; only a short-lived signed URL for this exact object is returned.
+    const heroJobId = "37c29f56-463e-4ec9-a6b4-731693b0a698";
+    const heroUserId = "9ed2a00a-6929-4440-b35f-f8c186d5f116";
+    const heroPath = heroUserId + "/video/" + heroJobId + ".mp4";
+    try {
+      const publicDb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: job, error } = await publicDb.from("armex_video_generations")
+        .select("id,status,output_storage_path")
+        .eq("id", heroJobId)
+        .eq("user_id", heroUserId)
+        .maybeSingle();
+      if (error || !job || job.status !== "completed" || job.output_storage_path !== heroPath) {
+        console.error("Public hero asset is not ready", { code: error?.code || null });
+        return fail("Hero video is temporarily unavailable", 404, cors);
+      }
+      const { data: signed, error: signingError } = await publicDb.storage
+        .from("lokal-chat-media")
+        .createSignedUrl(heroPath, 3600, { download: false });
+      if (signingError || !signed?.signedUrl) {
+        console.error("Public hero signing failed", { code: signingError?.name || "signing_error" });
+        return fail("Hero video is temporarily unavailable", 503, cors);
+      }
+      return json({ success: true, video_url: signed.signedUrl, expires_in_seconds: 3600 }, 200, cors);
+    } catch (error) {
+      console.error("Public hero endpoint failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return fail("Hero video is temporarily unavailable", 503, cors);
+    }
   }
 
   if (request.method !== "GET" && request.method !== "POST") {
@@ -797,8 +830,7 @@ const handle = async (request: Request): Promise<Response> => {
         return json({
           success: true,
           models: all.filter((item) => modelsAllowed.includes(item.id)).map((item) => ({
-            id: item.id,
-            name: item.name || item.id,
+            id: item.id,            name: item.name || item.id,
           })),
         }, 200, cors);
       } finally {
@@ -997,8 +1029,7 @@ const handle = async (request: Request): Promise<Response> => {
         usage: {
           input_tokens: priorUsage.input_tokens,
           output_tokens: priorUsage.output_tokens,
-          total_tokens: priorUsage.total_tokens,
-          actual_cost_usd: priorUsage.actual_cost_usd,
+          total_tokens: priorUsage.total_tokens,          actual_cost_usd: priorUsage.actual_cost_usd,
           credits_charged: priorUsage.credits_charged,
         },
       }, 200, cors);
@@ -1197,8 +1228,7 @@ const handle = async (request: Request): Promise<Response> => {
         .single();
       if (conversationError || !newConversation) {
         const refunded = await refundCredits(db, userId, chatCreditCost, requestId, attemptId, "conversation_persistence_failed");
-        debitCompleted = false;
-        return fail(
+        debitCompleted = false;        return fail(
           refunded ? "Could not create the conversation; the charged credit was returned" : "Conversation creation failed and the credit refund could not be confirmed",
           500,
           cors,
