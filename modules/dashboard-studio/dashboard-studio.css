@@ -64,3 +64,24 @@
 #page-home .lokal-video-tile--portrait{flex:0 0 124px;width:124px;height:100%;max-height:100%;aspect-ratio:9/16;align-self:center}
 #page-home .lokal-video-tile--portrait video{object-fit:contain}
 @media(max-width:760px){#page-home .lokal-video-grid{gap:8px}#page-home .lokal-video-tile--landscape{flex-basis:min(68vw,270px);width:min(68vw,270px)}#page-home .lokal-video-tile--portrait{flex-basis:108px;width:108px}}
+
+
+/* Remove the empty preview-window chrome; keep the exact gallery footprint and scroll behavior. */
+#page-home .video-studio-tools-grid .lokal-tool-preview{
+ border:0!important;border-radius:0!important;background:transparent!important;
+ box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+#page-home .video-studio-tools-grid .lokal-tool-preview::before,
+#page-home .video-studio-tools-grid .lokal-tool-preview::after{content:none!important;display:none!important}
+#page-home .video-studio-tools-grid .lokal-tool-preview>.lokal-video-wall{
+ width:100%;height:100%;min-height:inherit;padding:0;
+}
+#page-home .lokal-video-wall{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+#page-home .lokal-video-grid{flex-flow:row nowrap;align-items:stretch}
+#page-home .dashboard-robot-video{
+ object-fit:contain!important;object-position:center!important;filter:drop-shadow(0 8px 26px rgba(77,184,216,.28))!important;
+ opacity:0;transition:opacity .25s ease;background:transparent;
+}
+#page-home .dashboard-robot-video.is-ready{opacity:1}
+#page-home .dashboard-robot-video.is-ready~.art-city-overlay{opacity:.22}
+@media(prefers-reduced-motion:reduce){#page-home .dashboard-robot-video{transition:none}}
