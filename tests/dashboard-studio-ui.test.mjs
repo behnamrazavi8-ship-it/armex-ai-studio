@@ -12,7 +12,7 @@ const [html, moduleSource, styles, videoModuleSource, zharfModuleSource] = await
 
 test("dashboard loads its visual-only video wall module", () => {
   assert.match(html, /dashboard-studio\.css/);
-  assert.match(html, /initDashboardStudio\(\{supabase,callArmexApi\}\)/);
+  assert.match(html, /initDashboardStudio\\(\\{supabase,callArmexApi,publicApiKey:config\\.supabaseAnonKey\\}\\)/);
   assert.match(moduleSource, /lokal-video-wall/);
 });
 
@@ -106,6 +106,8 @@ test("public hero is full-bleed and all four dashboard tools retain their own vi
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.ok(html.includes(`data-preview-for="${tool}"`));
   assert.ok(moduleSource.includes('const hero=document.querySelector(".hero-robot-video")'));
   assert.ok(moduleSource.includes('/api/armex-api?action=public_lokal_hero_video'));
+  assert.ok(moduleSource.includes('publicApiKey.startsWith("sb_publishable_")'));
+  assert.ok(moduleSource.includes('headers:{apikey:publicApiKey}'));
   assert.ok(moduleSource.includes('result?.video_url'));
   assert.ok(moduleSource.includes("hero.src=heroUrl"));
   assert.match(moduleSource, /loadPublicHeroVideo=async/);
@@ -193,6 +195,13 @@ test("video studio pages are siblings of the home dashboard, not nested inside i
     const pageStart = html.indexOf('id="' + id + '"');
     assert.ok(pageStart > v2vStart || id === "page-image", id + " must be outside the home dashboard");
   }
+});
+
+test("protected dashboard tools focus the login panel when no authenticated session exists", () => {
+  assert.match(html, /window\.addEventListener\('lokal:require-auth',event=>/);
+  assert.match(html, /authSection\?\.scrollIntoView\(\{behavior:'auto',block:'center'\}\)/);
+  assert.match(html, /authForm\.hidden=Boolean\(activeSession\?\.user\)/);
+  assert.match(html, /toolLabels\[requestedTool\]/);
 });
 
 test("public feature cards and dashboard video tools retain distinct destinations", () => {
