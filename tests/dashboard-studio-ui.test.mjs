@@ -147,3 +147,14 @@ test("workspace route explicitly restores the selected page visibility after mob
   assert.match(html, /pageElement\.hidden=false/);
   assert.match(html, /pageElement\.style\.display='block'/);
 });
+
+test("video studio pages are siblings of the home dashboard, not nested inside it", () => {
+  const dashboardEnd = html.indexOf('</div></div></section>\\n <section class="page" id="page-video-to-video"');
+  assert.notEqual(dashboardEnd, -1, "the home dashboard must close before the V2V page starts");
+  const homeStart = html.indexOf('<section class="page active" id="page-home">');
+  assert.ok(homeStart >= 0 && homeStart < dashboardEnd);
+  for (const id of ["page-video-to-video", "page-image-to-video", "page-text-to-video", "page-prompt", "page-chat", "page-image"]) {
+    const pageStart = html.indexOf('id="' + id + '"');
+    assert.ok(pageStart > dashboardEnd, id + " must be outside the home dashboard");
+  }
+});
