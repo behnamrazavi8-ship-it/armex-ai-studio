@@ -19,7 +19,8 @@ test("dashboard loads its visual-only video wall module", () => {
 
 test("video wall contains only video tiles with no visible copy or Sora showcase", () => {
   assert.match(moduleSource, /lokal-video-grid/);
-  assert.match(moduleSource, /provisionalGrid\.closest\("\.lokal-tool-preview"\)\.hidden=false/);
+  assert.match(moduleSource, /const previewSection=provisionalGrid\.closest\("\.lokal-tool-preview"\)/);
+  assert.match(moduleSource, /if\(previewSection\)previewSection\.hidden=false/);
   assert.match(moduleSource, /preview\.hidden=grid\.children\.length===0/);
   assert.match(moduleSource, /lokal-video-tile/);
   assert.doesNotMatch(moduleSource, /alpha_video_history|lokal:video-generation-completed/);
