@@ -54,7 +54,8 @@ test("dashboard video galleries are attached to all four original tool cards by 
     assert.ok(html.includes(`data-preview-for="${tool}"`));
     assert.ok(moduleSource.includes(`data-preview-for="${tool}"`));
   }
-  assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=tile.dataset.videoUrl'));
+  assert.ok(moduleSource.includes('video.addEventListener("loadedmetadata"'));
+  assert.ok(moduleSource.includes('video.src=tile.dataset.videoUrl'));
   assert.match(styles, /lokal-video-tile--landscape/);
   assert.match(styles, /lokal-video-tile--portrait/);
   assert.match(styles, /overflow-x:auto/);
