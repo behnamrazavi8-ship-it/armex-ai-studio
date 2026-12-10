@@ -18,8 +18,8 @@ test("dashboard loads its visual-only video wall module", () => {
 
 test("video wall contains only video tiles with no visible copy or Sora showcase", () => {
   assert.match(moduleSource, /lokal-video-grid/);
-  assert.match(moduleSource, /preview\.hidden=true/);
-  assert.match(moduleSource, /targetGrid\.closest\("\.lokal-tool-preview"\)\.hidden=false/);
+  assert.match(moduleSource, /provisionalGrid\.closest\("\.lokal-tool-preview"\)\.hidden=false/);
+  assert.match(moduleSource, /preview\.hidden=grid\.children\.length===0/);
   assert.match(moduleSource, /lokal-video-tile/);
   assert.match(moduleSource, /\?action=alpha_video_history/);
   assert.doesNotMatch(moduleSource, /showcaseVideos|cdn\.openai\.com|sora|caption|eyebrow|به‌روزرسانی|نمونه‌های/);
@@ -54,7 +54,7 @@ test("dashboard video galleries are attached to all four original tool cards by 
     assert.ok(html.includes(`data-preview-for="${tool}"`));
     assert.ok(moduleSource.includes(`data-preview-for="${tool}"`));
   }
-  assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf("video.src=url"));
+  assert.ok(moduleSource.indexOf('video.addEventListener("loadedmetadata"') < moduleSource.indexOf('video.src=tile.dataset.videoUrl'));
   assert.match(styles, /lokal-video-tile--landscape/);
   assert.match(styles, /lokal-video-tile--portrait/);
   assert.match(styles, /overflow-x:auto/);
@@ -65,9 +65,11 @@ test("completed AI video jobs render as autoplaying muted looping previews", () 
   assert.match(moduleSource, /supabase\.auth\.getSession/);
   assert.match(moduleSource, /item\.video_url/);
   assert.match(moduleSource, /item\.status/);
-  assert.match(moduleSource, /autoplay=true/);
-  assert.match(moduleSource, /muted=true/);
-  assert.match(moduleSource, /loop=true/);
+  assert.match(moduleSource, /video\.muted=true/);
+  assert.match(moduleSource, /video\.loop=true/);
+  assert.match(moduleSource, /observer\.observe\(tile\)/);
+  assert.match(moduleSource, /video\.preload="none"/);
+  assert.match(moduleSource, /entry\.isIntersecting/);
   assert.match(moduleSource, /controls autoplay playsinline/);
   assert.match(moduleSource, /lokal:video-generation-completed/);
   assert.match(moduleSource, /window\.addEventListener\("lokal:video-generation-completed"/);
@@ -89,10 +91,12 @@ test("dashboard video history reloads after authentication is restored or sign-i
 
 test("dashboard video previews remain visible after sign-out and when no session is available", () => {
   assert.match(moduleSource, /if\(!session\)return/);
-  assert.match(moduleSource, /event==="SIGNED_OUT"[\s\S]*?loadSequence\+\+;/);
+  assert.match(moduleSource, /event==="SIGNED_OUT"[\s\S]*?No in-flight gallery refresh/);
   assert.doesNotMatch(moduleSource, /if\(!session\)\{[^}]*replaceChildren/);
   assert.doesNotMatch(moduleSource, /event==="SIGNED_OUT"[\s\S]*?replaceChildren/);
   assert.match(moduleSource, /allGrids\.forEach/);
+  assert.match(moduleSource, /if\(loadPromise\)return loadPromise/);
+  assert.match(moduleSource, /lastHistoryLoadAt<30000/);
 });
 
 test("video URLs are restricted to HTTPS or same-origin sources", () => {
