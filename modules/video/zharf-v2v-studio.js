@@ -215,8 +215,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
-          const estimated = Number.isFinite(Number(job.provider_estimated_cost_toman)) ? format(job.provider_estimated_cost_toman) + " تومان" : "نامشخص";
-          const ceiling = Number.isFinite(Number(job.provider_max_cost_toman)) ? format(job.provider_max_cost_toman) + " تومان" : "نامشخص";
+          const estimated = job.provider_estimated_cost_toman !== null && job.provider_estimated_cost_toman !== undefined && Number.isFinite(Number(job.provider_estimated_cost_toman)) ? format(job.provider_estimated_cost_toman) + " تومان" : "نامشخص";
+          const ceiling = job.provider_max_cost_toman !== null && job.provider_max_cost_toman !== undefined && Number.isFinite(Number(job.provider_max_cost_toman)) ? format(job.provider_max_cost_toman) + " تومان" : "نامشخص";
           setStatus(mismatch
             ? "برآورد ژرف: " + estimated + " · سقف هزینه: " + ceiling + " · رزرو اولیه: " + format(job.reserved_toman || 0) + " تومان. سقف از مبلغ تأییدشده بیشتر بود؛ لغو در حال پیگیری است و برداشت اضافه انجام نمی‌شود."
             : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
