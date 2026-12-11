@@ -98,3 +98,23 @@ test("Zharf V2V input files are private MP4 uploads bounded to 50 MB", () => {
   assert.match(api, /createSignedUrl\(inputVideoPath, 3600\)/);
   assert.match(api, /cleanupInputVideo/);
 });
+
+
+test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real streamed downloads", async () => {
+  const helper = await readFile(new URL("../modules/video/zharf-download-reveal.js", import.meta.url), "utf8");
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studios, /mountZharfVideoOutput/);
+  assert.match(v2v, /mountZharfVideoOutput/);
+  assert.match(helper, /response\.body\.getReader\(\)/);
+  assert.match(helper, /received \/ total \* 100/);
+  assert.match(helper, /lastReveal = Math\.max\(lastReveal/);
+  assert.match(helper, /--download-reveal/);
+  assert.match(helper, /state|download/i);
+  assert.match(helper, /video\/mp4/);
+  assert.match(helper, /ftyp/);
+  assert.match(helper, /video\/webm/);
+  assert.match(helper, /0x1a/);
+  assert.match(helper, /دانلود کامل شد/);
+  assert.doesNotMatch(helper, /setInterval|elapsedMs|timePaced|fakeProgress/i);
+});
