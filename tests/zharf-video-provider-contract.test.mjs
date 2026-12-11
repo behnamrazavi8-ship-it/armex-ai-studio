@@ -212,11 +212,13 @@ test("Zharf background worker claims jobs with an expiring lease and stores prov
   assert.match(worker, /armex_settle_zharf_video_job/);
   assert.match(worker, /armex_fail_zharf_video_job/);
   assert.match(worker, /lokal-zharf-videos/);
-  assert.match(worker, /ZHARF_VIDEO_WORKER_ENABLED/);
   assert.match(migration, /for update skip locked/i);
   assert.match(migration, /worker_lease_until/);
   assert.match(migration, /interval '90 seconds'/);
   assert.match(migration, /to service_role/);
+  assert.match(migration, /zharf-video-worker-every-minute/);
+  assert.match(migration, /net\.http_post/);
+  assert.match(migration, /alpha_video_prod_worker_secret/);
 });
 
 test("Zharf browser polling yields to an active background worker lease", async () => {
