@@ -54,8 +54,8 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
   assert.match(index, /zharf_video_cancel/);
 });
 
-test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
-  assert.ok(api.includes("MARKUP_TOMAN = 10_000"));
+test("Zharf quotes use live catalog pricing and add exactly 5,000 toman", () => {
+  assert.ok(api.includes("MARKUP_TOMAN = 5_000"));
   assert.ok(api.includes('BASE_URL + "/models"'));
   assert.ok(api.includes("prices_valid_until"));
   assert.ok(api.includes("media_price_by_duration"));
@@ -63,6 +63,8 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.ok(api.includes("ceilDecimalProduct"));
   assert.ok(api.includes("providerCost = price"));
   assert.ok(api.includes("price_toman: providerCost + MARKUP_TOMAN"));
+  assert.ok(api.includes("armex_increase_zharf_video_reservation"));
+  assert.ok(api.includes("maximumProviderCostToman + MARKUP_TOMAN"));
   assert.ok(api.includes("provider_cost_toman: providerCost"));
   assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
   assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
