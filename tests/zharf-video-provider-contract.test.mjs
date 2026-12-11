@@ -277,7 +277,12 @@ test("Zharf studio keeps generation disabled after a provider ID collision and n
 
 test("Zharf terminal failure states expose refund confirmation separately from provider status", () => {
   const terminal = api.slice(api.indexOf('if (["completed", "failed", "canceled", "expired", "billing_review"].includes(local.status))'), api.indexOf('if (!local.provider_job_id)'));
-  assert.match(terminal, /refunded: \["failed", "canceled", "expired"\]\.includes\(String\(local\.status\)\)/);
+  assert.match(terminal, /from\("armex_credit_transactions"\)/);
+  assert.match(terminal, /zharf_video_refund:/);
+  assert.match(terminal, /eq\("transaction_type", "refund"\)/);
+  assert.match(terminal, /gt\("amount", 0\)/);
+  assert.match(terminal, /refunded: !refundLedger\.error && Boolean\(refundLedger\.data\?\.id\)/);
+  assert.doesNotMatch(terminal, /refunded: \["failed", "canceled", "expired"\]/);
   assert.match(api, /job: \{ id: jobId, status: terminal, refunded: true \}/);
 });
 
