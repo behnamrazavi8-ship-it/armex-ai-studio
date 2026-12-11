@@ -1,3 +1,4 @@
+import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
 const $ = (selector) => document.querySelector(selector);
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -164,17 +165,11 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   };
   const showOutput = (job) => {
     const target = $(ui.output);
-    if (!target) return;
-    target.replaceChildren();
-    if (!job.video_url) return;
-    const video = document.createElement("video");
-    video.controls = true; video.playsInline = true; video.preload = "metadata";
-    video.src = job.video_url; video.style.width = "100%"; video.style.maxHeight = "65vh";
-    const download = document.createElement("a");
-    download.href = job.video_url; download.download = "lokal-ai-v2v-edited.mp4";
-    download.textContent = "دریافت ویدئوی ویرایش‌شده";
-    download.rel = "noopener"; download.style.display = "inline-block"; download.style.marginTop = "12px";
-    target.append(video, download);
+    if (!target || !job.video_url) return;
+    mountZharfVideoOutput(target, job.video_url, {
+      filename: "lokal-ai-zharf-v2v",
+      onStatus: setStatus,
+    });
   };
   const poll = async (jobId, session) => {
     const labels = {
