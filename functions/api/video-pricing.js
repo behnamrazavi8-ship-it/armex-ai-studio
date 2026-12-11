@@ -10,7 +10,7 @@ const MODELS = new Set([
 const object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
 // Convert a non-negative decimal amount to whole toman without binary-float rounding.
 const ceilDecimalProduct = (value, numerator, denominator = 1) => {
-  const match = String(value).trim().toLowerCase().match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
   if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
       !Number.isSafeInteger(denominator) || denominator <= 0) return null;
   let digits = BigInt((match[2] + (match[3] || "")) || "0");
