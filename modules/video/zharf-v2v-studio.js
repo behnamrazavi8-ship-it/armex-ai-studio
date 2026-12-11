@@ -2,7 +2,7 @@ import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
 const $ = (selector) => document.querySelector(selector);
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
 const ceilDecimalProduct = (value, multiplier) => {
-  const match = String(value).trim().toLowerCase().match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
   if (!match || !Number.isSafeInteger(multiplier) || multiplier < 0) return null;
   let digits = BigInt(match[2] + (match[3] || ""));
   let scale = (match[3] || "").length - Number(match[4] || 0);
