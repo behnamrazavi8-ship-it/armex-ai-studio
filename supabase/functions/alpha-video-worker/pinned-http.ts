@@ -238,7 +238,13 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
             safeClose(socket);
             clearTimeout(timer);
             timer = undefined;
-            return new Response(decoded, { status: parsed.status, headers: responseHeaders });
+            const decodedBody = new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(decoded);
+                controller.close();
+              },
+            });
+            return new Response(decodedBody, { status: parsed.status, headers: responseHeaders });
           }
           if ([301, 302, 303, 307, 308].includes(parsed.status) || [204, 205, 304].includes(parsed.status) || contentLength === 0) {
             reader.cancel().catch(() => {});
