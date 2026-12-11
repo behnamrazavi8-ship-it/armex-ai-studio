@@ -21,12 +21,12 @@ function assert(condition: unknown, message: string): asserts condition {
 function verifyChunkedHttpDecoder(): void {
   const encoder = new TextEncoder();
   const decoded = decodeChunkedBody(encoder.encode(
-    "4;part=one\\r\\nftyp\\r\\n4\\r\\nisom\\r\\n0\\r\\nX-Checksum: test\\r\\n\\r\\n",
+    "4;part=one\r\nftyp\r\n4\r\nisom\r\n0\r\nX-Checksum: test\r\n\r\n",
   ));
   assert(new TextDecoder().decode(decoded) === "ftypisom", "Chunked decoder did not join payload chunks");
   let rejected = false;
   try {
-    decodeChunkedBody(encoder.encode("4\\r\\nftypXX0\\r\\n\\r\\n"));
+    decodeChunkedBody(encoder.encode("4\r\nftypXX0\r\n\r\n"));
   } catch {
     rejected = true;
   }
