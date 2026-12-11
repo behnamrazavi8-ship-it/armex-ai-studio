@@ -264,8 +264,30 @@ test("Zharf duplicate provider job IDs remain reserved for manual reconciliation
 
 test("Zharf studio keeps generation disabled after a provider ID collision and never claims a refund", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
-  assert.match(studios, /responsePayload\.error_code === "provider_job_id_conflict" \|\| responsePayload\.error_code === "zharf_reconciliation_required"/);
+  assert.match(studios, /ambiguousSubmissionCodes\.has\(responsePayload\.error_code\)/);
+  assert.match(studios, /provider_job_id_conflict/);
+  assert.match(studios, /provider_job_persistence_failed/);
+  assert.match(studios, /submission_transport_unknown/);
   assert.match(studios, /error\?\.payload/);
-  assert.match(studios, /Keep the submit control disabled until the ambiguity is reconciled/);
+  assert.match(studios, /Keep generation disabled: the provider may already have accepted this paid request/);
   assert.match(studios, /loadWalletBalance/);
+});
+
+
+test("Zharf terminal failure states expose refund confirmation separately from provider status", () => {
+  const terminal = api.slice(api.indexOf('if (["completed", "failed", "canceled", "expired", "billing_review"].includes(local.status))'), api.indexOf('if (!local.provider_job_id)'));
+  assert.match(terminal, /refunded: \["failed", "canceled", "expired"\]\.includes\(String\(local\.status\)\)/);
+  assert.match(api, /job: \{ id: jobId, status: terminal, refunded: true \}/);
+});
+
+test("Zharf ambiguous provider submissions return explicit error codes and never permit a client retry", async () => {
+  assert.match(api, /error_code: "provider_submission_unknown"/);
+  assert.match(api, /error_code: "provider_response_unverified"/);
+  assert.match(api, /error_code: "provider_cost_unverified"/);
+  assert.match(api, /error_code: "submission_transport_unknown"/);
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(studios, /const refundConfirmed = job\.refunded === true/);
+  assert.match(studios, /refundTerminal && refundConfirmed/);
+  assert.match(studios, /بازگشت اعتبار هنوز تأیید نشده است/);
+  assert.match(studios, /اعتبار در کیف پول تأیید شد/);
 });
