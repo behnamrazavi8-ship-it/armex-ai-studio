@@ -226,7 +226,12 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       const signed = await db.storage.from(BUCKET).createSignedUrl(String(local.output_storage_path), 3600);
       if (!signed.error) url = signed.data?.signedUrl || null;
     }
-    return json({ success: true, job: { id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman, error_code: local.error_code } }, 200, cors);
+    return json({ success: true, job: {
+      id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman,
+      error_code: local.error_code, reserved_toman: local.reserved_toman,
+      provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
+      provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
+    } }, 200, cors);
   }
   if (!local.provider_job_id) return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
   try {
@@ -253,7 +258,13 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
         const signed = await db.storage.from(BUCKET).createSignedUrl(String(updated.output_storage_path), 3600);
         if (!signed.error) url = signed.data?.signedUrl || null;
       }
-      return json({ success: true, job: { id: jobId, status: updated?.status || "completed", video_url: url, final_cost_toman: updated?.final_cost_toman, error_code: updated?.error_code } }, 200, cors);
+      return json({ success: true, job: {
+        id: jobId, status: updated?.status || "completed", video_url: url,
+        final_cost_toman: updated?.final_cost_toman, error_code: updated?.error_code,
+        reserved_toman: local.reserved_toman,
+        provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
+        provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
+      } }, 200, cors);
     }
     if (terminalStatus(status) && status !== "succeeded") {
       await refundJob(db, jobId, status as "failed" | "canceled" | "expired", status);
@@ -261,7 +272,11 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       return json({ success: true, job: { id: jobId, status, refunded: true } }, 200, cors);
     }
     await db.from("armex_zharf_video_jobs").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", jobId).eq("user_id", userId);
-    return json({ success: true, job: { id: jobId, status: "processing" } }, 200, cors);
+    return json({ success: true, job: {
+      id: jobId, status: "processing", error_code: local.error_code, reserved_toman: local.reserved_toman,
+      provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
+      provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
+    } }, 200, cors);
   } catch (error) {
     console.error("Zharf video status processing failed", { jobId, code: error instanceof Error ? error.message : "unknown" });
     return fail("بررسی یا ذخیرهٔ خروجی ویدئو هنوز کامل نشد؛ درخواست و رزرو اعتبار حفظ شده است.", 503, cors);
