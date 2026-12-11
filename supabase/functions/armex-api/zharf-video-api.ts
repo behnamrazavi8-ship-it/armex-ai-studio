@@ -15,6 +15,19 @@ const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+// Exact decimal multiplication followed by one ceiling to the smallest wallet unit (one toman).
+const ceilDecimalProduct = (value: unknown, numerator: number, denominator = 1): number | null => {
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
+      !Number.isSafeInteger(denominator) || denominator <= 0) return null;
+  let digits = BigInt((match[2] + (match[3] || "")) || "0");
+  let scale = (match[3] || "").length - Number(match[4] || 0);
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  const top = digits * BigInt(numerator);
+  const bottom = (10n ** BigInt(scale)) * BigInt(denominator);
+  const result = (top + bottom - 1n) / bottom;
+  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
+};
 const validUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const rowsFrom = (payload: unknown): Record<string, unknown>[] => {
@@ -35,20 +48,20 @@ const costFor = (pricing: Record<string, unknown>, duration: number, resolution 
     : null;
   if (byResolution) {
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
-    return Number.isFinite(rate) && rate >= 0 ? rate * duration * 1000 : null;
+    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
   }
   const byDuration = record(pricing.media_price_by_duration);
   if (byDuration) {
     const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? value * 1000 : null;
+    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
   }
   const unit = String(pricing.media_unit || "").toLowerCase();
   const price = Number(pricing.per_unit);
   if (!Number.isFinite(price) || price < 0) return null;
-  if (unit === "second") return price * duration * 1000;
-  if (unit === "minute") return price * duration / 60 * 1000;
-  if (unit === "job") return price * 1000;
+  if (unit === "second") return ceilDecimalProduct(pricing.per_unit, duration * 1000);
+  if (unit === "minute") return ceilDecimalProduct(pricing.per_unit, duration * 1000, 60);
+  if (unit === "job") return ceilDecimalProduct(pricing.per_unit, 1000);
   return null;
 };
 const allowedValues = (value: unknown): string[] => {
@@ -342,8 +355,8 @@ export async function handleZharfVideoApi(
     if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) return fail("وضوح برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
     if (isV2V && audioValues.length && !audioValues.includes(String(audio))) return fail("تنظیم صدای انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
     const price = costFor(record(found.pricing) || {}, duration, resolution);
-    if (price === null || !Number.isSafeInteger(Math.ceil(price))) return fail("تعرفهٔ این ترکیب در کاتالوگ ژرف مشخص نیست.", 503, cors);
-    providerCost = Math.ceil(price);
+    if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ ژرف مشخص نیست.", 503, cors);
+    providerCost = price;
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
@@ -362,7 +375,7 @@ export async function handleZharfVideoApi(
   });
   if (reserveError || !reserved?.success) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
-    if (reserved?.code === "insufficient_credits") return fail("موجودی کیف پول کافی نیست؛ ابتدا کیف پول را شارژ کن.", 402, cors);
+    if (reserved?.code === "insufficient_credits") return fail("موجودی شارژشدهٔ قابل‌استفاده برای ویدئو کافی نیست. اعتبار هدیهٔ تصویر برای ویدئو قابل‌مصرف نیست؛ مبلغ رزرو این درخواست " + reserveToman.toLocaleString("fa-IR") + " تومان است.", 402, cors);
     return fail("رزرو امن اعتبار انجام نشد؛ هیچ درخواست پولی به ژرف ارسال نشد.", 409, cors);
   }
   if (reserved.duplicate === true) {
