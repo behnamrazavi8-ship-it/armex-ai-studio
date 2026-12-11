@@ -6,14 +6,16 @@ insert into public.armex_zharf_video_jobs (id,user_id,status,provider_job_id,cre
  ('00000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','submitting','provider-submitting',now()-interval '1 minute'),
  ('00000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000001','billing_review','provider-review',now());
 
-do $$
+set role service_role;
+
+do $
 declare
   v_job public.armex_zharf_video_jobs%rowtype;
   v_token uuid := '20000000-0000-4000-8000-000000000001';
   v_released boolean;
 begin
   select * into v_job from public.armex_claim_zharf_video_job(v_token);
-  if v_job.id <> '00000000-0000-4000-8000-000000000001'::uuid then
+  if not found or v_job.id is distinct from '00000000-0000-4000-8000-000000000001'::uuid then
     raise exception 'expected processing job to be claimed first';
   end if;
   if v_job.worker_lease_token <> v_token or v_job.worker_lease_until <= now() then
@@ -24,7 +26,7 @@ begin
   update public.armex_zharf_video_jobs set status='completed' where id=v_job.id;
 
   select * into v_job from public.armex_claim_zharf_video_job(v_token);
-  if v_job.id <> '00000000-0000-4000-8000-000000000002'::uuid then
+  if not found or v_job.id is distinct from '00000000-0000-4000-8000-000000000002'::uuid then
     raise exception 'known-provider submission_unknown job was not claimed';
   end if;
   select public.armex_release_zharf_video_job(v_job.id,v_token,true,'retry_test') into v_released;
@@ -53,3 +55,5 @@ begin
   end if;
 end;
 $$;
+
+reset role;
