@@ -17,7 +17,7 @@ const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 // Exact decimal multiplication followed by one ceiling to the smallest wallet unit (one toman).
 const ceilDecimalProduct = (value: unknown, numerator: number, denominator = 1): number | null => {
-  const match = String(value).trim().toLowerCase().match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
   if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
       !Number.isSafeInteger(denominator) || denominator <= 0) return null;
   let digits = BigInt((match[2] + (match[3] || "")) || "0");
