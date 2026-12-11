@@ -530,11 +530,19 @@ export async function handleZharfVideoApi(
         /armex_zharf_video_jobs_provider_job_id_key|duplicate key/i.test(String(saveError.message || ""))
       ));
       if (duplicateProviderId) {
-        const { error: markConflictError } = await db.rpc("armex_mark_zharf_video_submission", {
+        const { data: markedConflict, error: markConflictError } = await db.rpc("armex_mark_zharf_video_submission", {
           p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_id_conflict",
         });
+        let fallbackMarkError: unknown = null;
+        if (markConflictError || markedConflict !== true) {
+          const fallback = await db.from("armex_zharf_video_jobs")
+            .update({ status: "submission_unknown", error_code: "provider_job_id_conflict", updated_at: new Date().toISOString() })
+            .eq("id", localJobId).eq("user_id", userId).eq("status", "submitting");
+          fallbackMarkError = fallback.error;
+        }
         console.error("Zharf provider job ID collision", {
           localJobId, providerId, markConflictError: Boolean(markConflictError),
+          fallbackMarkError: Boolean(fallbackMarkError),
         });
         return json({
           success: false, error_code: "provider_job_id_conflict",
