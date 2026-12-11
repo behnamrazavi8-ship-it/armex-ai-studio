@@ -230,20 +230,20 @@ test("Zharf browser polling yields to an active background worker lease", async 
 test("Zharf worker recovers submission_unknown only when a provider job ID is known", async () => {
   const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
   const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
-  assert.match(migration, /where status in \\(?'processing', 'submission_unknown'\\)?/i);
-  assert.match(migration, /and provider_job_id is not null/i);
-  assert.match(migration, /worker_lease_until is null or worker_lease_until < now\\(\\)/i);
-  assert.match(migration, /status in \\(?'processing', 'submission_unknown', 'billing_review'\\)?/i);
+  assert.ok(migration.includes("where status in ('processing', 'submission_unknown')"));
+  assert.ok(migration.includes("and provider_job_id is not null"));
+  assert.ok(migration.includes("worker_lease_until is null or worker_lease_until < now()"));
+  assert.ok(migration.includes("status in ('processing', 'submission_unknown', 'billing_review')"));
   assert.match(worker, /provider_cost_exceeds_accepted_quote/);
   assert.match(worker, /method: "DELETE"/);
   assert.match(worker, /provider_file_expired/);
-  assert.match(worker, /await cleanupInput\\(db, job\\)/);
+  assert.ok(worker.includes("await cleanupInput(db, job)"));
 });
 
 test("Zharf worker never claims submitting or provider-ID-less ambiguous jobs", async () => {
   const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
   const claim = migration.slice(migration.indexOf("create or replace function public.armex_claim_zharf_video_job"), migration.indexOf("create or replace function public.armex_release_zharf_video_job"));
-  assert.match(claim, /status in \\(?'processing', 'submission_unknown'\\)?/i);
-  assert.match(claim, /provider_job_id is not null/i);
-  assert.doesNotMatch(claim, /status in \\(?'submitting'/i);
+  assert.ok(claim.includes("status in ('processing', 'submission_unknown')"));
+  assert.ok(claim.includes("provider_job_id is not null"));
+  assert.ok(!claim.includes("submitting"));
 });
