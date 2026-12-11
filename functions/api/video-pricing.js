@@ -121,7 +121,7 @@ export async function onRequestGet({ request }) {
         ? pricing.media_price_by_resolution.map((rate) => ({
             resolution: String(rate.resolution || ""),
             provider_cost_per_second_toman: String(Number(rate.per_second_zharf) * 1000),
-          })).filter((rate) => rate.resolution && Number.isFinite(rate.provider_cost_per_second_toman) && rate.provider_cost_per_second_toman >= 0)
+          })).filter((rate) => rate.resolution && Number.isFinite(Number(rate.provider_cost_per_second_toman)) && Number(rate.provider_cost_per_second_toman) >= 0)
         : [];
       return {
         id,
