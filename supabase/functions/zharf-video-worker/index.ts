@@ -96,6 +96,7 @@ async function processOne(db: any, apiKey: string) {
       const code = safeCode(error?.code || error?.type || "download_http_" + content.status);
       if (code.toLowerCase() === "file_expired" || content.status === 404) {
         await failAndRefund(db, id, "failed", "provider_file_expired");
+        await cleanupInput(db, job);
         return { worked: true, status: "failed", refunded: true, error: "provider_file_expired" };
       }
       await release(db, id, "download_http_" + content.status + "_" + code);
@@ -104,11 +105,13 @@ async function processOne(db: any, apiKey: string) {
     const mime = (content.headers.get("content-type") || "").split(";")[0].toLowerCase();
     if (!["video/mp4", "video/webm"].includes(mime)) {
       await failAndRefund(db, id, "failed", "provider_video_mime_invalid");
+      await cleanupInput(db, job);
       return { worked: true, status: "failed", refunded: true };
     }
     const blob = await content.blob();
     if (!blob.size || blob.size > MAX_BYTES) {
       await failAndRefund(db, id, "failed", "provider_video_size_invalid");
+      await cleanupInput(db, job);
       return { worked: true, status: "failed", refunded: true };
     }
     const ext = mime === "video/webm" ? "webm" : "mp4";
