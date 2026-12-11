@@ -41,7 +41,7 @@ function findHeaderEnd(bytes: Uint8Array): number {
 
 import { parsePinnedHttpHeaders } from "./http-headers.mjs";
 
-function decodeChunkedBody(raw: Uint8Array): Uint8Array {
+export function decodeChunkedBody(raw: Uint8Array): Uint8Array {
   let offset = 0;
   let total = 0;
   const chunks: Uint8Array[] = [];
