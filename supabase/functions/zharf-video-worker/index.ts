@@ -141,7 +141,6 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
   const expected = required("ALPHA_VIDEO_WORKER_SECRET");
   if (!expected || request.headers.get("x-worker-secret") !== expected) return json({ success: false, error: "unauthorized" }, 401);
-  if (Deno.env.get("ZHARF_VIDEO_WORKER_ENABLED")?.trim().toLowerCase() !== "true") return new Response(null, { status: 204 });
   try {
     const db = createClient(required("SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"), {
       auth: { persistSession: false, autoRefreshToken: false },
