@@ -2,7 +2,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const BASE_URL = "https://platform.zharf.ai/v1";
 const BUCKET = "lokal-zharf-videos";
-const MARKUP_TOMAN = 10_000;
+const MARKUP_TOMAN = 5_000;
 const MAX_PROMPT_CHARS = 1800;
 const ALLOWED_MODELS = new Set([
   "longcat-distilled-text-to-video",
@@ -360,7 +360,7 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
-  const reserveToman = providerCost + MARKUP_TOMAN;
+  let reserveToman = providerCost + MARKUP_TOMAN;
   const parameters = {
     duration_seconds: duration,
     ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
@@ -444,16 +444,30 @@ export async function handleZharfVideoApi(
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_persistence_failed" });
       return fail("ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ درخواست را دوباره نفرست.", 503, cors);
     }
-    if (Math.ceil(maximum * 1000) + MARKUP_TOMAN > reserveToman) {
-      await db.from("armex_zharf_video_jobs").update({ status: "billing_review", error_code: "provider_max_cost_exceeds_wallet_reservation", updated_at: new Date().toISOString() }).eq("id", localJobId);
-      try {
+    const maximumProviderCostToman = ceilDecimalProduct(maximum, 1000);
+    if (maximumProviderCostToman === null) {
+      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_max_cost_invalid" });
+      return fail("سقف هزینهٔ ژرف معتبر نیست؛ رزرو برای بررسی حفظ شد و درخواست را دوباره ارسال نکن.", 503, cors);
+    }
+    const requiredReservationToman = maximumProviderCostToman + MARKUP_TOMAN;
+    if (requiredReservationToman > reserveToman) {
+      const { data: toppedUp, error: topUpError } = await db.rpc("armex_increase_zharf_video_reservation", {
+        p_job_id: localJobId, p_new_reserved_toman: requiredReservationToman,
+      });
+      if (!topUpError && toppedUp === true) {
+        reserveToman = requiredReservationToman;
+      } else {
+        await db.from("armex_zharf_video_jobs").update({ status: "billing_review", error_code: "provider_max_cost_wallet_topup_failed", updated_at: new Date().toISOString() }).eq("id", localJobId);
+        try {
           const canceled = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(providerId), { method: "DELETE", signal: AbortSignal.timeout(15000) });
-        if (canceled.ok) {
-          await refundJob(db, localJobId, "canceled", "provider_max_cost_exceeds_wallet_reservation");
-          if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
-        }
-      } catch { /* retain billing_review and reservation for reconciliation */ }
-      return fail("سقف هزینهٔ اعلام‌شدهٔ ژرف از رزرو کیف پول بیشتر است؛ درخواست برای بررسی متوقف شد.", 409, cors);
+          if (canceled.ok) {
+            await refundJob(db, localJobId, "canceled", "provider_max_cost_wallet_topup_failed");
+            if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+            return fail("موجودی برای پوشش سقف هزینهٔ ژرف کافی نبود؛ درخواست لغو و مبلغ رزروشده آزاد شد.", 402, cors);
+          }
+        } catch { /* retain billing_review and reservation for reconciliation */ }
+        return fail("تأمین سقف هزینهٔ ژرف و لغو درخواست هنوز تأیید نشده؛ رزرو برای جلوگیری از برداشت تکراری حفظ شد.", 409, cors);
+      }
     }
     return json({ success: true, job: { id: localJobId, status: "processing" }, reserved_toman: reserveToman, message: "درخواست با رزرو امن ثبت شد؛ وضعیت و فایل خروجی به‌صورت امن پیگیری می‌شود." }, 202, cors);
   } catch (error) {
