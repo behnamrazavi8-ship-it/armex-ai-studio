@@ -35,6 +35,7 @@ on:
       - "supabase/migrations/**"
       - "tests/fixtures/**"
       - "tests/alpha-video-postgres.integration.sql"
+      - "tests/zharf-video-worker-postgres.integration.sql"
   push:
     branches: [main, feat/lokal-popcorn-visual-only]
     paths:
