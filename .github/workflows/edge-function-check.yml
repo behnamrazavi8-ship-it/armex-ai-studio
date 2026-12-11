@@ -144,6 +144,9 @@ jobs:
       - name: Type-check Alpha video worker
         run: deno check supabase/functions/alpha-video-worker/index.ts
 
+      - name: Type-check Zharf video worker
+        run: deno check supabase/functions/zharf-video-worker/index.ts
+
       - name: Test same-origin video image upload proxy
         run: deno test tests/video-image-upload-proxy.test.ts
 
