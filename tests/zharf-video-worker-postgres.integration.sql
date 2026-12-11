@@ -8,7 +8,7 @@ insert into public.armex_zharf_video_jobs (id,user_id,status,provider_job_id,cre
 
 set role service_role;
 
-do $
+do $worker_test$
 declare
   v_job public.armex_zharf_video_jobs%rowtype;
   v_token uuid := '20000000-0000-4000-8000-000000000001';
@@ -54,6 +54,6 @@ begin
     raise exception 'service_role is missing claim RPC access';
   end if;
 end;
-$$;
+$worker_test$;
 
 reset role;
