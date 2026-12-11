@@ -15,6 +15,11 @@ const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+const hasVideoSignature = (bytes: Uint8Array, mime: string) => mime === "video/mp4"
+  ? bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp"
+  : mime === "video/webm"
+    ? bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3
+    : false;
 // Exact decimal multiplication followed by one ceiling to the smallest wallet unit (one toman).
 const ceilDecimalProduct = (value: unknown, numerator: number, denominator = 1): number | null => {
   const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
@@ -206,8 +211,12 @@ async function storeCompletedVideo(db: SupabaseClient, userId: string, job: Reco
   }
   const mime = (contentResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
   if (!["video/mp4", "video/webm"].includes(mime)) throw new Error("PROVIDER_VIDEO_MIME_INVALID");
-  const blob = await contentResponse.blob();
-  if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error("PROVIDER_VIDEO_SIZE_INVALID");
+  const declaredLength = Number(contentResponse.headers.get("content-length") || 0);
+  if (declaredLength > 50 * 1024 * 1024) throw new Error("PROVIDER_VIDEO_SIZE_INVALID");
+  const bytes = new Uint8Array(await contentResponse.arrayBuffer());
+  if (!bytes.length || bytes.length > 50 * 1024 * 1024) throw new Error("PROVIDER_VIDEO_SIZE_INVALID");
+  if (!hasVideoSignature(bytes, mime)) throw new Error("PROVIDER_VIDEO_SIGNATURE_INVALID");
+  const blob = new Blob([bytes], { type: mime });
   const ext = mime === "video/webm" ? "webm" : "mp4";
   const path = userId + "/" + String(job.id) + "." + ext;
   const { error: uploadError } = await db.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: false });
