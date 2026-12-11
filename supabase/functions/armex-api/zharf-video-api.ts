@@ -140,8 +140,8 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  const minDuration = modelType(model) === "v2v" ? 4 : 1;
-  const maxDuration = modelType(model) === "v2v" ? 30 : 120;
+  const minDuration = modelType(model) === "v2v" ? 4 : 5;
+  const maxDuration = 30;
   if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
@@ -302,8 +302,8 @@ export async function handleZharfVideoApi(
   const isI2V = modelType(model) === "i2v";
   const isV2V = modelType(model) === "v2v";
   const audio = body.audio !== false;
-  const minDuration = isV2V ? 4 : 1;
-  const maxDuration = isV2V ? 30 : 120;
+  const minDuration = isV2V ? 4 : 5;
+  const maxDuration = 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
       !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
