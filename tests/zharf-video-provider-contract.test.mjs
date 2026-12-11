@@ -168,19 +168,16 @@ test("Zharf never silently increases a user's accepted reservation after provide
 });
 
 
-test("Zharf active jobs can be recovered by the authenticated owner after a page reload", async () => {
+test("Zharf T2V and I2V studio opening never auto-recovers ambiguous prior jobs", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_active"/);
-  assert.match(index, /request\.method === "GET" && \["zharf_video_status", "zharf_video_active"\]\.includes\(zharfVideoGetAction\)/);
-  assert.ok(api.indexOf('if (action === "zharf_video_active")') < api.indexOf('const apiKey = Deno.env.get("ZHARF_API_KEY")'), "active-job recovery must not depend on the provider API key");
-  assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /\.in\("status", \["submitting", "submission_unknown", "processing"\]\)/);
-  assert.match(studios, /lokal_zharf_video_pending_v1/);
-  assert.match(studios, /zharf_video_active/);
-  assert.match(studios, /در حال بازیابی است/);
-  assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
+  assert.doesNotMatch(studios, /zharf_video_active/);
+  assert.doesNotMatch(studios, /lokal_zharf_video_pending_v1/);
+  assert.match(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
   assert.match(v2v, /zharf_video_active/);
+  assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
 });
 
 
