@@ -16,6 +16,16 @@ function json(body: Record<string, unknown>, status = 200) {
 function safeCode(value: unknown) {
   return typeof value === "string" ? value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 80) : "provider_error";
 }
+function hasVideoSignature(bytes: Uint8Array, mime: string) {
+  if (mime === "video/mp4") {
+    return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp";
+  }
+  if (mime === "video/webm") {
+    return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 &&
+      bytes[2] === 0xdf && bytes[3] === 0xa3;
+  }
+  return false;
+}
 async function providerFetch(apiKey: string, path: string, init: RequestInit = {}) {
   return await fetch(BASE + path, {
     ...init,
@@ -94,7 +104,9 @@ async function processOne(db: any, apiKey: string) {
       try { details = JSON.parse(raw.slice(0, 2048)); } catch {}
       const error = details?.error || details?.data?.error || details;
       const code = safeCode(error?.code || error?.type || "download_http_" + content.status);
-      if (code.toLowerCase() === "file_expired" || content.status === 404) {
+      // A generic 404 can be a transient provider artifact-availability race.
+      // Only an explicit provider file_expired code is terminal.
+      if (code.toLowerCase() === "file_expired") {
         await failAndRefund(db, id, "failed", "provider_file_expired");
         await cleanupInput(db, job);
         return { worked: true, status: "failed", refunded: true, error: "provider_file_expired" };
@@ -108,12 +120,24 @@ async function processOne(db: any, apiKey: string) {
       await cleanupInput(db, job);
       return { worked: true, status: "failed", refunded: true };
     }
-    const blob = await content.blob();
-    if (!blob.size || blob.size > MAX_BYTES) {
+    const declaredLength = Number(content.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BYTES) {
       await failAndRefund(db, id, "failed", "provider_video_size_invalid");
       await cleanupInput(db, job);
       return { worked: true, status: "failed", refunded: true };
     }
+    const bytes = new Uint8Array(await content.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_BYTES) {
+      await failAndRefund(db, id, "failed", "provider_video_size_invalid");
+      await cleanupInput(db, job);
+      return { worked: true, status: "failed", refunded: true };
+    }
+    if (!hasVideoSignature(bytes, mime)) {
+      await failAndRefund(db, id, "failed", "provider_video_signature_invalid");
+      await cleanupInput(db, job);
+      return { worked: true, status: "failed", refunded: true };
+    }
+    const blob = new Blob([bytes], { type: mime });
     const ext = mime === "video/webm" ? "webm" : "mp4";
     const path = String(job.user_id) + "/" + id + "." + ext;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: true });
