@@ -16,6 +16,7 @@ create table public.armex_zharf_video_jobs (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+grant select, insert, update, delete on public.armex_zharf_video_jobs to service_role;
 
 create schema if not exists cron;
 create table cron.job (jobid bigserial primary key, jobname text unique);
