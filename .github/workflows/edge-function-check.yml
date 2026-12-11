@@ -285,7 +285,11 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql
-      - name: Verify Zharf processing and submission_unknown recovery, lease release, and RPC ACLs
+      - name: Apply provider-ID-first migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_lokal_zharf_provider_id_first.sql
+      - name: Verify Zharf processing, provider-ID-first persistence, lease release, and RPC ACLs
         env:
           PGPASSWORD: postgres
         run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/zharf-video-worker-postgres.integration.sql
