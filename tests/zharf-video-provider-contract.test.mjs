@@ -183,6 +183,6 @@ test("Zharf cost mismatch keeps the original reserve and retries provider cancel
 test("Zharf migration keeps the agreed 10,000 toman default", async () => {
   const migration = await readFile(new URL("../supabase/migrations/20261211135000_lokal_zharf_keep_ten_thousand_markup.sql", import.meta.url), "utf8");
   assert.match(migration, /alter column markup_toman set default 10000/);
-  assert.match(migration, /new Zharf jobs default to 10000/);
+  assert.match(migration, /Keep Zharf's fixed LOKAL platform margin at 10,000 toman/);
   assert.doesNotMatch(migration, /set default 5000/);
 });
