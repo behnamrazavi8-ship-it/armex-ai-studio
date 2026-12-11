@@ -408,7 +408,13 @@ export async function handleZharfVideoApi(
         status: response.status, providerCode: providerError.code || "not_provided",
         providerMessage: providerError.message || "not_provided", model,
       });
-      if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
+      // A structured Zharf internal_error response without a provider job ID is a
+      // definitive submission rejection (unlike a network timeout or malformed 2xx).
+      // Refund this explicit rejection; keep other 5xx outcomes reserved for reconciliation.
+      const definitiveInternalRejection = response.status === 500 &&
+        providerError.code.toLowerCase() === "internal_error" && !safeJobId(provider?.id);
+      if ((response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) ||
+          definitiveInternalRejection) {
         const errorCode = "provider_rejected_" + response.status + (providerError.code ? "_" + providerError.code : "");
         await refundJob(db, localJobId, "failed", errorCode);
         if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
