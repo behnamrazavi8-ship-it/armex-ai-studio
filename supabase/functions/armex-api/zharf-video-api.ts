@@ -282,6 +282,17 @@ export async function handleZharfVideoApi(
     return fail("کلید امن ژرف در سرور تنظیم نشده است.", 503, cors);
   }
 
+  if (action === "zharf_video_active") {
+    const { data: jobs, error } = await db.from("armex_zharf_video_jobs")
+      .select("id,model,status,error_code,created_at")
+      .eq("user_id", userId)
+      .in("status", ["submitting", "submission_unknown", "processing"])
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) return fail("بازیابی درخواست‌های فعال ژرف ممکن نشد.", 503, cors);
+    return json({ success: true, jobs: jobs || [] }, 200, cors);
+  }
+
   if (action === "zharf_video_status") return await statusForUser(db, userId, jobId, apiKey, cors);
 
   if (action === "zharf_video_cancel") {
