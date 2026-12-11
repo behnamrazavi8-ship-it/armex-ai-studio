@@ -1,6 +1,6 @@
 import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
 const $ = (selector) => document.querySelector(selector);
-const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
+const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
 const fill = (select, values, placeholder) => {
   if (!select) return;
   select.replaceChildren();
