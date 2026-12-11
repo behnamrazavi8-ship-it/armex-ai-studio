@@ -255,6 +255,11 @@ test("Zharf duplicate provider job IDs remain reserved for manual reconciliation
   assert.match(api, /\.eq\("error_code", "provider_job_id_conflict"\)/);
   assert.match(api, /if \(local\.error_code === "provider_job_id_conflict"\)/);
   assert.match(api, /p_error_code: "provider_job_id_conflict"/);
+  const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
+  assert.ok(collision.includes('status: "submission_unknown"'));
+  assert.ok(collision.includes('reserved_toman: reserveToman'));
+  assert.ok(!collision.includes("refundJob("), "provider ID collision must never trigger an automatic refund");
+  assert.ok(api.indexOf('eq("error_code", "provider_job_id_conflict")') < api.indexOf("armex_reserve_zharf_video_job"));
 });
 
 test("Zharf studio keeps generation disabled after a provider ID collision and never claims a refund", async () => {
