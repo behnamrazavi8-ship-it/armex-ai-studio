@@ -60,7 +60,10 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.ok(api.includes("prices_valid_until"));
   assert.ok(api.includes("media_price_by_duration"));
   assert.ok(api.includes('pricing.media_unit'));
-  assert.ok(api.includes("price_toman: Math.ceil(providerCost) + MARKUP_TOMAN"));
+  assert.ok(api.includes("ceilDecimalProduct"));
+  assert.ok(api.includes("providerCost = price"));
+  assert.ok(api.includes("price_toman: providerCost + MARKUP_TOMAN"));
+  assert.ok(api.includes("provider_cost_toman: providerCost"));
   assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
   assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
 });
