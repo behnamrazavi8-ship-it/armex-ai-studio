@@ -54,7 +54,7 @@ test("Zharf content download failures log safe provider diagnostics without expo
   assert.match(api, /providerCode: details\.code/);
   assert.match(api, /providerMessage: details\.message/);
   assert.match(api, /PROVIDER_VIDEO_DOWNLOAD_FAILED_HTTP_/);
-  assert.match(api, /Bearer \\s\+\\S\+/);
+  assert.match(api, /Bearer\\s\+\\S\+/);
   assert.match(api, /api\[_-\]\?key\|token\|secret/);
 });
 
