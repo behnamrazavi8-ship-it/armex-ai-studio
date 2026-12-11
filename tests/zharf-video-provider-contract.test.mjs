@@ -214,7 +214,7 @@ test("Zharf background worker claims jobs with an expiring lease and stores prov
   assert.match(worker, /lokal-zharf-videos/);
   assert.match(migration, /for update skip locked/i);
   assert.match(migration, /worker_lease_until/);
-  assert.match(migration, /interval '90 seconds'/);
+  assert.match(migration, /interval '180 seconds'/);
   assert.match(migration, /to service_role/);
   assert.match(migration, /zharf-video-worker-every-minute/);
   assert.match(migration, /net\.http_post/);
