@@ -47,6 +47,17 @@ test("Zharf status polling is user-scoped, downloads output, and settles actual 
   assert.match(api, /armex_fail_zharf_video_job/);
 });
 
+test("Zharf content download failures log safe provider diagnostics without exposing credentials", () => {
+  assert.match(api, /Zharf video content download rejected/);
+  assert.match(api, /status: contentResponse\.status/);
+  assert.match(api, /contentType: contentType/);
+  assert.match(api, /providerCode: details\.code/);
+  assert.match(api, /providerMessage: details\.message/);
+  assert.match(api, /PROVIDER_VIDEO_DOWNLOAD_FAILED_HTTP_/);
+  assert.match(api, /Bearer \\s\+\\S\+/);
+  assert.match(api, /api\[_-\]\?key\|token\|secret/);
+});
+
 test("Zharf cancel uses provider DELETE and returns reserved credits only after cancellation", () => {
   assert.match(api, /zharf_video_cancel/);
   assert.match(api, /method: "DELETE"/);
