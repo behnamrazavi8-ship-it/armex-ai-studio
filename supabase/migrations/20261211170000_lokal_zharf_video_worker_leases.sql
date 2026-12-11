@@ -30,7 +30,7 @@ begin
   if not found then return; end if;
   update public.armex_zharf_video_jobs
      set worker_lease_token = p_worker_token,
-         worker_lease_until = now() + interval '90 seconds',
+         worker_lease_until = now() + interval '180 seconds',
          worker_attempts = worker_attempts + 1,
          updated_at = now()
    where id = v_job.id
@@ -91,7 +91,7 @@ begin
           'x-worker-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'alpha_video_prod_worker_secret')
         ),
         body := jsonb_build_object('trigger', 'cron', 'requested_at', now()),
-        timeout_milliseconds := 10000
+        timeout_milliseconds := 90000
       ) as request_id;
     $job$
   );
