@@ -199,3 +199,27 @@ test("Zharf migration keeps the agreed 10,000 toman default", async () => {
   assert.match(migration, /Keep Zharf's fixed LOKAL platform margin at 10,000 toman/);
   assert.doesNotMatch(migration, /set default 5000/);
 });
+
+
+test("Zharf background worker claims jobs with an expiring lease and stores provider output server-side", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
+  assert.match(worker, /armex_claim_zharf_video_job/);
+  assert.match(worker, /armex_release_zharf_video_job/);
+  assert.match(worker, /ZHARF_API_KEY/);
+  assert.match(worker, /\/video\/generations\//);
+  assert.match(worker, /\/content\/0/);
+  assert.match(worker, /armex_settle_zharf_video_job/);
+  assert.match(worker, /armex_fail_zharf_video_job/);
+  assert.match(worker, /lokal-zharf-videos/);
+  assert.match(worker, /ZHARF_VIDEO_WORKER_ENABLED/);
+  assert.match(migration, /for update skip locked/i);
+  assert.match(migration, /worker_lease_until/);
+  assert.match(migration, /interval '90 seconds'/);
+  assert.match(migration, /to service_role/);
+});
+
+test("Zharf browser polling yields to an active background worker lease", async () => {
+  assert.match(api, /worker_lease_until/);
+  assert.match(api, /پردازش پس‌زمینه در حال دریافت و ذخیره است/);
+});
