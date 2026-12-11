@@ -189,6 +189,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(resolution ? { resolution } : {}),
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
+      if (result.error_code === "provider_job_id_conflict" || result.error_code === "zharf_reconciliation_required") {
+        setStatus(config, result.error || "درخواست قبلی ژرف نیازمند بررسی دستی است؛ رزرو حفظ شده و درخواست جدید ارسال نکن.", true);
+        await loadWalletBalance?.(session);
+        return; // Keep the submit control disabled until the ambiguity is reconciled.
+      }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
       setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
