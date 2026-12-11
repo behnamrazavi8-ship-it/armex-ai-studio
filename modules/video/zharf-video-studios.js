@@ -198,6 +198,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
     } catch (error) {
+      const responsePayload = error?.payload || {};
+      if (responsePayload.error_code === "provider_job_id_conflict" || responsePayload.error_code === "zharf_reconciliation_required") {
+        setStatus(config, String(responsePayload.error || error?.message || "درخواست قبلی ژرف نیازمند بررسی دستی است؛ رزرو حفظ شده و درخواست جدید ارسال نکن."), true);
+        await loadWalletBalance?.(session).catch?.(() => {});
+        return; // Keep the submit control disabled until the ambiguity is reconciled.
+      }
       setStatus(config, String(error?.message || "ساخت ویدئو ناموفق بود."), true);
       button.disabled = false;
       if (error?.status === 402) {
