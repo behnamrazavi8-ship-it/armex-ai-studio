@@ -87,7 +87,10 @@ const providerErrorDetails = (payload: unknown) => {
   const rawMessage = error?.message ?? error?.detail ?? root?.message ?? root?.detail;
   const code = typeof rawCode === "string" ? rawCode.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) : "";
   const message = typeof rawMessage === "string"
-    ? rawMessage.replace(/https?:\/\/\S+/gi, "[link]").replace(/[\r\n\t]+/g, " ").slice(0, 240)
+    ? rawMessage.replace(/https?:\/\/\S+/gi, "[link]")
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .replace(/(api[_-]?key|token|secret)\s*[:=]\s*[^,\s]+/gi, "$1=[redacted]")
+      .replace(/[\r\n\t]+/g, " ").slice(0, 240)
     : "";
   return { code, message };
 };
@@ -184,7 +187,23 @@ async function storeCompletedVideo(db: SupabaseClient, userId: string, job: Reco
   const contentResponse = await providerRequest(String(Deno.env.get("ZHARF_API_KEY") || ""), 
     "/video/generations/" + encodeURIComponent(providerId) + "/content/0",
     { method: "GET", redirect: "follow", signal: AbortSignal.timeout(60000) });
-  if (!contentResponse.ok) throw new Error("PROVIDER_VIDEO_DOWNLOAD_FAILED");
+  if (!contentResponse.ok) {
+    const contentType = (contentResponse.headers.get("content-type") || "").split(";")[0].slice(0, 100);
+    const responseText = await contentResponse.text().catch(() => "");
+    let errorPayload: unknown = null;
+    try { errorPayload = JSON.parse(responseText.slice(0, 4096)); } catch {
+      errorPayload = responseText ? { message: responseText.slice(0, 4096) } : null;
+    }
+    const details = providerErrorDetails(errorPayload);
+    console.warn("Zharf video content download rejected", {
+      status: contentResponse.status,
+      contentType: contentType || "not_provided",
+      providerCode: details.code || "not_provided",
+      providerMessage: details.message || "not_provided",
+      providerJobIdPresent: Boolean(providerId),
+    });
+    throw new Error("PROVIDER_VIDEO_DOWNLOAD_FAILED_HTTP_" + contentResponse.status);
+  }
   const mime = (contentResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
   if (!["video/mp4", "video/webm"].includes(mime)) throw new Error("PROVIDER_VIDEO_MIME_INVALID");
   const blob = await contentResponse.blob();
