@@ -22,3 +22,7 @@ allowed_mime_types = ["video/mp4"]
 [functions.armex-api]
 # The Edge Function enforces user JWTs in createSupabaseContext; the fixed public hero route is allow-listed before that check.
 verify_jwt = false
+
+[functions.zharf-video-worker]
+# Auth is enforced by the shared worker secret; this endpoint is not user-facing.
+verify_jwt = false
