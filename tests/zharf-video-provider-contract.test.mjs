@@ -74,6 +74,16 @@ test("Zharf accepts omitted optional aspect ratio and resolution when the live m
   assert.match(api, /\.\.\.\(aspectRatio \? \{ aspect_ratio: aspectRatio \} : \{\}\)/);
   assert.match(api, /\.\.\.\(resolution \? \{ resolution \} : \{\}\)/);
 });
+test("Zharf refunds explicit internal_error 500 rejections but keeps ambiguous transport and other 5xx outcomes reserved", () => {
+  assert.match(api, /definitiveInternalRejection/);
+  assert.match(api, /response\.status === 500/);
+  assert.match(api, /providerError\.code\.toLowerCase\(\) === "internal_error"/);
+  assert.match(api, /!safeJobId\(provider\?\.id\)/);
+  assert.match(api, /definitiveInternalRejection/);
+  assert.match(api, /submission_transport_unknown/);
+  assert.match(api, /provider_http_/);
+});
+
 test("Zharf 4xx responses preserve safe provider error codes and explain paid-only rejection", () => {
   assert.match(api, /providerErrorDetails/);
   assert.match(api, /provider_rejected_/);
