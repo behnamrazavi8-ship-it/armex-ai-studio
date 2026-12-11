@@ -16,6 +16,20 @@ const unique = (values) => [...new Set((Array.isArray(values) ? values : []).map
 export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalance }) {
   let catalog = null;
   let loadPromise = null;
+  const activePolls = new Set();
+  const pendingKey = (type, userId) => "lokal_zharf_video_pending_v1:" + type + ":" + userId;
+  const savePending = (type, userId, jobId) => {
+    try { localStorage.setItem(pendingKey(type, userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  };
+  const readPending = (type, userId) => {
+    try {
+      const value = JSON.parse(localStorage.getItem(pendingKey(type, userId)) || "null");
+      return value && typeof value.jobId === "string" ? value.jobId : "";
+    } catch { return ""; }
+  };
+  const clearPending = (type, userId) => {
+    try { localStorage.removeItem(pendingKey(type, userId)); } catch {}
+  };
   const studios = {
     i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
     t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",output:"#zharf-t2v-output" },
@@ -113,23 +127,44 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       onStatus: (message, error = false) => setStatus(config, message, error),
     });
   };
-  const poll = async (config, jobId, session) => {
-    const labels = { processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…", submission_unknown:"در حال بررسی ثبت درخواست در ژرف؛ رزرو اعتبار حفظ شده است…", completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.", failed:"ساخت ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.", canceled:"درخواست لغو شد و اعتبار رزروشده بازگشت.", expired:"درخواست منقضی شد؛ اعتبار رزروشده بازگشت.", billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است." };
+  const poll = async (config, jobId, session, type) => {
+    const pollKey = type + ":" + jobId;
+    if (activePolls.has(pollKey)) return;
+    activePolls.add(pollKey);
+    const labels = {
+      processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
+      submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست ژرف؛ رزرو اولیه حفظ شده است…",
+      completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
+      failed:"ساخت ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
+      canceled:"درخواست لغو شد و اعتبار رزروشده بازگشت.",
+      expired:"درخواست منقضی شد؛ اعتبار رزروشده بازگشت.",
+      billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
+    };
     try {
-      const result = await callArmexApi(session, "?action=zharf_video_status&job_id="+encodeURIComponent(jobId));
-      if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
-      const job = result.job;
-      setStatus(config, labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : ""));
-      if (job.status === "completed" || job.status === "billing_review") showOutput(config, job);
-      if (["completed","failed","canceled","expired","billing_review"].includes(job.status)) {
-        const button = $(config.button); if (button) button.disabled = false;
-        await loadWalletBalance?.(session);
-        return;
+      while (true) {
+        try {
+          const result = await callArmexApi(session, "?action=zharf_video_status&job_id="+encodeURIComponent(jobId));
+          if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
+          const job = result.job;
+          const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
+          setStatus(config, mismatch
+            ? "سقف هزینهٔ ژرف از مبلغ تأییدشده بیشتر بود؛ لغو در حال پیگیری است و برداشت اضافه انجام نمی‌شود."
+            : labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : ""));
+          if (job.status === "completed" || job.status === "billing_review") showOutput(config, job);
+          if (["completed","failed","canceled","expired","billing_review"].includes(job.status)) {
+            clearPending(type, session.user.id);
+            const button = $(config.button); if (button) button.disabled = false;
+            await loadWalletBalance?.(session);
+            return;
+          }
+        } catch (error) {
+          setStatus(config, String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 30000));
       }
-    } catch (error) {
-      setStatus(config, String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
+    } finally {
+      activePolls.delete(pollKey);
     }
-    setTimeout(() => { void poll(config, jobId, session); }, 30000);
   };
   const submit = async (type) => {
     const config = studios[type], button = $(config.button);
@@ -167,8 +202,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
+      savePending(type, session.user.id, result.job.id);
       setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
-      await poll(config, result.job.id, session);
+      await poll(config, result.job.id, session, type);
     } catch (error) {
       setStatus(config, String(error?.message || "ساخت ویدئو ناموفق بود."), true);
       button.disabled = false;
@@ -193,6 +229,28 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
     try {
       await loadCatalog(); renderStudio(config,type);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        let pendingJobId = readPending(type, session.user.id);
+        if (!pendingJobId) {
+          const active = await callArmexApi(session, "?action=zharf_video_active");
+          const match = (active?.jobs || []).find((job) =>
+            job.model === $(config.model)?.value ||
+            (type === "t2v" && String(job.model || "").includes("text-to-video")) ||
+            (type === "i2v" && String(job.model || "").includes("image-to-video"))
+          );
+          if (match?.id) {
+            pendingJobId = match.id;
+            savePending(type, session.user.id, pendingJobId);
+          }
+        }
+        if (pendingJobId) {
+          const button = $(config.button); if (button) button.disabled = true;
+          setStatus(config, "درخواست قبلی پیدا شد؛ وضعیت و نتیجهٔ همان درخواست در حال بازیابی است…");
+          void poll(config, pendingJobId, session, type);
+          return;
+        }
+      }
       setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است.");
       const price = $(config.price);
       if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
