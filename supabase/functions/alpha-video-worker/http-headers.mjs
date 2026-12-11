@@ -27,7 +27,13 @@ export function parsePinnedHttpHeaders(raw) {
     headers.append(name, value);
   }
 
-  if (headers.has("transfer-encoding")) throw new Error("pinned_http_transfer_encoding_unsupported");
+  const transferEncoding = headers.get("transfer-encoding");
+  if (transferEncoding !== null && transferEncoding.toLowerCase() !== "chunked") {
+    throw new Error("pinned_http_transfer_encoding_unsupported");
+  }
+  if (transferEncoding !== null && headers.has("content-length")) {
+    throw new Error("pinned_http_ambiguous_body_framing");
+  }
   const encoding = headers.get("content-encoding");
   if (encoding && encoding.toLowerCase() !== "identity") {
     throw new Error("pinned_http_unexpected_content_encoding");
@@ -41,5 +47,5 @@ export function parsePinnedHttpHeaders(raw) {
     contentLength = Number(lengthHeader);
     if (!Number.isSafeInteger(contentLength)) throw new Error("pinned_http_invalid_content_length");
   }
-  return { status, headers, contentLength };
+  return { status, headers, contentLength, chunked: transferEncoding !== null };
 }
