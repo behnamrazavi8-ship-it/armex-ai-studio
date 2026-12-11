@@ -63,8 +63,10 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.ok(api.includes("ceilDecimalProduct"));
   assert.ok(api.includes("providerCost = price"));
   assert.ok(api.includes("price_toman: providerCost + MARKUP_TOMAN"));
-  assert.ok(api.includes("armex_increase_zharf_video_reservation"));
-  assert.ok(api.includes("maximumProviderCostToman + MARKUP_TOMAN"));
+  assert.ok(api.includes("provider_cost_exceeds_accepted_quote"));
+  assert.ok(api.includes("maximumProviderCostToman > acceptedProviderCostToman"));
+  assert.ok(api.includes('method: "DELETE"'));
+  assert.ok(!api.includes("armex_increase_zharf_video_reservation"));
   assert.ok(api.includes("provider_cost_toman: providerCost"));
   assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
   assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
@@ -142,4 +144,14 @@ test("LongCat T2V and I2V enforce the provider-documented 5–30 second duration
   assert.match(api, /const maxDuration = 30;/);
   assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
   assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
+});
+
+
+test("Zharf never silently increases a user's accepted reservation after provider submission", () => {
+  assert.match(api, /provider_cost_exceeds_accepted_quote/);
+  assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /Cancellation is only a request here/);
+  assert.doesNotMatch(api, /armex_increase_zharf_video_reservation/);
+  assert.match(api, /if \(local\.error_code === "provider_cost_exceeds_accepted_quote"\)/);
 });
