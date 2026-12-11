@@ -255,7 +255,16 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
     } }, 200, cors);
   }
-  if (!local.provider_job_id) return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
+  if (!local.provider_job_id) {
+    if (local.error_code === "provider_job_id_conflict") {
+      return json({ success: true, job: {
+        id: local.id, status: "submission_unknown", error_code: local.error_code,
+        reserved_toman: local.reserved_toman,
+        message: "شناسهٔ ژرف با درخواست دیگری تکراری است؛ رزرو حفظ شده و بررسی دستی لازم است. درخواست جدید ارسال نکن.",
+      } }, 200, cors);
+    }
+    return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
+  }
   try {
     // If Zharf's returned estimate/ceiling exceeded the amount the user accepted,
     // keep requesting cancellation until the provider reports a terminal state.
@@ -417,6 +426,24 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
+  // A duplicate provider ID is ambiguous: do not create another paid job until it is reconciled.
+  const { data: unresolvedConflict, error: conflictLookupError } = await db.from("armex_zharf_video_jobs")
+    .select("id,created_at")
+    .eq("user_id", userId)
+    .eq("status", "submission_unknown")
+    .eq("error_code", "provider_job_id_conflict")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (conflictLookupError) return fail("بررسی درخواست مبهم قبلی ممکن نشد؛ برای جلوگیری از رزرو تکراری فعلاً درخواست جدید ارسال نشد.", 503, cors);
+  if (unresolvedConflict) {
+    return json({
+      success: false, error_code: "zharf_reconciliation_required",
+      job: { id: unresolvedConflict.id, status: "submission_unknown" },
+      error: "یک درخواست قبلی ژرف شناسهٔ تکراری دارد و هنوز تعیین‌تکلیف نشده است؛ رزرو قبلی حفظ شده و تا بررسی آن درخواست جدید ارسال نمی‌شود.",
+    }, 409, cors);
+  }
+
   let reserveToman = providerCost + MARKUP_TOMAN;
   const parameters = {
     duration_seconds: duration,
@@ -498,8 +525,30 @@ export async function handleZharfVideoApi(
       p_estimated_cost_zharf: estimated, p_max_cost_zharf: maximum,
     });
     if (saveError || saved !== true) {
+      const duplicateProviderId = Boolean(saveError && (
+        String((saveError as { code?: string }).code || "") === "23505" ||
+        /armex_zharf_video_jobs_provider_job_id_key|duplicate key/i.test(String(saveError.message || ""))
+      ));
+      if (duplicateProviderId) {
+        const { error: markConflictError } = await db.rpc("armex_mark_zharf_video_submission", {
+          p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_id_conflict",
+        });
+        console.error("Zharf provider job ID collision", {
+          localJobId, providerId, markConflictError: Boolean(markConflictError),
+        });
+        return json({
+          success: false, error_code: "provider_job_id_conflict",
+          job: { id: localJobId, status: "submission_unknown" },
+          reserved_toman: reserveToman,
+          error: "ژرف شناسه‌ای را برگرداند که قبلاً به درخواست دیگری متصل است. رزرو این درخواست حفظ شده؛ هیچ بازپرداخت یا درخواست مجددی انجام نشده و بررسی دستی لازم است.",
+        }, 503, cors);
+      }
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_persistence_failed" });
-      return fail("ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ درخواست را دوباره نفرست.", 503, cors);
+      return json({
+        success: false, error_code: "provider_job_persistence_failed",
+        job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
+        error: "ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
+      }, 503, cors);
     }
     const estimatedProviderCostToman = ceilDecimalProduct(estimated, 1000);
     const maximumProviderCostToman = ceilDecimalProduct(maximum, 1000);
