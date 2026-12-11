@@ -41,6 +41,60 @@ function findHeaderEnd(bytes: Uint8Array): number {
 
 import { parsePinnedHttpHeaders } from "./http-headers.mjs";
 
+function decodeChunkedBody(raw: Uint8Array): Uint8Array {
+  let offset = 0;
+  let total = 0;
+  const chunks: Uint8Array[] = [];
+  const readLine = (): string => {
+    const start = offset;
+    while (offset + 1 < raw.length && !(raw[offset] === 13 && raw[offset + 1] === 10)) offset++;
+    if (offset + 1 >= raw.length) throw new Error("pinned_http_chunked_body_incomplete");
+    const line = new TextDecoder("ascii").decode(raw.subarray(start, offset));
+    offset += 2;
+    return line;
+  };
+
+  while (true) {
+    const line = readLine();
+    if (!/^[0-9a-fA-F]+(?:;[\x20-\x7e]*)?$/.test(line)) {
+      throw new Error("pinned_http_invalid_chunk_size");
+    }
+    const size = Number.parseInt(line.split(";")[0], 16);
+    if (!Number.isSafeInteger(size) || size < 0 || total + size > MAX_BODY_BYTES) {
+      throw new Error("video_output_too_large");
+    }
+    if (size === 0) {
+      let trailerBytes = 0;
+      while (true) {
+        const trailer = readLine();
+        trailerBytes += trailer.length + 2;
+        if (trailerBytes > 16 * 1024) throw new Error("pinned_http_chunked_trailers_too_large");
+        if (trailer === "") break;
+        const colon = trailer.indexOf(":");
+        if (colon <= 0 || /^[ \t]/.test(trailer)) throw new Error("pinned_http_invalid_trailer");
+        const name = trailer.slice(0, colon).toLowerCase();
+        if (["content-length", "transfer-encoding", "host", "content-encoding"].includes(name)) {
+          throw new Error("pinned_http_forbidden_trailer");
+        }
+      }
+      if (offset !== raw.length) throw new Error("pinned_http_chunked_trailing_bytes");
+      const output = new Uint8Array(total);
+      let cursor = 0;
+      for (const chunk of chunks) { output.set(chunk, cursor); cursor += chunk.byteLength; }
+      return output;
+    }
+    if (offset + size + 2 > raw.length) throw new Error("pinned_http_chunked_body_incomplete");
+    const chunk = raw.slice(offset, offset + size);
+    offset += size;
+    if (raw[offset] !== 13 || raw[offset + 1] !== 10) {
+      throw new Error("pinned_http_invalid_chunk_terminator");
+    }
+    offset += 2;
+    chunks.push(chunk);
+    total += size;
+  }
+}
+
 async function resolvePinnedIpv4(host: string): Promise<string[]> {
   let a: string[];
   try {
@@ -157,6 +211,34 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
           const contentLength = parsed.contentLength;
           if (contentLength !== null && contentLength > MAX_BODY_BYTES) {
             throw new Error("video_output_too_large");
+          }
+          if (parsed.chunked) {
+            const rawParts: Uint8Array[] = [];
+            let rawBytes = initialBody.byteLength;
+            if (rawBytes > MAX_BODY_BYTES + 1024 * 1024) throw new Error("video_output_too_large");
+            if (initialBody.byteLength) rawParts.push(initialBody);
+            while (true) {
+              let next;
+              try { next = await reader.read(); } catch {
+                throw new Error("provider_output_transport_read_failed");
+              }
+              if (next.done || !next.value) break;
+              rawBytes += next.value.byteLength;
+              if (rawBytes > MAX_BODY_BYTES + 1024 * 1024) throw new Error("video_output_too_large");
+              rawParts.push(next.value);
+            }
+            const raw = new Uint8Array(rawBytes);
+            let rawOffset = 0;
+            for (const part of rawParts) { raw.set(part, rawOffset); rawOffset += part.byteLength; }
+            const decoded = decodeChunkedBody(raw);
+            const responseHeaders = new Headers(parsed.headers);
+            responseHeaders.delete("transfer-encoding");
+            responseHeaders.set("content-length", String(decoded.byteLength));
+            reader.cancel().catch(() => {});
+            safeClose(socket);
+            clearTimeout(timer);
+            timer = undefined;
+            return new Response(decoded, { status: parsed.status, headers: responseHeaders });
           }
           if ([301, 302, 303, 307, 308].includes(parsed.status) || [204, 205, 304].includes(parsed.status) || contentLength === 0) {
             reader.cancel().catch(() => {});
