@@ -310,15 +310,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Transfer existing Alpha MP4 through worker helper into disposable local Storage
-        env:
-          ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }}
-        run: |
-          test -n "$ALPHA_API_KEY" || {
-            echo "Repository secret ALPHA_API_KEY is not configured."
-            exit 1
-          }
-          deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
+      - name: Test deterministic MP4 transfer through worker helper into disposable local Storage
+        run: deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
       - name: Stop isolated local Supabase stack
         if: always()
         run: cd /tmp/lokal-ai-storage-ci && supabase stop --no-backup
