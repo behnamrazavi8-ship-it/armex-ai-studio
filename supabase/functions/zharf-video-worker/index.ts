@@ -29,7 +29,7 @@ async function release(db: any, id: string, code?: string) {
   });
   if (error) throw new Error("ZHARF_RELEASE_" + error.code);
 }
-async function failAndRefund(db: any, id: string, status: "failed" | "canceled" | "expired", code: string) {
+async function cleanupInput(db: any, job: any) {\n  const path = job?.parameters?.input_video_path;\n  if (typeof path === "string" && path.startsWith(String(job.user_id) + "/input/") && path.endsWith(".mp4")) {\n    await db.storage.from(BUCKET).remove([path]);\n  }\n}\nasync function failAndRefund(db: any, id: string, status: "failed" | "canceled" | "expired", code: string) {
   const { data, error } = await db.rpc("armex_fail_zharf_video_job", {
     p_job_id: id, p_terminal_status: status, p_error_code: code,
   });
@@ -67,7 +67,7 @@ async function processOne(db: any, apiKey: string) {
     if (["failed", "error", "canceled", "cancelled", "expired"].includes(status)) {
       const terminal = status === "cancelled" ? "canceled" : status === "error" ? "failed" : status;
       await failAndRefund(db, id, terminal, safeCode(provider?.error?.code || terminal));
-      await db.storage.from(BUCKET).remove([String(job.user_id) + "/input/" + id + ".mp4"]);
+      await cleanupInput(db, job);
       return { worked: true, status: terminal, refunded: true };
     }
     if (status !== "succeeded") {
