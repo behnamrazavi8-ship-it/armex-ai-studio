@@ -260,6 +260,6 @@ test("Zharf duplicate provider job IDs remain reserved for manual reconciliation
 test("Zharf studio keeps generation disabled after a provider ID collision and never claims a refund", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   assert.match(studios, /result\.error_code === "provider_job_id_conflict" \|\| result\.error_code === "zharf_reconciliation_required"/);
-  assert.match(studios, /Keep the submit control disabled until the ambiguity is reconciled/);
+  assert.match(studios, /error\\?\.payload/);\n  assert.match(studios, /Keep the submit control disabled until the ambiguity is reconciled/);
   assert.match(studios, /loadWalletBalance/);
 });
