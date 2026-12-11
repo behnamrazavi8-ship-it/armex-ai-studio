@@ -10,6 +10,7 @@ export function parsePinnedHttpHeaders(raw) {
 
   const headers = new Headers();
   const seen = new Set();
+  let transferEncoding = null;
   for (const line of lines) {
     if (!line) continue;
     if (/^[ \t]/.test(line)) throw new Error("pinned_http_folded_header_rejected");
@@ -23,11 +24,11 @@ export function parsePinnedHttpHeaders(raw) {
     }
     seen.add(lower);
     const value = line.slice(colon + 1).trim();
+    if (lower === "transfer-encoding") transferEncoding = value;
     if (/[\x00-\x08\x0a-\x1f\x7f]/.test(value)) throw new Error("pinned_http_invalid_header_value");
     headers.append(name, value);
   }
 
-  const transferEncoding = headers.get("transfer-encoding");
   if (transferEncoding !== null && transferEncoding.toLowerCase() !== "chunked") {
     throw new Error("pinned_http_transfer_encoding_unsupported");
   }
