@@ -8,6 +8,19 @@ const MODELS = new Set([
 ]);
 
 const object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
+// Convert a non-negative decimal amount to whole toman without binary-float rounding.
+const ceilDecimalProduct = (value, numerator, denominator = 1) => {
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
+      !Number.isSafeInteger(denominator) || denominator <= 0) return null;
+  let digits = BigInt((match[2] + (match[3] || "")) || "0");
+  let scale = (match[3] || "").length - Number(match[4] || 0);
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  const top = digits * BigInt(numerator);
+  const bottom = (10n ** BigInt(scale)) * BigInt(denominator);
+  const result = (top + bottom - 1n) / bottom;
+  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
+};
 const rowsFrom = (payload) => {
   if (Array.isArray(payload)) return payload.map(object).filter(Boolean);
   const root = object(payload);
@@ -45,20 +58,20 @@ const costFor = (pricing, duration, resolution = "") => {
     : null;
   if (byResolution) {
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
-    return Number.isFinite(rate) && rate >= 0 ? rate * duration * 1000 : null;
+    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rate, duration * 1000) : null;
   }
   const byDuration = object(pricing?.media_price_by_duration);
   if (byDuration) {
     const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? value * 1000 : null;
+    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(value, 1000) : null;
   }
   const unitPrice = Number(pricing?.per_unit);
   if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
   const unit = String(pricing?.media_unit || "").toLowerCase();
-  if (unit === "second") return unitPrice * duration * 1000;
-  if (unit === "minute") return unitPrice * duration / 60 * 1000;
-  if (unit === "job") return unitPrice * 1000;
+  if (unit === "second") return ceilDecimalProduct(pricing.per_unit, duration * 1000);
+  if (unit === "minute") return ceilDecimalProduct(pricing.per_unit, duration * 1000, 60);
+  if (unit === "job") return ceilDecimalProduct(pricing.per_unit, 1000);
   return null;
 };
 const modelType = (id, row) => id.includes("image-to-video") ? "i2v"
@@ -107,7 +120,7 @@ export async function onRequestGet({ request }) {
       const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
         ? pricing.media_price_by_resolution.map((rate) => ({
             resolution: String(rate.resolution || ""),
-            provider_cost_per_second_toman: Number(rate.per_second_zharf) * 1000,
+            provider_cost_per_second_toman: String(Number(rate.per_second_zharf) * 1000),
           })).filter((rate) => rate.resolution && Number.isFinite(rate.provider_cost_per_second_toman) && rate.provider_cost_per_second_toman >= 0)
         : [];
       return {
