@@ -201,7 +201,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const responsePayload = error?.payload || {};
       if (responsePayload.error_code === "provider_job_id_conflict" || responsePayload.error_code === "zharf_reconciliation_required") {
         setStatus(config, String(responsePayload.error || error?.message || "درخواست قبلی ژرف نیازمند بررسی دستی است؛ رزرو حفظ شده و درخواست جدید ارسال نکن."), true);
-        await loadWalletBalance?.(session).catch?.(() => {});
+        try { await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
         return; // Keep the submit control disabled until the ambiguity is reconciled.
       }
       setStatus(config, String(error?.message || "ساخت ویدئو ناموفق بود."), true);
