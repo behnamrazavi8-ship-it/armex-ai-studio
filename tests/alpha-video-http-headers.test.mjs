@@ -34,3 +34,10 @@ test("retains strict content-length parsing for non-chunked responses", () => {
   assert.equal(parsed.chunked, false);
   assert.equal(parsed.contentLength, 24);
 });
+
+test("rejects transfer-encoding chains that are not exactly chunked", () => {
+  assert.throws(
+    () => parsePinnedHttpHeaders("HTTP/1.1 200 OK\\r\\nTransfer-Encoding: gzip, chunked"),
+    /pinned_http_transfer_encoding_unsupported/,
+  );
+});
