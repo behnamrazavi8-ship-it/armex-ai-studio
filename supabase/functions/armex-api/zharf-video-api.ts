@@ -292,12 +292,6 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_upload") return await createVideoUpload(db, userId, body, cors);
   if (action === "zharf_video_delete_upload") return await deleteVideoUpload(db, userId, body, cors);
 
-  const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
-  if (!apiKey) {
-    if (action === "create_zharf_video" && body) await removeInputVideo(db, userId, body.input_video_path);
-    return fail("کلید امن ژرف در سرور تنظیم نشده است.", 503, cors);
-  }
-
   if (action === "zharf_video_active") {
     const { data: jobs, error } = await db.from("armex_zharf_video_jobs")
       .select("id,model,status,error_code,created_at")
@@ -307,6 +301,12 @@ export async function handleZharfVideoApi(
       .limit(20);
     if (error) return fail("بازیابی درخواست‌های فعال ژرف ممکن نشد.", 503, cors);
     return json({ success: true, jobs: jobs || [] }, 200, cors);
+  }
+
+  const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
+  if (!apiKey) {
+    if (action === "create_zharf_video" && body) await removeInputVideo(db, userId, body.input_video_path);
+    return fail("کلید امن ژرف در سرور تنظیم نشده است.", 503, cors);
   }
 
   if (action === "zharf_video_status") return await statusForUser(db, userId, jobId, apiKey, cors);
