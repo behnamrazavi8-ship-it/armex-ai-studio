@@ -91,7 +91,7 @@ const providerErrorDetails = (payload: unknown) => {
     : "";
   return { code, message };
 };
-const terminalStatus = (value: string) => ["succeeded", "failed", "canceled", "expired"].includes(value);
+const terminalStatus = (value: string) => ["succeeded", "failed", "canceled", "cancelled", "expired"].includes(value);
 const statusValue = (value: unknown) => typeof value === "string" ? value.toLowerCase() : "unknown";
 const safeJobId = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value) ? value : "";
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -267,9 +267,10 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       } }, 200, cors);
     }
     if (terminalStatus(status) && status !== "succeeded") {
-      await refundJob(db, jobId, status as "failed" | "canceled" | "expired", status);
+      const terminal = status === "cancelled" ? "canceled" : status;
+      await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminal);
       await cleanupInputVideo(db, userId, local);
-      return json({ success: true, job: { id: jobId, status, refunded: true } }, 200, cors);
+      return json({ success: true, job: { id: jobId, status: terminal, refunded: true } }, 200, cors);
     }
     await db.from("armex_zharf_video_jobs").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", jobId).eq("user_id", userId);
     return json({ success: true, job: {
