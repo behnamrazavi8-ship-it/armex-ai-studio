@@ -2,7 +2,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const BASE_URL = "https://platform.zharf.ai/v1";
 const BUCKET = "lokal-zharf-videos";
-const MARKUP_TOMAN = 5_000;
+const MARKUP_TOMAN = 10_000;
 const MAX_PROMPT_CHARS = 1800;
 const ALLOWED_MODELS = new Set([
   "longcat-distilled-text-to-video",
