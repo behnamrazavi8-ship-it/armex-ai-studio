@@ -54,8 +54,8 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
   assert.match(index, /zharf_video_cancel/);
 });
 
-test("Zharf quotes use live catalog pricing and add exactly 5,000 toman", () => {
-  assert.ok(api.includes("MARKUP_TOMAN = 5_000"));
+test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
+  assert.ok(api.includes("MARKUP_TOMAN = 10_000"));
   assert.ok(api.includes('BASE_URL + "/models"'));
   assert.ok(api.includes("prices_valid_until"));
   assert.ok(api.includes("media_price_by_duration"));
@@ -132,4 +132,14 @@ test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real str
   assert.match(helper, /0x1a/);
   assert.match(helper, /دانلود کامل شد/);
   assert.doesNotMatch(helper, /setInterval|elapsedMs|timePaced|fakeProgress/i);
+});
+
+
+test("LongCat T2V and I2V enforce the provider-documented 5–30 second duration", () => {
+  assert.match(api, /const minDuration = modelType\(model\) === "v2v" \? 4 : 5;/);
+  assert.match(api, /const maxDuration = 30;/);
+  assert.match(api, /const minDuration = isV2V \? 4 : 5;/);
+  assert.match(api, /const maxDuration = 30;/);
+  assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
+  assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
 });
