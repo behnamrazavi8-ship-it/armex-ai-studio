@@ -312,3 +312,34 @@ test("Zharf terminal refund confirmation is not hidden by a stale worker lease",
   const lease = api.slice(api.indexOf("if (local.worker_lease_until"), api.indexOf('if (local.status === "billing_review"'));
   assert.match(lease, /!\["completed", "failed", "canceled", "expired", "billing_review"\]\.includes/);
 });
+
+
+test("Zharf provider ID is persisted before optional quote fields are validated", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261212100000_lokal_zharf_provider_id_first.sql", import.meta.url), "utf8");
+  const attach = api.indexOf("armex_attach_zharf_video_provider_id");
+  const quoteValidation = api.indexOf("const estimated = Number(provider?.estimated_cost_zharf)", attach);
+  assert.ok(attach >= 0 && quoteValidation > attach);
+  assert.match(api, /p_job_id: localJobId, p_provider_job_id: providerId/);
+  assert.match(migration, /provider_job_id=btrim\(p_provider_job_id\)/);
+  assert.match(migration, /provider_id=btrim\(p_provider_job_id\)/);
+  assert.match(migration, /provider_job_id is null or provider_job_id=btrim\(p_provider_job_id\)/);
+  assert.match(migration, /to service_role/);
+});
+
+test("Zharf generic content 404 is retried; only explicit file_expired is terminal", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const downloadFailure = worker.slice(worker.indexOf("if (!content.ok)"), worker.indexOf("const mime =", worker.indexOf("if (!content.ok)")));
+  assert.match(downloadFailure, /code\.toLowerCase\(\) === "file_expired"/);
+  assert.doesNotMatch(downloadFailure, /content\.status === 404/);
+  assert.match(downloadFailure, /release\(db, id, "download_http_"/);
+});
+
+test("Zharf private storage validates bounded video bytes and container signatures", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /content-length/);
+  assert.match(worker, /content\.arrayBuffer\(\)/);
+  assert.match(worker, /String\.fromCharCode\(\.\.\.bytes\.slice\(4, 8\)\) === "ftyp"/);
+  assert.match(worker, /bytes\[0\] === 0x1a/);
+  assert.match(worker, /provider_video_signature_invalid/);
+  assert.match(api, /PROVIDER_VIDEO_SIGNATURE_INVALID/);
+});
