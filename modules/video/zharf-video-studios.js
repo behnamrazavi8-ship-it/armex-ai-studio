@@ -235,8 +235,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (session) {
         let pendingJobId = readPending(type, session.user.id);
         if (!pendingJobId) {
-          const active = await callArmexApi(session, "?action=zharf_video_active");
-          const match = (active?.jobs || []).find((job) =>
+          let active = null;
+          try { active = await callArmexApi(session, "?action=zharf_video_active"); } catch {}
+          if (!active?.success || !Array.isArray(active.jobs)) {
+            const button = $(config.button); if (button) button.disabled = true;
+            setStatus(config, "نسخهٔ فعلی API هنوز بازیابی امن درخواست‌های قبلی را پشتیبانی نمی‌کند؛ تا به‌روزرسانی API، ساخت درخواست جدید غیرفعال است.", true);
+            return;
+          }
+          const match = active.jobs.find((job) =>
             job.model === $(config.model)?.value ||
             (type === "t2v" && String(job.model || "").includes("text-to-video")) ||
             (type === "i2v" && String(job.model || "").includes("image-to-video"))
