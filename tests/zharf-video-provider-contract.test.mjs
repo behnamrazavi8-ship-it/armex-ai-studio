@@ -161,6 +161,7 @@ test("Zharf active jobs can be recovered by the authenticated owner after a page
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_active"/);
+  assert.ok(api.indexOf('if (action === "zharf_video_active")') < api.indexOf('const apiKey = Deno.env.get("ZHARF_API_KEY")'), "active-job recovery must not depend on the provider API key");
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /\.in\("status", \["submitting", "submission_unknown", "processing"\]\)/);
   assert.match(studios, /lokal_zharf_video_pending_v1/);
