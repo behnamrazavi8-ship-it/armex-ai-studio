@@ -12,6 +12,8 @@ create table public.armex_zharf_video_jobs (
   user_id uuid not null,
   status text not null,
   provider_job_id text,
+  provider_estimated_cost_zharf numeric,
+  provider_max_cost_zharf numeric,
   error_code text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
