@@ -253,6 +253,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       error_code: local.error_code, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
+      refunded: ["failed", "canceled", "expired"].includes(String(local.status)),
     } }, 200, cors);
   }
   if (!local.provider_job_id) {
@@ -511,14 +512,20 @@ export async function handleZharfVideoApi(
         return fail(message, 502, cors);
       }
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
-      return fail("پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. وضعیت را بررسی کن.", 503, cors);
+      return json({ success: false, error_code: "provider_submission_unknown",
+        job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
+        error: "پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. درخواست را دوباره ارسال نکن.",
+      }, 503, cors);
     }
     const providerId = safeJobId(provider?.id);
     const estimated = Number(provider?.estimated_cost_zharf);
     const maximum = Number(provider?.max_cost_zharf);
     if (!providerId || !Number.isFinite(estimated) || estimated < 0 || !Number.isFinite(maximum) || maximum < estimated) {
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_response_unverified" });
-      return fail("ژرف درخواست را ثبت کرد اما پاسخ هزینه یا شناسه کامل نبود؛ رزرو حفظ شد و درخواست دوباره ارسال نکن.", 503, cors);
+      return json({ success: false, error_code: "provider_response_unverified",
+        job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
+        error: "ژرف درخواست را ثبت کرد اما پاسخ هزینه یا شناسه کامل نبود؛ رزرو حفظ شد و درخواست دوباره ارسال نکن.",
+      }, 503, cors);
     }
     const { data: saved, error: saveError } = await db.rpc("armex_set_zharf_video_provider_job", {
       p_job_id: localJobId, p_provider_job_id: providerId,
@@ -562,7 +569,10 @@ export async function handleZharfVideoApi(
     const maximumProviderCostToman = ceilDecimalProduct(maximum, 1000);
     if (estimatedProviderCostToman === null || maximumProviderCostToman === null) {
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_unverified" });
-      return fail("هزینهٔ اعلام‌شده از ژرف معتبر نیست؛ رزرو اولیه حفظ شد و درخواست دوباره ارسال نکن.", 503, cors);
+      return json({ success: false, error_code: "provider_cost_unverified",
+        job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
+        error: "هزینهٔ اعلام‌شده از ژرف معتبر نیست؛ رزرو اولیه حفظ شد و درخواست دوباره ارسال نکن.",
+      }, 503, cors);
     }
     const acceptedProviderCostToman = reserveToman - MARKUP_TOMAN;
     const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman ||
@@ -594,6 +604,9 @@ export async function handleZharfVideoApi(
   } catch (error) {
     console.error("Zharf submission outcome unknown", { jobId: localJobId, code: error instanceof Error ? error.name : "unknown" });
     await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "submission_transport_unknown" });
-    return fail("پاسخ ثبت درخواست از ژرف نامشخص است؛ رزرو حفظ شد تا درخواست تکراری یا هزینهٔ دوباره ایجاد نشود.", 503, cors);
+    return json({ success: false, error_code: "submission_transport_unknown",
+      job: { id: localJobId, status: "submission_unknown" },
+      error: "پاسخ ثبت درخواست از ژرف نامشخص است؛ رزرو حفظ شد تا درخواست تکراری یا هزینهٔ دوباره ایجاد نشود. درخواست را دوباره ارسال نکن.",
+    }, 503, cors);
   }
 }
