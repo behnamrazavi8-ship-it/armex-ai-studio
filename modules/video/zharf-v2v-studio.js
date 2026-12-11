@@ -1,6 +1,16 @@
 import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
 const $ = (selector) => document.querySelector(selector);
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
+const ceilDecimalProduct = (value, multiplier) => {
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  if (!match || !Number.isSafeInteger(multiplier) || multiplier < 0) return null;
+  let digits = BigInt(match[2] + (match[3] || ""));
+  let scale = (match[3] || "").length - Number(match[4] || 0);
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  const top = digits * BigInt(multiplier), bottom = 10n ** BigInt(scale);
+  const result = (top + bottom - 1n) / bottom;
+  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
+};
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }) {
@@ -89,7 +99,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (button) button.disabled = true;
       return;
     }
-    const providerCost = Math.ceil(rate.provider_cost_per_second_toman * durationSeconds);
+    const providerCost = ceilDecimalProduct(rate.provider_cost_per_second_toman, durationSeconds);
+      if (providerCost === null) throw new Error("تعرفهٔ زندهٔ ژرف معتبر نیست.");
     const markup = Number(catalog?.markup_toman || 10000);
     target.textContent = "هزینهٔ ژرف: " + format(providerCost) + " تومان · سهم LOKAL: " +
       format(markup) + " تومان · جمع رزرو: " + format(providerCost + markup) + " تومان";
@@ -224,7 +235,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const rate = model.resolution_rates?.find((item) => item.resolution === resolution);
       if (!rate) throw new Error("تعرفهٔ زنده برای وضوح انتخاب‌شده موجود نیست.");
       const audio = String($(ui.audio)?.value || "true") === "true";
-      const providerCost = Math.ceil(rate.provider_cost_per_second_toman * durationSeconds);
+      const providerCost = ceilDecimalProduct(rate.provider_cost_per_second_toman, durationSeconds);
+      if (providerCost === null) throw new Error("تعرفهٔ زندهٔ ژرف معتبر نیست.");
       const estimatedTotal = providerCost + Number(catalog.markup_toman || 10000);
       setStatus("هزینهٔ برآوردی " + format(estimatedTotal) + " تومان است؛ در حال آپلود امن و رزرو اعتبار…");
       const inputVideoPath = await uploadVideo(session, file);
