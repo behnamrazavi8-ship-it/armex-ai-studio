@@ -527,14 +527,38 @@ export async function handleZharfVideoApi(
       }, 503, cors);
     }
     const providerId = safeJobId(provider?.id);
-    const estimated = Number(provider?.estimated_cost_zharf);
-    const maximum = Number(provider?.max_cost_zharf);
-    if (!providerId || !Number.isFinite(estimated) || estimated < 0 || !Number.isFinite(maximum) || maximum < estimated) {
+    if (!providerId) {
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_response_unverified" });
       return json({ success: false, error_code: "provider_response_unverified",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        error: "ژرف درخواست را ثبت کرد اما پاسخ هزینه یا شناسه کامل نبود؛ رزرو حفظ شد و درخواست دوباره ارسال نکن.",
+        error: "ژرف درخواست را ثبت کرده اما شناسهٔ پیگیری برنگردانده است؛ رزرو حفظ شده و درخواست را دوباره ارسال نکن.",
       }, 503, cors);
+    }
+    // Persist the provider ID immediately. Cost metadata is validated separately:
+    // an incomplete quote must never make an accepted provider job untrackable.
+    const { data: attached, error: attachError } = await db.rpc("armex_attach_zharf_video_provider_id", {
+      p_job_id: localJobId, p_provider_job_id: providerId,
+    });
+    if (attachError || attached !== true) {
+      const duplicateProviderId = Boolean(attachError && (
+        String((attachError as { code?: string }).code || "") === "23505" ||
+        /armex_zharf_video_jobs_provider_job_id_key|duplicate key/i.test(String(attachError.message || ""))
+      ));
+      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed" });
+      console.error("Zharf provider ID persistence failed", { localJobId, duplicateProviderId, attachError: Boolean(attachError) });
+      return json({ success: false, error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed",
+        job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
+        error: "ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ پیگیری تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
+      }, 503, cors);
+    }
+    const estimated = Number(provider?.estimated_cost_zharf);
+    const maximum = Number(provider?.max_cost_zharf);
+    if (!Number.isFinite(estimated) || estimated < 0 || !Number.isFinite(maximum) || maximum < estimated) {
+      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_unverified" });
+      return json({ success: true, error_code: "provider_cost_unverified",
+        job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
+        message: "شناسهٔ درخواست ذخیره شد و وضعیت ژرف پیگیری می‌شود؛ اطلاعات هزینه هنوز کامل نیست و رزرو اولیه حفظ شده است.",
+      }, 202, cors);
     }
     const { data: saved, error: saveError } = await db.rpc("armex_set_zharf_video_provider_job", {
       p_job_id: localJobId, p_provider_job_id: providerId,
