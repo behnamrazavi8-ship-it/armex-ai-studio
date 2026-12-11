@@ -1,7 +1,7 @@
--- Align Zharf's fixed platform margin with Alpha: actual provider cost + 5,000 toman.
+-- Keep Zharf's fixed LOKAL platform margin at 10,000 toman.
 -- Existing completed jobs retain their historical markup for correct audit/settlement.
 alter table public.armex_zharf_video_jobs
-  alter column markup_toman set default 5000;
+  alter column markup_toman set default 10000;
 
 alter table public.armex_zharf_video_jobs
   drop constraint if exists armex_zharf_video_jobs_markup_toman_check;
