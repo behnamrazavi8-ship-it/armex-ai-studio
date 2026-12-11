@@ -479,11 +479,6 @@ export async function handleZharfVideoApi(
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_persistence_failed" });
       return fail("ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ درخواست را دوباره نفرست.", 503, cors);
     }
-    const maximumProviderCostToman = ceilDecimalProduct(maximum, 1000);
-    if (maximumProviderCostToman === null) {
-      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_max_cost_invalid" });
-      return fail("سقف هزینهٔ ژرف معتبر نیست؛ رزرو برای بررسی حفظ شد و درخواست را دوباره ارسال نکن.", 503, cors);
-    }
     const estimatedProviderCostToman = ceilDecimalProduct(estimated, 1000);
     const maximumProviderCostToman = ceilDecimalProduct(maximum, 1000);
     if (estimatedProviderCostToman === null || maximumProviderCostToman === null) {
