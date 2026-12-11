@@ -1,3 +1,4 @@
+import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
 const $ = (selector) => document.querySelector(selector);
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
 const fill = (select, values, placeholder) => {
@@ -106,16 +107,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   };
   const showOutput = (config, job) => {
     const target = $(config.output);
-    if (!target) return;
-    target.replaceChildren();
-    if (!job.video_url) return;
-    const video = document.createElement("video");
-    video.controls = true; video.playsInline = true; video.preload = "metadata";
-    video.src = job.video_url; video.style.width = "100%"; video.style.maxHeight = "65vh";
-    const download = document.createElement("a");
-    download.href = job.video_url; download.download = "lokal-ai-zharf-video"; download.textContent = "دریافت ویدئو";
-    download.rel = "noopener"; download.style.display = "inline-block"; download.style.marginTop = "12px";
-    target.append(video, download);
+    if (!target || !job.video_url) return;
+    mountZharfVideoOutput(target, job.video_url, {
+      filename: config === studios.i2v ? "lokal-ai-zharf-i2v" : "lokal-ai-zharf-t2v",
+      onStatus: (message, error = false) => setStatus(config, message, error),
+    });
   };
   const poll = async (config, jobId, session) => {
     const labels = { processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…", submission_unknown:"در حال بررسی ثبت درخواست در ژرف؛ رزرو اعتبار حفظ شده است…", completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.", failed:"ساخت ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.", canceled:"درخواست لغو شد و اعتبار رزروشده بازگشت.", expired:"درخواست منقضی شد؛ اعتبار رزروشده بازگشت.", billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است." };
