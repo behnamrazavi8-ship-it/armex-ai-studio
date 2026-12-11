@@ -155,11 +155,11 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
       return fail("وضوح انتخاب‌شده برای این مدل V2V معتبر نیست.", 400, cors);
     }
     const providerCost = costFor(pricing, duration, resolution);
-    if (providerCost === null || !Number.isSafeInteger(Math.ceil(providerCost))) return fail("تعرفهٔ معتبر برای این مدت از ژرف دریافت نشد.", 503, cors);
+    if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از ژرف دریافت نشد.", 503, cors);
     return json({
       success: true, provider: "zharf", model, duration_seconds: duration, resolution: resolution || null,
-      provider_cost_toman: Math.ceil(providerCost), markup_toman: MARKUP_TOMAN,
-      price_toman: Math.ceil(providerCost) + MARKUP_TOMAN, currency: "TOMAN",
+      provider_cost_toman: providerCost, markup_toman: MARKUP_TOMAN,
+      price_toman: providerCost + MARKUP_TOMAN, currency: "TOMAN",
       prices_valid_until: typeof live.root?.prices_valid_until === "string" ? live.root.prices_valid_until : null,
       model_params: record(row.params) || {}, pricing_source: "live_zharf_model_catalog",
     }, 200, cors);
