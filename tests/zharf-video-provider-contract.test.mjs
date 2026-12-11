@@ -155,3 +155,17 @@ test("Zharf never silently increases a user's accepted reservation after provide
   assert.doesNotMatch(api, /armex_increase_zharf_video_reservation/);
   assert.match(api, /if \(local\.error_code === "provider_cost_exceeds_accepted_quote"\)/);
 });
+
+
+test("Zharf active jobs can be recovered by the authenticated owner after a page reload", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(api, /action === "zharf_video_active"/);
+  assert.match(api, /\.eq\("user_id", userId\)/);
+  assert.match(api, /\.in\("status", \["submitting", "submission_unknown", "processing"\]\)/);
+  assert.match(studios, /lokal_zharf_video_pending_v1/);
+  assert.match(studios, /zharf_video_active/);
+  assert.match(studios, /در حال بازیابی است/);
+  assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
+  assert.match(v2v, /zharf_video_active/);
+});
