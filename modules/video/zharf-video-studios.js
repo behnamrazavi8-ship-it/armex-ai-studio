@@ -122,9 +122,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
       submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست ژرف؛ رزرو اولیه حفظ شده است…",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
-      failed:"ساخت ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
-      canceled:"درخواست لغو شد و اعتبار رزروشده بازگشت.",
-      expired:"درخواست منقضی شد؛ اعتبار رزروشده بازگشت.",
+      failed:"ساخت ویدئو ناموفق شد.",
+      canceled:"درخواست لغو شد.",
+      expired:"درخواست منقضی شد.",
       billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
     };
     try {
@@ -136,11 +136,18 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const estimated = job.provider_estimated_cost_toman !== null && job.provider_estimated_cost_toman !== undefined && Number.isFinite(Number(job.provider_estimated_cost_toman)) ? format(job.provider_estimated_cost_toman) + " تومان" : "نامشخص";
           const ceiling = job.provider_max_cost_toman !== null && job.provider_max_cost_toman !== undefined && Number.isFinite(Number(job.provider_max_cost_toman)) ? format(job.provider_max_cost_toman) + " تومان" : "نامشخص";
+          const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
+          const refundConfirmed = job.refunded === true;
+          const statusMessage = refundTerminal
+            ? refundConfirmed
+              ? (job.status === "canceled" ? "درخواست لغو شد؛ بازگشت اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ بازگشت اعتبار در کیف پول تأیید شد.")
+              : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
+            : labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : "");
           setStatus(config, mismatch
             ? "برآورد ژرف: " + estimated + " · سقف هزینه: " + ceiling + " · رزرو اولیه: " + format(job.reserved_toman || 0) + " تومان. سقف از مبلغ تأییدشده بیشتر بود؛ لغو در حال پیگیری است و برداشت اضافه انجام نمی‌شود."
-            : labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : ""));
+            : statusMessage, refundTerminal && !refundConfirmed);
           if (job.status === "completed" || job.status === "billing_review") showOutput(config, job);
-          if (["completed","failed","canceled","expired","billing_review"].includes(job.status)) {
+          if (job.status === "completed" || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
             const button = $(config.button); if (button) button.disabled = false;
             await loadWalletBalance?.(session);
             return;
@@ -159,8 +166,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (!config || !button || button.disabled) return;
     button.disabled = true;
     setStatus(config, "در حال بررسی حساب و آماده‌سازی درخواست امن…");
+    let session = null;
     try {
-      const session = await currentSession();
+      session = await currentSession();
       await loadCatalog();
       const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
       if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ ژرف موجود نیست.");
@@ -194,10 +202,16 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       await poll(config, result.job.id, session, type);
     } catch (error) {
       const responsePayload = error?.payload || {};
-      if (responsePayload.error_code === "provider_job_id_conflict" || responsePayload.error_code === "zharf_reconciliation_required") {
-        setStatus(config, String(responsePayload.error || error?.message || "درخواست قبلی ژرف نیازمند بررسی دستی است؛ رزرو حفظ شده و درخواست جدید ارسال نکن."), true);
-        try { await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
-        return; // Keep the submit control disabled until the ambiguity is reconciled.
+      const ambiguousSubmissionCodes = new Set([
+        "provider_job_id_conflict", "zharf_reconciliation_required",
+        "provider_job_persistence_failed", "provider_submission_unknown",
+        "provider_response_unverified", "provider_cost_unverified",
+        "submission_transport_unknown",
+      ]);
+      if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
+        setStatus(config, String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست ژرف نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن."), true);
+        try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
+        return; // Keep generation disabled: the provider may already have accepted this paid request.
       }
       setStatus(config, String(error?.message || "ساخت ویدئو ناموفق بود."), true);
       button.disabled = false;
