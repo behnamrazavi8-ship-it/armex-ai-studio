@@ -249,12 +249,19 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       const signed = await db.storage.from(BUCKET).createSignedUrl(String(local.output_storage_path), 3600);
       if (!signed.error) url = signed.data?.signedUrl || null;
     }
+    const refundLedger = await db.from("armex_credit_transactions")
+      .select("id")
+      .eq("idempotency_key", "zharf_video_refund:" + String(local.id))
+      .eq("transaction_type", "refund")
+      .gt("amount", 0)
+      .maybeSingle();
     return json({ success: true, job: {
       id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman,
       error_code: local.error_code, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
-      refunded: ["failed", "canceled", "expired"].includes(String(local.status)),
+      // A terminal status is not proof of a refund; only a committed positive refund ledger row is.
+      refunded: !refundLedger.error && Boolean(refundLedger.data?.id),
     } }, 200, cors);
   }
   if (!local.provider_job_id) {
