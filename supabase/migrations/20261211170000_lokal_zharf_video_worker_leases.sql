@@ -6,7 +6,7 @@ alter table public.armex_zharf_video_jobs
 
 create index if not exists armex_zharf_video_jobs_worker_idx
   on public.armex_zharf_video_jobs(status, worker_lease_until, created_at)
-  where status = 'processing' and provider_job_id is not null;
+  where status in ('processing', 'submission_unknown') and provider_job_id is not null;
 
 create or replace function public.armex_claim_zharf_video_job(p_worker_token uuid)
 returns setof public.armex_zharf_video_jobs
@@ -21,7 +21,7 @@ begin
   end if;
   select * into v_job
     from public.armex_zharf_video_jobs
-   where status = 'processing'
+   where status in ('processing', 'submission_unknown')
      and provider_job_id is not null
      and (worker_lease_until is null or worker_lease_until < now())
    order by created_at asc
@@ -58,7 +58,7 @@ begin
          updated_at = now()
    where id = p_job_id
      and worker_lease_token = p_worker_token
-     and status = 'processing';
+     and status in ('processing', 'submission_unknown', 'billing_review');
   get diagnostics v_count = row_count;
   return v_count = 1;
 end;
