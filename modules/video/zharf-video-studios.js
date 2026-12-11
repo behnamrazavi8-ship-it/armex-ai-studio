@@ -17,19 +17,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   let catalog = null;
   let loadPromise = null;
   const activePolls = new Set();
-  const pendingKey = (type, userId) => "lokal_zharf_video_pending_v1:" + type + ":" + userId;
-  const savePending = (type, userId, jobId) => {
-    try { localStorage.setItem(pendingKey(type, userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
-  };
-  const readPending = (type, userId) => {
-    try {
-      const value = JSON.parse(localStorage.getItem(pendingKey(type, userId)) || "null");
-      return value && typeof value.jobId === "string" ? value.jobId : "";
-    } catch { return ""; }
-  };
-  const clearPending = (type, userId) => {
-    try { localStorage.removeItem(pendingKey(type, userId)); } catch {}
-  };
   const studios = {
     i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
     t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",output:"#zharf-t2v-output" },
@@ -154,7 +141,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             : labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") showOutput(config, job);
           if (["completed","failed","canceled","expired","billing_review"].includes(job.status)) {
-            clearPending(type, session.user.id);
             const button = $(config.button); if (button) button.disabled = false;
             await loadWalletBalance?.(session);
             return;
@@ -204,7 +190,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
-      savePending(type, session.user.id, result.job.id);
       setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
     } catch (error) {
@@ -231,34 +216,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
     try {
       await loadCatalog(); renderStudio(config,type);
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        let pendingJobId = readPending(type, session.user.id);
-        if (!pendingJobId) {
-          let active = null;
-          try { active = await callArmexApi(session, "?action=zharf_video_active"); } catch {}
-          if (!active?.success || !Array.isArray(active.jobs)) {
-            const button = $(config.button); if (button) button.disabled = true;
-            setStatus(config, "نسخهٔ فعلی API هنوز بازیابی امن درخواست‌های قبلی را پشتیبانی نمی‌کند؛ تا به‌روزرسانی API، ساخت درخواست جدید غیرفعال است.", true);
-            return;
-          }
-          const match = active.jobs.find((job) =>
-            job.model === $(config.model)?.value ||
-            (type === "t2v" && String(job.model || "").includes("text-to-video")) ||
-            (type === "i2v" && String(job.model || "").includes("image-to-video"))
-          );
-          if (match?.id) {
-            pendingJobId = match.id;
-            savePending(type, session.user.id, pendingJobId);
-          }
-        }
-        if (pendingJobId) {
-          const button = $(config.button); if (button) button.disabled = true;
-          setStatus(config, "درخواست قبلی پیدا شد؛ وضعیت و نتیجهٔ همان درخواست در حال بازیابی است…");
-          void poll(config, pendingJobId, session, type);
-          return;
-        }
-      }
+      // Recovery of previous Zharf jobs is intentionally disabled.
+      // Opening the studio must never poll or block on stale/ambiguous submissions.
       setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است.");
       const price = $(config.price);
       if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
