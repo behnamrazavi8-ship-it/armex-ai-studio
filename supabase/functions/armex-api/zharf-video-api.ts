@@ -228,7 +228,8 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
-  if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now()) {
+  if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now() &&
+      !["completed", "failed", "canceled", "expired", "billing_review"].includes(String(local.status))) {
     return json({ success: true, job: { id: local.id, status: local.status, message: "ویدئو در پردازش پس‌زمینه در حال دریافت و ذخیره است." } }, 200, cors);
   }
   if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
@@ -427,21 +428,22 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
-  // A duplicate provider ID is ambiguous: do not create another paid job until it is reconciled.
-  const { data: unresolvedConflict, error: conflictLookupError } = await db.from("armex_zharf_video_jobs")
-    .select("id,created_at")
+  // Any provider submission without a persisted provider ID is ambiguous.
+  // Block another paid request until the prior reservation has been reconciled.
+  const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
+    .select("id,status,error_code,created_at")
     .eq("user_id", userId)
-    .eq("status", "submission_unknown")
-    .eq("error_code", "provider_job_id_conflict")
+    .in("status", ["submitting", "submission_unknown"])
+    .is("provider_job_id", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (conflictLookupError) return fail("بررسی درخواست مبهم قبلی ممکن نشد؛ برای جلوگیری از رزرو تکراری فعلاً درخواست جدید ارسال نشد.", 503, cors);
-  if (unresolvedConflict) {
+  if (unresolvedLookupError) return fail("بررسی درخواست مبهم قبلی ممکن نشد؛ برای جلوگیری از رزرو تکراری فعلاً درخواست جدید ارسال نشد.", 503, cors);
+  if (unresolvedSubmission) {
     return json({
       success: false, error_code: "zharf_reconciliation_required",
-      job: { id: unresolvedConflict.id, status: "submission_unknown" },
-      error: "یک درخواست قبلی ژرف شناسهٔ تکراری دارد و هنوز تعیین‌تکلیف نشده است؛ رزرو قبلی حفظ شده و تا بررسی آن درخواست جدید ارسال نمی‌شود.",
+      job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
+      error: "یک درخواست قبلی ژرف هنوز شناسهٔ تأییدشده ندارد؛ رزرو قبلی حفظ شده و تا تعیین‌تکلیف آن درخواست جدید یا رزرو دیگری انجام نمی‌شود.",
     }, 409, cors);
   }
 
