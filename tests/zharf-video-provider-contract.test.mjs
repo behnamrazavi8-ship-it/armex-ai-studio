@@ -77,7 +77,7 @@ test("Zharf accepts omitted optional aspect ratio and resolution when the live m
 test("Zharf refunds explicit internal_error 500 rejections but keeps ambiguous transport and other 5xx outcomes reserved", () => {
   assert.match(api, /definitiveInternalRejection/);
   assert.match(api, /response\.status === 500/);
-  assert.match(api, /providerError\.code\.toLowerCase\(\) === "internal_error"/);
+  assert.match(api, /String\(providerError\.code \|\| ""\)\.toLowerCase\(\) === "internal_error"/);
   assert.match(api, /!safeJobId\(provider\?\.id\)/);
   assert.match(api, /definitiveInternalRejection/);
   assert.match(api, /submission_transport_unknown/);
