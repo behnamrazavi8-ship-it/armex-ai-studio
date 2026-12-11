@@ -228,6 +228,9 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
+  if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now()) {
+    return json({ success: true, job: { id: local.id, status: local.status, message: "ویدئو در پردازش پس‌زمینه در حال دریافت و ذخیره است." } }, 200, cors);
+  }
   if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
     const retried = await db.rpc("armex_settle_zharf_video_job", {
       p_job_id: local.id, p_provider_cost_zharf: local.provider_cost_zharf,
