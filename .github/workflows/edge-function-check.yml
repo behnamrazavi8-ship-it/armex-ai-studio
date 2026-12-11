@@ -287,8 +287,7 @@ jobs:
       - name: Verify Zharf processing and submission_unknown recovery, lease release, and RPC ACLs
         env:
           PGPASSWORD: postgres
-        run: |
-          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -c "set role service_role" -f tests/zharf-video-worker-postgres.integration.sql
+        run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/zharf-video-worker-postgres.integration.sql
 
 
   alpha-video-local-storage-integration:
