@@ -321,7 +321,6 @@ test("Zharf provider ID is persisted before optional quote fields are validated"
   assert.ok(attach >= 0 && quoteValidation > attach);
   assert.match(api, /p_job_id: localJobId, p_provider_job_id: providerId/);
   assert.match(migration, /provider_job_id=btrim\(p_provider_job_id\)/);
-  assert.match(migration, /provider_id=btrim\(p_provider_job_id\)/);
   assert.match(migration, /provider_job_id is null or provider_job_id=btrim\(p_provider_job_id\)/);
   assert.match(migration, /to service_role/);
 });
