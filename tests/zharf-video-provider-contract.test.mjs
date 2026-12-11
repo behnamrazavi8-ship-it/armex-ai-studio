@@ -252,14 +252,15 @@ test("Zharf duplicate provider job IDs remain reserved for manual reconciliation
   assert.match(api, /duplicate key/i);
   assert.match(api, /رزرو این درخواست حفظ شده/);
   assert.match(api, /بررسی دستی لازم است/);
-  assert.match(api, /\.eq\("error_code", "provider_job_id_conflict"\)/);
+  assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(api, /\.is\("provider_job_id", null\)/);
   assert.match(api, /if \(local\.error_code === "provider_job_id_conflict"\)/);
   assert.match(api, /p_error_code: "provider_job_id_conflict"/);
   const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
   assert.ok(collision.includes('status: "submission_unknown"'));
   assert.ok(collision.includes('reserved_toman: reserveToman'));
   assert.ok(!collision.includes("refundJob("), "provider ID collision must never trigger an automatic refund");
-  assert.ok(api.indexOf('eq("error_code", "provider_job_id_conflict")') < api.indexOf("armex_reserve_zharf_video_job"));
+  assert.ok(api.indexOf('is("provider_job_id", null)') < api.indexOf("armex_reserve_zharf_video_job"));
 });
 
 test("Zharf studio keeps generation disabled after a provider ID collision and never claims a refund", async () => {
@@ -290,4 +291,19 @@ test("Zharf ambiguous provider submissions return explicit error codes and never
   assert.match(studios, /refundTerminal && refundConfirmed/);
   assert.match(studios, /بازگشت اعتبار هنوز تأیید نشده است/);
   assert.match(studios, /اعتبار در کیف پول تأیید شد/);
+});
+
+
+test("Zharf blocks new paid reservations for every unresolved provider-ID-less submission", () => {
+  const guard = api.slice(api.indexOf("// Any provider submission without a persisted provider ID is ambiguous."), api.indexOf("let reserveToman ="));
+  assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(guard, /\.is\("provider_job_id", null\)/);
+  assert.match(guard, /zharf_reconciliation_required/);
+  assert.match(guard, /رزرو قبلی حفظ شده/);
+  assert.ok(api.indexOf("unresolvedSubmission") < api.indexOf("armex_reserve_zharf_video_job"));
+});
+
+test("Zharf terminal refund confirmation is not hidden by a stale worker lease", () => {
+  const lease = api.slice(api.indexOf("if (local.worker_lease_until"), api.indexOf('if (local.status === "billing_review"'));
+  assert.match(lease, /!\["completed", "failed", "canceled", "expired", "billing_review"\]\.includes/);
 });
