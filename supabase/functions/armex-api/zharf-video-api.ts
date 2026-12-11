@@ -412,7 +412,7 @@ export async function handleZharfVideoApi(
       // definitive submission rejection (unlike a network timeout or malformed 2xx).
       // Refund this explicit rejection; keep other 5xx outcomes reserved for reconciliation.
       const definitiveInternalRejection = response.status === 500 &&
-        providerError.code.toLowerCase() === "internal_error" && !safeJobId(provider?.id);
+        String(providerError.code || "").toLowerCase() === "internal_error" && !safeJobId(provider?.id);
       if ((response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) ||
           definitiveInternalRejection) {
         const errorCode = "provider_rejected_" + response.status + (providerError.code ? "_" + providerError.code : "");
