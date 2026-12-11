@@ -169,3 +169,20 @@ test("Zharf active jobs can be recovered by the authenticated owner after a page
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
   assert.match(v2v, /zharf_video_active/);
 });
+
+
+test("Zharf cost mismatch keeps the original reserve and retries provider cancellation until terminal", () => {
+  assert.equal((api.match(/const maximumProviderCostToman =/g) || []).length, 1);
+  assert.match(api, /local\.error_code === "provider_cost_exceeds_accepted_quote"/);
+  assert.match(api, /method: "DELETE"/);
+  assert.match(api, /terminalStatus\(status\)/);
+  assert.match(api, /status === "cancelled" \? "canceled" : status/);
+  assert.doesNotMatch(api, /armex_increase_zharf_video_reservation/);
+});
+
+test("Zharf migration keeps the agreed 10,000 toman default", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261211135000_lokal_zharf_keep_ten_thousand_markup.sql", import.meta.url), "utf8");
+  assert.match(migration, /alter column markup_toman set default 10000/);
+  assert.match(migration, /new Zharf jobs default to 10000/);
+  assert.doesNotMatch(migration, /set default 5000/);
+});
