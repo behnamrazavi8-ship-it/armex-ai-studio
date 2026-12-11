@@ -88,3 +88,28 @@ test("only catalog-supported model duration prices are displayed", () => {
   assert.match(endpoint, /filter\(Boolean\)/);
   assert.match(ui, /model\.durations/);
 });
+
+
+test("Zharf tariff and reservation paths round decimal provider costs to the same whole toman", async () => {
+  const backend = await readFile("supabase/functions/armex-api/zharf-video-api.ts", "utf8");
+  const studio = await readFile("modules/video/zharf-v2v-studio.js", "utf8");
+  assert.match(endpoint, /ceilDecimalProduct/);
+  assert.match(endpoint, /provider_cost_toman: providerCost/);
+  assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
+  assert.match(endpoint, /provider_cost_per_second_toman: String/);
+  assert.match(backend, /ceilDecimalProduct/);
+  assert.match(backend, /providerCost = price/);
+  assert.match(backend, /price_toman: providerCost \+ MARKUP_TOMAN/);
+  assert.match(studio, /ceilDecimalProduct\(rate\.provider_cost_per_second_toman, durationSeconds\)/);
+  assert.match(ui, /ceilDecimalProduct\(perSecond, minSeconds\)/);
+  assert.match(ui, /ceilDecimalProduct\(perSecond, maxSeconds\)/);
+  assert.doesNotMatch(ui, /Math\.ceil\(perSecond \*/);
+  assert.doesNotMatch(studio, /Math\.ceil\(rate\.provider_cost_per_second_toman/);
+});
+
+test("Zharf user-facing tariff amounts never render fractional toman", async () => {
+  const studio = await readFile("modules/video/zharf-video-studios.js", "utf8");
+  assert.match(studio, /maximumFractionDigits: 0/);
+  assert.match(endpoint, /ceilDecimalProduct\(rate, duration \* 1000\)/);
+  assert.match(endpoint, /ceilDecimalProduct\(value, 1000\)/);
+});
