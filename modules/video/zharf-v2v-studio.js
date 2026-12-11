@@ -341,8 +341,14 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (session) {
         let pendingJobId = readPending(session.user.id);
         if (!pendingJobId) {
-          const active = await callArmexApi(session, "?action=zharf_video_active");
-          const match = (active?.jobs || []).find((job) => job.model === "seedance-2-5-video-edit");
+          let active = null;
+          try { active = await callArmexApi(session, "?action=zharf_video_active"); } catch {}
+          if (!active?.success || !Array.isArray(active.jobs)) {
+            const button = $(ui.button); if (button) button.disabled = true;
+            setStatus("نسخهٔ فعلی API هنوز بازیابی امن درخواست‌های قبلی را پشتیبانی نمی‌کند؛ تا به‌روزرسانی API، ساخت درخواست جدید غیرفعال است.", true);
+            return;
+          }
+          const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit");
           if (match?.id) {
             pendingJobId = match.id;
             savePending(session.user.id, pendingJobId);
