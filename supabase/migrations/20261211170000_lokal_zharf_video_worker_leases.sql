@@ -68,3 +68,32 @@ revoke all on function public.armex_claim_zharf_video_job(uuid) from public, ano
 revoke all on function public.armex_release_zharf_video_job(uuid,uuid,boolean,text) from public, anon, authenticated;
 grant execute on function public.armex_claim_zharf_video_job(uuid) to service_role;
 grant execute on function public.armex_release_zharf_video_job(uuid,uuid,boolean,text) to service_role;
+
+-- Run one leased Zharf retrieval per minute using the existing authenticated
+-- Alpha worker trigger credentials. The worker itself uses the Zharf API key.
+do $$
+declare v_job_id bigint;
+begin
+  select jobid into v_job_id from cron.job where jobname = 'zharf-video-worker-every-minute' limit 1;
+  if v_job_id is not null then
+    perform cron.unschedule(v_job_id);
+  end if;
+  perform cron.schedule(
+    'zharf-video-worker-every-minute',
+    '* * * * *',
+    $job$
+      select net.http_post(
+        url := (select decrypted_secret from vault.decrypted_secrets where name = 'alpha_video_prod_url') || '/functions/v1/zharf-video-worker',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'alpha_video_prod_anon_jwt'),
+          'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'alpha_video_prod_anon_jwt'),
+          'x-worker-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'alpha_video_prod_worker_secret')
+        ),
+        body := jsonb_build_object('trigger', 'cron', 'requested_at', now()),
+        timeout_milliseconds := 10000
+      ) as request_id;
+    $job$
+  );
+end;
+$$;
