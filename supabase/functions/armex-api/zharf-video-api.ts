@@ -524,7 +524,8 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_upload") return await createVideoUpload(db, userId, body, cors);
   if (action === "zharf_video_delete_upload") return await deleteVideoUpload(db, userId, body, cors);
 
-  if (action === "zharf_video_recent") {
+  if (action === "zharf_video_recent" || action === "zharf_video_recent_i2v") {
+    const requestedType = action === "zharf_video_recent_i2v" ? "i2v" : "t2v";
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: rows, error } = await db.from("armex_zharf_video_jobs")
       .select("id,model,status,created_at,parameters")
@@ -534,7 +535,7 @@ export async function handleZharfVideoApi(
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
-    const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
+    const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === requestedType)
       .slice(0, 10)
       .map((row: Record<string, unknown>) => ({
         id: row.id, model: row.model, status: row.status, created_at: row.created_at,
