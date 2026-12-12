@@ -39,10 +39,16 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     panel.dataset.stage = String(stage || "provider_processing");
     panel.setAttribute("aria-hidden", String(failed || complete));
   };
+  const quoteFor = (model, duration, resolution) => {
+    const rate = model?.resolution_rates?.find((item) => String(item.resolution).toLowerCase() === String(resolution).toLowerCase());
+    return rate?.prices_by_duration?.find((item) => Number(item.duration_seconds) === duration)
+      || model?.durations?.find((item) => Number(item.duration_seconds) === duration);
+  };
   const renderPrice = (config, type) => {
     const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
     const duration = Number($(config.duration)?.value);
-    const quote = model?.durations?.find((item) => Number(item.duration_seconds) === duration);
+    const resolution = String($(config.resolution)?.value || "");
+    const quote = quoteFor(model, duration, resolution);
     const target = $(config.price);
     if (!target) return;
     if (!quote) { target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است."; return; }
@@ -224,7 +230,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const duration = Number($(config.duration)?.value);
       const ratio = String($(config.ratio)?.value || "");
       const resolution = String($(config.resolution)?.value || "");
-      const quote = model.durations?.find((item) => Number(item.duration_seconds) === duration);
+      const resolution = String($(config.resolution)?.value || "");
+      const quote = quoteFor(model, duration, resolution);
       const supportedRatios = unique(model.aspect_ratios);
       const supportedResolutions = unique(model.resolutions);
       if (!quote || (supportedRatios.length && !supportedRatios.includes(ratio)) || (supportedResolutions.length && !supportedResolutions.includes(resolution))) {
@@ -276,6 +283,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   Object.entries(studios).forEach(([type, config]) => {
     $(config.model)?.addEventListener("change", () => { if (catalog) renderStudio(config,type); });
     $(config.duration)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
+    $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
     $(config.button)?.addEventListener("click", () => void submit(type));
     if (config.image && config.imageName) $(config.image)?.addEventListener("change", (event) => {
       const file = event.target.files?.[0];
