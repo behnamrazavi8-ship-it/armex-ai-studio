@@ -886,7 +886,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const zharfVideoGetAction = url.searchParams.get("action") || "";
-  if (request.method === "GET" && ["zharf_video_status", "zharf_video_active"].includes(zharfVideoGetAction)) {
+  if (request.method === "GET" && ["zharf_video_status", "zharf_video_active", "zharf_video_recent"].includes(zharfVideoGetAction)) {
     return await handleZharfVideoApi(db, userId, zharfVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
