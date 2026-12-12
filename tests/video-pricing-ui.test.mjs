@@ -73,9 +73,9 @@ test("homepage loads and refreshes the live tariff renderer", () => {
 test("public tariff endpoint reads the Zharf catalog and applies exact 10,000 toman markup", () => {
   assert.match(endpoint, /https:\/\/platform\.zharf\.ai\/v1\/models/);
   assert.match(endpoint, /MARKUP_TOMAN = 10000/);
-  assert.match(endpoint, /provider_cost_toman: providerCost/);
   assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
-  assert.match(endpoint, /provider_cost_per_second_toman/);
+  assert.match(endpoint, /prices_by_duration/);
+  assert.doesNotMatch(endpoint, /provider_cost_toman|provider_cost_per_second_toman|markup_toman: MARKUP_TOMAN/);
   assert.match(endpoint, /resolution_rates/);
   assert.match(endpoint, /prices_valid_until/);
   assert.match(endpoint, /Cache-Control.*no-store/);
@@ -94,15 +94,17 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
   const backend = await readFile("supabase/functions/armex-api/zharf-video-api.ts", "utf8");
   const studio = await readFile("modules/video/zharf-v2v-studio.js", "utf8");
   assert.match(endpoint, /ceilDecimalProduct/);
-  assert.match(endpoint, /provider_cost_toman: providerCost/);
   assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
-  assert.match(endpoint, /provider_cost_per_second_toman: String/);
+  assert.match(endpoint, /prices_by_duration/);
+  assert.doesNotMatch(endpoint, /provider_cost_toman|provider_cost_per_second_toman/);
   assert.match(backend, /ceilDecimalProduct/);
   assert.match(backend, /providerCost = price/);
   assert.match(backend, /price_toman: providerCost \+ MARKUP_TOMAN/);
-  assert.match(studio, /ceilDecimalProduct\(rate\.provider_cost_per_second_toman, durationSeconds\)/);
-  assert.match(ui, /ceilDecimalProduct\(perSecond, minSeconds\)/);
-  assert.match(ui, /ceilDecimalProduct\(perSecond, maxSeconds\)/);
+  assert.match(studio, /prices_by_duration\?\.find/);
+  assert.match(ui, /prices\[0\]/);
+  assert.match(ui, /prices\[prices\.length - 1\]/);
+  assert.doesNotMatch(ui, /provider_cost_toman|provider_cost_per_second_toman|کارمزد ثابت/);
+  assert.doesNotMatch(studio, /provider_cost_toman|provider_cost_per_second_toman|هزینهٔ ژرف|سهم LOKAL/);
   assert.doesNotMatch(ui, /Math\.ceil\(perSecond \*/);
   assert.doesNotMatch(studio, /Math\.ceil\(rate\.provider_cost_per_second_toman/);
 });
@@ -112,4 +114,6 @@ test("Zharf user-facing tariff amounts never render fractional toman", async () 
   assert.match(studio, /maximumFractionDigits: 0/);
   assert.match(endpoint, /ceilDecimalProduct\(rate, duration \* 1000\)/);
   assert.match(endpoint, /ceilDecimalProduct\(value, 1000\)/);
+  assert.match(ui, /maximumFractionDigits: 0/);
+  assert.match(studio, /maximumFractionDigits: 0/);
 });
