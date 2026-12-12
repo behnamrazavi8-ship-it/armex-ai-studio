@@ -383,3 +383,28 @@ test("Zharf reconciliation includes stale submitting jobs and matches older requ
   assert.match(api, /remainingGenerations\.delete\(nearest\.candidate\)/);
   assert.match(api, /record\(root\?\.data\)/);
 });
+
+
+test("Zharf submission failures log correlated allow-listed provider diagnostics without secrets or prompts", () => {
+  const diagnostics = api.slice(api.indexOf("const providerSubmissionDiagnostics"), api.indexOf("async function markSubmissionUnknown"));
+  assert.match(diagnostics, /localJobId, idempotencyKey: localJobId/);
+  assert.match(diagnostics, /httpStatus: response\.status/);
+  assert.match(diagnostics, /providerRequestId/);
+  assert.match(diagnostics, /responseKeys/);
+  assert.match(diagnostics, /dataKeys/);
+  assert.match(diagnostics, /providerIdPresent/);
+  assert.doesNotMatch(diagnostics, /prompt|Authorization|signedUrl|ZHARF_API_KEY/);
+  assert.match(api, /outcome: duplicateProviderId \? "provider_id_collision" : "database_persistence_failed"/);
+  assert.match(api, /outcome: "accepted_without_valid_provider_id"/);
+});
+
+test("Zharf ambiguous submissions persist submission_unknown through a guarded database fallback", () => {
+  const helper = api.slice(api.indexOf("async function markSubmissionUnknown"), api.indexOf("const terminalStatus"));
+  assert.match(helper, /armex_mark_zharf_video_submission/);
+  assert.match(helper, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(helper, /\.update\(\{ status: "submission_unknown", error_code: errorCode/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, "provider_http_" \+ response\.status\)/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, "provider_response_unverified"\)/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, "submission_transport_unknown"\)/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, duplicateProviderId \? "provider_job_id_conflict" : "provider_job_persistence_failed"\)/);
+});
