@@ -1,8 +1,3 @@
-const formatBytes = (bytes) => {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "—";
-  return (bytes / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت";
-};
-
 export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-zharf-video", onStatus = () => {} } = {}) {
   if (!target || typeof sourceUrl !== "string" || !sourceUrl.startsWith("https://")) return;
   target.replaceChildren();
@@ -30,7 +25,6 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
   const heading = document.createElement("div");
   heading.className = "video-output-download-heading";
   const title = document.createElement("strong");
-  title.textContent = "در حال دانلود ویدئوی نهایی";
   title.textContent = "در حال دانلود ویدئو…";
   heading.append(title);
   panel.append(heading);
@@ -43,10 +37,7 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
   download.textContent = "↓";
   download.setAttribute("aria-label", "دانلود ویدئوی ژرف");
   download.title = "دانلود و نمایش روند دریافت";
-  const hint = document.createElement("span");
-  hint.className = "video-output-download-hint";
-  hint.textContent = "دانلود و نمایش پیشرفت بصری";
-  actions.append(download, hint);
+  actions.append(download);
   target.append(visual, panel, actions);
 
   let lastReveal = 0;
@@ -72,10 +63,9 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
     setReveal(0);
     overlay.hidden = false;
     panel.hidden = false;
-    title.textContent = "در حال دانلود ویدئوی نهایی";
     title.textContent = "در حال دانلود ویدئو…";
     overlay.classList.remove("is-indeterminate");
-    onStatus("در حال دریافت فایل ویدئو از فضای خصوصی LOKAL…");
+    onStatus("در حال دانلود ویدئو…");
     try {
       const response = await fetch(sourceUrl, { cache: "no-store" });
       if (response.status !== 200) throw new Error("دریافت کامل فایل ممکن نشد (HTTP " + response.status + ").");
@@ -129,8 +119,7 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
       setReveal(100);
       overlay.hidden = true;
       title.textContent = "دانلود ویدئو کامل شد";
-      hint.textContent = "دانلود کامل شد · پخش از فایل دریافت‌شده";
-      onStatus("دانلود کامل شد؛ فایل ویدئو با موفقیت دریافت و برای پخش آماده شد.");
+      onStatus("دانلود کامل شد.");
     } catch (error) {
       title.textContent = "دانلود ویدئو ناموفق بود";
       onStatus(String(error?.message || "دانلود فایل ویدئو ناموفق بود."), true);
