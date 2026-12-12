@@ -245,7 +245,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
-      if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. منتظر شروع تولید ژرف هستیم…");
+      if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
       else setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
     } catch (error) {
