@@ -7,6 +7,7 @@ const MAX_PROMPT_CHARS = 1800;
 const ALLOWED_MODELS = new Set([
   "longcat-distilled-text-to-video",
   "wan-3-0-text-to-video",
+  "wan-3-0-image-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
@@ -193,7 +194,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  const minDuration = model === "wan-3-0-text-to-video" ? 2 : modelType(model) === "v2v" ? 4 : 5;
+  const minDuration = model.startsWith("wan-3-0-") ? 2 : modelType(model) === "v2v" ? 4 : 5;
   const maxDuration = 30;
   if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
@@ -588,7 +589,7 @@ export async function handleZharfVideoApi(
   const isV2V = modelType(model) === "v2v";
   const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
-  const minDuration = model === "wan-3-0-text-to-video" ? 2 : isV2V ? 4 : 5;
+  const minDuration = model.startsWith("wan-3-0-") ? 2 : isV2V ? 4 : 5;
   const maxDuration = 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
       !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
