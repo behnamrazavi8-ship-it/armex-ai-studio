@@ -35,8 +35,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const target = $(config.price);
     if (!target) return;
     if (!quote) { target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است."; return; }
-    target.textContent = "قیمت نهایی: " + format(quote.price_toman) + " تومان · هزینهٔ ژرف " +
-      format(quote.provider_cost_toman) + " + سهم ثابت LOKAL " + format(quote.markup_toman) + " تومان";
+    target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان";
   };
   const renderStudio = (config, type) => {
     const models = modelsFor(type);
@@ -134,8 +133,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
-          const estimated = job.provider_estimated_cost_toman !== null && job.provider_estimated_cost_toman !== undefined && Number.isFinite(Number(job.provider_estimated_cost_toman)) ? format(job.provider_estimated_cost_toman) + " تومان" : "نامشخص";
-          const ceiling = job.provider_max_cost_toman !== null && job.provider_max_cost_toman !== undefined && Number.isFinite(Number(job.provider_max_cost_toman)) ? format(job.provider_max_cost_toman) + " تومان" : "نامشخص";
           const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
           const refundConfirmed = job.refunded === true;
           const statusMessage = refundTerminal
@@ -144,7 +141,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
             : labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : "");
           setStatus(config, mismatch
-            ? "برآورد ژرف: " + estimated + " · سقف هزینه: " + ceiling + " · رزرو اولیه: " + format(job.reserved_toman || 0) + " تومان. سقف از مبلغ تأییدشده بیشتر بود؛ لغو در حال پیگیری است و برداشت اضافه انجام نمی‌شود."
+            ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ درخواست لغو شده/در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
             : statusMessage, refundTerminal && !refundConfirmed);
           if (job.status === "completed" || job.status === "billing_review") showOutput(config, job);
           if (job.status === "completed" || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
