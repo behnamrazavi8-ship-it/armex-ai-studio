@@ -262,7 +262,7 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
   const { data: localRows, error: localError } = await db.from("armex_zharf_video_jobs")
     .select("id,prompt,model,created_at,status")
     .eq("user_id", userId)
-    .eq("status", "submission_unknown")
+    .in("status", ["submitting", "submission_unknown"])
     .is("provider_job_id", null)
     .order("created_at", { ascending: true })
     .limit(20);
@@ -281,11 +281,10 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
     }
     const payload: unknown = await response.json();
     const root = record(payload);
-    const rows = Array.isArray(payload) ? payload
-      : Array.isArray(root?.generations) ? root.generations
-      : Array.isArray(root?.data) ? root.data
-      : Array.isArray(root?.items) ? root.items
-      : Array.isArray(root?.requests) ? root.requests : null;
+    const containers = [root, record(root?.data), record(root?.result), record(record(root?.data)?.result)].filter(Boolean);
+    const rows = Array.isArray(payload) ? payload : containers
+      .flatMap((container) => [container.generations, container.items, container.requests, container.results, container.data])
+      .find((value) => Array.isArray(value)) || null;
     if (!rows) {
       console.warn("Zharf reconciliation response shape unexpected");
       return;
@@ -293,36 +292,60 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
     const generations = rows.map(safeZharfGeneration)
       .filter((item): item is Record<string, unknown> => item !== null).slice(0, 100);
     const now = Date.now();
-    const candidatesByJob = (localRows as Record<string, unknown>[]).map((job) => {
-      const prompt = String(job.prompt || "").trim();
-      const model = String(job.model || "");
-      const createdAt = Date.parse(String(job.created_at || ""));
-      if (!prompt || !model || !Number.isFinite(createdAt)) return { job, candidates: [] as Record<string, unknown>[] };
-      const candidates = generations.filter((candidate) =>
-        candidate.model === model && candidate.prompt === prompt &&
-        Math.abs(Number(candidate.createdAt) - createdAt) <= 8 * 60 * 1000 &&
-        Number(candidate.createdAt) <= now + 60 * 1000
-      ).sort((a, b) => Math.abs(Number(a.createdAt) - createdAt) - Math.abs(Number(b.createdAt) - createdAt));
-      return { job, candidates };
-    });
+    const localJobs = (localRows as Record<string, unknown>[]).map((job) => ({
+      job,
+      prompt: String(job.prompt || "").trim(),
+      model: String(job.model || ""),
+      createdAt: Date.parse(String(job.created_at || "")),
+    })).filter((item) => item.prompt && item.model && Number.isFinite(item.createdAt));
+    // Older unresolved submissions must remain recoverable. Match within 30 days,
+    // but only by a mutual nearest timestamp so repeated prompts cannot cross-link.
+    const windowMs = 30 * 24 * 60 * 60 * 1000;
+    const remainingJobs = new Set(localJobs);
+    const remainingGenerations = new Set(generations.filter((item) => Number(item.createdAt) <= now + 60 * 1000));
     const recovered = new Set<string>();
-    for (const match of candidatesByJob) {
-      if (match.candidates.length !== 1) continue;
-      const candidate = match.candidates[0];
-      const localId = String(match.job.id || "");
-      const providerId = String(candidate.id || "");
-      const otherLocalMatches = candidatesByJob.filter((other) =>
-        other !== match && other.candidates.some((item) => item.id === providerId)
-      ).length;
-      if (!validUuid(localId) || !safeJobId(providerId) || otherLocalMatches > 0) continue;
-      const { data: attached, error: attachError } = await db.rpc("armex_attach_zharf_video_provider_id", {
-        p_job_id: localId, p_provider_job_id: providerId,
-      });
-      if (attachError || attached !== true) {
-        console.warn("Zharf reconciliation ID attach skipped", { localId, code: attachError?.code || "not_attached" });
-        continue;
+    while (remainingJobs.size && remainingGenerations.size) {
+      const jobNearest = new Map<object, { candidate: Record<string, unknown>; distance: number; tied: boolean }>();
+      for (const item of remainingJobs) {
+        const matches = [...remainingGenerations].filter((candidate) =>
+          candidate.model === item.model && candidate.prompt === item.prompt &&
+          Math.abs(Number(candidate.createdAt) - item.createdAt) <= windowMs
+        ).map((candidate) => ({ candidate, distance: Math.abs(Number(candidate.createdAt) - item.createdAt) }))
+          .sort((a, b) => a.distance - b.distance);
+        if (matches.length && (matches.length === 1 || matches[0].distance < matches[1].distance)) {
+          jobNearest.set(item, { ...matches[0], tied: false });
+        }
       }
-      recovered.add(localId);
+      const generationNearest = new Map<object, { item: typeof localJobs[number]; distance: number; tied: boolean }>();
+      for (const candidate of remainingGenerations) {
+        const matches = [...remainingJobs].filter((item) =>
+          candidate.model === item.model && candidate.prompt === item.prompt &&
+          Math.abs(Number(candidate.createdAt) - item.createdAt) <= windowMs
+        ).map((item) => ({ item, distance: Math.abs(Number(candidate.createdAt) - item.createdAt) }))
+          .sort((a, b) => a.distance - b.distance);
+        if (matches.length && (matches.length === 1 || matches[0].distance < matches[1].distance)) {
+          generationNearest.set(candidate, { ...matches[0], tied: false });
+        }
+      }
+      const pairs = [...jobNearest.entries()].filter(([item, nearest]) =>
+        generationNearest.get(nearest.candidate)?.item === item
+      );
+      if (!pairs.length) break;
+      for (const [item, nearest] of pairs) {
+        const localId = String(item.job.id || "");
+        const providerId = String(nearest.candidate.id || "");
+        if (!validUuid(localId) || !safeJobId(providerId)) continue;
+        const { data: attached, error: attachError } = await db.rpc("armex_attach_zharf_video_provider_id", {
+          p_job_id: localId, p_provider_job_id: providerId,
+        });
+        if (attachError || attached !== true) {
+          console.warn("Zharf reconciliation ID attach skipped", { localId, code: attachError?.code || "not_attached" });
+          continue;
+        }
+        recovered.add(localId);
+        remainingJobs.delete(item);
+        remainingGenerations.delete(nearest.candidate);
+      }
     }
     if (recovered.size) console.info("Zharf unresolved provider IDs reconciled", { count: recovered.size });
   } catch (error) {
@@ -601,7 +624,7 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
-        ? { model, prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
+        ? { model, message: prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
         : { model, prompt, duration_seconds: duration, ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}), ...(resolution ? { resolution } : {}), ...(isI2V ? { image_url: imageUrl } : {}) }),
       signal: AbortSignal.timeout(30000),
     });
