@@ -422,3 +422,20 @@ test("Zharf ambiguous submissions persist submission_unknown through a guarded d
   assert.match(api, /await markSubmissionUnknown\(db, localJobId, "submission_transport_unknown"\)/);
   assert.match(api, /await markSubmissionUnknown\(db, localJobId, duplicateProviderId \? "provider_job_id_conflict" : "provider_job_persistence_failed"\)/);
 });
+
+
+test("Zharf T2V has a dedicated provider-generation progress panel below Generate and a bounded inline player", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const reveal = await readFile(new URL("../modules/video/zharf-download-reveal.js", import.meta.url), "utf8");
+  const generate = html.indexOf('id="zharf-t2v-generate"');
+  const progress = html.indexOf('id="zharf-t2v-progress"');
+  const output = html.indexOf('id="zharf-t2v-output"');
+  assert.ok(generate >= 0 && progress > generate && output > progress);
+  assert.match(html, /zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
+  assert.match(studios, /const renderGenerationProgress =/);
+  assert.match(studios, /مراحل|generationStages/);
+  assert.match(studios, /provider_processing/);
+  assert.match(studios, /renderGenerationProgress\(config, job\.progress_stage, job\.status/);
+  assert.match(reveal, /zharf-video-output-player/);
+});
