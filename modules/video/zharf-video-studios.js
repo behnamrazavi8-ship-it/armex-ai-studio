@@ -60,7 +60,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       return;
     }
     target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان";
-    if (button && !activePolls.size) button.disabled = false;
+    if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
   };
   const renderStudio = (config, type) => {
     const models = modelsFor(type);
