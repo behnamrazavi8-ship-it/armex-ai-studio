@@ -1,0 +1,459 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const api = await readFile(new URL("../supabase/functions/armex-api/zharf-video-api.ts", import.meta.url), "utf8");
+const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
+const pricingEndpoint = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
+
+test("Zharf I2V and T2V use the documented server-side video API", () => {
+  assert.match(api, /https:\/\/platform\.zharf\.ai\/v1/);
+  assert.match(api, /\/video\/generations/);
+  assert.match(api, /longcat-distilled-text-to-video/);
+  assert.match(api, /wan-3-0-text-to-video/);
+  assert.match(api, /longcat-distilled-image-to-video/);
+  assert.match(api, /longcat-image-to-video/);
+  assert.match(api, /duration_seconds/);
+  assert.match(api, /aspect_ratio/);
+  assert.match(api, /resolution/);
+});
+
+test("Zharf generation reserves wallet credit before any provider POST", () => {
+  assert.match(api, /ZHARF_API_KEY/);
+  assert.match(api, /armex_reserve_zharf_video_job/);
+  assert.match(api, /armex_mark_zharf_video_submission/);
+  assert.ok(api.indexOf("armex_reserve_zharf_video_job") < api.indexOf('providerRequest(apiKey, "/video/generations"'));
+  assert.match(api, /insufficient_credits/);
+  assert.doesNotMatch(api, /ZHARF_VIDEO_ENABLED|lokal_payment_admin/);
+  assert.match(index, /handleZharfVideoApi\(db, userId/);
+});
+
+test("Zharf I2V accepts only the caller's private, finalized image attachment", () => {
+  assert.match(api, /armex_chat_attachments/);
+  assert.match(api, /eq\("user_id", userId\)/);
+  assert.match(api, /eq\("status", "ready"\)/);
+  assert.match(api, /createSignedUrl/);
+  assert.match(api, /image_url: imageUrl/);
+  assert.match(api, /attachment_id/);
+});
+
+test("Zharf status polling is user-scoped, downloads output, and settles actual provider cost", () => {
+  assert.match(api, /action === "zharf_video_status"/);
+  assert.match(api, /eq\("user_id", userId\)/);
+  assert.match(api, /provider_job_id/);
+  assert.match(api, /armex_settle_zharf_video_job/);
+  assert.match(api, /cost_zharf/);
+  assert.match(api, /\/content\/0/);
+  assert.match(api, /lokal-zharf-videos/);
+  assert.match(api, /createSignedUrl/);
+  assert.match(api, /armex_fail_zharf_video_job/);
+});
+
+test("Zharf content download failures log safe provider diagnostics without exposing credentials", () => {
+  assert.match(api, /Zharf video content download rejected/);
+  assert.match(api, /status: contentResponse\.status/);
+  assert.match(api, /contentType: contentType/);
+  assert.match(api, /providerCode: details\.code/);
+  assert.match(api, /providerMessage: details\.message/);
+  assert.match(api, /PROVIDER_VIDEO_DOWNLOAD_FAILED_HTTP_/);
+  assert.match(api, /Bearer\\s\+\\S\+/);
+  assert.match(api, /api\[_-\]\?key\|token\|secret/);
+});
+
+test("Zharf cancel uses provider DELETE and returns reserved credits only after cancellation", () => {
+  assert.match(api, /zharf_video_cancel/);
+  assert.match(api, /method: "DELETE"/);
+  assert.match(api, /refundJob\(db, String\(local\.id\), "canceled"/);
+  assert.match(index, /zharf_video_cancel/);
+});
+
+test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
+  assert.match(api, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
+  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
+  assert.match(api, /providerCostForModel\(model, record\(found\.pricing\)/);
+  assert.match(api, /!\(isT2V && duration === 5\) && maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(pricingEndpoint, /id === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26714/);
+});
+
+test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
+  assert.ok(api.includes("MARKUP_TOMAN = 10_000"));
+  assert.ok(api.includes('BASE_URL + "/models"'));
+  assert.ok(api.includes("prices_valid_until"));
+  assert.ok(api.includes("media_price_by_duration"));
+  assert.ok(api.includes('pricing.media_unit'));
+  assert.ok(api.includes("ceilDecimalProduct"));
+  assert.ok(api.includes("providerCost = price"));
+  assert.ok(api.includes("price_toman: providerCost + MARKUP_TOMAN"));
+  assert.ok(api.includes("provider_cost_exceeds_accepted_quote"));
+  assert.ok(api.includes("maximumProviderCostToman > acceptedProviderCostToman"));
+  assert.ok(api.includes('method: "DELETE"'));
+  assert.ok(!api.includes("armex_increase_zharf_video_reservation"));
+  assert.ok(api.includes("provider_cost_toman: providerCost"));
+  assert.ok(!api.includes("T2V_PROVIDER_PRICES_TOMAN"));
+  assert.ok(!api.includes("ZHARF_PRICE_SNAPSHOT_DATE"));
+});
+
+test("Zharf accepts omitted optional aspect ratio and resolution when the live model does not declare them", () => {
+  assert.match(api, /!Number\.isInteger\(duration\) \|\| duration < minDuration \|\| duration > maxDuration\) \{/);
+  assert.match(api, /aspectRatio \|\| "provider_default"/);
+  assert.match(api, /\.\.\.\(aspectRatio \? \{ aspect_ratio: aspectRatio \} : \{\}\)/);
+  assert.match(api, /\.\.\.\(resolution \? \{ resolution \} : \{\}\)/);
+});
+test("Zharf refunds explicit internal_error 500 rejections but keeps ambiguous transport and other 5xx outcomes reserved", () => {
+  assert.match(api, /definitiveInternalRejection/);
+  assert.match(api, /response\.status === 500/);
+  assert.match(api, /String\(providerError\.code \|\| ""\)\.toLowerCase\(\) === "internal_error"/);
+  assert.match(api, /!safeJobId\(provider\?\.id\)/);
+  assert.match(api, /definitiveInternalRejection/);
+  assert.match(api, /submission_transport_unknown/);
+  assert.match(api, /provider_http_/);
+});
+
+test("Zharf 4xx responses preserve safe provider error codes and explain paid-only rejection", () => {
+  assert.match(api, /providerErrorDetails/);
+  assert.match(api, /provider_rejected_/);
+  assert.match(api, /paidOnly/);
+  assert.match(api, /providerMessage/);
+});
+
+
+test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
+  assert.match(api, /seedance-2-5-video-edit/);
+  assert.match(api, /message:\s*prompt,\s*video:\s*videoUrl/);
+  assert.match(api, /input_video_path/);
+  assert.match(api, /duration < minDuration/);
+  assert.match(api, /duration > maxDuration/);
+  assert.match(api, /createSignedUploadUrl/);
+  assert.match(api, /resolution/);
+  assert.match(api, /audio/);
+  assert.match(index, /zharf_video_upload/);
+  assert.match(index, /zharf_video_delete_upload/);
+});
+
+test("Zharf V2V input files are private MP4 uploads bounded to 50 MB", () => {
+  assert.match(api, /MAX_VIDEO_BYTES = 50 \* 1024 \* 1024/);
+  assert.match(api, /userId \+ "\/input\/" \+ crypto\.randomUUID\(\)/);
+  assert.match(api, /createSignedUrl\(inputVideoPath, 3600\)/);
+  assert.match(api, /cleanupInputVideo/);
+});
+
+
+test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real streamed downloads", async () => {
+  const helper = await readFile(new URL("../modules/video/zharf-download-reveal.js", import.meta.url), "utf8");
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studios, /mountZharfVideoOutput/);
+  assert.match(v2v, /mountZharfVideoOutput/);
+  assert.match(helper, /response\.body\.getReader\(\)/);
+  assert.match(helper, /received \/ total \* 100/);
+  assert.match(helper, /lastReveal = Math\.max\(lastReveal/);
+  assert.match(helper, /--download-reveal/);
+  assert.match(helper, /state|download/i);
+  assert.match(helper, /video\/mp4/);
+  assert.match(helper, /ftyp/);
+  assert.match(helper, /video\/webm/);
+  assert.match(helper, /0x1a/);
+  assert.match(helper, /دانلود کامل شد/);
+  assert.doesNotMatch(helper, /setInterval|elapsedMs|timePaced|fakeProgress/i);
+});
+
+
+test("Wan 3.0 has its 2-second minimum while LongCat and V2V retain their existing duration limits", () => {
+  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : modelType\(model\) === "v2v" \? 4 : 5;/);
+  assert.match(api, /const maxDuration = 30;/);
+  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : isV2V \? 4 : 5;/);
+  assert.match(api, /const maxDuration = 30;/);
+  assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
+  assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
+});
+
+
+test("Zharf never silently increases a user's accepted reservation after provider submission", () => {
+  assert.match(api, /provider_cost_exceeds_accepted_quote/);
+  assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /Cancellation is only a request here/);
+  assert.doesNotMatch(api, /armex_increase_zharf_video_reservation/);
+  assert.match(api, /if \(local\.error_code === "provider_cost_exceeds_accepted_quote"\)/);
+});
+
+
+test("Zharf T2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(api, /action === "zharf_video_recent"/);
+  assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
+  assert.match(api, /\.eq\("user_id", userId\)/);
+  assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
+  assert.match(studios, /\?action=zharf_video_recent/);
+  assert.match(studios, /void poll\(config, previous\.id, session, "t2v"\)/);
+  assert.doesNotMatch(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
+  assert.match(v2v, /zharf_video_active/);
+  assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
+});
+
+test("Zharf I2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(api, /action === "zharf_video_active"/);
+  assert.match(api, /\.eq\("user_id", userId\)/);
+  assert.match(studios, /\?action=zharf_video_active/);
+  assert.match(studios, /lokal_zharf_video_pending_v1:i2v:/);
+  assert.match(studios, /void poll\(config, previousJobId, session, "i2v"\)/);
+});
+
+test("Zharf worker publishes truthful generation, provider-download, and private-storage stages", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /_lokal_progress_stage/);
+  for (const stage of ["provider_check", "provider_processing", "provider_ready", "downloading", "saving", "finalizing"]) {
+    assert.ok(worker.includes('"'+stage+'"'), "missing worker progress stage: "+stage);
+  }
+  assert.match(api, /progress_stage: record\(local\.parameters\)\?\._lokal_progress_stage/);
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(studios, /مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف/);
+  assert.match(studios, /setTimeout\(resolve, 8000\)/);
+});
+
+
+test("Zharf cost mismatch keeps the original reserve and retries provider cancellation until terminal", () => {
+  assert.equal((api.match(/const maximumProviderCostToman =/g) || []).length, 1);
+  assert.match(api, /local\.error_code === "provider_cost_exceeds_accepted_quote"/);
+  assert.match(api, /method: "DELETE"/);
+  assert.match(api, /terminalStatus\(status\)/);
+  assert.match(api, /status === "cancelled" \? "canceled" : status/);
+  assert.doesNotMatch(api, /armex_increase_zharf_video_reservation/);
+});
+
+test("Zharf migration keeps the agreed 10,000 toman default", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261211135000_lokal_zharf_keep_ten_thousand_markup.sql", import.meta.url), "utf8");
+  assert.match(migration, /alter column markup_toman set default 10000/);
+  assert.match(migration, /Keep Zharf's fixed LOKAL platform margin at 10,000 toman/);
+  assert.doesNotMatch(migration, /set default 5000/);
+});
+
+
+test("Zharf background worker claims jobs with an expiring lease and stores provider output server-side", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
+  assert.match(worker, /armex_claim_zharf_video_job/);
+  assert.match(worker, /armex_release_zharf_video_job/);
+  assert.match(worker, /ZHARF_API_KEY/);
+  assert.match(worker, /\/video\/generations\//);
+  assert.match(worker, /\/content\/0/);
+  assert.match(worker, /armex_settle_zharf_video_job/);
+  assert.match(worker, /armex_fail_zharf_video_job/);
+  assert.match(worker, /lokal-zharf-videos/);
+  assert.match(migration, /for update skip locked/i);
+  assert.match(migration, /worker_lease_until/);
+  assert.match(migration, /interval '180 seconds'/);
+  assert.match(migration, /to service_role/);
+  assert.match(migration, /zharf-video-worker-every-minute/);
+  assert.match(migration, /net\.http_post/);
+  assert.match(migration, /alpha_video_prod_worker_secret/);
+});
+
+test("Zharf browser polling yields to an active background worker lease", async () => {
+  assert.match(api, /worker_lease_until/);
+  assert.match(api, /پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است/);
+});
+
+
+test("Zharf worker recovers submission_unknown only when a provider job ID is known", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
+  assert.ok(migration.includes("where status in ('processing', 'submission_unknown')"));
+  assert.ok(migration.includes("and provider_job_id is not null"));
+  assert.ok(migration.includes("worker_lease_until is null or worker_lease_until < now()"));
+  assert.ok(migration.includes("status in ('processing', 'submission_unknown', 'billing_review')"));
+  assert.match(worker, /provider_cost_exceeds_accepted_quote/);
+  assert.match(worker, /method: "DELETE"/);
+  assert.match(worker, /provider_file_expired/);
+  assert.ok(worker.includes("await cleanupInput(db, job)"));
+});
+
+test("Zharf worker never claims submitting or provider-ID-less ambiguous jobs", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
+  const claim = migration.slice(migration.indexOf("create or replace function public.armex_claim_zharf_video_job"), migration.indexOf("create or replace function public.armex_release_zharf_video_job"));
+  assert.ok(claim.includes("status in ('processing', 'submission_unknown')"));
+  assert.ok(claim.includes("provider_job_id is not null"));
+  assert.ok(!claim.includes("submitting"));
+});
+
+
+test("Zharf duplicate provider IDs remain reserved for reconciliation without locking T2V forever", () => {
+  assert.match(api, /provider_job_id_conflict/);
+  assert.match(api, /zharf_reconciliation_required/);
+  assert.match(api, /duplicate key/i);
+  assert.match(api, /رزرو این درخواست حفظ شده/);
+  assert.match(api, /بررسی دستی لازم است/);
+  assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(api, /\.is\("provider_job_id", null\)/);
+  assert.match(api, /\.gte\("created_at", submissionLockSince\)/);
+  assert.match(api, /const submissionLockSince = new Date\(Date\.now\(\) - 10 \* 60 \* 1000\)\.toISOString\(\)/);
+  assert.match(api, /if \(local\.error_code === "provider_job_id_conflict"\)/);
+  assert.match(api, /p_error_code: "provider_job_id_conflict"/);
+  const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
+  assert.ok(collision.includes('status: "submission_unknown"'));
+  assert.ok(collision.includes('reserved_toman: reserveToman'));
+  assert.ok(!collision.includes("refundJob("), "provider ID collision must never trigger an automatic refund");
+  assert.ok(api.indexOf('is("provider_job_id", null)') < api.indexOf("armex_reserve_zharf_video_job"));
+});
+
+test("Zharf studio keeps generation disabled after a provider ID collision and never claims a refund", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(studios, /ambiguousSubmissionCodes\.has\(responsePayload\.error_code\)/);
+  assert.match(studios, /provider_job_id_conflict/);
+  assert.match(studios, /provider_job_persistence_failed/);
+  assert.match(studios, /submission_transport_unknown/);
+  assert.match(studios, /error\?\.payload/);
+  assert.match(studios, /Keep generation disabled: the provider may already have accepted this paid request/);
+  assert.match(studios, /loadWalletBalance/);
+});
+
+
+test("Zharf terminal failure states expose refund confirmation separately from provider status", () => {
+  const terminal = api.slice(api.indexOf('if (["completed", "failed", "canceled", "expired", "billing_review"].includes(local.status))'), api.indexOf('if (!local.provider_job_id)'));
+  assert.match(terminal, /from\("armex_credit_transactions"\)/);
+  assert.match(terminal, /zharf_video_refund:/);
+  assert.match(terminal, /eq\("transaction_type", "refund"\)/);
+  assert.match(terminal, /gt\("amount", 0\)/);
+  assert.match(terminal, /refunded: !refundLedger\.error && Boolean\(refundLedger\.data\?\.id\)/);
+  assert.doesNotMatch(terminal, /refunded: \["failed", "canceled", "expired"\]/);
+  assert.match(api, /job: \{ id: jobId, status: terminal, refunded: true \}/);
+});
+
+test("Zharf ambiguous provider submissions return explicit error codes and never permit a client retry", async () => {
+  assert.match(api, /error_code: "provider_submission_unknown"/);
+  assert.match(api, /error_code: "provider_response_unverified"/);
+  assert.match(api, /error_code: "provider_cost_unverified"/);
+  assert.match(api, /error_code: "submission_transport_unknown"/);
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(studios, /const refundConfirmed = job\.refunded === true/);
+  assert.match(studios, /refundTerminal && refundConfirmed/);
+  assert.match(studios, /بازگشت اعتبار هنوز تأیید نشده است/);
+  assert.match(studios, /اعتبار در کیف پول تأیید شد/);
+});
+
+
+test("Zharf blocks only immediate duplicate submissions; stale unresolved rows do not lock T2V forever", () => {
+  const guard = api.slice(api.indexOf("// A provider-ID-less submission blocks only immediate repeat clicks"), api.indexOf("let reserveToman ="));
+  assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(guard, /\.is\("provider_job_id", null\)/);
+  assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
+  assert.match(guard, /10 \* 60 \* 1000/);
+  assert.match(guard, /zharf_reconciliation_required/);
+  assert.match(guard, /رزرو قبلی حفظ شده/);
+  assert.ok(api.indexOf("unresolvedSubmission") < api.indexOf("armex_reserve_zharf_video_job"));
+});
+
+test("Zharf terminal refund confirmation is not hidden by a stale worker lease", () => {
+  const lease = api.slice(api.indexOf("if (local.worker_lease_until"), api.indexOf('if (local.status === "billing_review"'));
+  assert.match(lease, /!\["completed", "failed", "canceled", "expired", "billing_review"\]\.includes/);
+});
+
+
+test("Zharf provider ID is persisted before optional quote fields are validated", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261212100000_lokal_zharf_provider_id_first.sql", import.meta.url), "utf8");
+  const attach = api.indexOf("armex_attach_zharf_video_provider_id");
+  const quoteValidation = api.indexOf("const estimated = Number(provider?.estimated_cost_zharf)", attach);
+  assert.ok(attach >= 0 && quoteValidation > attach);
+  assert.match(api, /p_job_id: localJobId, p_provider_job_id: providerId/);
+  assert.match(migration, /provider_job_id=btrim\(p_provider_job_id\)/);
+  assert.match(migration, /provider_job_id is null or provider_job_id=btrim\(p_provider_job_id\)/);
+  assert.match(migration, /to service_role/);
+});
+
+test("Zharf generic content 404 is retried; only explicit file_expired is terminal", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const downloadFailure = worker.slice(worker.indexOf("if (!content.ok)"), worker.indexOf("const mime =", worker.indexOf("if (!content.ok)")));
+  assert.match(downloadFailure, /code\.toLowerCase\(\) === "file_expired"/);
+  assert.doesNotMatch(downloadFailure, /content\.status === 404/);
+  assert.match(downloadFailure, /release\(db, id, "download_http_"/);
+});
+
+test("Zharf private storage validates bounded video bytes and container signatures", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /content-length/);
+  assert.match(worker, /content\.arrayBuffer\(\)/);
+  assert.match(worker, /String\.fromCharCode\(\.\.\.bytes\.slice\(4, 8\)\) === "ftyp"/);
+  assert.match(worker, /bytes\[0\] === 0x1a/);
+  assert.match(worker, /provider_video_signature_invalid/);
+  assert.match(api, /PROVIDER_VIDEO_SIGNATURE_INVALID/);
+});
+
+
+test("Zharf submission uses a stable local idempotency key and does not refund HTTP 409 ambiguity", () => {
+  assert.match(api, /"Idempotency-Key": localJobId/);
+  assert.match(api, /response\.status !== 409/);
+  assert.match(api, /HTTP 409 can mean an idempotent request is still being accepted/);
+});
+
+test("Zharf T2V never relies on the unsupported provider collection endpoint for recovery", () => {
+  assert.match(api, /if \(!isT2V\) await reconcileUnknownSubmissions\(db, userId, apiKey\)/);
+  assert.match(api, /GET \/video\/generations/);
+  assert.match(api, /const \{ data: unresolvedSubmission/);
+  assert.ok(api.indexOf("if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey)") < api.indexOf("const { data: unresolvedSubmission"));
+  assert.match(api, /zharf_reconciliation_required/);
+});
+
+test("Zharf V2V maps the UI instruction to Seedance's required message field", () => {
+  assert.match(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
+  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
+});
+
+test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
+  assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(api, /const windowMs = 30 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(api, /generationNearest/);
+  assert.match(api, /remainingGenerations\.delete\(nearest\.candidate\)/);
+  assert.match(api, /record\(root\?\.data\)/);
+});
+
+
+test("Zharf submission failures log correlated allow-listed provider diagnostics without secrets or prompts", () => {
+  const diagnostics = api.slice(api.indexOf("const providerSubmissionDiagnostics"), api.indexOf("async function markSubmissionUnknown"));
+  assert.match(diagnostics, /localJobId, idempotencyKey: localJobId/);
+  assert.match(diagnostics, /httpStatus: response\.status/);
+  assert.match(diagnostics, /providerRequestId/);
+  assert.match(diagnostics, /responseKeys/);
+  assert.match(diagnostics, /dataKeys/);
+  assert.match(diagnostics, /providerIdPresent/);
+  assert.doesNotMatch(diagnostics, /prompt\\s*:|Authorization|signedUrl|ZHARF_API_KEY/);
+  assert.match(api, /outcome: duplicateProviderId \? "provider_id_collision" : "database_persistence_failed"/);
+  assert.match(api, /outcome: "accepted_without_valid_provider_id"/);
+});
+
+test("Zharf ambiguous submissions persist submission_unknown through a guarded database fallback", () => {
+  const helper = api.slice(api.indexOf("async function markSubmissionUnknown"), api.indexOf("const terminalStatus"));
+  assert.match(helper, /armex_mark_zharf_video_submission/);
+  assert.match(helper, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(helper, /\.update\(\{ status: "submission_unknown", error_code: errorCode/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, "provider_http_" \+ response\.status\)/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, "provider_response_unverified"\)/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, "submission_transport_unknown"\)/);
+  assert.match(api, /await markSubmissionUnknown\(db, localJobId, duplicateProviderId \? "provider_job_id_conflict" : "provider_job_persistence_failed"\)/);
+});
+
+
+test("Zharf T2V has a dedicated provider-generation progress panel below Generate and a bounded inline player", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const reveal = await readFile(new URL("../modules/video/zharf-download-reveal.js", import.meta.url), "utf8");
+  const generate = html.indexOf('id="zharf-t2v-generate"');
+  const progress = html.indexOf('id="zharf-t2v-progress"');
+  const output = html.indexOf('id="zharf-t2v-output"');
+  assert.ok(generate >= 0 && progress > generate && output > progress);
+  assert.match(html, /zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
+  assert.match(studios, /const renderGenerationProgress =/);
+  assert.match(studios, /مراحل تولید ویدئو/);
+  assert.match(studios, /provider_processing/);
+  assert.match(studios, /renderGenerationProgress\(config, job\.progress_stage, job\.status/);
+  assert.match(reveal, /zharf-video-output-player/);
+});
+
+
+test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected resolution", () => {
+  assert.match(api, /model\.startsWith\("wan-3-0-"\) \? 2/);
+  assert.match(api, /resolutionValues\.length && \(!resolution \|\| !resolutionValues\.includes\(resolution\)\)/);
+  assert.match(api, /\(\(!isT2V \|\| model === "wan-3-0-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
+  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
+});

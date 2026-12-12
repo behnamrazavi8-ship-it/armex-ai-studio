@@ -1,0 +1,90 @@
+name: Vendor fixed dashboard videos as static CDN assets
+
+on:
+  push:
+    branches:
+      - feat/payment-risk-email-alerts
+    paths:
+      - "modules/dashboard-studio/dashboard-studio.js"
+      - ".github/workflows/vendor-curated-dashboard-videos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vendor-curated-dashboard-videos
+  cancel-in-progress: false
+
+jobs:
+  vendor:
+    if: "!startsWith(github.event.head_commit.message, 'chore: vendor curated dashboard videos')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install media tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download the 12 owner-curated MP4s from private Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/lokal-curated-videos/previews
+          SUPABASE_URL="https://znendbwkmcldttugvwnr.supabase.co"
+          PUBLIC_KEY="$(sed -n 's/.*supabaseAnonKey: "\([^"]*\)".*/\1/p' lokal-config.js)"
+          test -n "$PUBLIC_KEY"
+          ids=(
+            "355188f6-e0c2-410a-bc89-2aa6da3698bb"
+            "37c29f56-463e-4ec9-a6b4-731693b0a698"
+            "8d15447c-39e9-4497-97e1-d3c28e3afc8d"
+            "21a81933-74e6-4de3-a29b-0726060a2677"
+            "c4b28d7d-ebfc-499e-948f-b2078ccf88ae"
+            "4c56480d-aaf1-4250-b6ae-909866d7f4fd"
+            "2c84bd30-5351-430e-a151-a7900cb3fb10"
+            "88feb594-ed86-4bf9-b1bc-6227d4b1cc58"
+            "4d8a1c40-c77a-4299-90ac-66787e0bc9ca"
+            "7b9977e9-a12f-4013-8f3d-b507a32f5007"
+            "0df27fd9-039e-4348-bb82-e1e5ddb4f4fd"
+            "7cfd2f7b-1594-42ce-a5a8-f694a26f67fb"
+          )
+          for id in "${ids[@]}"; do
+            raw="/tmp/${id}.source.mp4"
+            out="assets/lokal-curated-videos/${id}.mp4"
+            curl --fail --location --silent --show-error --retry 3 \
+              -H "apikey: $PUBLIC_KEY" \
+              "$SUPABASE_URL/functions/v1/armex-api?action=public_lokal_dashboard_video&video_id=$id" \
+              --output "$raw"
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$raw" | grep -q video
+            if [ "$(stat -c%s "$raw")" -le 24000000 ]; then
+              cp "$raw" "$out"
+            else
+              ffmpeg -y -i "$raw" -vf "scale='min(1280,iw)':-2" -c:v libx264 -preset medium -crf 27 -an -movflags +faststart "$out" >/dev/null 2>&1
+              if [ "$(stat -c%s "$out")" -gt 24000000 ]; then
+                ffmpeg -y -i "$raw" -vf "scale='min(854,iw)':-2" -c:v libx264 -preset slow -crf 30 -an -movflags +faststart "$out" >/dev/null 2>&1
+              fi
+            fi
+            test -s "$out"
+            test "$(stat -c%s "$out")" -le 24000000 || { echo "Static asset exceeds Cloudflare Pages per-file limit: $id"; exit 1; }
+            preview="assets/lokal-curated-videos/previews/${id}.mp4"
+            ffmpeg -y -i "$out" -vf "scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=18" -c:v libx264 -profile:v baseline -level 3.1 -pix_fmt yuv420p -preset veryfast -crf 30 -an -movflags +faststart "$preview" >/dev/null 2>&1
+            test -s "$preview"
+            echo "Prepared $id: original=$(stat -c%s "$out") preview=$(stat -c%s "$preview") bytes"
+          done
+
+      - name: Commit static video assets to the same preview branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/lokal-curated-videos/
+          if git diff --cached --quiet; then
+            echo "All fixed videos are already vendored."
+            exit 0
+          fi
+          git commit -m "chore: vendor curated dashboard videos as static assets"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

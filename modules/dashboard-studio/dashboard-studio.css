@@ -1,20 +1,126 @@
-#page-home .lokal-video-wall{margin-top:18px;overflow:hidden}
-#page-home .lokal-video-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;gap:12px}
-#page-home .lokal-video-tile{position:relative;display:block;min-width:0;overflow:hidden;padding:0;border:1px solid #ffffff1b;border-radius:16px;background:#090d11;cursor:pointer;isolation:isolate;box-shadow:0 12px 32px #0003;transition:border-color .2s,transform .2s,box-shadow .2s}
-#page-home .lokal-video-tile.is-wide{grid-column:span 8;aspect-ratio:16/9}
-#page-home .lokal-video-tile.is-square{grid-column:span 4;aspect-ratio:1/1}
-#page-home .lokal-video-tile.is-tall{grid-column:span 4;aspect-ratio:9/16}
-#page-home .lokal-video-tile:hover{transform:translateY(-2px);border-color:#ff9a7488;box-shadow:0 18px 42px #0007}
+#page-home .lokal-tool-preview[data-preview-for="wan22"]{padding:10px;min-height:210px;aspect-ratio:16/6}
+#page-home .lokal-tool-preview[data-preview-for="wan22"] .lokal-video-wall{width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 9px;scrollbar-width:thin;scrollbar-color:#426b78 #0a151c}
+#page-home .lokal-video-grid{display:flex;flex-flow:row nowrap;align-items:stretch;gap:10px;width:max-content;min-width:100%;height:100%}
+#page-home .lokal-video-tile{position:relative;display:block;flex:0 0 220px;width:220px;min-width:0;aspect-ratio:16/9;align-self:center;overflow:hidden;padding:0;border:1px solid #ffffff1b;border-radius:12px;background:#090d11;cursor:pointer;isolation:isolate;scroll-snap-align:start;box-shadow:0 8px 22px #0003;transition:border-color .2s,transform .2s,box-shadow .2s}
+#page-home .lokal-video-tile[hidden]{display:none}
+#page-home .lokal-video-tile:hover{transform:translateY(-2px);border-color:#ff9a7488;box-shadow:0 14px 30px #0007}
 #page-home .lokal-video-tile:focus-visible{outline:2px solid #ff9a74;outline-offset:3px}
-#page-home .lokal-video-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#090d11}
+#page-home .lokal-video-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#020406}
 .lokal-video-viewer{position:fixed;inset:0;z-index:1250;display:grid;place-items:center;padding:12px;background:#020406e8;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
 .lokal-video-viewer video{display:block;width:100%;height:100%;max-width:1200px;max-height:94dvh;object-fit:contain;background:#000}
 @media(max-width:760px){
- #page-home .lokal-video-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- #page-home .lokal-video-tile.is-wide{grid-column:span 2;aspect-ratio:16/9}
- #page-home .lokal-video-tile.is-square{grid-column:span 1;aspect-ratio:1/1}
- #page-home .lokal-video-tile.is-tall{grid-column:span 1;aspect-ratio:9/16}
- #page-home .lokal-video-tile{border-radius:13px}
+ #page-home .lokal-tool-preview[data-preview-for="wan22"]{min-height:164px;padding:8px}
+ #page-home .lokal-video-grid{gap:8px}
+ #page-home .lokal-video-tile{flex-basis:min(58vw,220px);width:min(58vw,220px);border-radius:10px}
  .lokal-video-viewer{padding:0}
 }
 @media(prefers-reduced-motion:reduce){#page-home .lokal-video-tile{transition:none}}
+
+/* Video Studio dashboard entries: preserve existing brand tokens and card language. */
+#page-home .video-studio-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#page-home .video-studio-tools-grid .video-tool{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:14px;min-width:0;min-height:124px}
+#page-home .video-studio-tools-grid .video-tool .feature-icon{width:54px;height:54px;margin:0}
+#page-home .video-studio-tools-grid .video-tool-copy{min-width:0}
+#page-home .video-studio-tools-grid .video-tool h4{margin:0 0 7px;font-size:13px}
+#page-home .video-studio-tools-grid .video-tool p{margin:0 0 8px}
+#page-home .video-studio-tools-grid .video-tool--wide{grid-column:1/-1;grid-template-columns:82px minmax(0,1fr);min-height:154px;padding:22px}
+#page-home .video-studio-tools-grid .video-tool--wide .feature-icon{width:76px;height:76px;border-radius:20px}
+#page-home .video-studio-tools-grid .video-tool--wide .feature-icon svg{width:48px;height:48px}
+@media(max-width:680px){
+ #page-home .video-studio-tools-grid{grid-template-columns:1fr}
+ #page-home .video-studio-tools-grid .video-tool--wide{grid-column:1;min-height:138px}
+}
+
+/* Empty video preview panels: larger neutral frosted glass, without blue/purple color washes. */
+#page-home .video-studio-tools-grid .video-tool-unit{
+ display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0;
+}
+#page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1/-1}
+#page-home .video-studio-tools-grid .video-tool-unit>.video-tool{width:100%;flex:0 0 auto}
+#page-home .video-studio-tools-grid .lokal-tool-preview{
+ position:relative;isolation:isolate;display:block;
+ width:100%;min-width:0;min-height:240px;aspect-ratio:16/7;padding:0;overflow:hidden;
+ border:1px solid rgba(218,229,236,.18);border-radius:20px;
+ background:linear-gradient(145deg,rgba(230,236,240,.075),rgba(151,164,174,.025) 52%,rgba(15,21,27,.36)),rgba(18,24,30,.48);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -28px 48px rgba(0,0,0,.20),0 16px 38px rgba(0,0,0,.22);
+ -webkit-backdrop-filter:blur(28px) saturate(115%);backdrop-filter:blur(28px) saturate(115%);
+}
+#page-home .video-studio-tools-grid .lokal-tool-preview::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(115deg,rgba(255,255,255,.055),transparent 42%,rgba(255,255,255,.018));
+}
+#page-home .video-studio-tools-grid .lokal-tool-preview::after{
+ content:"";position:absolute;inset:9px;z-index:-1;pointer-events:none;border:1px solid rgba(255,255,255,.075);border-radius:13px;
+}
+@media(max-width:680px){
+ #page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1}
+ #page-home .video-studio-tools-grid .lokal-tool-preview{min-height:240px;aspect-ratio:16/7;padding:0;border-radius:16px}
+}
+
+/* Orientation-specific galleries; both use horizontal scrolling. */
+#page-home .lokal-video-wall{width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 9px;scrollbar-width:thin;scrollbar-color:#426b78 #0a151c}
+#page-home .lokal-video-grid{display:flex;flex-flow:row nowrap;align-items:stretch;gap:10px;width:max-content;min-width:100%;height:100%}
+#page-home .lokal-video-tile--landscape{flex:0 0 250px;width:250px;aspect-ratio:16/9;align-self:center}
+#page-home .lokal-video-tile--portrait{flex:0 0 124px;width:124px;height:100%;max-height:100%;aspect-ratio:9/16;align-self:center}
+#page-home .lokal-video-tile--portrait video{object-fit:contain}
+@media(max-width:760px){#page-home .lokal-video-grid{gap:8px}#page-home .lokal-video-tile--landscape{flex-basis:min(68vw,270px);width:min(68vw,270px)}#page-home .lokal-video-tile--portrait{flex-basis:108px;width:108px}}
+
+
+/* Remove the empty preview-window chrome; keep the exact gallery footprint and scroll behavior. */
+#page-home .video-studio-tools-grid .lokal-tool-preview{
+ border:0!important;border-radius:0!important;background:transparent!important;
+ box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+#page-home .video-studio-tools-grid .lokal-tool-preview::before,
+#page-home .video-studio-tools-grid .lokal-tool-preview::after{content:none!important;display:none!important}
+#page-home .video-studio-tools-grid .lokal-tool-preview>.lokal-video-wall{
+ width:100%;height:100%;min-height:inherit;padding:0;
+}
+#page-home .lokal-video-wall{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+#page-home .lokal-video-grid{flex-flow:row nowrap;align-items:stretch}
+#page-home .dashboard-robot-video{
+ object-fit:contain!important;object-position:center!important;filter:drop-shadow(0 8px 26px rgba(77,184,216,.28))!important;
+ opacity:0;transition:opacity .25s ease;background:transparent;
+}
+#page-home .dashboard-robot-video.is-ready{opacity:1}
+#page-home .dashboard-robot-video.is-ready~.art-city-overlay{opacity:.22}
+@media(prefers-reduced-motion:reduce){#page-home .dashboard-robot-video{transition:none}}
+
+
+/* Four independent preview strips: preserve the existing four tool-card positions. */
+#page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1/-1}
+#page-home .video-studio-tools-grid .lokal-tool-preview{min-height:210px;aspect-ratio:16/7}
+#page-home .video-studio-tools-grid .lokal-tool-preview[hidden]{display:none!important}
+#page-home .video-studio-tools-grid .lokal-tool-preview>.lokal-video-wall{width:100%;height:100%;min-height:inherit}
+@media(max-width:680px){
+ #page-home .video-studio-tools-grid .video-tool-unit--wide{grid-column:1}
+ #page-home .video-studio-tools-grid .lokal-tool-preview{min-height:164px;aspect-ratio:16/7}
+}
+
+
+/* Enlarge the owner-curated dashboard video windows without changing tool-card order,
+   gallery routing, preview encoding, or the full-screen viewer. */
+#page-home .video-studio-tools-grid .lokal-tool-preview{
+ min-height:280px;
+}
+#page-home .lokal-video-tile--landscape{
+ flex-basis:340px;
+ width:340px;
+}
+#page-home .lokal-video-tile--portrait{
+ flex-basis:164px;
+ width:164px;
+}
+@media(max-width:760px){
+ #page-home .video-studio-tools-grid .lokal-tool-preview{
+  min-height:230px;
+ }
+ #page-home .lokal-video-tile--landscape{
+  flex-basis:min(82vw,340px);
+  width:min(82vw,340px);
+ }
+ #page-home .lokal-video-tile--portrait{
+  flex-basis:145px;
+  width:145px;
+ }
+}

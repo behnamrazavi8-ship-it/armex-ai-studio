@@ -37,6 +37,11 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
   const adminQueue = $("#wallet-admin-queue");
   const refreshHistoryButton = $("#wallet-refresh-history");
   const refreshAdminButton = $("#wallet-admin-refresh");
+  const payexaSandboxCreate = $("#wallet-payexa-sandbox-create");
+  const payexaSandboxLink = $("#wallet-payexa-sandbox-link");
+  const payexaSandboxVerify = $("#wallet-payexa-sandbox-verify");
+  const payexaSandboxStatus = $("#wallet-payexa-sandbox-status");
+  const PAYEXA_SANDBOX_PENDING_KEY = "lokal_payexa_sandbox_payment_v1";
   const cryptoForm = $("#wallet-crypto-form");
   const cryptoAsset = $("#wallet-crypto-asset");
   const cryptoAmount = $("#wallet-crypto-amount");
@@ -159,6 +164,11 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       "تطبیق کارت مقصد: " + (checks.recipient_card_match === true ? "مطابق" : checks.recipient_card_match === false ? "مغایرت" : "نامشخص"),
       "اعتماد مدل: " + (analysis.confidence == null ? "نامشخص" : Math.round(analysis.confidence * 100) + "٪"),
     ];
+    if (analysis.risk?.suspicious) {
+      lines.push("هشدار امنیتی: " + (analysis.risk.severity === "high" ? "زیاد" : "متوسط"));
+      lines.push("دلایل هشدار: " + (Array.isArray(analysis.risk.reasons) ? analysis.risk.reasons.join("، ") : "نیازمند بررسی"));
+    }
+    if (analysis.admin_alert) lines.push("ایمیل مدیر: " + (analysis.admin_alert.status === "sent" ? "ارسال شد" : analysis.admin_alert.status === "not_configured" ? "تنظیم نشده؛ هشدار در صف مدیریت باقی است" : "ارسال ناموفق؛ هشدار در صف مدیریت باقی است"));
     if (analysis.error_code) lines.push("جزئیات: " + analysis.error_code);
     return lines.join("\n");
   };
@@ -197,6 +207,84 @@ export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }
       if (error?.status !== 403) console.warn("Payment admin queue unavailable", error);
     }
   };
+
+
+  const setPayexaSandboxStatus = (message, isError = false) => {
+    if (!payexaSandboxStatus) return;
+    payexaSandboxStatus.textContent = message;
+    payexaSandboxStatus.classList.toggle("error", isError);
+  };
+  const readPayexaSandboxPayment = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(PAYEXA_SANDBOX_PENDING_KEY) || "null");
+      return value && typeof value.payment_id === "string" ? value : null;
+    } catch { return null; }
+  };
+  const callPayexaSandbox = async (payload) => {
+    const session = await currentSession();
+    const publicKey = window.LOKAL_CONFIG?.supabaseAnonKey;
+    if (!publicKey) throw new Error("کلید عمومی برنامه برای احراز هویت آزمایش در دسترس نیست.");
+    const response = await fetch("/api/payexa-sandbox", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + session.access_token,
+        "apikey": publicKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success !== true) throw new Error(result.error || "ارتباط با محیط آزمایشی پی‌اکسا ناموفق بود.");
+    return result;
+  };
+  const createPayexaSandboxPayment = async () => {
+    if (!payexaSandboxCreate) return;
+    payexaSandboxCreate.disabled = true;
+    setPayexaSandboxStatus("در حال ایجاد پرداخت آزمایشی در Sandbox…");
+    try {
+      const result = await callPayexaSandbox({ action: "create" });
+      localStorage.setItem(PAYEXA_SANDBOX_PENDING_KEY, JSON.stringify({
+        payment_id: result.payment_id, order_id: result.order_id, created_at: new Date().toISOString(),
+      }));
+      if (payexaSandboxLink && typeof result.payment_url === "string") {
+        payexaSandboxLink.href = result.payment_url;
+        payexaSandboxLink.hidden = false;
+      }
+      if (payexaSandboxVerify) payexaSandboxVerify.disabled = false;
+      setPayexaSandboxStatus("پرداخت آزمایشی ساخته شد؛ مبلغ ثابت ۵۰٬۰۰۰ تومان است و هیچ اعتباری در LOKAL AI شارژ نمی‌شود. صفحه پرداخت را باز کن و یکی از حالت‌های آزمایش را انتخاب کن.");
+    } catch (error) {
+      setPayexaSandboxStatus(String(error?.message || "ایجاد پرداخت آزمایشی ناموفق بود."), true);
+    } finally { payexaSandboxCreate.disabled = false; }
+  };
+  const verifyPayexaSandboxPayment = async () => {
+    if (!payexaSandboxVerify) return;
+    const pending = readPayexaSandboxPayment();
+    if (!pending) {
+      setPayexaSandboxStatus("ابتدا یک پرداخت آزمایشی جدید ایجاد کن.", true);
+      payexaSandboxVerify.disabled = true;
+      return;
+    }
+    payexaSandboxVerify.disabled = true;
+    setPayexaSandboxStatus("در حال استعلام و تأیید وضعیت از API آزمایشی پی‌اکسا…");
+    try {
+      const result = await callPayexaSandbox({ action: "verify", payment_id: pending.payment_id });
+      if (result.status === "verified") {
+        setPayexaSandboxStatus(result.first_verification
+          ? "پی‌اکسا پرداخت آزمایشی را تأیید کرد. این فقط نتیجه Sandbox است و هیچ کیف پولی شارژ نشده است."
+          : "این پرداخت آزمایشی قبلاً تأیید شده است. هیچ کیف پولی شارژ نشده است.");
+      } else if (result.status === "expired") {
+        setPayexaSandboxStatus("پرداخت آزمایشی منقضی شده است؛ هیچ کیف پولی شارژ نشده است.");
+      } else {
+        setPayexaSandboxStatus("هنوز پرداخت آزمایشی ثبت نشده است؛ اگر حالت موفق را انتخاب کرده‌ای، کمی بعد دوباره استعلام کن.");
+      }
+    } catch (error) {
+      setPayexaSandboxStatus(String(error?.message || "استعلام آزمایشی ناموفق بود."), true);
+    } finally { payexaSandboxVerify.disabled = false; }
+  };
+  const savedPayexaSandboxPayment = readPayexaSandboxPayment();
+  if (savedPayexaSandboxPayment && payexaSandboxVerify) payexaSandboxVerify.disabled = false;
+  payexaSandboxCreate?.addEventListener("click", () => void createPayexaSandboxPayment());
+  payexaSandboxVerify?.addEventListener("click", () => void verifyPayexaSandboxPayment());
 
   const renderAdminQueue = (session, orders) => {
     if (!adminQueue) return;

@@ -38,3 +38,16 @@ test("Smart Chat remains free regardless of wallet balance", async () => {
   assert.match(api, /const chatCreditCost = 0/);
   assert.match(api, /Smart Chat text \+ analysis free|Smart Chat is free to the user/);
 });
+
+
+test("wallet explicitly distinguishes total funds from video-spendable paid balance", async () => {
+  const html = await read("index.html");
+  const migration = await read("supabase/migrations/20261207110000_lokal_wallet_toman_buckets.sql");
+  assert.match(html, /id="walletTotalBalance"/);
+  assert.match(html, /id="walletVideoSpendable"/);
+  assert.match(html, /قابل‌استفاده برای ویدئو/);
+  assert.match(html, /هدیهٔ تصویر در جمع کل نمایش داده می‌شود/);
+  assert.match(html, /Number\(gift\)\+Number\(paid\)/);
+  assert.match(migration, /if v_balance < p_amount then return false/);
+  assert.match(migration, /'wallet_bucket', 'paid'/);
+});

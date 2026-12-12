@@ -1,0 +1,378 @@
+import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
+const $ = (selector) => document.querySelector(selector);
+const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
+const ceilDecimalProduct = (value, multiplier) => {
+  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
+  if (!match || !Number.isSafeInteger(multiplier) || multiplier < 0) return null;
+  let digits = BigInt(match[2] + (match[3] || ""));
+  let scale = (match[3] || "").length - Number(match[4] || 0);
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  const top = digits * BigInt(multiplier), bottom = 10n ** BigInt(scale);
+  const result = (top + bottom - 1n) / bottom;
+  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
+};
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }) {
+  const ui = {
+    model: "#zharf-v2v-model",
+    video: "#zharf-v2v-video",
+    videoName: "#zharf-v2v-video-name",
+    duration: "#zharf-v2v-duration",
+    resolution: "#zharf-v2v-resolution",
+    audio: "#zharf-v2v-audio",
+    prompt: "#zharf-v2v-prompt",
+    price: "#zharf-v2v-price",
+    button: "#zharf-v2v-generate",
+    status: "#zharf-v2v-status",
+    output: "#zharf-v2v-output",
+  };
+  let catalog = null;
+  let loadPromise = null;
+  let activePolls = new Set();
+  const pendingKey = (userId) => "lokal_zharf_video_pending_v1:v2v:" + userId;
+  const savePending = (userId, jobId) => {
+    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  };
+  const readPending = (userId) => {
+    try {
+      const value = JSON.parse(localStorage.getItem(pendingKey(userId)) || "null");
+      return value && typeof value.jobId === "string" ? value.jobId : "";
+    } catch { return ""; }
+  };
+  const clearPending = (userId) => {
+    try { localStorage.removeItem(pendingKey(userId)); } catch {}
+  };
+  let durationSeconds = 0;
+  let durationExact = 0;
+
+  const setStatus = (message, error = false) => {
+    const node = $(ui.status);
+    if (!node) return;
+    node.textContent = message;
+    node.classList.toggle("error", error);
+  };
+  const currentSession = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("برای ویرایش ویدئو ابتدا وارد حساب کاربری شو.");
+    return session;
+  };
+  const loadCatalog = async () => {
+    if (catalog) return catalog;
+    if (loadPromise) return loadPromise;
+    loadPromise = (async () => {
+      const response = await fetch("/api/video-pricing", {
+        headers: { Accept: "application/json" }, cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true || !Array.isArray(result.models)) {
+        throw new Error(result.error || "اطلاعات قیمت در دسترس نیست.");
+      }
+      catalog = result;
+      return result;
+    })();
+    try { return await loadPromise; } finally { loadPromise = null; }
+  };
+  const models = () => (catalog?.models || []).filter((model) => model.type === "v2v");
+  const selectedModel = () => models().find((model) => model.id === $(ui.model)?.value) || models()[0];
+  const fill = (select, values, placeholder) => {
+    if (!select) return;
+    const previous = select.value;
+    select.replaceChildren();
+    if (!values.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = placeholder;
+      select.append(option);
+      select.disabled = true;
+      return;
+    }
+    values.forEach((value) => {
+      const option = document.createElement("option");
+      option.value = String(value);
+      option.textContent = String(value);
+      select.append(option);
+    });
+    select.disabled = false;
+    if (values.map(String).includes(previous)) select.value = previous;
+  };
+  const renderPrice = () => {
+    const model = selectedModel();
+    const resolution = String($(ui.resolution)?.value || "");
+    const rate = model?.resolution_rates?.find((item) => item.resolution === resolution);
+    const target = $(ui.price);
+    const button = $(ui.button);
+    if (!target) return;
+    if (!model || !rate) {
+      target.textContent = "تعرفهٔ زنده برای این وضوح در دسترس نیست.";
+      if (button) button.disabled = true;
+      return;
+    }
+    if (!durationSeconds) {
+      target.textContent = "ویدئوی ۴ تا ۳۰ ثانیه‌ای MP4 را انتخاب کن تا قیمت دقیق محاسبه شود.";
+      if (button) button.disabled = true;
+      return;
+    }
+    const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
+    if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) {
+      target.textContent = "قیمت نهایی برای این مدت در دسترس نیست.";
+      if (button) button.disabled = true;
+      return;
+    }
+    target.textContent = "قیمت نهایی LOKAL برای این ویدئو: " + format(quote.price_toman) + " تومان";
+    if (button) button.disabled = false;
+  };
+  const renderCatalog = () => {
+    const rows = models();
+    fill($(ui.model), rows.map((row) => row.id), "مدل V2V فعالی در کاتالوگ نیست");
+    const modelSelect = $(ui.model);
+    if (modelSelect) {
+      [...modelSelect.options].forEach((option, index) => {
+        option.textContent = rows[index]?.name || option.value;
+      });
+    }
+    const model = selectedModel();
+    fill($(ui.resolution), model?.resolutions || [], "وضوح اعلام نشده");
+    const audio = $(ui.audio);
+    if (audio) {
+      audio.replaceChildren();
+      const yes = document.createElement("option");
+      yes.value = "true"; yes.textContent = "با صدای تولیدشده";
+      const no = document.createElement("option");
+      no.value = "false"; no.textContent = "بدون صدای تولیدشده";
+      audio.append(yes, no);
+      audio.value = "true";
+      audio.disabled = !(model?.audio_options || []).length;
+    }
+    renderPrice();
+  };
+  const readDuration = (file) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      const value = Number(video.duration);
+      URL.revokeObjectURL(url);
+      if (!Number.isFinite(value) || value <= 0) reject(new Error("مدت ویدئو قابل تشخیص نیست."));
+      else resolve(value);
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("خواندن مشخصات ویدئو ناموفق بود."));
+    };
+    video.src = url;
+  });
+  const uploadVideo = async (session, file) => {
+    const reservation = await callArmexApi(session, "", {
+      action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size,
+    });
+    if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) {
+      throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
+    }
+    const response = await fetch("/api/video-video-upload", {
+      method: "POST",
+      headers: {
+        apikey: supabase.supabaseKey,
+        authorization: "Bearer " + session.access_token,
+        "x-lokal-upload-bucket": reservation.bucket,
+        "x-lokal-upload-path": reservation.path,
+        "x-lokal-upload-token": reservation.token,
+        "x-lokal-upload-size": String(file.size),
+        "content-type": file.type,
+      },
+      body: file,
+      cache: "no-store",
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success !== true || result.uploaded !== true) {
+      await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {});
+      throw new Error(result.error || "آپلود امن ویدئو ناموفق بود.");
+    }
+    return reservation.path;
+  };
+  const showOutput = (job) => {
+    const target = $(ui.output);
+    if (!target || !job.video_url) return;
+    mountZharfVideoOutput(target, job.video_url, {
+      filename: "lokal-ai-zharf-v2v",
+      onStatus: setStatus,
+    });
+  };
+  const poll = async (jobId, session) => {
+    if (activePolls.has(jobId)) return;
+    activePolls.add(jobId);
+    const labels = {
+      processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
+      submission_unknown: "در حال بررسی وضعیت درخواست؛ مبلغ رزروشده حفظ شده است…",
+      completed: "ویدئوی ویرایش‌شده در فضای خصوصی LOKAL ذخیره شد.",
+      failed: "ویرایش ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
+      canceled: "درخواست لغو شد و اعتبار رزروشده بازگشت.",
+      expired: "درخواست منقضی شد؛ اعتبار رزروشده بازگشت.",
+      billing_review: "ویدئو آماده است اما تسویه نیازمند بررسی پشتیبانی است.",
+    };
+    try {
+      while (true) {
+        try {
+          const result = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(jobId));
+          if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
+          const job = result.job;
+          const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
+          setStatus(mismatch
+            ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ لغو درخواست در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
+            : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
+          if (job.status === "completed" || job.status === "billing_review") showOutput(job);
+          if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
+            clearPending(session.user.id);
+            const button = $(ui.button);
+            if (button) button.disabled = false;
+            await loadWalletBalance?.(session);
+            return;
+          }
+        } catch (error) {
+          setStatus(String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 30000));
+      }
+    } finally {
+      activePolls.delete(jobId);
+    }
+  };
+  const submit = async () => {
+    const button = $(ui.button);
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    setStatus("در حال بررسی حساب و آماده‌سازی فایل ویدئو…");
+    try {
+      const session = await currentSession();
+      await loadCatalog();
+      const model = selectedModel();
+      if (!model || model.id !== "seedance-2-5-video-edit") {
+        throw new Error("مدل V2V تأییدشده در کاتالوگ زنده در دسترس نیست.");
+      }
+      const file = $(ui.video)?.files?.[0];
+      if (!file || file.type !== "video/mp4" || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
+        throw new Error("ویدئو باید MP4 و حداکثر ۵۰ مگابایت باشد.");
+      }
+      if (durationExact < 4 || durationExact > 30 || !durationSeconds) {
+        throw new Error("مدت ویدئوی ورودی باید بین ۴ تا ۳۰ ثانیه باشد.");
+      }
+      const prompt = String($(ui.prompt)?.value || "").trim();
+      if (!prompt || prompt.length > 1800) throw new Error("دستور ویرایش باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
+      const resolution = String($(ui.resolution)?.value || "");
+      const rate = model.resolution_rates?.find((item) => item.resolution === resolution);
+      if (!rate) throw new Error("تعرفهٔ زنده برای وضوح انتخاب‌شده موجود نیست.");
+      const audio = String($(ui.audio)?.value || "true") === "true";
+      const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
+      if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) throw new Error("قیمت نهایی برای این مدت در دسترس نیست.");
+      const estimatedTotal = Number(quote.price_toman);
+      setStatus("قیمت نهایی LOKAL: " + format(estimatedTotal) + " تومان؛ در حال آپلود امن و رزرو اعتبار…");
+      const inputVideoPath = await uploadVideo(session, file);
+      const result = await callArmexApi(session, "", {
+        action: "create_zharf_video",
+        request_id: crypto.randomUUID(),
+        model: model.id,
+        prompt,
+        duration_seconds: durationSeconds,
+        resolution,
+        audio,
+        input_video_path: inputVideoPath,
+      });
+      if (!result.success || !result.job?.id) {
+        const error = new Error(result.error || "ثبت درخواست V2V ناموفق بود.");
+        if (result.status) error.status = result.status;
+        throw error;
+      }
+      savePending(session.user.id, result.job.id);
+      setStatus("درخواست ثبت شد؛ رزرو " + format(result.reserved_toman || estimatedTotal) +
+        " تومان انجام شد. در حال پیگیری وضعیت…");
+      await poll(result.job.id, session);
+    } catch (error) {
+      setStatus(String(error?.message || "ویرایش ویدئو ناموفق بود."), true);
+      button.disabled = false;
+      if (error?.status === 402) {
+        const walletLink = document.querySelector('[data-page="wallet"]');
+        if (walletLink) walletLink.click();
+      }
+    }
+  };
+
+  $(ui.model)?.addEventListener("change", renderCatalog);
+  $(ui.resolution)?.addEventListener("change", renderPrice);
+  $(ui.audio)?.addEventListener("change", renderPrice);
+  $(ui.button)?.addEventListener("click", () => void submit());
+  $(ui.video)?.addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    durationSeconds = 0;
+    durationExact = 0;
+    const name = $(ui.videoName);
+    if (name) name.textContent = file ? file.name + " · " + format(file.size / 1024) + " کیلوبایت" : "ویدئویی انتخاب نشده است.";
+    if (!file) { renderPrice(); return; }
+    if (file.type !== "video/mp4" || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
+      setStatus("فقط ویدئوی MP4 تا سقف ۵۰ مگابایت پشتیبانی می‌شود.", true);
+      renderPrice();
+      return;
+    }
+    try {
+      durationExact = await readDuration(file);
+      durationSeconds = Math.ceil(durationExact);
+      const model = selectedModel();
+      if (durationExact < Number(model?.source_duration_min_seconds || 4) ||
+          durationExact > Number(model?.source_duration_max_seconds || 30)) {
+        durationSeconds = 0;
+        setStatus("مدت ویدئو باید بین ۴ تا ۳۰ ثانیه باشد.", true);
+      } else {
+        setStatus("ویدئوی ورودی آماده است؛ قیمت بر اساس مدت واقعی آن محاسبه شد.");
+      }
+    } catch (error) {
+      durationSeconds = 0;
+      setStatus(String(error?.message || "خواندن مدت ویدئو ناموفق بود."), true);
+    }
+    const durationNode = $(ui.duration);
+    if (durationNode) durationNode.textContent = durationSeconds ? durationSeconds + " ثانیه" : "مدت نامشخص";
+    renderPrice();
+  });
+
+  const openStudio = async () => {
+    setStatus("در حال دریافت مدل و تعرفهٔ زندهٔ سامانه…");
+    try {
+      await loadCatalog();
+      renderCatalog();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        let pendingJobId = readPending(session.user.id);
+        if (!pendingJobId) {
+          let active = null;
+          try { active = await callArmexApi(session, "?action=zharf_video_active"); } catch {}
+          if (!active?.success || !Array.isArray(active.jobs)) {
+            const button = $(ui.button); if (button) button.disabled = true;
+            setStatus("نسخهٔ فعلی API هنوز بازیابی امن درخواست‌های قبلی را پشتیبانی نمی‌کند؛ تا به‌روزرسانی API، ساخت درخواست جدید غیرفعال است.", true);
+            return;
+          }
+          const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit");
+          if (match?.id) {
+            pendingJobId = match.id;
+            savePending(session.user.id, pendingJobId);
+          }
+        }
+        if (pendingJobId) {
+          const button = $(ui.button); if (button) button.disabled = true;
+          setStatus("درخواست قبلی پیدا شد؛ وضعیت و نتیجهٔ همان درخواست در حال بازیابی است…");
+          void poll(pendingJobId, session);
+          return;
+        }
+      }
+      const validUntil = catalog.prices_valid_until
+        ? " اعتبار کاتالوگ تا " + new Date(catalog.prices_valid_until).toLocaleString("fa-IR") + "."
+        : " اعتبار زمانی قیمت از سامانه اعلام نشده است.";
+      const price = $(ui.price);
+      if (price) price.textContent += validUntil;
+      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 چهار تا سی ثانیه‌ای انتخاب کن.");
+    } catch (error) {
+      setStatus(String(error?.message || "دریافت مدل‌های V2V ناموفق بود."), true);
+      const button = $(ui.button);
+      if (button) button.disabled = true;
+    }
+  };
+  window.addEventListener("lokal:open-zharf-v2v-studio", () => void openStudio());
+  void loadCatalog().then(renderCatalog).catch(() => {});
+}

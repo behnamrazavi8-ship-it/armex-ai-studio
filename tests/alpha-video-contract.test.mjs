@@ -56,7 +56,7 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(pinned, /isPublicIpv4/);
   assert.match(pinned, /provider_output_dns_not_public_ipv4/);
   assert.match(pinned, /Deno\.connect\(\{ hostname: ip, port: 443, transport: "tcp" \}\)/);
-  assert.match(pinned, /Deno\.startTls\(tcp, \{ hostname: host \}\)/);
+  assert.match(pinned, /Deno\.startTls\(tcp, \{ hostname: host, alpnProtocols: \["http\/1\.1"\] \}\)/);
   assert.match(pinned, /provider_output_dns_timeout/);
   assert.match(pinned, /provider_output_connect_timeout/);
   assert.match(pinned, /provider_output_tls_timeout/);
@@ -163,7 +163,18 @@ test("video studio uses private signed uploads and does not expose provider keys
   const module = await read("modules/video/video-studio.js");
   assert.match(ui, /id="video-form"/);
   assert.match(ui, /id="video-history"/);
-  assert.match(module, /uploadToSignedUrl/);
+  assert.match(module, /create_media_upload/);
+  assert.match(module, /reservation\.path/);
+  assert.match(module, /reservation\.token/);
+  assert.match(module, /fetch\("\/api\/video-image-upload"/);
+  assert.match(module, /"x-lokal-upload-bucket": reservation\.bucket/);
+  assert.match(module, /"x-lokal-upload-path": reservation\.path/);
+  assert.match(module, /"x-lokal-upload-token": reservation\.token/);
+  assert.match(module, /"x-lokal-upload-size": String\(file\.size\)/);
+  assert.match(module, /body: file/);
+  assert.match(module, /action: "complete_media_upload"/);
+  assert.doesNotMatch(module, /storage\.from\(reservation\.bucket\)\.uploadToSignedUrl/);
+  assert.doesNotMatch(module, /ALPHA_API_KEY|provider_api_key/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
   assert.match(module, /قیمت نهایی هر ویدئو: ۱۰٬۰۰۰ تومان/);
@@ -171,7 +182,11 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /تومان از کیف پول ویدیو رزرو شد/);
   assert.match(module, /request_id: pending\.request_id/);
   assert.match(module, /savePending\(pending\)/);
-  assert.match(module, /retry the same idempotent request/);
+  assert.doesNotMatch(module, /if \(pending\?\.request_id && !pending\?\.job_id\)/);
+  assert.match(module, /Opening the studio may only inspect an existing provider job/);
+  assert.match(module, /else if \(pending\?\.request_id && pending\?\.attachment_id\)/);
+  assert.match(module, /const result = await submitPending\(session, pending\)/);
+  assert.match(ui, /\.video-studio-grid\{grid-template-columns:1fr\}/);
   assert.doesNotMatch(module, /ALPHA_API_KEY|ALPHA_VIDEO_WORKER_SECRET/);
 });
 
@@ -216,13 +231,24 @@ test("pinned HTTP parser rejects ambiguous or malformed response framing", () =>
   assert.equal(valid.contentLength, 12);
   assert.equal(valid.headers.get("content-type"), "video/mp4");
 
+  const chunked = parsePinnedHttpHeaders(
+    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4"
+  );
+  assert.equal(chunked.chunked, true);
+  assert.equal(chunked.contentLength, null);
+  assert.throws(
+    () => parsePinnedHttpHeaders(
+      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 12"
+    ),
+    /pinned_http_ambiguous_body_framing/
+  );
+
   const invalid = [
     "HTTP/1.1 100 Continue",
     "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nContent-Length: 12",
     "HTTP/1.1 200 OK\r\nContent-Length: 12, 12",
     "HTTP/1.1 200 OK\r\nContent-Length: +12",
     "HTTP/1.1 200 OK\r\nContent-Length: 1e3",
-    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked",
     "HTTP/1.1 200 OK\r\nContent-Encoding: gzip",
     "HTTP/1.1 200 OK\r\n Content-Length: 12",
     "HTTP/1.1 200 OK\r\nBad Header: value",
@@ -288,6 +314,32 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(ui, /در حال ذخیرهٔ ویدئو/);
 });
 
+test("pressing generate with an existing video job resumes status polling instead of blocking", async () => {
+  const ui = await read("modules/video/video-studio.js");
+  const pendingGuard = ui.slice(ui.indexOf("if (pending?.job_id)"), ui.indexOf("if (pending && (pending.prompt"));
+  assert.match(pendingGuard, /submit\.disabled = true/);
+  assert.match(pendingGuard, /void pollJob\(session, pending\.job_id\)/);
+  assert.match(pendingGuard, /loadHistory\(session\)/);
+  assert.doesNotMatch(pendingGuard, /return\s+setStatus\(/);
+  assert.doesNotMatch(pendingGuard, /یک درخواست ویدئو هنوز در حال پیگیری است/);
+  assert.doesNotMatch(pendingGuard, /submitPending\(/);
+});
+
+test("video studio distinguishes download from storage and recovers a completed job without a playback URL", async () => {
+  const ui = await read("modules/video/video-studio.js");
+  assert.match(ui, /job\.status === "completed" && !job\.video_url/);
+  assert.match(ui, /ویدئو ساخته و ذخیره شد؛ در حال آماده‌سازی پخش/);
+  assert.match(ui, /completedWithoutUrlAttempts >= 6/);
+  assert.match(ui, /با بازکردن دوباره استودیو، دریافت لینک دوباره امتحان می‌شود/);
+  const downloading = ui.indexOf('if (job.download_stage === "downloading")');
+  const saving = ui.indexOf('else if (job.download_stage === "saving")');
+  const fallback = ui.indexOf('else if (Number.isInteger(job.download_progress_percent))');
+  assert.ok(downloading >= 0 && saving > downloading && fallback > saving,
+    "saving stage must take precedence over a numeric download percentage");
+  assert.match(ui, /دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد/);
+  assert.match(ui, /دانلود فایل ویدئو روی دستگاه ناموفق بود/);
+});
+
 test("Production Alpha video stays fail-closed until scheduler activation", async () => {
   const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
   const worker = await read("supabase/functions/alpha-video-worker/index.ts");
@@ -300,4 +352,47 @@ test("Production Alpha video stays fail-closed until scheduler activation", asyn
   assert.ok(createHandler.indexOf("ALPHA_VIDEO_WORKER_ENABLED") < createHandler.indexOf("armex_create_video_job"));
   assert.match(worker, /ALPHA_VIDEO_WORKER_ENABLED/);
   assert.match(worker, /return new Response\(null, \{ status: 204 \}\)/);
+});
+
+test("ambiguous Alpha submissions are recovered by unique read-only matching without resubmitting", async () => {
+  const api = await read("supabase/functions/armex-api/alpha-video-api.ts");
+  const ui = await read("modules/video/video-studio.js");
+  const recoveryStart = api.indexOf('action === "alpha_video_recover"');
+  const recoveryEnd = api.indexOf('action === "create_alpha_video"', recoveryStart);
+  const recovery = api.slice(recoveryStart, recoveryEnd);
+  assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart);
+  assert.match(recovery, /method: "GET"/);
+  assert.match(recovery, /buildReadOnlyMatches\(unknownJobs, generations\)/);
+  assert.match(recovery, /match\.assessment !== "likely"/);
+  assert.match(recovery, /\.eq\("status", "submission_unknown"\)/);
+  assert.match(recovery, /alpha_generation_id: alphaId/);
+  assert.match(recovery, /Math\.abs\(Number\(candidate\.delta_seconds\)\) > 180/);
+  assert.match(recovery, /Number\(candidate\.prompt_similarity\) < 0\.5/);
+  assert.doesNotMatch(recovery, /method: "POST"/);
+  const router = await read("supabase/functions/armex-api/index.ts");
+  assert.match(router, /"alpha_video_recover"/);
+  assert.match(ui, /\?action=alpha_video_recover/);
+  assert.match(ui, /job\.status === "submission_unknown"[\s\S]*?continue;/);
+});
+
+test("video generation progress uses a top-down visual reveal instead of the linear bar", async () => {
+  const ui = await read("modules/video/video-studio.js");
+  const html = await read("index.html");
+  assert.match(html, /id="video-progress-visual"/);
+  assert.match(html, /id="video-progress-visual-image"/);
+  assert.match(html, /video-progress-visual-overlay/);
+  assert.match(ui, /--video-reveal/);
+  assert.match(ui, /progressBar\.parentElement\.hidden = true/);
+  assert.match(html, /\.video-progress-track\[hidden\]\{display:none!important\}/);
+  assert.match(html, /video-reveal-down 150s linear forwards/);
+  assert.match(html, /@keyframes video-reveal-down/);
+  assert.doesNotMatch(html, /\.video-history-card video\.is-square-video\{display:none!important\}/);
+  assert.doesNotMatch(ui, /if \(isSquare\) card\.remove\(\)/);
+  assert.doesNotMatch(ui, /downloadStartedAt|timePacedReveal|elapsedMs/);
+  assert.match(ui, /percent == null \? lastDownloadRevealPercent/);
+  assert.match(html, /transition:inset \.12s linear/);
+  assert.match(ui, /progressVisual\.classList\.toggle\("is-indeterminate"/);
+  assert.match(html, /id="video-output-download-overlay"/);
+  assert.match(html, /\.video-output-download-track\{/);
+  assert.match(ui, /downloadOutputOverlay\.style\.setProperty\("--download-reveal"/);
 });

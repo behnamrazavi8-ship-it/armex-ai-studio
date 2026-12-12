@@ -6,6 +6,8 @@ on:
       - "index.html"
       - "modules/chat/**"
       - "modules/video/**"
+      - "functions/api/video-pricing.js"
+      - "tests/video-pricing-ui.test.mjs"
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
       - "tests/wallet-toman.test.mjs"
@@ -16,6 +18,9 @@ on:
       - "tests/dashboard-studio-ui.test.mjs"
       - "supabase/functions/alpha-video-worker/**"
       - "tests/alpha-video-contract.test.mjs"
+      - "tests/video-image-upload-proxy.test.ts"
+      - "tests/alpha-video-reconciliation.test.mjs"
+      - "tests/zharf-video-provider-contract.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
       - "tests/alpha-video-transfer.integration.test.mjs"
       - "supabase/config.toml"
@@ -30,6 +35,7 @@ on:
       - "supabase/migrations/**"
       - "tests/fixtures/**"
       - "tests/alpha-video-postgres.integration.sql"
+      - "tests/zharf-video-worker-postgres.integration.sql"
   push:
     branches: [main, feat/lokal-popcorn-visual-only]
     paths:
@@ -139,8 +145,26 @@ jobs:
       - name: Type-check Alpha video worker
         run: deno check supabase/functions/alpha-video-worker/index.ts
 
+      - name: Type-check Zharf video worker
+        run: deno check supabase/functions/zharf-video-worker/index.ts
+
+      - name: Test same-origin video image upload proxy
+        run: deno test tests/video-image-upload-proxy.test.ts
+
       - name: Test Alpha video integration contracts
-        run: node --test tests/alpha-video-contract.test.mjs
+        run: node --test tests/alpha-video-contract.test.mjs tests/alpha-video-reconciliation.test.mjs
+
+      - name: Test Zharf video provider contract and safety gates
+        run: node --test tests/zharf-video-provider-contract.test.mjs
+
+      - name: Test public video tariff catalog and UI
+        run: node --test tests/video-pricing-ui.test.mjs
+
+      - name: Syntax-check public video tariff endpoint and UI
+        run: |
+          node --check functions/api/video-pricing.js
+          node --input-type=module --check < modules/video/video-pricing.js
+          node --input-type=module --check < modules/video/zharf-video-studios.js
 
       - name: Test card-to-card wallet receipt contracts
         run: node --test tests/payment-card-transfer.test.mjs
@@ -253,6 +277,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/wallet-toman-postgres.integration.sql
+      - name: Bootstrap disposable Zharf worker schema and scheduler stubs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/fixtures/zharf-video-worker-schema.sql
+      - name: Apply Zharf worker lease migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql
+      - name: Apply provider-ID-first migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_lokal_zharf_provider_id_first.sql
+      - name: Verify Zharf processing, provider-ID-first persistence, lease release, and RPC ACLs
+        env:
+          PGPASSWORD: postgres
+        run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/zharf-video-worker-postgres.integration.sql
 
 
   alpha-video-local-storage-integration:
@@ -267,6 +307,9 @@ jobs:
         run: |
           mkdir -p /tmp/lokal-ai-storage-ci/supabase
           cp supabase/config.toml /tmp/lokal-ai-storage-ci/supabase/config.toml
+          mkdir -p /tmp/lokal-ai-storage-ci/supabase/functions
+          cp -R supabase/functions/armex-api /tmp/lokal-ai-storage-ci/supabase/functions/armex-api
+          cp -R supabase/functions/zharf-video-worker /tmp/lokal-ai-storage-ci/supabase/functions/zharf-video-worker
           # Email delivery is not part of this Storage integration test. Disable Inbucket
           # so its default 54324 port cannot collide with runner-level services.
           printf '\n[local_smtp]\nenabled = false\n' >> /tmp/lokal-ai-storage-ci/supabase/config.toml
@@ -284,15 +327,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Transfer existing Alpha MP4 through worker helper into disposable local Storage
-        env:
-          ALPHA_API_KEY: ${{ secrets.ALPHA_API_KEY }}
-        run: |
-          test -n "$ALPHA_API_KEY" || {
-            echo "Repository secret ALPHA_API_KEY is not configured."
-            exit 1
-          }
-          deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
+      - name: Test deterministic MP4 transfer through worker helper into disposable local Storage
+        run: deno run --allow-net --allow-env --allow-read tests/alpha-video-local-storage.integration.ts
       - name: Stop isolated local Supabase stack
         if: always()
         run: cd /tmp/lokal-ai-storage-ci && supabase stop --no-backup

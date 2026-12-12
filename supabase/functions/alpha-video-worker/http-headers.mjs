@@ -10,6 +10,7 @@ export function parsePinnedHttpHeaders(raw) {
 
   const headers = new Headers();
   const seen = new Set();
+  let transferEncoding = null;
   for (const line of lines) {
     if (!line) continue;
     if (/^[ \t]/.test(line)) throw new Error("pinned_http_folded_header_rejected");
@@ -23,11 +24,17 @@ export function parsePinnedHttpHeaders(raw) {
     }
     seen.add(lower);
     const value = line.slice(colon + 1).trim();
+    if (lower === "transfer-encoding") transferEncoding = value;
     if (/[\x00-\x08\x0a-\x1f\x7f]/.test(value)) throw new Error("pinned_http_invalid_header_value");
     headers.append(name, value);
   }
 
-  if (headers.has("transfer-encoding")) throw new Error("pinned_http_transfer_encoding_unsupported");
+  if (transferEncoding !== null && transferEncoding.toLowerCase() !== "chunked") {
+    throw new Error("pinned_http_transfer_encoding_unsupported");
+  }
+  if (transferEncoding !== null && headers.has("content-length")) {
+    throw new Error("pinned_http_ambiguous_body_framing");
+  }
   const encoding = headers.get("content-encoding");
   if (encoding && encoding.toLowerCase() !== "identity") {
     throw new Error("pinned_http_unexpected_content_encoding");
@@ -41,5 +48,5 @@ export function parsePinnedHttpHeaders(raw) {
     contentLength = Number(lengthHeader);
     if (!Number.isSafeInteger(contentLength)) throw new Error("pinned_http_invalid_content_length");
   }
-  return { status, headers, contentLength };
+  return { status, headers, contentLength, chunked: transferEncoding !== null };
 }
