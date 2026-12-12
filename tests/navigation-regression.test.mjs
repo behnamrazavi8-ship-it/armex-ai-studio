@@ -16,12 +16,12 @@ test("workspace top navigation and hamburger menu are available on desktop and m
   assert.match(theme, /#workspace-home\{display:inline-flex!important\}/);
 });
 
-test("tool entry records dashboard between the public home and selected tool", () => {
-  const home = html.indexOf("lokalWorkspacePage:'home',lokalWorkspaceRoot:true");
-  const tool = html.indexOf("lokalWorkspacePage:page},'',location.pathname+location.search+'#workspace-'+page");
-  assert.ok(home >= 0 && tool > home);
+test("public tool entry opens the selected workspace page without an intermediate dashboard history entry", () => {
+  const handler = html.slice(html.indexOf("const openTool=()=>"), html.indexOf("card.addEventListener('click',openTool)"));
+  assert.match(handler, /history\.pushState\(\{lokalRoute:'workspace',lokalWorkspacePage:page\}/);
+  assert.doesNotMatch(handler, /lokalWorkspacePage:'home',lokalWorkspaceRoot:true/);
+  assert.match(html, /event\.state\?\.lokalRoute==='public'/);
   assert.match(html, /event\.state\?\.lokalRoute==='workspace'/);
-  assert.match(html, /lokalWorkspacePage\|\|'home'/);
 });
 
 test("guest tool cards request authentication without opening the workspace", () => {
@@ -32,9 +32,9 @@ test("guest tool cards request authentication without opening the workspace", ()
   assert.match(html, /\$\$\('\[data-page\]:not\(\.feature\)'\)/);
 });
 
-test("mobile Back can unwind tool -> dashboard -> public home", () => {
-  assert.match(html, /history\.pushState\(\{lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true\}/);
-  assert.match(html, /history\.pushState\(\{lokalRoute:'workspace',lokalWorkspacePage:page\}/);
+test("Back from a public-site tool returns directly to the public tools page", () => {
+  const handler = html.slice(html.indexOf("const openTool=()=>"), html.indexOf("card.addEventListener('click',openTool)"));
+  assert.match(handler, /history\.pushState\(\{lokalRoute:'workspace',lokalWorkspacePage:page\}/);
+  assert.doesNotMatch(handler, /history\.pushState\(\{lokalRoute:'workspace',lokalWorkspacePage:'home'/);
   assert.match(html, /if\(event\.state\?\.lokalRoute==='public'\)/);
-  assert.match(html, /if\(event\.state\?\.lokalRoute==='workspace'\)/);
 });
