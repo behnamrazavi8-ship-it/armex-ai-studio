@@ -201,13 +201,13 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
     const live = await catalog();
     const row = live.models.find((item) => item.id === model);
     const pricing = record(row?.pricing);
-    if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ ژرف در دسترس نیست.", 503, cors);
+    if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ سامانه در دسترس نیست.", 503, cors);
     const resolutionValues = allowedValues(record(row.params)?.resolution);
     if (modelType(model) === "v2v" && (!resolution || (resolutionValues.length && !resolutionValues.includes(resolution)))) {
       return fail("وضوح انتخاب‌شده برای این مدل V2V معتبر نیست.", 400, cors);
     }
     const providerCost = providerCostForModel(model, pricing, duration, resolution);
-    if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از ژرف دریافت نشد.", 503, cors);
+    if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از سامانه دریافت نشد.", 503, cors);
     return json({
       success: true, provider: "zharf", model, duration_seconds: duration, resolution: resolution || null,
       provider_cost_toman: providerCost, markup_toman: MARKUP_TOMAN,
@@ -217,7 +217,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
     }, 200, cors);
   } catch (error) {
     console.error("Zharf quote unavailable", { code: error instanceof Error ? error.message : "unknown" });
-    return fail("دریافت تعرفهٔ زندهٔ ژرف ممکن نشد؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
+    return fail("دریافت تعرفهٔ زندهٔ سامانه ممکن نشد؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
   }
 }
 
@@ -453,7 +453,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       return json({ success: true, job: {
         id: local.id, status: "submission_unknown", error_code: local.error_code,
         reserved_toman: local.reserved_toman,
-        message: "شناسهٔ ژرف با درخواست دیگری تکراری است؛ رزرو حفظ شده و بررسی دستی لازم است. درخواست جدید ارسال نکن.",
+        message: "شناسهٔ سامانه با درخواست دیگری تکراری است؛ رزرو حفظ شده و بررسی دستی لازم است. درخواست جدید ارسال نکن.",
       } }, 200, cors);
     }
     return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
@@ -469,9 +469,9 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     }
     const response = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(String(local.provider_job_id)), { method: "GET", signal: AbortSignal.timeout(15000) });
     const payload = await response.json().catch(() => null);
-    if (!response.ok) return fail("وضعیت درخواست از ژرف دریافت نشد.", 502, cors);
+    if (!response.ok) return fail("وضعیت درخواست از سامانه دریافت نشد.", 502, cors);
     const provider = providerData(payload);
-    if (!provider) return fail("پاسخ وضعیت ژرف معتبر نیست.", 502, cors);
+    if (!provider) return fail("پاسخ وضعیت سامانه معتبر نیست.", 502, cors);
     const status = statusValue(provider.status);
     if (status === "succeeded") {
       const stored = await storeCompletedVideo(db, userId, local, provider);
@@ -527,7 +527,7 @@ export async function handleZharfVideoApi(
       .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) return fail("بازیابی نتیجهٔ قبلی ژرف ممکن نشد.", 503, cors);
+    if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
     const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
       .slice(0, 10)
       .map((row: Record<string, unknown>) => ({
@@ -544,14 +544,14 @@ export async function handleZharfVideoApi(
       .in("status", ["submitting", "submission_unknown", "processing"])
       .order("created_at", { ascending: false })
       .limit(20);
-    if (error) return fail("بازیابی درخواست‌های فعال ژرف ممکن نشد.", 503, cors);
+    if (error) return fail("بازیابی درخواست‌های فعال سامانه ممکن نشد.", 503, cors);
     return json({ success: true, jobs: jobs || [] }, 200, cors);
   }
 
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) {
     if (action === "create_zharf_video" && body) await removeInputVideo(db, userId, body.input_video_path);
-    return fail("کلید امن ژرف در سرور تنظیم نشده است.", 503, cors);
+    return fail("کلید امن سامانه در سرور تنظیم نشده است.", 503, cors);
   }
 
   if (action === "zharf_video_status") return await statusForUser(db, userId, jobId, apiKey, cors);
@@ -563,14 +563,14 @@ export async function handleZharfVideoApi(
     if (!local.provider_job_id || !["processing", "submission_unknown"].includes(local.status)) return fail("این درخواست دیگر قابل لغو نیست.", 409, cors);
     try {
       const response = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(String(local.provider_job_id)), { method: "DELETE", signal: AbortSignal.timeout(15000) });
-      if (!response.ok) return fail("ژرف درخواست لغو را تأیید نکرد.", 502, cors);
+      if (!response.ok) return fail("سامانه درخواست لغو را تأیید نکرد.", 502, cors);
       await refundJob(db, String(local.id), "canceled", "user_canceled");
       await cleanupInputVideo(db, userId, local);
       return json({ success: true, job: { id: local.id, status: "canceled", refunded: true } }, 200, cors);
     } catch { return fail("لغو درخواست تأیید نشد؛ وضعیت و رزرو اعتبار حفظ شده است.", 503, cors); }
   }
 
-  if (action !== "create_zharf_video" || !body) return fail("عملیات ویدئوی ژرف نامعتبر است.", 400, cors);
+  if (action !== "create_zharf_video" || !body) return fail("عملیات ویدئوی سامانه نامعتبر است.", 400, cors);
   const requestId = validUuid(body.request_id) ? body.request_id : "";
   const model = typeof body.model === "string" ? body.model : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
@@ -623,7 +623,7 @@ export async function handleZharfVideoApi(
   try {
     const live = await catalog();
     const found = live.models.find((item) => item.id === model);
-    if (!found || !ALLOWED_MODELS.has(String(found.id))) return fail("مدل انتخاب‌شده اکنون در کاتالوگ ژرف فعال نیست.", 409, cors);
+    if (!found || !ALLOWED_MODELS.has(String(found.id))) return fail("مدل انتخاب‌شده اکنون در کاتالوگ سامانه فعال نیست.", 409, cors);
     const params = record(found.params) || {};
     const durationValues = allowedValues(params.duration_seconds ?? params.duration);
     const ratioValues = allowedValues(params.aspect_ratio);
@@ -636,10 +636,10 @@ export async function handleZharfVideoApi(
     if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) return fail("وضوح برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
     if (isV2V && audioValues.length && !audioValues.includes(String(audio))) return fail("تنظیم صدای انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
     const price = providerCostForModel(model, record(found.pricing) || {}, duration, resolution);
-    if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ ژرف مشخص نیست.", 503, cors);
+    if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ سامانه مشخص نیست.", 503, cors);
     providerCost = price;
     modelRow = found;
-  } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
+  } catch { return fail("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
   // T2V must not call the provider collection endpoint: Zharf has returned 404 for
   // GET /video/generations, and there is no documented list/lookup API to recover an ID.
@@ -665,7 +665,7 @@ export async function handleZharfVideoApi(
     return json({
       success: false, error_code: "zharf_reconciliation_required",
       job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
-      error: "یک درخواست قبلی ژرف هنوز شناسهٔ تأییدشده ندارد؛ رزرو قبلی حفظ شده و تا تعیین‌تکلیف آن درخواست جدید یا رزرو دیگری انجام نمی‌شود.",
+      error: "یک درخواست قبلی سامانه هنوز شناسهٔ تأییدشده ندارد؛ رزرو قبلی حفظ شده و تا تعیین‌تکلیف آن درخواست جدید یا رزرو دیگری انجام نمی‌شود.",
     }, 409, cors);
   }
 
@@ -685,10 +685,10 @@ export async function handleZharfVideoApi(
   if (reserveError || !reserved?.success) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
     if (reserved?.code === "insufficient_credits") return fail("موجودی شارژشدهٔ قابل‌استفاده برای ویدئو کافی نیست. اعتبار هدیهٔ تصویر برای ویدئو قابل‌مصرف نیست؛ مبلغ رزرو این درخواست " + reserveToman.toLocaleString("fa-IR") + " تومان است.", 402, cors);
-    return fail("رزرو امن اعتبار انجام نشد؛ هیچ درخواست پولی به ژرف ارسال نشد.", 409, cors);
+    return fail("رزرو امن اعتبار انجام نشد؛ هیچ درخواست پولی به سامانه ارسال نشد.", 409, cors);
   }
   if (reserved.duplicate === true) {
-    return json({ success: true, duplicate: true, job: { id: reserved.job_id, status: reserved.status }, message: "این شناسهٔ درخواست قبلاً ثبت شده؛ درخواست تکراری به ژرف ارسال نشد." }, 200, cors);
+    return json({ success: true, duplicate: true, job: { id: reserved.job_id, status: reserved.status }, message: "این شناسهٔ درخواست قبلاً ثبت شده؛ درخواست تکراری به سامانه ارسال نشد." }, 200, cors);
   }
   const localJobId = String(reserved.job_id || "");
   const { data: marked, error: markError } = await db.rpc("armex_mark_zharf_video_submission", {
@@ -738,16 +738,16 @@ export async function handleZharfVideoApi(
         if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
         const paidOnly = response.status === 403 && /paid[_ -]?only/i.test(providerError.code + " " + providerError.message);
         const message = response.status === 402
-          ? "اعتبار حساب ژرف کافی نیست؛ شارژ حساب تأمین‌کننده لازم است. مبلغ رزروشده آزاد شد."
+          ? "اعتبار حساب سامانه کافی نیست؛ شارژ حساب تأمین‌کننده لازم است. مبلغ رزروشده آزاد شد."
           : paidOnly
-            ? "ژرف اعلام کرده این مدل فقط برای حساب‌های دارای پرداخت فعال است؛ حساب ژرف باید واجد شرایط تولید ویدئو باشد. مبلغ رزروشده آزاد شد."
-            : "ژرف درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
+            ? "سامانه اعلام کرده این مدل فقط برای حساب‌های دارای پرداخت فعال است؛ حساب سامانه باید واجد شرایط تولید ویدئو باشد. مبلغ رزروشده آزاد شد."
+            : "سامانه درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
         return fail(message, 502, cors);
       }
       await markSubmissionUnknown(db, localJobId, "provider_http_" + response.status);
       return json({ success: false, error_code: "provider_submission_unknown",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        error: "پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. درخواست را دوباره ارسال نکن.",
+        error: "پاسخ قطعی از سامانه دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. درخواست را دوباره ارسال نکن.",
       }, 503, cors);
     }
     const providerId = safeJobId(provider?.id);
@@ -759,7 +759,7 @@ export async function handleZharfVideoApi(
       });
       return json({ success: false, error_code: "provider_response_unverified",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        error: "ژرف درخواست را ثبت کرده اما شناسهٔ پیگیری برنگردانده است؛ رزرو حفظ شده و درخواست را دوباره ارسال نکن.",
+        error: "سامانه درخواست را ثبت کرده اما شناسهٔ پیگیری برنگردانده است؛ رزرو حفظ شده و درخواست را دوباره ارسال نکن.",
       }, 503, cors);
     }
     // Persist the provider ID immediately. Cost metadata is validated separately:
@@ -812,7 +812,7 @@ export async function handleZharfVideoApi(
       });
       return json({ success: false, error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        error: "ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ پیگیری تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
+        error: "سامانه درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ پیگیری تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
       }, 503, cors);
     }
     const estimated = Number(provider?.estimated_cost_zharf);
@@ -821,7 +821,7 @@ export async function handleZharfVideoApi(
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_unverified" });
       return json({ success: true, error_code: "provider_cost_unverified",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        message: "شناسهٔ درخواست ذخیره شد و وضعیت ژرف پیگیری می‌شود؛ اطلاعات هزینه هنوز کامل نیست و رزرو اولیه حفظ شده است.",
+        message: "شناسهٔ درخواست ذخیره شد و وضعیت سامانه پیگیری می‌شود؛ اطلاعات هزینه هنوز کامل نیست و رزرو اولیه حفظ شده است.",
       }, 202, cors);
     }
     const { data: saved, error: saveError } = await db.rpc("armex_set_zharf_video_provider_job", {
@@ -853,14 +853,14 @@ export async function handleZharfVideoApi(
           success: false, error_code: "provider_job_id_conflict",
           job: { id: localJobId, status: "submission_unknown" },
           reserved_toman: reserveToman,
-          error: "ژرف شناسه‌ای را برگرداند که قبلاً به درخواست دیگری متصل است. رزرو این درخواست حفظ شده؛ هیچ بازپرداخت یا درخواست مجددی انجام نشده و بررسی دستی لازم است.",
+          error: "سامانه شناسه‌ای را برگرداند که قبلاً به درخواست دیگری متصل است. رزرو این درخواست حفظ شده؛ هیچ بازپرداخت یا درخواست مجددی انجام نشده و بررسی دستی لازم است.",
         }, 503, cors);
       }
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_job_persistence_failed" });
       return json({
         success: false, error_code: "provider_job_persistence_failed",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        error: "ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
+        error: "سامانه درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ محلی تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
       }, 503, cors);
     }
     const estimatedProviderCostToman = ceilDecimalProduct(estimated, 1000);
@@ -869,7 +869,7 @@ export async function handleZharfVideoApi(
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_unverified" });
       return json({ success: false, error_code: "provider_cost_unverified",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
-        error: "هزینهٔ اعلام‌شده از ژرف معتبر نیست؛ رزرو اولیه حفظ شد و درخواست دوباره ارسال نکن.",
+        error: "هزینهٔ اعلام‌شده از سامانه معتبر نیست؛ رزرو اولیه حفظ شد و درخواست دوباره ارسال نکن.",
       }, 503, cors);
     }
     const acceptedProviderCostToman = reserveToman - MARKUP_TOMAN;
@@ -894,7 +894,7 @@ export async function handleZharfVideoApi(
         reserved_toman: reserveToman,
         provider_estimated_cost_toman: estimatedProviderCostToman,
         provider_max_cost_toman: maximumProviderCostToman,
-        message: "هزینهٔ تخمینی یا سقف هزینهٔ ژرف از مبلغ تأییدشده بیشتر است؛ افزایش رزرو انجام نشد و لغو درخواست در حال پیگیری است.",
+        message: "هزینهٔ تخمینی یا سقف هزینهٔ سامانه از مبلغ تأییدشده بیشتر است؛ افزایش رزرو انجام نشد و لغو درخواست در حال پیگیری است.",
       }, 202, cors);
     }
     return json({
@@ -912,7 +912,7 @@ export async function handleZharfVideoApi(
     await markSubmissionUnknown(db, localJobId, "submission_transport_unknown");
     return json({ success: false, error_code: "submission_transport_unknown",
       job: { id: localJobId, status: "submission_unknown" },
-      error: "پاسخ ثبت درخواست از ژرف نامشخص است؛ رزرو حفظ شد تا درخواست تکراری یا هزینهٔ دوباره ایجاد نشود. درخواست را دوباره ارسال نکن.",
+      error: "پاسخ ثبت درخواست از سامانه نامشخص است؛ رزرو حفظ شد تا درخواست تکراری یا هزینهٔ دوباره ایجاد نشود. درخواست را دوباره ارسال نکن.",
     }, 503, cors);
   }
 }
