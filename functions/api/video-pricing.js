@@ -106,10 +106,16 @@ export async function onRequestGet({ request }) {
       const durationParam = params.duration_seconds ?? params.duration;
       const durationOptions = numericValues(durationParam);
       const byDuration = object(pricing.media_price_by_duration);
-      const durations = [...new Set(durationOptions.length ? durationOptions : byDuration
-        ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, ""))).filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
-        : [])].sort((a, b) => a - b);
       const type = modelType(id, row);
+      const catalogDurations = durationOptions.length ? durationOptions : byDuration
+        ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, ""))).filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+        : [];
+      const fallbackDurations = type === "v2v"
+        ? Array.from({ length: 27 }, (_, index) => index + 4)
+        : id === "wan-3-0-image-to-video"
+          ? Array.from({ length: 29 }, (_, index) => index + 2)
+          : [];
+      const durations = [...new Set(catalogDurations.length ? catalogDurations : fallbackDurations)].sort((a, b) => a - b);
       const resolutionOptions = formatParam(params, "resolution");
       const defaultResolution = resolutionOptions[0] || "";
       const quotes = durations.map((duration) => {
@@ -124,7 +130,7 @@ export async function onRequestGet({ request }) {
       }).filter(Boolean);
       // Resolution-priced T2V models need a complete live price grid for each
       // catalog-supported duration; V2V keeps its existing 4–30 second range.
-      const rateDurations = durations.length ? durations : Array.from({ length: 27 }, (_, index) => index + 4);
+      const rateDurations = durations;
       const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
         ? pricing.media_price_by_resolution.map((rate) => {
             const resolution = String(rate.resolution || "");
