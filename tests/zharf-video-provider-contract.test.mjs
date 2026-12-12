@@ -246,7 +246,7 @@ test("Zharf worker never claims submitting or provider-ID-less ambiguous jobs", 
 });
 
 
-test("Zharf duplicate provider job IDs remain reserved for manual reconciliation and block another paid submission", () => {
+test("Zharf duplicate provider IDs remain reserved for reconciliation without locking T2V forever", () => {
   assert.match(api, /provider_job_id_conflict/);
   assert.match(api, /zharf_reconciliation_required/);
   assert.match(api, /duplicate key/i);
@@ -254,6 +254,8 @@ test("Zharf duplicate provider job IDs remain reserved for manual reconciliation
   assert.match(api, /بررسی دستی لازم است/);
   assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(api, /\.is\("provider_job_id", null\)/);
+  assert.match(api, /\.gte\("created_at", submissionLockSince\)/);
+  assert.match(api, /const submissionLockSince = new Date\(Date\.now\(\) - 10 \* 60 \* 1000\)\.toISOString\(\)/);
   assert.match(api, /if \(local\.error_code === "provider_job_id_conflict"\)/);
   assert.match(api, /p_error_code: "provider_job_id_conflict"/);
   const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
@@ -299,10 +301,12 @@ test("Zharf ambiguous provider submissions return explicit error codes and never
 });
 
 
-test("Zharf blocks new paid reservations for every unresolved provider-ID-less submission", () => {
-  const guard = api.slice(api.indexOf("// Any provider submission without a persisted provider ID is ambiguous."), api.indexOf("let reserveToman ="));
+test("Zharf blocks only immediate duplicate submissions; stale unresolved rows do not lock T2V forever", () => {
+  const guard = api.slice(api.indexOf("// A provider-ID-less submission blocks only immediate repeat clicks"), api.indexOf("let reserveToman ="));
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
+  assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
+  assert.match(guard, /10 \* 60 \* 1000/);
   assert.match(guard, /zharf_reconciliation_required/);
   assert.match(guard, /رزرو قبلی حفظ شده/);
   assert.ok(api.indexOf("unresolvedSubmission") < api.indexOf("armex_reserve_zharf_video_job"));
