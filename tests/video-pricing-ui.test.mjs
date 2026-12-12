@@ -66,7 +66,7 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /قیمت حدسی نمایش داده نمی‌شود/);
   assert.match(ui, /renderV2VModel/);
   assert.match(ui, /resolution_rates/);
-  assert.match(ui, /source_duration_min_seconds/);
+  assert.match(endpoint, /source_duration_min_seconds/);
   assert.match(ui, /data-video-tariff/);
 });
 
