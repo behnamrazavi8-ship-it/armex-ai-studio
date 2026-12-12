@@ -159,9 +159,9 @@ test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real str
 
 
 test("Wan 3.0 has its 2-second minimum while LongCat and V2V retain their existing duration limits", () => {
-  assert.match(api, /const minDuration = model === "wan-3-0-text-to-video" \? 2 : modelType\(model\) === "v2v" \? 4 : 5;/);
+  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : modelType\(model\) === "v2v" \? 4 : 5;/);
   assert.match(api, /const maxDuration = 30;/);
-  assert.match(api, /const minDuration = model === "wan-3-0-text-to-video" \? 2 : isV2V \? 4 : 5;/);
+  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : isV2V \? 4 : 5;/);
   assert.match(api, /const maxDuration = 30;/);
   assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
   assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
@@ -190,6 +190,14 @@ test("Zharf T2V studio restores the latest user-owned job after reopening withou
   assert.doesNotMatch(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
   assert.match(v2v, /zharf_video_active/);
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
+});
+
+test("Zharf I2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(api, /action === "zharf_video_recent_i2v"/);
+  assert.match(api, /requestedType = action === "zharf_video_recent_i2v" \? "i2v" : "t2v"/);
+  assert.match(studios, /\?action=zharf_video_recent_i2v/);
+  assert.match(studios, /void poll\(config, previous\.id, session, "i2v"\)/);
 });
 
 test("Zharf worker publishes truthful generation, provider-download, and private-storage stages", async () => {
@@ -435,7 +443,7 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
   assert.ok(generate >= 0 && progress > generate && output > progress);
   assert.match(html, /zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(studios, /const renderGenerationProgress =/);
-  assert.match(studios, /مراحل|generationStages/);
+  assert.match(studios, /مراحل تولید ویدئو/);
   assert.match(studios, /provider_processing/);
   assert.match(studios, /renderGenerationProgress\(config, job\.progress_stage, job\.status/);
   assert.match(reveal, /zharf-video-output-player/);
@@ -443,7 +451,7 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
 
 
 test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected resolution", () => {
-  assert.match(api, /model === "wan-3-0-text-to-video" \? 2/);
+  assert.match(api, /model\.startsWith\("wan-3-0-"\\) \? 2/);
   assert.match(api, /resolutionValues\.length && \(!resolution \|\| !resolutionValues\.includes\(resolution\)\)/);
   assert.match(api, /\(\(!isT2V \|\| model === "wan-3-0-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
   assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
