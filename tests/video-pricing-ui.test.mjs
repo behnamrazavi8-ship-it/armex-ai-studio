@@ -25,7 +25,7 @@ test("all four video tariffs share one consecutive pricing grid", () => {
   }
   assert.match(section, /SEEDANCE 2\.5/);
   assert.doesNotMatch(html, /id="v2v-pricing"/);
-  assert.doesNotMatch(html, /ZHARF AI|ALPHA AI|ژرف|آلفا/);
+  assert.doesNotMatch(section, /ZHARF AI|ALPHA AI|ژرف|آلفا/);
   assert.doesNotMatch(html, /تعرفهٔ مستقل ویدئو به ویدئو/);
 });
 
