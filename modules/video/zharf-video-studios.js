@@ -118,7 +118,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (activePolls.has(pollKey)) return;
     activePolls.add(pollKey);
     const labels = {
-      processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
+      processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۸ ثانیه بررسی می‌شود…",
       submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست ژرف؛ رزرو اولیه حفظ شده است…",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
       failed:"ساخت ویدئو ناموفق شد.",
@@ -126,6 +126,16 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       expired:"درخواست منقضی شد.",
       billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
     };
+    const progressLabels = {
+      provider_check:"مرحله ۱ از ۵ · بررسی وضعیت موتور ژرف",
+      provider_processing:"مرحله ۲ از ۵ · موتور ژرف در حال تولید فریم‌های ویدئو",
+      provider_ready:"مرحله ۳ از ۵ · تولید تمام شده؛ دریافت فایل MP4 آغاز می‌شود",
+      downloading:"مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف",
+      saving:"مرحله ۵ از ۵ · در حال ذخیره و اعتبارسنجی فایل در فضای خصوصی LOKAL",
+      finalizing:"مرحله نهایی · ثبت نتیجه و نهایی‌سازی هزینه",
+      completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
+    };
+    let completedWithoutUrlAttempts = 0;
     try {
       while (true) {
         try {
@@ -135,16 +145,30 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
           const refundConfirmed = job.refunded === true;
+          const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
           const statusMessage = refundTerminal
             ? refundConfirmed
               ? (job.status === "canceled" ? "درخواست لغو شد؛ بازگشت اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ بازگشت اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
-            : labels[job.status] || "وضعیت: "+String(job.status || "نامشخص") + (job.error_code ? " · "+job.error_code : "");
+            : stageMessage + (job.error_code ? " · "+job.error_code : "");
           setStatus(config, mismatch
             ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ درخواست لغو شده/در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
             : statusMessage, refundTerminal && !refundConfirmed);
-          if (job.status === "completed" || job.status === "billing_review") showOutput(config, job);
-          if (job.status === "completed" || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
+          if (job.status === "completed" || job.status === "billing_review") {
+            if (job.video_url) {
+              showOutput(config, job);
+              completedWithoutUrlAttempts = 0;
+            } else {
+              completedWithoutUrlAttempts++;
+              setStatus(config, "ویدئو در سرور تکمیل شده؛ در حال دریافت پیوند امن پخش ("+completedWithoutUrlAttempts+"/6)…");
+              if (completedWithoutUrlAttempts < 6) {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                continue;
+              }
+              setStatus(config, "ویدئو تکمیل شده اما پیوند پخش صادر نشد؛ نتیجه محفوظ است و می‌توانی دوباره استودیو را باز کنی.", true);
+            }
+          }
+          if ((job.status === "completed" && Boolean(job.video_url)) || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
             const button = $(config.button); if (button) button.disabled = false;
             await loadWalletBalance?.(session);
             return;
@@ -152,7 +176,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         } catch (error) {
           setStatus(config, String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
         }
-        await new Promise((resolve) => setTimeout(resolve, 30000));
+        await new Promise((resolve) => setTimeout(resolve, 8000));
       }
     } finally {
       activePolls.delete(pollKey);
@@ -233,9 +257,20 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
     try {
       await loadCatalog(); renderStudio(config,type);
-      // Recovery of previous Zharf jobs is intentionally disabled.
-      // Opening the studio must never poll or block on stale/ambiguous submissions.
-      setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است.");
+      setStatus(config, "کاتالوگ ژرف دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
+      const session = await currentSession();
+      const recent = await callArmexApi(session, "?action=zharf_video_recent");
+      if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی ژرف ناموفق بود.");
+      const previous = recent.jobs[0];
+      if (previous?.id) {
+        const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
+        const button = $(config.button);
+        if (button && active) button.disabled = true;
+        setStatus(config, "درخواست قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، نتیجه در حال بازیابی است.");
+        void poll(config, previous.id, session, "t2v");
+      } else {
+        setStatus(config, "کاتالوگ ژرف آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
+      }
       const price = $(config.price);
       if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
     } catch (error) {
