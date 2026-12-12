@@ -268,3 +268,15 @@ test("curated dashboard video playback uses static CDN assets and never calls th
   assert.match(moduleSource, /hero\.src=staticVideoUrl\(heroId\)/);
   assert.doesNotMatch(moduleSource, /public_lokal_dashboard_video|\/api\/armex-api|signedAt|apikey/);
 });
+
+
+test("dashboard navigation binds every data-page control without calling forEach on a single element", () => {
+  assert.match(html, /\$\$\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
+  assert.doesNotMatch(html, /\$\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
+});
+
+test("dashboard active tool count is derived from the four rendered video tool destinations", () => {
+  assert.match(html, /id="activeToolCount"/);
+  assert.match(html, /\$\$\('#page-home \.video-tool\[data-page\]'\)\.length\.toLocaleString\('fa-IR'\)/);
+  for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(html, new RegExp('data-video-tool="' + tool + '"'));
+});
