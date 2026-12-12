@@ -98,7 +98,7 @@ async function loadVideoTariffs() {
       const models = result.models.filter((model) => model.type === type);
       target.replaceChildren();
       if (!models.length) {
-        target.textContent = "فعلاً قیمت معتبر و قابل‌اعلامی برای این ابزار از ژرف دریافت نشد.";
+        target.textContent = "فعلاً قیمت معتبر و قابل‌اعلامی برای این ابزار از سامانه دریافت نشد.";
         continue;
       }
       models.forEach((model) => target.append(type === "v2v"
@@ -113,7 +113,7 @@ async function loadVideoTariffs() {
     }
   } catch (error) {
     targets.forEach((target) => { target.textContent = String(error?.message || "دریافت تعرفه ناموفق بود؛ قیمت حدسی نمایش داده نمی‌شود."); });
-    if (validity) validity.textContent = "برای جلوگیری از اعلام قیمت نادرست، تعرفه‌های ژرف تا دریافت پاسخ معتبر پنهان مانده‌اند.";
+    if (validity) validity.textContent = "برای جلوگیری از اعلام قیمت نادرست، تعرفه‌های سامانه تا دریافت پاسخ معتبر پنهان مانده‌اند.";
   } finally {
     if (refresh) refresh.disabled = false;
   }
