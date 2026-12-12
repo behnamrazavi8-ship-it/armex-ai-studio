@@ -182,7 +182,7 @@ test("Zharf T2V studio restores the latest user-owned job after reopening withou
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
-  assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === requestedType/);
+  assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
   assert.match(studios, /\?action=zharf_video_recent/);
