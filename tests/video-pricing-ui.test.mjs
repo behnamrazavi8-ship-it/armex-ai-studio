@@ -118,3 +118,19 @@ test("Zharf user-facing tariff amounts never render fractional toman", async () 
   assert.match(ui, /maximumFractionDigits: 0/);
   assert.match(studio, /maximumFractionDigits: 0/);
 });
+
+
+test("Wan 3.0 T2V appears alongside LongCat with live duration and per-resolution prices", async () => {
+  const studio = await readFile("modules/video/zharf-video-studios.js", "utf8");
+  assert.match(endpoint, /"wan-3-0-text-to-video"/);
+  assert.match(endpoint, /rateDurations/);
+  assert.match(endpoint, /costFor\(pricing, duration, defaultResolution\)/);
+  assert.match(endpoint, /prices_by_duration/);
+  assert.match(backend, /"wan-3-0-text-to-video"/);
+  assert.match(backend, /model === "wan-3-0-text-to-video" \? 2/);
+  assert.match(studio, /const quoteFor = \(model, duration, resolution\)/);
+  assert.match(studio, /resolution_rates/);
+  assert.match(studio, /config\.resolution\)\?\.addEventListener\("change"/);
+  assert.match(html, /id="zharf-t2v-model"/);
+  assert.match(endpoint, /"longcat-distilled-text-to-video"/);
+});
