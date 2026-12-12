@@ -213,7 +213,8 @@ test("Video Studio uploads the selected image through the same-origin proxy befo
 });
 
 test("Zharf I2V can be submitted when the provider omits optional aspect ratio or resolution metadata", () => {
-  assert.match(zharfModuleSource, /button\.disabled = !model \|\| !model\.durations\?\.length/);
+  assert.match(zharfModuleSource, /if \(!quote\) \{[\s\S]*?if \(button\) button\.disabled = true;/);
+  assert.match(zharfModuleSource, /if \(button && !\[\.\.\.activePolls\].*button\.disabled = false;/);
   assert.match(zharfModuleSource, /supportedRatios\.length && !supportedRatios\.includes\(ratio\)/);
   assert.match(zharfModuleSource, /supportedResolutions\.length && !supportedResolutions\.includes\(resolution\)/);
   assert.match(zharfModuleSource, /\.\.\.\(ratio \? \{ aspect_ratio:ratio \} : \{\}\)/);
