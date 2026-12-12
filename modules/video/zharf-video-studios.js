@@ -257,19 +257,23 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
     try {
       await loadCatalog(); renderStudio(config,type);
-      setStatus(config, "کاتالوگ ژرف دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
-      const session = await currentSession();
-      const recent = await callArmexApi(session, "?action=zharf_video_recent");
-      if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی ژرف ناموفق بود.");
-      const previous = recent.jobs[0];
-      if (previous?.id) {
-        const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
-        const button = $(config.button);
-        if (button && active) button.disabled = true;
-        setStatus(config, "درخواست قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، نتیجه در حال بازیابی است.");
-        void poll(config, previous.id, session, "t2v");
+      if (type === "t2v") {
+        setStatus(config, "کاتالوگ ژرف دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
+        const session = await currentSession();
+        const recent = await callArmexApi(session, "?action=zharf_video_recent");
+        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی ژرف ناموفق بود.");
+        const previous = recent.jobs[0];
+        if (previous?.id) {
+          const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
+          const button = $(config.button);
+          if (button && active) button.disabled = true;
+          setStatus(config, "درخواست قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، نتیجه در حال بازیابی است.");
+          void poll(config, previous.id, session, "t2v");
+        } else {
+          setStatus(config, "کاتالوگ ژرف آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
+        }
       } else {
-        setStatus(config, "کاتالوگ ژرف آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
+        setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات تصویر‌به‌ویدئو آمادهٔ انتخاب است.");
       }
       const price = $(config.price);
       if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
