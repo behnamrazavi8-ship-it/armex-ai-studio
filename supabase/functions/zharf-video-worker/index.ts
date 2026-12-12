@@ -45,6 +45,14 @@ async function cleanupInput(db: any, job: any) {
     await db.storage.from(BUCKET).remove([path]);
   }
 }
+async function setProgress(db: any, job: any, stage: string) {
+  const parameters = job?.parameters && typeof job.parameters === "object" && !Array.isArray(job.parameters)
+    ? job.parameters : {};
+  const { error } = await db.from("armex_zharf_video_jobs")
+    .update({ parameters: { ...parameters, _lokal_progress_stage: stage }, updated_at: new Date().toISOString() })
+    .eq("id", job.id).eq("worker_lease_token", token);
+  if (error) console.warn("Zharf progress stage update deferred", { jobId: job.id, code: error.code });
+}
 async function failAndRefund(db: any, id: string, status: "failed" | "canceled" | "expired", code: string) {
   const { data, error } = await db.rpc("armex_fail_zharf_video_job", {
     p_job_id: id, p_terminal_status: status, p_error_code: code,
@@ -65,6 +73,7 @@ async function processOne(db: any, apiKey: string) {
   const id = String(job.id);
   const providerId = String(job.provider_job_id || "");
   try {
+    await setProgress(db, job, "provider_check");
     if (job.error_code === "provider_cost_exceeds_accepted_quote") {
       await providerFetch(apiKey, "/video/generations/" + encodeURIComponent(providerId), {
         method: "DELETE", signal: AbortSignal.timeout(12000),
@@ -87,14 +96,17 @@ async function processOne(db: any, apiKey: string) {
       return { worked: true, status: terminal, refunded: true };
     }
     if (status !== "succeeded") {
+      await setProgress(db, job, "provider_processing");
       await release(db, id);
       return { worked: true, status: "processing" };
     }
+    await setProgress(db, job, "provider_ready");
     const cost = Number(provider?.usage?.cost_zharf);
     if (!Number.isFinite(cost) || cost < 0) {
       await release(db, id, "provider_final_cost_not_ready");
       return { worked: true, status: "retry_scheduled" };
     }
+    await setProgress(db, job, "downloading");
     const content = await providerFetch(apiKey, "/video/generations/" + encodeURIComponent(providerId) + "/content/0", {
       method: "GET", redirect: "follow", signal: AbortSignal.timeout(55000),
     });
@@ -137,6 +149,7 @@ async function processOne(db: any, apiKey: string) {
       await cleanupInput(db, job);
       return { worked: true, status: "failed", refunded: true };
     }
+    await setProgress(db, job, "saving");
     const blob = new Blob([bytes], { type: mime });
     const ext = mime === "video/webm" ? "webm" : "mp4";
     const path = String(job.user_id) + "/" + id + "." + ext;
@@ -145,6 +158,7 @@ async function processOne(db: any, apiKey: string) {
       await release(db, id, "private_video_storage_failed");
       return { worked: true, status: "retry_scheduled" };
     }
+    await setProgress(db, job, "finalizing");
     const { data: settled, error: settleError } = await db.rpc("armex_settle_zharf_video_job", {
       p_job_id: id, p_provider_cost_zharf: cost, p_storage_path: path, p_mime_type: mime,
     });
