@@ -511,6 +511,7 @@ export async function handleZharfVideoApi(
   const inputVideoPath = typeof body.input_video_path === "string" ? body.input_video_path : "";
   const isI2V = modelType(model) === "i2v";
   const isV2V = modelType(model) === "v2v";
+  const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
   const minDuration = isV2V ? 4 : 5;
   const maxDuration = 30;
@@ -629,7 +630,14 @@ export async function handleZharfVideoApi(
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
         ? { model, message: prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
-        : { model, prompt, duration_seconds: duration, ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}), ...(resolution ? { resolution } : {}), ...(isI2V ? { image_url: imageUrl } : {}) }),
+        : {
+          model, prompt, duration_seconds: duration,
+          ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+          // LongCat Distilled T2V is fixed at 720p; its live catalog exposes no
+          // selectable resolution parameter, so do not send the UI's display-only "720p".
+          ...(!isT2V && resolution ? { resolution } : {}),
+          ...(isI2V ? { image_url: imageUrl } : {}),
+        }),
       signal: AbortSignal.timeout(30000),
     });
     const payload = await response.json().catch(() => null);
@@ -678,13 +686,45 @@ export async function handleZharfVideoApi(
     const { data: attached, error: attachError } = await db.rpc("armex_attach_zharf_video_provider_id", {
       p_job_id: localJobId, p_provider_job_id: providerId,
     });
-    if (attachError || attached !== true) {
+    let attachConfirmed = !attachError && attached === true;
+    if (!attachConfirmed && isT2V) {
+      // Reconcile an already-committed RPC result before attempting the guarded fallback.
+      const existing = await db.from("armex_zharf_video_jobs")
+        .select("provider_job_id").eq("id", localJobId).maybeSingle();
+      attachConfirmed = existing.data?.provider_job_id === providerId;
+      if (!attachConfirmed && String((attachError as { code?: string } | null)?.code || "") !== "23505") {
+        // The service-role client may still persist the ID if the RPC path failed
+        // transiently; keep the same state and NULL-ID guards as the RPC.
+        const fallback = await db.from("armex_zharf_video_jobs")
+          .update({
+            provider_job_id: providerId,
+            status: "submission_unknown",
+            error_code: "provider_cost_unverified",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", localJobId)
+          .in("status", ["submitting", "submission_unknown"])
+          .is("provider_job_id", null)
+          .select("id")
+          .maybeSingle();
+        attachConfirmed = !fallback.error && Boolean(fallback.data?.id);
+        if (fallback.error) {
+          console.warn("Zharf T2V provider ID fallback failed", {
+            localJobId, code: String((fallback.error as { code?: string }).code || "unknown"),
+          });
+        }
+      }
+    }
+    if (!attachConfirmed) {
       const duplicateProviderId = Boolean(attachError && (
         String((attachError as { code?: string }).code || "") === "23505" ||
         /armex_zharf_video_jobs_provider_job_id_key|duplicate key/i.test(String(attachError.message || ""))
       ));
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed" });
-      console.error("Zharf provider ID persistence failed", { localJobId, duplicateProviderId, attachError: Boolean(attachError) });
+      console.error("Zharf provider ID persistence failed", {
+        localJobId, duplicateProviderId,
+        attachErrorCode: String((attachError as { code?: string } | null)?.code || "no_error_false_result"),
+      });
       return json({ success: false, error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
         error: "ژرف درخواست را ثبت کرده اما ذخیرهٔ شناسهٔ پیگیری تأیید نشد؛ رزرو حفظ شده و درخواست را دوباره نفرست.",
