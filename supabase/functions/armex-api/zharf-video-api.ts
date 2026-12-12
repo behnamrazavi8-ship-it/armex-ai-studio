@@ -6,6 +6,7 @@ const MARKUP_TOMAN = 10_000;
 const MAX_PROMPT_CHARS = 1800;
 const ALLOWED_MODELS = new Set([
   "longcat-distilled-text-to-video",
+  "wan-3-0-text-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
@@ -192,7 +193,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  const minDuration = modelType(model) === "v2v" ? 4 : 5;
+  const minDuration = model === "wan-3-0-text-to-video" ? 2 : modelType(model) === "v2v" ? 4 : 5;
   const maxDuration = 30;
   if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
@@ -203,8 +204,12 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
     const pricing = record(row?.pricing);
     if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ سامانه در دسترس نیست.", 503, cors);
     const resolutionValues = allowedValues(record(row.params)?.resolution);
-    if (modelType(model) === "v2v" && (!resolution || (resolutionValues.length && !resolutionValues.includes(resolution)))) {
-      return fail("وضوح انتخاب‌شده برای این مدل V2V معتبر نیست.", 400, cors);
+    if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) {
+      return fail("وضوح انتخاب‌شده برای این مدل معتبر نیست.", 400, cors);
+    }
+    const durationValues = allowedValues(record(row.params)?.duration_seconds ?? record(row.params)?.duration);
+    if (durationValues.length && !durationValues.includes(String(duration))) {
+      return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
     }
     const providerCost = providerCostForModel(model, pricing, duration, resolution);
     if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از سامانه دریافت نشد.", 503, cors);
@@ -583,7 +588,7 @@ export async function handleZharfVideoApi(
   const isV2V = modelType(model) === "v2v";
   const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
-  const minDuration = isV2V ? 4 : 5;
+  const minDuration = model === "wan-3-0-text-to-video" ? 2 : isV2V ? 4 : 5;
   const maxDuration = 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
       !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
@@ -709,9 +714,9 @@ export async function handleZharfVideoApi(
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
-          // LongCat Distilled T2V is fixed at 720p; its live catalog exposes no
-          // selectable resolution parameter, so do not send the UI's display-only "720p".
-          ...(!isT2V && resolution ? { resolution } : {}),
+          // LongCat Distilled T2V is fixed at 720p; Wan 3.0 T2V accepts the
+          // catalog-selected resolution and must receive it in the provider request.
+          ...((!isT2V || model === "wan-3-0-text-to-video") && resolution ? { resolution } : {}),
           ...(isI2V ? { image_url: imageUrl } : {}),
         }),
       signal: AbortSignal.timeout(30000),
