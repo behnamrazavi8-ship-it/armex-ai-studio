@@ -68,7 +68,7 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /renderV2VModel/);
   assert.match(ui, /resolution_rates/);
   assert.match(ui, /appendResolutionRates/);
-  assert.match(ui, /validUntil.getTime() <= Date.now()/);
+  assert.match(ui, /validUntil\.getTime\(\) <= Date\.now\(\)/);
   assert.match(ui, /تعرفهٔ دریافتی منقضی شده است/);
   assert.match(endpoint, /source_duration_min_seconds/);
   assert.match(ui, /data-video-tariff/);
