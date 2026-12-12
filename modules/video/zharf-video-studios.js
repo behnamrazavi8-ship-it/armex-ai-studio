@@ -28,15 +28,23 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     target.textContent = message;
     target.classList.toggle("error", error);
   };
-  const renderGenerationProgress = (config, stage, status) => {
+  const renderGenerationProgress = (config, stage, status, detail = "") => {
     if (config !== studios.t2v) return;
     const panel = $(config.progress);
     if (!panel) return;
     const failed = ["failed", "canceled", "expired"].includes(status);
     const complete = ["completed", "billing_review"].includes(status);
+    const stageName = String(stage || "provider_processing");
+    const fallback = "مراحل تولید ویدئو · " + stageName.replaceAll("_", " ");
+    const message = String(detail || fallback);
+    const caption = panel.querySelector(".zharf-generation-caption");
+    const description = panel.querySelector("[data-zharf-progress-detail]");
+    if (caption) caption.textContent = "مراحل تولید ویدئو";
+    if (description) description.textContent = message;
     panel.hidden = failed || complete;
     panel.classList.toggle("is-active", !failed && !complete);
-    panel.dataset.stage = String(stage || "provider_processing");
+    panel.dataset.stage = stageName;
+    panel.setAttribute("aria-label", message);
     panel.setAttribute("aria-hidden", String(failed || complete));
   };
   const quoteFor = (model, duration, resolution) => {
@@ -153,7 +161,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       provider_check:"مرحله ۱ از ۵ · بررسی وضعیت موتور سامانه",
       provider_processing:"مرحله ۲ از ۵ · موتور سامانه در حال تولید فریم‌های ویدئو",
       provider_ready:"مرحله ۳ از ۵ · تولید تمام شده؛ دریافت فایل MP4 آغاز می‌شود",
-      downloading:"مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از سامانه",
+      downloading:"مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف",
       saving:"مرحله ۵ از ۵ · در حال ذخیره و اعتبارسنجی فایل در فضای خصوصی LOKAL",
       finalizing:"مرحله نهایی · ثبت نتیجه و نهایی‌سازی هزینه",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
@@ -319,7 +327,22 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
         }
       } else {
-        setStatus(config, "کاتالوگ سامانه دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است (استودیوی تصویر‌به‌ویدئو).");
+        setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست تصویر‌به‌ویدئو…");
+        const session = await currentSession();
+        const recent = await callArmexApi(session, "?action=zharf_video_recent_i2v");
+        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی تصویر‌به‌ویدئو ناموفق بود.");
+        const previous = recent.jobs[0];
+        if (previous?.id) {
+          const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
+          const button = $(config.button);
+          if (button && active) button.disabled = true;
+          setStatus(config, active
+            ? "درخواست قبلی تصویر‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است."
+            : "در حال بازیابی نتیجهٔ آخرین درخواست تصویر‌به‌ویدئو…");
+          void poll(config, previous.id, session, "i2v");
+        } else {
+          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی تصویر‌به‌ویدئو برای این حساب پیدا نشد.");
+        }
       }
       const price = $(config.price);
       if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از سامانه اعلام نشده است.";
