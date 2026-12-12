@@ -233,6 +233,105 @@ async function storeCompletedVideo(db: SupabaseClient, userId: string, job: Reco
   return { billing_review: false, path, mime, final_cost_toman: settled.final_cost_toman };
 }
 
+function zharfTimestamp(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const millis = value < 10_000_000_000 ? value * 1000 : value;
+    return Number.isFinite(millis) ? millis : null;
+  }
+  if (typeof value === "string" && value.length <= 64) {
+    const millis = Date.parse(value);
+    return Number.isFinite(millis) ? millis : null;
+  }
+  return null;
+}
+
+function safeZharfGeneration(value: unknown): Record<string, unknown> | null {
+  const row = record(value);
+  if (!row) return null;
+  const id = safeJobId(row.id);
+  const model = typeof row.model === "string" ? row.model : "";
+  const prompt = typeof row.prompt === "string" ? row.prompt.trim() : "";
+  const createdAt = zharfTimestamp(row.created_at ?? row.createdAt ?? row.created);
+  if (!id || !ALLOWED_MODELS.has(model) || !prompt || !createdAt) return null;
+  return { id, model, prompt, createdAt, status: statusValue(row.status) };
+}
+
+// Read-only provider lookup; attach an ID only for a one-to-one exact prompt/model/time match.
+// Ambiguous matches are deliberately left reserved and blocked for manual review.
+async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, apiKey: string) {
+  const { data: localRows, error: localError } = await db.from("armex_zharf_video_jobs")
+    .select("id,prompt,model,created_at,status")
+    .eq("user_id", userId)
+    .eq("status", "submission_unknown")
+    .is("provider_job_id", null)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  if (localError || !localRows?.length) return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(BASE_URL + "/video/generations", {
+      method: "GET",
+      headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.warn("Zharf reconciliation list unavailable", { status: response.status });
+      return;
+    }
+    const payload: unknown = await response.json();
+    const root = record(payload);
+    const rows = Array.isArray(payload) ? payload
+      : Array.isArray(root?.generations) ? root.generations
+      : Array.isArray(root?.data) ? root.data
+      : Array.isArray(root?.items) ? root.items
+      : Array.isArray(root?.requests) ? root.requests : null;
+    if (!rows) {
+      console.warn("Zharf reconciliation response shape unexpected");
+      return;
+    }
+    const generations = rows.map(safeZharfGeneration)
+      .filter((item): item is Record<string, unknown> => item !== null).slice(0, 100);
+    const now = Date.now();
+    const candidatesByJob = (localRows as Record<string, unknown>[]).map((job) => {
+      const prompt = String(job.prompt || "").trim();
+      const model = String(job.model || "");
+      const createdAt = Date.parse(String(job.created_at || ""));
+      if (!prompt || !model || !Number.isFinite(createdAt)) return { job, candidates: [] as Record<string, unknown>[] };
+      const candidates = generations.filter((candidate) =>
+        candidate.model === model && candidate.prompt === prompt &&
+        Math.abs(Number(candidate.createdAt) - createdAt) <= 8 * 60 * 1000 &&
+        Number(candidate.createdAt) <= now + 60 * 1000
+      ).sort((a, b) => Math.abs(Number(a.createdAt) - createdAt) - Math.abs(Number(b.createdAt) - createdAt));
+      return { job, candidates };
+    });
+    const recovered = new Set<string>();
+    for (const match of candidatesByJob) {
+      if (match.candidates.length !== 1) continue;
+      const candidate = match.candidates[0];
+      const localId = String(match.job.id || "");
+      const providerId = String(candidate.id || "");
+      const otherLocalMatches = candidatesByJob.filter((other) =>
+        other !== match && other.candidates.some((item) => item.id === providerId)
+      ).length;
+      if (!validUuid(localId) || !safeJobId(providerId) || otherLocalMatches > 0) continue;
+      const { data: attached, error: attachError } = await db.rpc("armex_attach_zharf_video_provider_id", {
+        p_job_id: localId, p_provider_job_id: providerId,
+      });
+      if (attachError || attached !== true) {
+        console.warn("Zharf reconciliation ID attach skipped", { localId, code: attachError?.code || "not_attached" });
+        continue;
+      }
+      recovered.add(localId);
+    }
+    if (recovered.size) console.info("Zharf unresolved provider IDs reconciled", { count: recovered.size });
+  } catch (error) {
+    console.warn("Zharf reconciliation request failed", { code: error instanceof Error ? error.name : "unknown" });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function statusForUser(db: SupabaseClient, userId: string, jobId: string, apiKey: string, cors: HeadersInit) {
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
@@ -444,7 +543,7 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
-  // Any provider submission without a persisted provider ID is ambiguous.
+  // Try a read-only exact-match recovery before blocking this user's next paid request.\n  await reconcileUnknownSubmissions(db, userId, apiKey);\n\n  // Any provider submission without a persisted provider ID is ambiguous.
   // Block another paid request until the prior reservation has been reconciled.
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
@@ -497,7 +596,7 @@ export async function handleZharfVideoApi(
   try {
     const response = await providerRequest(apiKey, "/video/generations", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
         ? { model, prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
         : { model, prompt, duration_seconds: duration, ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}), ...(resolution ? { resolution } : {}), ...(isI2V ? { image_url: imageUrl } : {}) }),
@@ -511,12 +610,12 @@ export async function handleZharfVideoApi(
         status: response.status, providerCode: providerError.code || "not_provided",
         providerMessage: providerError.message || "not_provided", model,
       });
-      // A structured Zharf internal_error response without a provider job ID is a
+      // HTTP 409 can mean an idempotent request is still being accepted; never refund it as a definitive rejection.\n      // A structured Zharf internal_error response without a provider job ID is a
       // definitive submission rejection (unlike a network timeout or malformed 2xx).
       // Refund this explicit rejection; keep other 5xx outcomes reserved for reconciliation.
       const definitiveInternalRejection = response.status === 500 &&
         String(providerError.code || "").toLowerCase() === "internal_error" && !safeJobId(provider?.id);
-      if ((response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) ||
+      if ((response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 409 && response.status !== 429) ||
           definitiveInternalRejection) {
         const errorCode = "provider_rejected_" + response.status + (providerError.code ? "_" + providerError.code : "");
         await refundJob(db, localJobId, "failed", errorCode);
