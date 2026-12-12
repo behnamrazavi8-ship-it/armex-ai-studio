@@ -350,17 +350,12 @@ test("Zharf submission uses a stable local idempotency key and does not refund H
   assert.match(api, /HTTP 409 can mean an idempotent request is still being accepted/);
 });
 
-test("Zharf automatically reconciles unresolved submissions through a read-only one-to-one provider list", () => {
-  assert.match(api, /async function reconcileUnknownSubmissions/);
-  assert.match(api, /BASE_URL \+ "\/video\/generations"/);
-  assert.match(api, /method: "GET"/);
-  assert.match(api, /candidate\.model === item\.model && candidate\.prompt === item\.prompt/);
-  assert.match(api, /30 \* 24 \* 60 \* 60 \* 1000/);
-  assert.match(api, /generationNearest/);
-  assert.match(api, /remainingGenerations\.delete\(nearest\.candidate\)/);
-  assert.match(api, /armex_attach_zharf_video_provider_id/);
-  assert.match(api, /await reconcileUnknownSubmissions\(db, userId, apiKey\)/);
-  assert.ok(api.indexOf("await reconcileUnknownSubmissions(db, userId, apiKey)") < api.indexOf("const { data: unresolvedSubmission"));
+test("Zharf T2V never relies on the unsupported provider collection endpoint for recovery", () => {
+  assert.match(api, /if \(!isT2V\) await reconcileUnknownSubmissions\(db, userId, apiKey\)/);
+  assert.match(api, /GET \/video\/generations/);
+  assert.match(api, /const \{ data: unresolvedSubmission/);
+  assert.ok(api.indexOf("if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey)") < api.indexOf("const { data: unresolvedSubmission"));
+  assert.match(api, /zharf_reconciliation_required/);
 });
 
 test("Zharf V2V maps the UI instruction to Seedance's required message field", () => {
