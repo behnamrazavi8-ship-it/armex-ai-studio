@@ -7,13 +7,15 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
   if (!target || typeof sourceUrl !== "string" || !sourceUrl.startsWith("https://")) return;
   target.replaceChildren();
 
+  target.classList.add("zharf-video-output");
   const visual = document.createElement("div");
-  visual.className = "video-output-download-visual";
+  visual.className = "video-output-download-visual zharf-video-output-visual";
   const video = document.createElement("video");
   video.controls = true;
   video.playsInline = true;
   video.preload = "metadata";
   video.src = sourceUrl;
+  video.classList.add("zharf-video-output-player");
   video.setAttribute("aria-label", "ویدئوی ساخته‌شده با ژرف");
   const overlay = document.createElement("div");
   overlay.className = "video-output-download-overlay";
