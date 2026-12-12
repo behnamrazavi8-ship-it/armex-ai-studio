@@ -488,7 +488,7 @@
   if(!workspaceRoot||workspaceRoot.hidden)return;
   window.dispatchEvent(new CustomEvent('lokal:show-public-home'));
  });
- $$('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+ $('[data-page]:not(.feature)').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
  $$('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
  $$('[data-tool]').forEach(b=>b.addEventListener('click',()=>{
   const tool=b.dataset.tool;
@@ -973,9 +973,18 @@ else{
   card.setAttribute('tabindex','0');
   const openTool=()=>{
    const page=card.dataset.page;
-   // Preserve the exact public landing-page entry before opening a tool, so Android
-   // Back returns to the page the user came from instead of leaving the app.
-   history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+location.hash);
+   if(!page)return;
+   // Guests stay on the public site and are sent directly to the login panel.
+   if(workspace.dataset.authenticated!=='true'){
+    window.dispatchEvent(new CustomEvent('lokal:require-auth',{detail:{page}}));
+    return;
+   }
+   // Keep a deterministic route stack: public home -> workspace dashboard -> tool.
+   if(history.state?.lokalRoute!=='public'){
+    const publicHash=location.hash||'#top';
+    history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+publicHash);
+   }
+   history.pushState({lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true},'',location.pathname+location.search+'#workspace-home');
    history.pushState({lokalRoute:'workspace',lokalWorkspacePage:page},'',location.pathname+location.search+'#workspace-'+page);
    window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page}}));
   };
