@@ -613,7 +613,8 @@ export async function handleZharfVideoApi(
         status: response.status, providerCode: providerError.code || "not_provided",
         providerMessage: providerError.message || "not_provided", model,
       });
-      // HTTP 409 can mean an idempotent request is still being accepted; never refund it as a definitive rejection.\n      // A structured Zharf internal_error response without a provider job ID is a
+      // HTTP 409 can mean an idempotent request is still being accepted; never refund it as a definitive rejection.
+      // A structured Zharf internal_error response without a provider job ID is a
       // definitive submission rejection (unlike a network timeout or malformed 2xx).
       // Refund this explicit rejection; keep other 5xx outcomes reserved for reconciliation.
       const definitiveInternalRejection = response.status === 500 &&
