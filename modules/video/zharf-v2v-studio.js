@@ -66,7 +66,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.success !== true || !Array.isArray(result.models)) {
-        throw new Error(result.error || "کاتالوگ زندهٔ ژرف دریافت نشد.");
+        throw new Error(result.error || "اطلاعات قیمت در دسترس نیست.");
       }
       catalog = result;
       return result;
@@ -202,8 +202,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (activePolls.has(jobId)) return;
     activePolls.add(jobId);
     const labels = {
-      processing: "ژرف در حال ویرایش ویدئو است؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
-      submission_unknown: "در حال بررسی ثبت یا لغو همان درخواست ژرف؛ رزرو اولیه حفظ شده است…",
+      processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
+      submission_unknown: "در حال بررسی وضعیت درخواست؛ مبلغ رزروشده حفظ شده است…",
       completed: "ویدئوی ویرایش‌شده در فضای خصوصی LOKAL ذخیره شد.",
       failed: "ویرایش ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
       canceled: "درخواست لغو شد و اعتبار رزروشده بازگشت.",
@@ -333,7 +333,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   });
 
   const openStudio = async () => {
-    setStatus("در حال دریافت مدل و تعرفهٔ زندهٔ ژرف…");
+    setStatus("در حال دریافت مدل و تعرفهٔ زندهٔ سامانه…");
     try {
       await loadCatalog();
       renderCatalog();
@@ -363,7 +363,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       }
       const validUntil = catalog.prices_valid_until
         ? " اعتبار کاتالوگ تا " + new Date(catalog.prices_valid_until).toLocaleString("fa-IR") + "."
-        : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
+        : " اعتبار زمانی قیمت از سامانه اعلام نشده است.";
       const price = $(ui.price);
       if (price) price.textContent += validUntil;
       setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 چهار تا سی ثانیه‌ای انتخاب کن.");
