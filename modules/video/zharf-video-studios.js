@@ -342,7 +342,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
         }
       } else {
-        setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
+        setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
         const session = await currentSession();
         let previousJobId = readPending(session.user.id);
         if (!previousJobId) {
