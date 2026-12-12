@@ -67,6 +67,9 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /قیمت حدسی نمایش داده نمی‌شود/);
   assert.match(ui, /renderV2VModel/);
   assert.match(ui, /resolution_rates/);
+  assert.match(ui, /appendResolutionRates/);
+  assert.match(ui, /validUntil.getTime() <= Date.now()/);
+  assert.match(ui, /تعرفهٔ دریافتی منقضی شده است/);
   assert.match(endpoint, /source_duration_min_seconds/);
   assert.match(ui, /data-video-tariff/);
 });
@@ -128,7 +131,7 @@ test("Wan 3.0 T2V appears alongside LongCat with live duration and per-resolutio
   assert.match(endpoint, /costFor\(pricing, duration, defaultResolution\)/);
   assert.match(endpoint, /prices_by_duration/);
   assert.match(backend, /"wan-3-0-text-to-video"/);
-  assert.match(backend, /model === "wan-3-0-text-to-video" \? 2/);
+  assert.match(backend, /model\.startsWith\("wan-3-0-"\) \? 2/);
   assert.match(studio, /const quoteFor = \(model, duration, resolution\)/);
   assert.match(studio, /resolution_rates/);
   assert.match(studio, /config\.resolution\)\?\.addEventListener\("change"/);
