@@ -105,6 +105,44 @@ const providerErrorDetails = (payload: unknown) => {
     : "";
   return { code, message };
 };
+
+// Log allow-listed response metadata only; never log prompts, credentials, or signed URLs.
+const providerSubmissionDiagnostics = (response: Response, payload: unknown, localJobId: string, providerId = "") => {
+  const root = record(payload), data = record(root?.data);
+  const rawRequestId = response.headers.get("x-request-id") || response.headers.get("request-id") || response.headers.get("x-correlation-id") || "";
+  const providerRequestId = /^[A-Za-z0-9._:-]{1,120}$/.test(rawRequestId) ? rawRequestId : "";
+  return {
+    localJobId, idempotencyKey: localJobId, httpStatus: response.status,
+    contentType: (response.headers.get("content-type") || "").split(";")[0].slice(0, 80),
+    providerRequestId: providerRequestId || "not_provided",
+    responseKeys: root ? Object.keys(root).filter((key) => /^[A-Za-z0-9_.-]{1,40}$/.test(key)).slice(0, 20) : [],
+    dataKeys: data ? Object.keys(data).filter((key) => /^[A-Za-z0-9_.-]{1,40}$/.test(key)).slice(0, 20) : [],
+    providerIdPresent: Boolean(providerId || safeJobId(data?.id) || safeJobId(root?.id)),
+    providerId: providerId || safeJobId(data?.id) || safeJobId(root?.id) || "missing_or_invalid",
+    providerStatus: typeof (data?.status ?? root?.status) === "string" ? String(data?.status ?? root?.status).slice(0, 40) : "not_provided",
+    providerModel: typeof (data?.model ?? root?.model) === "string" ? String(data?.model ?? root?.model).slice(0, 100) : "not_provided",
+    estimatedCostPresent: data?.estimated_cost_zharf !== undefined || root?.estimated_cost_zharf !== undefined,
+    maximumCostPresent: data?.max_cost_zharf !== undefined || root?.max_cost_zharf !== undefined,
+  };
+};
+
+async function markSubmissionUnknown(db: SupabaseClient, localJobId: string, errorCode: string): Promise<boolean> {
+  const rpc = await db.rpc("armex_mark_zharf_video_submission", {
+    p_job_id: localJobId, p_status: "submission_unknown", p_error_code: errorCode,
+  });
+  if (!rpc.error && rpc.data === true) return true;
+  const fallback = await db.from("armex_zharf_video_jobs")
+    .update({ status: "submission_unknown", error_code: errorCode, updated_at: new Date().toISOString() })
+    .eq("id", localJobId).in("status", ["submitting", "submission_unknown"])
+    .select("id").maybeSingle();
+  const confirmed = !fallback.error && Boolean(fallback.data?.id);
+  if (!confirmed) console.error("Zharf unresolved submission state persistence failed", {
+    localJobId, errorCode,
+    rpcCode: String((rpc.error as { code?: string } | null)?.code || "rpc_false"),
+    fallbackCode: String((fallback.error as { code?: string } | null)?.code || "no_row_updated"),
+  });
+  return confirmed;
+}
 const terminalStatus = (value: string) => ["succeeded", "failed", "canceled", "cancelled", "expired"].includes(value);
 const statusValue = (value: unknown) => typeof value === "string" ? value.toLowerCase() : "unknown";
 const safeJobId = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value) ? value : "";
@@ -656,8 +694,9 @@ export async function handleZharfVideoApi(
     const provider = providerData(payload);
     if (!response.ok) {
       const providerError = providerErrorDetails(payload);
-      console.warn("Zharf rejected video submission", {
-        status: response.status, providerCode: providerError.code || "not_provided",
+      console.warn("Zharf provider submission response", {
+        ...providerSubmissionDiagnostics(response, payload, localJobId),
+        outcome: "http_rejected", providerCode: providerError.code || "not_provided",
         providerMessage: providerError.message || "not_provided", model,
       });
       // HTTP 409 can mean an idempotent request is still being accepted; never refund it as a definitive rejection.
@@ -679,7 +718,7 @@ export async function handleZharfVideoApi(
             : "ژرف درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
         return fail(message, 502, cors);
       }
-      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
+      await markSubmissionUnknown(db, localJobId, "provider_http_" + response.status);
       return json({ success: false, error_code: "provider_submission_unknown",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
         error: "پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد تا از هزینهٔ تکراری جلوگیری شود. درخواست را دوباره ارسال نکن.",
@@ -687,7 +726,11 @@ export async function handleZharfVideoApi(
     }
     const providerId = safeJobId(provider?.id);
     if (!providerId) {
-      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_response_unverified" });
+      await markSubmissionUnknown(db, localJobId, "provider_response_unverified");
+      console.warn("Zharf provider submission response", {
+        ...providerSubmissionDiagnostics(response, payload, localJobId),
+        outcome: "accepted_without_valid_provider_id", model,
+      });
       return json({ success: false, error_code: "provider_response_unverified",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
         error: "ژرف درخواست را ثبت کرده اما شناسهٔ پیگیری برنگردانده است؛ رزرو حفظ شده و درخواست را دوباره ارسال نکن.",
@@ -734,8 +777,12 @@ export async function handleZharfVideoApi(
       ));
       await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed" });
       console.error("Zharf provider ID persistence failed", {
-        localJobId, duplicateProviderId,
+        ...providerSubmissionDiagnostics(response, payload, localJobId, providerId),
+        outcome: duplicateProviderId ? "provider_id_collision" : "database_persistence_failed",
+        duplicateProviderId,
         attachErrorCode: String((attachError as { code?: string } | null)?.code || "no_error_false_result"),
+        attachErrorMessage: String((attachError as { message?: string } | null)?.message || "RPC returned false")
+          .replace(/[\\r\\n\\t]+/g, " ").slice(0, 180),
       });
       return json({ success: false, error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed",
         job: { id: localJobId, status: "submission_unknown" }, reserved_toman: reserveToman,
@@ -772,8 +819,9 @@ export async function handleZharfVideoApi(
           fallbackMarkError = fallback.error;
         }
         console.error("Zharf provider job ID collision", {
-          localJobId, providerId, markConflictError: Boolean(markConflictError),
-          fallbackMarkError: Boolean(fallbackMarkError),
+          ...providerSubmissionDiagnostics(response, payload, localJobId, providerId),
+          outcome: "provider_id_collision_during_quote_persistence",
+          markConflictError: Boolean(markConflictError), fallbackMarkError: Boolean(fallbackMarkError),
         });
         return json({
           success: false, error_code: "provider_job_id_conflict",
@@ -830,8 +878,12 @@ export async function handleZharfVideoApi(
       message: "درخواست با همان مبلغ تأییدشده ثبت شد؛ وضعیت و فایل خروجی به‌صورت امن پیگیری می‌شود.",
     }, 202, cors);
   } catch (error) {
-    console.error("Zharf submission outcome unknown", { jobId: localJobId, code: error instanceof Error ? error.name : "unknown" });
-    await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "submission_transport_unknown" });
+    console.error("Zharf submission outcome unknown", {
+      localJobId, idempotencyKey: localJobId,
+      errorName: error instanceof Error ? error.name : "unknown",
+      outcome: "transport_or_post_response_processing_unknown",
+    });
+    await markSubmissionUnknown(db, localJobId, "submission_transport_unknown");
     return json({ success: false, error_code: "submission_transport_unknown",
       job: { id: localJobId, status: "submission_unknown" },
       error: "پاسخ ثبت درخواست از ژرف نامشخص است؛ رزرو حفظ شد تا درخواست تکراری یا هزینهٔ دوباره ایجاد نشود. درخواست را دوباره ارسال نکن.",
