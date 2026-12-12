@@ -40,9 +40,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     panel.setAttribute("aria-hidden", String(failed || complete));
   };
   const quoteFor = (model, duration, resolution) => {
-    const rate = model?.resolution_rates?.find((item) => String(item.resolution).toLowerCase() === String(resolution).toLowerCase());
-    return rate?.prices_by_duration?.find((item) => Number(item.duration_seconds) === duration)
-      || model?.durations?.find((item) => Number(item.duration_seconds) === duration);
+    if (Array.isArray(model?.resolution_rates) && model.resolution_rates.length) {
+      const rate = model.resolution_rates.find((item) => String(item.resolution).toLowerCase() === String(resolution).toLowerCase());
+      return rate?.prices_by_duration?.find((item) => Number(item.duration_seconds) === duration) || null;
+    }
+    return model?.durations?.find((item) => Number(item.duration_seconds) === duration) || null;
   };
   const renderPrice = (config, type) => {
     const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
@@ -51,8 +53,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const quote = quoteFor(model, duration, resolution);
     const target = $(config.price);
     if (!target) return;
-    if (!quote) { target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است."; return; }
+    const button = $(config.button);
+    if (!quote) {
+      target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است.";
+      if (button) button.disabled = true;
+      return;
+    }
     target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان";
+    if (button && !activePolls.size) button.disabled = false;
   };
   const renderStudio = (config, type) => {
     const models = modelsFor(type);
@@ -74,8 +82,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     fill(resolutionSelect, unique(model?.resolutions), "وضوح اعلام نشده");
     if (resolutionSelect && [...resolutionSelect.options].some((option) => option.value === previousResolution)) resolutionSelect.value = previousResolution;
     renderPrice(config, type);
-    const button = $(config.button);
-    if (button) button.disabled = !model || !model.durations?.length;
   };
   const loadCatalog = async () => {
     if (catalog) return catalog;
@@ -229,7 +235,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (!prompt || prompt.length > 1800) throw new Error("توضیح ویدئو باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
       const duration = Number($(config.duration)?.value);
       const ratio = String($(config.ratio)?.value || "");
-      const resolution = String($(config.resolution)?.value || "");
       const resolution = String($(config.resolution)?.value || "");
       const quote = quoteFor(model, duration, resolution);
       const supportedRatios = unique(model.aspect_ratios);
