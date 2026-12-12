@@ -979,12 +979,12 @@ else{
     window.dispatchEvent(new CustomEvent('lokal:require-auth',{detail:{page}}));
     return;
    }
-   // Keep a deterministic route stack: public home -> workspace dashboard -> tool.
+   // Public-site tools open their workspace page directly. Back returns to
+   // the public tools page instead of stopping at the dashboard in between.
    if(history.state?.lokalRoute!=='public'){
     const publicHash=location.hash||'#top';
     history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+publicHash);
    }
-   history.pushState({lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true},'',location.pathname+location.search+'#workspace-home');
    history.pushState({lokalRoute:'workspace',lokalWorkspacePage:page},'',location.pathname+location.search+'#workspace-'+page);
    window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page}}));
   };
