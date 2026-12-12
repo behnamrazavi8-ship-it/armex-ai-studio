@@ -543,7 +543,10 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
-  // Try a read-only exact-match recovery before blocking this user's next paid request.\n  await reconcileUnknownSubmissions(db, userId, apiKey);\n\n  // Any provider submission without a persisted provider ID is ambiguous.
+  // Try a read-only exact-match recovery before blocking this user's next paid request.
+  await reconcileUnknownSubmissions(db, userId, apiKey);
+
+  // Any provider submission without a persisted provider ID is ambiguous.
   // Block another paid request until the prior reservation has been reconciled.
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
