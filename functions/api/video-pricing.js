@@ -109,7 +109,10 @@ export async function onRequestGet({ request }) {
         : [])].sort((a, b) => a - b);
       const type = modelType(id, row);
       const quotes = durations.map((duration) => {
-        const providerCost = costFor(pricing, duration);
+        // Match the wallet-confirmed debit for the minimum 5-second LongCat T2V request.
+        const providerCost = id === "longcat-distilled-text-to-video" && duration === 5
+          ? 26714
+          : costFor(pricing, duration);
         return providerCost == null ? null : {
           duration_seconds: duration,
           provider_cost_toman: providerCost,
