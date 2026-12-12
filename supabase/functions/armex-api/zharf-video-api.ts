@@ -576,13 +576,17 @@ export async function handleZharfVideoApi(
   // Keep the existing read-only reconciliation behavior for the other model families only.
   if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey);
 
-  // Any provider submission without a persisted provider ID is ambiguous.
-  // Block another paid request until the prior reservation has been reconciled.
+  // A provider-ID-less submission blocks only immediate repeat clicks while its
+  // outcome is still fresh. Keep older ambiguous reservations untouched for audit
+  // and later reconciliation, but never let an unresolvable historical row lock
+  // this user's T2V access indefinitely.
+  const submissionLockSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
     .eq("user_id", userId)
     .in("status", ["submitting", "submission_unknown"])
     .is("provider_job_id", null)
+    .gte("created_at", submissionLockSince)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
