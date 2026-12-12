@@ -342,3 +342,22 @@ test("Zharf private storage validates bounded video bytes and container signatur
   assert.match(worker, /provider_video_signature_invalid/);
   assert.match(api, /PROVIDER_VIDEO_SIGNATURE_INVALID/);
 });
+
+
+test("Zharf submission uses a stable local idempotency key and does not refund HTTP 409 ambiguity", () => {
+  assert.match(api, /"Idempotency-Key": localJobId/);
+  assert.match(api, /response\.status !== 409/);
+  assert.match(api, /HTTP 409 can mean an idempotent request is still being accepted/);
+});
+
+test("Zharf automatically reconciles unresolved submissions through a read-only exact-match provider list", () => {
+  assert.match(api, /async function reconcileUnknownSubmissions/);
+  assert.match(api, /BASE_URL \+ "\/video\/generations"/);
+  assert.match(api, /method: "GET"/);
+  assert.match(api, /candidate\.model === model && candidate\.prompt === prompt/);
+  assert.match(api, /8 \* 60 \* 1000/);
+  assert.match(api, /otherLocalMatches > 0/);
+  assert.match(api, /armex_attach_zharf_video_provider_id/);
+  assert.match(api, /await reconcileUnknownSubmissions\(db, userId, apiKey\)/);
+  assert.ok(api.indexOf("await reconcileUnknownSubmissions(db, userId, apiKey)") < api.indexOf("const { data: unresolvedSubmission"));
+});
