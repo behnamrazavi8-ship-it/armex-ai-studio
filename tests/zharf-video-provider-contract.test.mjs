@@ -451,7 +451,7 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
 
 
 test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected resolution", () => {
-  assert.match(api, /model\.startsWith\("wan-3-0-"\\) \? 2/);
+  assert.match(api, /model\.startsWith\("wan-3-0-"\) \? 2/);
   assert.match(api, /resolutionValues\.length && \(!resolution \|\| !resolutionValues\.includes\(resolution\)\)/);
   assert.match(api, /\(\(!isT2V \|\| model === "wan-3-0-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
   assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
