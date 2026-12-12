@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const api = await readFile(new URL("../supabase/functions/armex-api/zharf-video-api.ts", import.meta.url), "utf8");
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
+const pricingEndpoint = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
 
 test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /https:\/\/platform\.zharf\.ai\/v1/);
@@ -63,6 +64,14 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
   assert.match(api, /method: "DELETE"/);
   assert.match(api, /refundJob\(db, String\(local\.id\), "canceled"/);
   assert.match(index, /zharf_video_cancel/);
+});
+
+test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
+  assert.match(api, /model === "longcat-distilled-text-to-video" && duration === 5\\s*\\? 26_714/);
+  assert.match(api, /providerCostForModel\\(model, pricing, duration, resolution\\)/);
+  assert.match(api, /providerCostForModel\\(model, record\\(found\\.pricing\\)/);
+  assert.match(api, /!\\(isT2V && duration === 5\\) && maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(pricingEndpoint, /id === "longcat-distilled-text-to-video" && duration === 5\\s*\\? 26714/);
 });
 
 test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
