@@ -277,6 +277,6 @@ test("dashboard navigation binds every data-page control without calling forEach
 
 test("dashboard active tool count is derived from the four rendered video tool destinations", () => {
   assert.match(html, /id="activeToolCount"/);
-  assert.match(html, /\$\$\('#page-home \.video-tool\[data-page\]'\)\.length\.toLocaleString\('fa-IR'\)/);
+  assert.ok(html.includes('activeToolCount.textContent=document.querySelectorAll("#page-home .video-tool[data-page]").length.toLocaleString("fa-IR")'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(html, new RegExp('data-video-tool="' + tool + '"'));
 });
