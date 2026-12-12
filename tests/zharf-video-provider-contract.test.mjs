@@ -158,10 +158,10 @@ test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real str
 });
 
 
-test("LongCat T2V and I2V enforce the provider-documented 5–30 second duration", () => {
-  assert.match(api, /const minDuration = modelType\(model\) === "v2v" \? 4 : 5;/);
+test("Wan 3.0 has its 2-second minimum while LongCat and V2V retain their existing duration limits", () => {
+  assert.match(api, /const minDuration = model === "wan-3-0-text-to-video" \? 2 : modelType\(model\) === "v2v" \? 4 : 5;/);
   assert.match(api, /const maxDuration = 30;/);
-  assert.match(api, /const minDuration = isV2V \? 4 : 5;/);
+  assert.match(api, /const minDuration = model === "wan-3-0-text-to-video" \? 2 : isV2V \? 4 : 5;/);
   assert.match(api, /const maxDuration = 30;/);
   assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
   assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
