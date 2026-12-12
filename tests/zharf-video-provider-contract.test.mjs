@@ -67,11 +67,11 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
 });
 
 test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
-  assert.match(api, /model === "longcat-distilled-text-to-video" && duration === 5\\s*\\? 26_714/);
-  assert.match(api, /providerCostForModel\\(model, pricing, duration, resolution\\)/);
-  assert.match(api, /providerCostForModel\\(model, record\\(found\\.pricing\\)/);
-  assert.match(api, /!\\(isT2V && duration === 5\\) && maximumProviderCostToman > acceptedProviderCostToman/);
-  assert.match(pricingEndpoint, /id === "longcat-distilled-text-to-video" && duration === 5\\s*\\? 26714/);
+  assert.match(api, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
+  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
+  assert.match(api, /providerCostForModel\(model, record\(found\.pricing\)/);
+  assert.match(api, /!\(isT2V && duration === 5\) && maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(pricingEndpoint, /id === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26714/);
 });
 
 test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
