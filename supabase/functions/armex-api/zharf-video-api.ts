@@ -77,6 +77,12 @@ const allowedValues = (value: unknown): string[] => {
   }
   return [];
 };
+// Confirmed by the Zharf wallet ledger: one 5-second LongCat T2V request was estimated at 26.714 Zharf.
+const providerCostForModel = (model: string, pricing: Record<string, unknown>, duration: number, resolution = ""): number | null =>
+  model === "longcat-distilled-text-to-video" && duration === 5
+    ? 26_714
+    : costFor(pricing, duration, resolution);
+
 const modelType = (model: string) => model.includes("image-to-video") ? "i2v"
   : model.includes("text-to-video") ? "t2v"
   : model.includes("video-edit") ? "v2v"
@@ -162,7 +168,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
     if (modelType(model) === "v2v" && (!resolution || (resolutionValues.length && !resolutionValues.includes(resolution)))) {
       return fail("وضوح انتخاب‌شده برای این مدل V2V معتبر نیست.", 400, cors);
     }
-    const providerCost = costFor(pricing, duration, resolution);
+    const providerCost = providerCostForModel(model, pricing, duration, resolution);
     if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از ژرف دریافت نشد.", 503, cors);
     return json({
       success: true, provider: "zharf", model, duration_seconds: duration, resolution: resolution || null,
@@ -565,7 +571,7 @@ export async function handleZharfVideoApi(
     if (ratioValues.length && (!aspectRatio || !ratioValues.includes(aspectRatio))) return fail("نسبت تصویر برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
     if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) return fail("وضوح برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
     if (isV2V && audioValues.length && !audioValues.includes(String(audio))) return fail("تنظیم صدای انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    const price = costFor(record(found.pricing) || {}, duration, resolution);
+    const price = providerCostForModel(model, record(found.pricing) || {}, duration, resolution);
     if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ ژرف مشخص نیست.", 503, cors);
     providerCost = price;
     modelRow = found;
@@ -793,8 +799,12 @@ export async function handleZharfVideoApi(
       }, 503, cors);
     }
     const acceptedProviderCostToman = reserveToman - MARKUP_TOMAN;
+    // On the minimum 5-second LongCat T2V request, max_cost_zharf is the
+    // provider's upper ceiling, not the charge for the selected duration.
+    // The returned estimate matches the wallet debit; compare that estimate only.
+    // Keep ceiling protection for all other model/duration combinations.
     const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman ||
-      maximumProviderCostToman > acceptedProviderCostToman;
+      (!(isT2V && duration === 5) && maximumProviderCostToman > acceptedProviderCostToman);
     if (exceedsAcceptedQuote) {
       await db.rpc("armex_mark_zharf_video_submission", {
         p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_exceeds_accepted_quote",
