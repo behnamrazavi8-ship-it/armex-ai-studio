@@ -409,7 +409,11 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
   if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now() &&
       !["completed", "failed", "canceled", "expired", "billing_review"].includes(String(local.status))) {
-    return json({ success: true, job: { id: local.id, status: local.status, message: "ویدئو در پردازش پس‌زمینه در حال دریافت و ذخیره است." } }, 200, cors);
+    return json({ success: true, job: {
+      id: local.id, status: local.status,
+      progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_check",
+      message: "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
+    } }, 200, cors);
   }
   if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
     const retried = await db.rpc("armex_settle_zharf_video_job", {
@@ -436,6 +440,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       .maybeSingle();
     return json({ success: true, job: {
       id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman,
+      progress_stage: record(local.parameters)?._lokal_progress_stage || "completed",
       error_code: local.error_code, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
@@ -493,7 +498,9 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     }
     await db.from("armex_zharf_video_jobs").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", jobId).eq("user_id", userId);
     return json({ success: true, job: {
-      id: jobId, status: "processing", error_code: local.error_code, reserved_toman: local.reserved_toman,
+      id: jobId, status: "processing",
+      progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_processing",
+      error_code: local.error_code, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
     } }, 200, cors);
@@ -510,6 +517,25 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_quote") return body ? await quote(body, cors) : fail("مشخصات قیمت معتبر نیست.", 400, cors);
   if (action === "zharf_video_upload") return await createVideoUpload(db, userId, body, cors);
   if (action === "zharf_video_delete_upload") return await deleteVideoUpload(db, userId, body, cors);
+
+  if (action === "zharf_video_recent") {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: rows, error } = await db.from("armex_zharf_video_jobs")
+      .select("id,model,status,created_at,parameters")
+      .eq("user_id", userId)
+      .gte("created_at", since)
+      .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) return fail("بازیابی نتیجهٔ قبلی ژرف ممکن نشد.", 503, cors);
+    const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
+      .slice(0, 10)
+      .map((row: Record<string, unknown>) => ({
+        id: row.id, model: row.model, status: row.status, created_at: row.created_at,
+        progress_stage: record(row.parameters)?._lokal_progress_stage || null,
+      }));
+    return json({ success: true, jobs }, 200, cors);
+  }
 
   if (action === "zharf_video_active") {
     const { data: jobs, error } = await db.from("armex_zharf_video_jobs")
