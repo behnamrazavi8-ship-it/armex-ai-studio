@@ -571,8 +571,10 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
-  // Try a read-only exact-match recovery before blocking this user's next paid request.
-  await reconcileUnknownSubmissions(db, userId, apiKey);
+  // T2V must not call the provider collection endpoint: Zharf has returned 404 for
+  // GET /video/generations, and there is no documented list/lookup API to recover an ID.
+  // Keep the existing read-only reconciliation behavior for the other model families only.
+  if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey);
 
   // Any provider submission without a persisted provider ID is ambiguous.
   // Block another paid request until the prior reservation has been reconciled.
