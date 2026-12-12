@@ -317,7 +317,7 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
         ).map((candidate) => ({ candidate, distance: Math.abs(Number(candidate.createdAt) - item.createdAt) }))
           .sort((a, b) => a.distance - b.distance);
         if (matches.length && (matches.length === 1 || matches[0].distance < matches[1].distance)) {
-          jobNearest.set(item, { ...matches[0], tied: false });
+          jobNearest.set(item, matches[0]);
         }
       }
       const generationNearest = new Map<Record<string, unknown>, { item: LocalMatch; distance: number }>();
@@ -328,7 +328,7 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
         ).map((item) => ({ item, distance: Math.abs(Number(candidate.createdAt) - item.createdAt) }))
           .sort((a, b) => a.distance - b.distance);
         if (matches.length && (matches.length === 1 || matches[0].distance < matches[1].distance)) {
-          generationNearest.set(candidate, { ...matches[0], tied: false });
+          generationNearest.set(candidate, matches[0]);
         }
       }
       const pairs = [...jobNearest.entries()].filter(([item, nearest]) =>
