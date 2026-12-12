@@ -2,6 +2,7 @@ const CATALOG_URL = "https://platform.zharf.ai/v1/models";
 const MARKUP_TOMAN = 10000;
 const MODELS = new Set([
   "longcat-distilled-text-to-video",
+  "wan-3-0-text-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
@@ -108,21 +109,25 @@ export async function onRequestGet({ request }) {
         ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, ""))).filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
         : [])].sort((a, b) => a - b);
       const type = modelType(id, row);
+      const resolutionOptions = formatParam(params, "resolution");
+      const defaultResolution = resolutionOptions[0] || "";
       const quotes = durations.map((duration) => {
         // Match the wallet-confirmed debit for the minimum 5-second LongCat T2V request.
         const providerCost = id === "longcat-distilled-text-to-video" && duration === 5
           ? 26714
-          : costFor(pricing, duration);
+          : costFor(pricing, duration, defaultResolution);
         return providerCost == null ? null : {
           duration_seconds: duration,
           price_toman: providerCost + MARKUP_TOMAN,
         };
       }).filter(Boolean);
+      // Resolution-priced T2V models need a complete live price grid for each
+      // catalog-supported duration; V2V keeps its existing 4–30 second range.
+      const rateDurations = durations.length ? durations : Array.from({ length: 27 }, (_, index) => index + 4);
       const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
         ? pricing.media_price_by_resolution.map((rate) => {
             const resolution = String(rate.resolution || "");
-            const pricesByDuration = Array.from({ length: 27 }, (_, index) => {
-              const duration = index + 4;
+            const pricesByDuration = rateDurations.map((duration) => {
               const providerCost = resolution ? costFor(pricing, duration, resolution) : null;
               return providerCost == null ? null : {
                 duration_seconds: duration,
