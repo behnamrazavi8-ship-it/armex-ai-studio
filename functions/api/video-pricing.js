@@ -76,7 +76,7 @@ const costFor = (pricing, duration, resolution = "") => {
 };
 const modelType = (id, row) => id.includes("image-to-video") ? "i2v"
   : id.includes("text-to-video") ? "t2v"
-  : Array.isArray(row?.operations) && row.operations.includes("video-to-video") ? "v2v"
+  : (id === "seedance-2-5-video-edit" || (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
   : null;
 const pricingBasis = (pricing) => {
   if (object(pricing?.media_price_by_duration)) return "duration";
@@ -115,16 +115,22 @@ export async function onRequestGet({ request }) {
           : costFor(pricing, duration);
         return providerCost == null ? null : {
           duration_seconds: duration,
-          provider_cost_toman: providerCost,
-          markup_toman: MARKUP_TOMAN,
           price_toman: providerCost + MARKUP_TOMAN,
         };
       }).filter(Boolean);
       const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
-        ? pricing.media_price_by_resolution.map((rate) => ({
-            resolution: String(rate.resolution || ""),
-            provider_cost_per_second_toman: String(Number(rate.per_second_zharf) * 1000),
-          })).filter((rate) => rate.resolution && Number.isFinite(Number(rate.provider_cost_per_second_toman)) && Number(rate.provider_cost_per_second_toman) >= 0)
+        ? pricing.media_price_by_resolution.map((rate) => {
+            const resolution = String(rate.resolution || "");
+            const pricesByDuration = Array.from({ length: 27 }, (_, index) => {
+              const duration = index + 4;
+              const providerCost = resolution ? costFor(pricing, duration, resolution) : null;
+              return providerCost == null ? null : {
+                duration_seconds: duration,
+                price_toman: providerCost + MARKUP_TOMAN,
+              };
+            }).filter(Boolean);
+            return { resolution, prices_by_duration: pricesByDuration };
+          }).filter((rate) => rate.resolution && rate.prices_by_duration.length)
         : [];
       return {
         id,
@@ -143,9 +149,7 @@ export async function onRequestGet({ request }) {
     }).filter((row) => row.type && (row.type === "v2v" ? row.resolution_rates.length > 0 : row.durations.length > 0));
     return Response.json({
       success: true,
-      provider: "zharf",
       currency: "TOMAN",
-      markup_toman: MARKUP_TOMAN,
       prices_valid_until: typeof root?.prices_valid_until === "string" ? root.prices_valid_until : null,
       fetched_at: new Date().toISOString(),
       models,
