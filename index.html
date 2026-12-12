@@ -448,7 +448,7 @@
 <script>
 (()=> {
  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
- const storeKey='lokal_ai_projects_v2';let output='';let cloudProjectsCache=null;const activeToolCount=$('#activeToolCount');if(activeToolCount)activeToolCount.textContent=$('#page-home .video-tool[data-page]').length.toLocaleString('fa-IR');
+ const storeKey='lokal_ai_projects_v2';let output='';let cloudProjectsCache=null;const activeToolCount=$('#activeToolCount');if(activeToolCount)activeToolCount.textContent=document.querySelectorAll("#page-home .video-tool[data-page]").length.toLocaleString("fa-IR");
  const toast=msg=>{const t=$('#toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2400)};
  const copyText=async text=>{try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return true}}catch{}const field=document.createElement('textarea');field.value=String(text||'');field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';field.style.pointerEvents='none';document.body.append(field);field.focus();field.select();field.setSelectionRange(0,field.value.length);let copied=false;try{copied=document.execCommand('copy')}catch{}field.remove();return copied};
  const readProjects=()=>{try{return JSON.parse(localStorage.getItem(storeKey)||'[]')}catch{return []}};
