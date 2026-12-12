@@ -488,7 +488,7 @@
   if(!workspaceRoot||workspaceRoot.hidden)return;
   window.dispatchEvent(new CustomEvent('lokal:show-public-home'));
  });
- $('[data-page]:not(.feature)').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+ document.querySelectorAll('[data-page]:not(.feature)').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
  $$('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
  $$('[data-tool]').forEach(b=>b.addEventListener('click',()=>{
   const tool=b.dataset.tool;
