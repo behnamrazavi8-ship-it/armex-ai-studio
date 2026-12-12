@@ -17,6 +17,19 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   let catalog = null;
   let loadPromise = null;
   const activePolls = new Set();
+  const pendingKey = (userId) => "lokal_zharf_video_pending_v1:i2v:" + userId;
+  const savePending = (userId, jobId) => {
+    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  };
+  const readPending = (userId) => {
+    try {
+      const value = JSON.parse(localStorage.getItem(pendingKey(userId)) || "null");
+      return value && typeof value.jobId === "string" ? value.jobId : "";
+    } catch { return ""; }
+  };
+  const clearPending = (userId) => {
+    try { localStorage.removeItem(pendingKey(userId)); } catch {}
+  };
   const studios = {
     i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
     t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",progress:"#zharf-t2v-progress",output:"#zharf-t2v-output" },
@@ -207,6 +220,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             }
           }
           if ((job.status === "completed" && Boolean(job.video_url)) || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
+            if (type === "i2v") clearPending(session.user.id);
             const button = $(config.button); if (button) button.disabled = false;
             await loadWalletBalance?.(session);
             return;
@@ -265,6 +279,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
+      if (type === "i2v") savePending(session.user.id, result.job.id);
       if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
       else setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
@@ -327,21 +342,22 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
         }
       } else {
-        setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست تصویر‌به‌ویدئو…");
+        setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
         const session = await currentSession();
-        const recent = await callArmexApi(session, "?action=zharf_video_recent_i2v");
-        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی تصویر‌به‌ویدئو ناموفق بود.");
-        const previous = recent.jobs[0];
-        if (previous?.id) {
-          const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
+        let previousJobId = readPending(session.user.id);
+        if (!previousJobId) {
+          const active = await callArmexApi(session, "?action=zharf_video_active");
+          if (!active?.success || !Array.isArray(active.jobs)) throw new Error(active?.error || "بازیابی درخواست فعال سامانه ناموفق بود.");
+          const previous = active.jobs.find((job) => String(job.model || "").includes("image-to-video"));
+          previousJobId = previous?.id || "";
+        }
+        if (previousJobId) {
           const button = $(config.button);
-          if (button && active) button.disabled = true;
-          setStatus(config, active
-            ? "درخواست قبلی تصویر‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است."
-            : "در حال بازیابی نتیجهٔ آخرین درخواست تصویر‌به‌ویدئو…");
-          void poll(config, previous.id, session, "i2v");
+          if (button) button.disabled = true;
+          setStatus(config, "درخواست قبلی تصویر‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است.");
+          void poll(config, previousJobId, session, "i2v");
         } else {
-          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی تصویر‌به‌ویدئو برای این حساب پیدا نشد.");
+          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست فعال یا بازیابی‌نشده‌ای برای تصویر‌به‌ویدئو پیدا نشد.");
         }
       }
       const price = $(config.price);
