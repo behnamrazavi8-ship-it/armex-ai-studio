@@ -350,13 +350,14 @@ test("Zharf submission uses a stable local idempotency key and does not refund H
   assert.match(api, /HTTP 409 can mean an idempotent request is still being accepted/);
 });
 
-test("Zharf automatically reconciles unresolved submissions through a read-only exact-match provider list", () => {
+test("Zharf automatically reconciles unresolved submissions through a read-only one-to-one provider list", () => {
   assert.match(api, /async function reconcileUnknownSubmissions/);
   assert.match(api, /BASE_URL \+ "\/video\/generations"/);
   assert.match(api, /method: "GET"/);
-  assert.match(api, /candidate\.model === model && candidate\.prompt === prompt/);
+  assert.match(api, /candidate\.model === item\.model && candidate\.prompt === item\.prompt/);
   assert.match(api, /30 \* 24 \* 60 \* 60 \* 1000/);
-  assert.match(api, /otherLocalMatches > 0/);
+  assert.match(api, /generationNearest/);
+  assert.match(api, /remainingGenerations\.delete\(nearest\.candidate\)/);
   assert.match(api, /armex_attach_zharf_video_provider_id/);
   assert.match(api, /await reconcileUnknownSubmissions\(db, userId, apiKey\)/);
   assert.ok(api.indexOf("await reconcileUnknownSubmissions(db, userId, apiKey)") < api.indexOf("const { data: unresolvedSubmission"));
