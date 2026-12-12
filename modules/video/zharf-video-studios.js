@@ -77,7 +77,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     loadPromise = (async () => {
       const response = await fetch("/api/video-pricing", { headers: { Accept:"application/json" }, cache:"no-store" });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.success !== true || !Array.isArray(result.models)) throw new Error(result.error || "کاتالوگ زندهٔ ژرف دریافت نشد.");
+      if (!response.ok || result.success !== true || !Array.isArray(result.models)) throw new Error(result.error || "کاتالوگ زندهٔ سامانه دریافت نشد.");
       catalog = result; return result;
     })();
     try { return await loadPromise; } finally { loadPromise = null; }
@@ -91,7 +91,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (!file || !["image/jpeg","image/png","image/webp"].includes(file.type) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
       throw new Error("تصویر باید JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشد.");
     }
-    const conversation = await callArmexApi(session, "", { action:"create_conversation", title:"ساخت ویدئو با ژرف" });
+    const conversation = await callArmexApi(session, "", { action:"create_conversation", title:"ساخت ویدئو با سامانه" });
     if (!conversation.success || !conversation.conversation?.id) throw new Error(conversation.error || "ایجاد فضای خصوصی تصویر ناموفق بود.");
     const reservation = await callArmexApi(session, "", {
       action:"create_media_upload", conversation_id:conversation.conversation.id,
@@ -129,8 +129,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (activePolls.has(pollKey)) return;
     activePolls.add(pollKey);
     const labels = {
-      processing:"ژرف در حال ساخت ویدئو است؛ وضعیت هر ۸ ثانیه بررسی می‌شود…",
-      submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست ژرف؛ رزرو اولیه حفظ شده است…",
+      processing:"سامانه در حال ساخت ویدئو است؛ وضعیت هر ۸ ثانیه بررسی می‌شود…",
+      submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست سامانه؛ رزرو اولیه حفظ شده است…",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
       failed:"ساخت ویدئو ناموفق شد.",
       canceled:"درخواست لغو شد.",
@@ -138,10 +138,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
     };
     const progressLabels = {
-      provider_check:"مرحله ۱ از ۵ · بررسی وضعیت موتور ژرف",
-      provider_processing:"مرحله ۲ از ۵ · موتور ژرف در حال تولید فریم‌های ویدئو",
+      provider_check:"مرحله ۱ از ۵ · بررسی وضعیت موتور سامانه",
+      provider_processing:"مرحله ۲ از ۵ · موتور سامانه در حال تولید فریم‌های ویدئو",
       provider_ready:"مرحله ۳ از ۵ · تولید تمام شده؛ دریافت فایل MP4 آغاز می‌شود",
-      downloading:"مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف",
+      downloading:"مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از سامانه",
       saving:"مرحله ۵ از ۵ · در حال ذخیره و اعتبارسنجی فایل در فضای خصوصی LOKAL",
       finalizing:"مرحله نهایی · ثبت نتیجه و نهایی‌سازی هزینه",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
@@ -211,14 +211,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const config = studios[type], button = $(config.button);
     if (!config || !button || button.disabled) return;
     button.disabled = true;
-    if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "در حال بررسی حساب و آماده‌سازی درخواست امن برای ژرف…");
+    if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "در حال بررسی حساب و آماده‌سازی درخواست امن برای سامانه…");
     setStatus(config, type === "t2v" ? "" : "در حال بررسی حساب و آماده‌سازی درخواست امن…");
     let session = null;
     try {
       session = await currentSession();
       await loadCatalog();
       const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
-      if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ ژرف موجود نیست.");
+      if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ سامانه موجود نیست.");
       const prompt = String($(config.prompt)?.value || "").trim();
       if (!prompt || prompt.length > 1800) throw new Error("توضیح ویدئو باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
       const duration = Number($(config.duration)?.value);
@@ -257,7 +257,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         "submission_transport_unknown",
       ]);
       if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
-        const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست ژرف نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
+        const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست سامانه نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
         if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", message);
         setStatus(config, type === "t2v" ? "" : message, true);
         try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
@@ -285,15 +285,15 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   });
   const openStudio = async (type) => {
     const config = studios[type]; if (!config || !$(config.model)) return;
-    setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
+    setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ سامانه…");
     if (type === "t2v") { const progress = $(config.progress); if (progress) progress.hidden = true; }
     try {
       await loadCatalog(); renderStudio(config,type);
       if (type === "t2v") {
-        setStatus(config, "کاتالوگ ژرف دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
+        setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
         const session = await currentSession();
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
-        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی ژرف ناموفق بود.");
+        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
         const previous = recent.jobs[0];
         if (previous?.id) {
           const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
@@ -303,13 +303,13 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           setStatus(config, "");
           void poll(config, previous.id, session, "t2v");
         } else {
-          setStatus(config, "کاتالوگ ژرف آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
+          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
         }
       } else {
-        setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است (استودیوی تصویر‌به‌ویدئو).");
+        setStatus(config, "کاتالوگ سامانه دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است (استودیوی تصویر‌به‌ویدئو).");
       }
       const price = $(config.price);
-      if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از ژرف اعلام نشده است.";
+      if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از سامانه اعلام نشده است.";
     } catch (error) {
       const price = $(config.price); if (price) price.textContent = String(error?.message || "دریافت تعرفه ناموفق بود.");
       const button = $(config.button); if (button) button.disabled = true;
