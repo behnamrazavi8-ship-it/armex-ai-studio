@@ -243,7 +243,7 @@ test("Zharf background worker claims jobs with an expiring lease and stores prov
 
 test("Zharf browser polling yields to an active background worker lease", async () => {
   assert.match(api, /worker_lease_until/);
-  assert.match(api, /پردازش پس‌زمینه در حال دریافت و ذخیره است/);
+  assert.match(api, /پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است/);
 });
 
 
