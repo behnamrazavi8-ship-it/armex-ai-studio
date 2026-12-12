@@ -109,7 +109,7 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 
 test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
   assert.match(api, /seedance-2-5-video-edit/);
-  assert.match(api, /video:\s*videoUrl/);
+  assert.match(api, /message:\s*prompt,\s*video:\s*videoUrl/);
   assert.match(api, /input_video_path/);
   assert.match(api, /duration < minDuration/);
   assert.match(api, /duration > maxDuration/);
@@ -355,9 +355,22 @@ test("Zharf automatically reconciles unresolved submissions through a read-only 
   assert.match(api, /BASE_URL \+ "\/video\/generations"/);
   assert.match(api, /method: "GET"/);
   assert.match(api, /candidate\.model === model && candidate\.prompt === prompt/);
-  assert.match(api, /8 \* 60 \* 1000/);
+  assert.match(api, /30 \* 24 \* 60 \* 60 \* 1000/);
   assert.match(api, /otherLocalMatches > 0/);
   assert.match(api, /armex_attach_zharf_video_provider_id/);
   assert.match(api, /await reconcileUnknownSubmissions\(db, userId, apiKey\)/);
   assert.ok(api.indexOf("await reconcileUnknownSubmissions(db, userId, apiKey)") < api.indexOf("const { data: unresolvedSubmission"));
+});
+
+test("Zharf V2V maps the UI instruction to Seedance's required message field", () => {
+  assert.match(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
+  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
+});
+
+test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
+  assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(api, /const windowMs = 30 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(api, /generationNearest/);
+  assert.match(api, /remainingGenerations\.delete\(nearest\.candidate\)/);
+  assert.match(api, /record\(root\?\.data\)/);
 });
