@@ -775,7 +775,7 @@ export async function handleZharfVideoApi(
         String((attachError as { code?: string }).code || "") === "23505" ||
         /armex_zharf_video_jobs_provider_job_id_key|duplicate key/i.test(String(attachError.message || ""))
       ));
-      await db.rpc("armex_mark_zharf_video_submission", { p_job_id: localJobId, p_status: "submission_unknown", p_error_code: duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed" });
+      await markSubmissionUnknown(db, localJobId, duplicateProviderId ? "provider_job_id_conflict" : "provider_job_persistence_failed");
       console.error("Zharf provider ID persistence failed", {
         ...providerSubmissionDiagnostics(response, payload, localJobId, providerId),
         outcome: duplicateProviderId ? "provider_id_collision" : "database_persistence_failed",
