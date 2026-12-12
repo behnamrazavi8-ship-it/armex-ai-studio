@@ -113,11 +113,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (button) button.disabled = true;
       return;
     }
-    const providerCost = ceilDecimalProduct(rate.provider_cost_per_second_toman, durationSeconds);
-      if (providerCost === null) throw new Error("تعرفهٔ زندهٔ ژرف معتبر نیست.");
-    const markup = Number(catalog?.markup_toman || 10000);
-    target.textContent = "هزینهٔ ژرف: " + format(providerCost) + " تومان · سهم LOKAL: " +
-      format(markup) + " تومان · جمع رزرو: " + format(providerCost + markup) + " تومان";
+    const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
+    if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) {
+      target.textContent = "قیمت نهایی برای این مدت در دسترس نیست.";
+      if (button) button.disabled = true;
+      return;
+    }
+    target.textContent = "قیمت نهایی LOKAL برای این ویدئو: " + format(quote.price_toman) + " تومان";
     if (button) button.disabled = false;
   };
   const renderCatalog = () => {
@@ -215,10 +217,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
-          const estimated = job.provider_estimated_cost_toman !== null && job.provider_estimated_cost_toman !== undefined && Number.isFinite(Number(job.provider_estimated_cost_toman)) ? format(job.provider_estimated_cost_toman) + " تومان" : "نامشخص";
-          const ceiling = job.provider_max_cost_toman !== null && job.provider_max_cost_toman !== undefined && Number.isFinite(Number(job.provider_max_cost_toman)) ? format(job.provider_max_cost_toman) + " تومان" : "نامشخص";
           setStatus(mismatch
-            ? "برآورد ژرف: " + estimated + " · سقف هزینه: " + ceiling + " · رزرو اولیه: " + format(job.reserved_toman || 0) + " تومان. سقف از مبلغ تأییدشده بیشتر بود؛ لغو در حال پیگیری است و برداشت اضافه انجام نمی‌شود."
+            ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ لغو درخواست در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
             : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") showOutput(job);
           if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
@@ -262,10 +262,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const rate = model.resolution_rates?.find((item) => item.resolution === resolution);
       if (!rate) throw new Error("تعرفهٔ زنده برای وضوح انتخاب‌شده موجود نیست.");
       const audio = String($(ui.audio)?.value || "true") === "true";
-      const providerCost = ceilDecimalProduct(rate.provider_cost_per_second_toman, durationSeconds);
-      if (providerCost === null) throw new Error("تعرفهٔ زندهٔ ژرف معتبر نیست.");
-      const estimatedTotal = providerCost + Number(catalog.markup_toman || 10000);
-      setStatus("هزینهٔ برآوردی " + format(estimatedTotal) + " تومان است؛ در حال آپلود امن و رزرو اعتبار…");
+      const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
+      if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) throw new Error("قیمت نهایی برای این مدت در دسترس نیست.");
+      const estimatedTotal = Number(quote.price_toman);
+      setStatus("قیمت نهایی LOKAL: " + format(estimatedTotal) + " تومان؛ در حال آپلود امن و رزرو اعتبار…");
       const inputVideoPath = await uploadVideo(session, file);
       const result = await callArmexApi(session, "", {
         action: "create_zharf_video",
