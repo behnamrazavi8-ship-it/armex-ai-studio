@@ -194,10 +194,11 @@ test("Zharf T2V studio restores the latest user-owned job after reopening withou
 
 test("Zharf I2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
-  assert.match(api, /action === "zharf_video_recent_i2v"/);
-  assert.match(api, /requestedType = action === "zharf_video_recent_i2v" \? "i2v" : "t2v"/);
-  assert.match(studios, /\?action=zharf_video_recent_i2v/);
-  assert.match(studios, /void poll\(config, previous\.id, session, "i2v"\)/);
+  assert.match(api, /action === "zharf_video_active"/);
+  assert.match(api, /\.eq\("user_id", userId\)/);
+  assert.match(studios, /\?action=zharf_video_active/);
+  assert.match(studios, /lokal_zharf_video_pending_v1:i2v:/);
+  assert.match(studios, /void poll\(config, previousJobId, session, "i2v"\)/);
 });
 
 test("Zharf worker publishes truthful generation, provider-download, and private-storage stages", async () => {
