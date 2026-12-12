@@ -281,7 +281,8 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
     }
     const payload: unknown = await response.json();
     const root = record(payload);
-    const containers = [root, record(root?.data), record(root?.result), record(record(root?.data)?.result)].filter(Boolean);
+    const containers = [root, record(root?.data), record(root?.result), record(record(root?.data)?.result)]
+      .filter((item): item is Record<string, unknown> => item !== null);
     const rows = Array.isArray(payload) ? payload : containers
       .flatMap((container) => [container.generations, container.items, container.requests, container.results, container.data])
       .find((value) => Array.isArray(value)) || null;
@@ -292,7 +293,8 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
     const generations = rows.map(safeZharfGeneration)
       .filter((item): item is Record<string, unknown> => item !== null).slice(0, 100);
     const now = Date.now();
-    const localJobs = (localRows as Record<string, unknown>[]).map((job) => ({
+    type LocalMatch = { job: Record<string, unknown>; prompt: string; model: string; createdAt: number };
+    const localJobs: LocalMatch[] = (localRows as Record<string, unknown>[]).map((job) => ({
       job,
       prompt: String(job.prompt || "").trim(),
       model: String(job.model || ""),
@@ -301,11 +303,13 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
     // Older unresolved submissions must remain recoverable. Match within 30 days,
     // but only by a mutual nearest timestamp so repeated prompts cannot cross-link.
     const windowMs = 30 * 24 * 60 * 60 * 1000;
-    const remainingJobs = new Set(localJobs);
-    const remainingGenerations = new Set(generations.filter((item) => Number(item.createdAt) <= now + 60 * 1000));
+    const remainingJobs = new Set<LocalMatch>(localJobs);
+    const remainingGenerations = new Set<Record<string, unknown>>(
+      generations.filter((item) => Number(item.createdAt) <= now + 60 * 1000)
+    );
     const recovered = new Set<string>();
     while (remainingJobs.size && remainingGenerations.size) {
-      const jobNearest = new Map<object, { candidate: Record<string, unknown>; distance: number; tied: boolean }>();
+      const jobNearest = new Map<LocalMatch, { candidate: Record<string, unknown>; distance: number }>();
       for (const item of remainingJobs) {
         const matches = [...remainingGenerations].filter((candidate) =>
           candidate.model === item.model && candidate.prompt === item.prompt &&
@@ -316,7 +320,7 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
           jobNearest.set(item, { ...matches[0], tied: false });
         }
       }
-      const generationNearest = new Map<object, { item: typeof localJobs[number]; distance: number; tied: boolean }>();
+      const generationNearest = new Map<Record<string, unknown>, { item: LocalMatch; distance: number }>();
       for (const candidate of remainingGenerations) {
         const matches = [...remainingJobs].filter((item) =>
           candidate.model === item.model && candidate.prompt === item.prompt &&
