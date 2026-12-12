@@ -19,7 +19,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   const activePolls = new Set();
   const studios = {
     i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
-    t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",output:"#zharf-t2v-output" },
+    t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",progress:"#zharf-t2v-progress",output:"#zharf-t2v-output" },
   };
   const modelsFor = (type) => (catalog?.models || []).filter((model) => model.type === type);
   const setStatus = (config, message, error = false) => {
@@ -27,6 +27,61 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (!target) return;
     target.textContent = message;
     target.classList.toggle("error", error);
+  };
+  const generationStages = [
+    { id:"provider_check", label:"ارسال و ثبت درخواست در ژرف" },
+    { id:"provider_processing", label:"تولید فریم‌ها و ساخت ویدئو توسط ژرف" },
+    { id:"provider_ready", label:"تولید کامل؛ آماده‌سازی خروجی ژرف" },
+    { id:"downloading", label:"انتقال فایل خروجی از ژرف به LOKAL" },
+    { id:"saving", label:"ذخیره و اعتبارسنجی فایل در فضای خصوصی" },
+    { id:"finalizing", label:"نهایی‌سازی و آماده‌سازی نمایش ویدئو" },
+  ];
+  const renderGenerationProgress = (config, stage, status, detail = "") => {
+    if (config !== studios.t2v) return;
+    const panel = $(config.progress);
+    if (!panel) return;
+    panel.hidden = false;
+    const stepsTarget = panel.querySelector("[data-zharf-progress-steps]");
+    const title = panel.querySelector("[data-zharf-progress-title]");
+    const description = panel.querySelector("[data-zharf-progress-detail]");
+    const failed = ["failed", "canceled", "expired"].includes(status);
+    const complete = ["completed", "billing_review"].includes(status);
+    const activeStage = generationStages.some((item) => item.id === stage)
+      ? stage
+      : status === "processing" ? "provider_processing" : "provider_check";
+    const activeIndex = complete ? generationStages.length - 1 : Math.max(0, generationStages.findIndex((item) => item.id === activeStage));
+    if (title) title.textContent = failed ? "فرایند ساخت ویدئو متوقف شد" : complete ? "ویدئو آماده شد" : "روند ساخت ویدئو در ژرف";
+    if (description) description.textContent = detail || (failed ? "وضعیت نهایی درخواست را بررسی کن." : complete ? "فایل ویدئو آمادهٔ نمایش است." : generationStages[activeIndex].label);
+    if (!stepsTarget) return;
+    if (stepsTarget.dataset.initialized !== "true") {
+      stepsTarget.replaceChildren();
+      generationStages.forEach((item, index) => {
+        const step = document.createElement("li");
+        step.className = "zharf-progress-step";
+        step.dataset.stage = item.id;
+        const marker = document.createElement("span");
+        marker.className = "zharf-progress-marker";
+        marker.setAttribute("aria-hidden", "true");
+        marker.textContent = String(index + 1).toLocaleString("fa-IR");
+        const label = document.createElement("span");
+        label.className = "zharf-progress-label";
+        label.textContent = item.label;
+        step.append(marker, label);
+        stepsTarget.append(step);
+      });
+      stepsTarget.dataset.initialized = "true";
+    }
+    [...stepsTarget.children].forEach((step, index) => {
+      const isDone = complete || (!failed && index < activeIndex);
+      const isActive = !complete && !failed && index === activeIndex;
+      step.classList.toggle("is-complete", isDone);
+      step.classList.toggle("is-active", isActive);
+      step.classList.toggle("is-failed", failed && index === activeIndex);
+      const marker = step.querySelector(".zharf-progress-marker");
+      if (marker) marker.textContent = isDone ? "✓" : String(index + 1).toLocaleString("fa-IR");
+    });
+    panel.classList.toggle("is-complete", complete);
+    panel.classList.toggle("is-failed", failed);
   };
   const renderPrice = (config, type) => {
     const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
@@ -151,9 +206,16 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
               ? (job.status === "canceled" ? "درخواست لغو شد؛ بازگشت اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ بازگشت اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
             : stageMessage + (job.error_code ? " · "+job.error_code : "");
-          setStatus(config, mismatch
-            ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ درخواست لغو شده/در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
-            : statusMessage, refundTerminal && !refundConfirmed);
+          if (type === "t2v") {
+            renderGenerationProgress(config, job.progress_stage, job.status, mismatch
+              ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ برداشت اضافه انجام نمی‌شود. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان."
+              : statusMessage);
+            setStatus(config, mismatch ? "درخواست به‌دلیل اختلاف مبلغ در حال پیگیری است؛ رزرو اولیه حفظ شده است." : "", refundTerminal && !refundConfirmed);
+          } else {
+            setStatus(config, mismatch
+              ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ درخواست لغو شده/در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
+              : statusMessage, refundTerminal && !refundConfirmed);
+          }
           if (job.status === "completed" || job.status === "billing_review") {
             if (job.video_url) {
               showOutput(config, job);
@@ -174,7 +236,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             return;
           }
         } catch (error) {
-          setStatus(config, String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
+          const errorMessage = String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است.");
+          if (type === "t2v") {
+            const panel = $(config.progress);
+            const detail = panel?.querySelector("[data-zharf-progress-detail]");
+            if (panel) panel.hidden = false;
+            if (detail) detail.textContent = errorMessage + " · رزرو اعتبار حفظ شده است.";
+            setStatus(config, "", true);
+          } else setStatus(config, errorMessage, true);
         }
         await new Promise((resolve) => setTimeout(resolve, 8000));
       }
@@ -186,7 +255,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const config = studios[type], button = $(config.button);
     if (!config || !button || button.disabled) return;
     button.disabled = true;
-    setStatus(config, "در حال بررسی حساب و آماده‌سازی درخواست امن…");
+    if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "در حال بررسی حساب و آماده‌سازی درخواست امن برای ژرف…");
+    setStatus(config, type === "t2v" ? "" : "در حال بررسی حساب و آماده‌سازی درخواست امن…");
     let session = null;
     try {
       session = await currentSession();
@@ -219,7 +289,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
-      setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
+      if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. منتظر شروع تولید ژرف هستیم…");
+      else setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
     } catch (error) {
       const responsePayload = error?.payload || {};
@@ -230,11 +301,15 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         "submission_transport_unknown",
       ]);
       if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
-        setStatus(config, String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست ژرف نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن."), true);
+        const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست ژرف نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
+        if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", message);
+        setStatus(config, type === "t2v" ? "" : message, true);
         try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
         return; // Keep generation disabled: the provider may already have accepted this paid request.
       }
-      setStatus(config, String(error?.message || "ساخت ویدئو ناموفق بود."), true);
+      const message = String(error?.message || "ساخت ویدئو ناموفق بود.");
+      if (type === "t2v") renderGenerationProgress(config, "provider_check", "failed", message);
+      setStatus(config, message, true);
       button.disabled = false;
       if (error?.status === 402) {
         const walletLink = document.querySelector('[data-page="wallet"]');
@@ -255,6 +330,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   const openStudio = async (type) => {
     const config = studios[type]; if (!config || !$(config.model)) return;
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ ژرف…");
+    if (type === "t2v") { const progress = $(config.progress); if (progress) progress.hidden = true; }
     try {
       await loadCatalog(); renderStudio(config,type);
       if (type === "t2v") {
@@ -267,7 +343,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
           const button = $(config.button);
           if (button && active) button.disabled = true;
-          setStatus(config, "درخواست قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، نتیجه در حال بازیابی است.");
+          renderGenerationProgress(config, previous.progress_stage, previous.status, "درخواست قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است.");
+          setStatus(config, "");
           void poll(config, previous.id, session, "t2v");
         } else {
           setStatus(config, "کاتالوگ ژرف آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
