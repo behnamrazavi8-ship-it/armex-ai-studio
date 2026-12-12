@@ -271,8 +271,8 @@ test("curated dashboard video playback uses static CDN assets and never calls th
 
 
 test("dashboard navigation binds every data-page control without calling forEach on a single element", () => {
-  assert.match(html, /\$\$\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
-  assert.doesNotMatch(html, /\$\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
+  assert.match(html, /document\.querySelectorAll\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
+  assert.doesNotMatch(html, /document\.querySelector\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
 });
 
 test("dashboard active tool count is derived from the four rendered video tool destinations", () => {
