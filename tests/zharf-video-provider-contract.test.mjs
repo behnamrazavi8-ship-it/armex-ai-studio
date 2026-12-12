@@ -177,16 +177,30 @@ test("Zharf never silently increases a user's accepted reservation after provide
 });
 
 
-test("Zharf T2V and I2V studio opening never auto-recovers ambiguous prior jobs", async () => {
+test("Zharf T2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
-  assert.match(api, /action === "zharf_video_active"/);
-  assert.match(api, /\.in\("status", \["submitting", "submission_unknown", "processing"\]\)/);
-  assert.doesNotMatch(studios, /zharf_video_active/);
-  assert.doesNotMatch(studios, /lokal_zharf_video_pending_v1/);
-  assert.match(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
+  assert.match(api, /action === "zharf_video_recent"/);
+  assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
+  assert.match(api, /\.eq\("user_id", userId\)/);
+  assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
+  assert.match(studios, /\?action=zharf_video_recent/);
+  assert.match(studios, /void poll\(config, previous\.id, session, "t2v"\)/);
+  assert.doesNotMatch(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
   assert.match(v2v, /zharf_video_active/);
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
+});
+
+test("Zharf worker publishes truthful generation, provider-download, and private-storage stages", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /_lokal_progress_stage/);
+  for (const stage of ["provider_check", "provider_processing", "provider_ready", "downloading", "saving", "finalizing"]) {
+    assert.ok(worker.includes('"'+stage+'"'), "missing worker progress stage: "+stage);
+  }
+  assert.match(api, /progress_stage: record\(local\.parameters\)\?\._lokal_progress_stage/);
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(studios, /مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف/);
+  assert.match(studios, /setTimeout\(resolve, 8000\)/);
 });
 
 
