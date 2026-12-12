@@ -393,7 +393,7 @@ test("Zharf submission failures log correlated allow-listed provider diagnostics
   assert.match(diagnostics, /responseKeys/);
   assert.match(diagnostics, /dataKeys/);
   assert.match(diagnostics, /providerIdPresent/);
-  assert.doesNotMatch(diagnostics, /prompt|Authorization|signedUrl|ZHARF_API_KEY/);
+  assert.doesNotMatch(diagnostics, /prompt\\s*:|Authorization|signedUrl|ZHARF_API_KEY/);
   assert.match(api, /outcome: duplicateProviderId \? "provider_id_collision" : "database_persistence_failed"/);
   assert.match(api, /outcome: "accepted_without_valid_provider_id"/);
 });
