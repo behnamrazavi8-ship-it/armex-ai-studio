@@ -3,6 +3,7 @@ const MARKUP_TOMAN = 10000;
 const MODELS = new Set([
   "longcat-distilled-text-to-video",
   "wan-3-0-text-to-video",
+  "wan-3-0-image-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
