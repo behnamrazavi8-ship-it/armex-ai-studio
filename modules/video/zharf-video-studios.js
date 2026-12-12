@@ -28,60 +28,16 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     target.textContent = message;
     target.classList.toggle("error", error);
   };
-  const generationStages = [
-    { id:"provider_check", label:"ارسال و ثبت درخواست در ژرف" },
-    { id:"provider_processing", label:"تولید فریم‌ها و ساخت ویدئو توسط ژرف" },
-    { id:"provider_ready", label:"تولید کامل؛ آماده‌سازی خروجی ژرف" },
-    { id:"downloading", label:"انتقال فایل خروجی از ژرف به LOKAL" },
-    { id:"saving", label:"ذخیره و اعتبارسنجی فایل در فضای خصوصی" },
-    { id:"finalizing", label:"نهایی‌سازی و آماده‌سازی نمایش ویدئو" },
-  ];
-  const renderGenerationProgress = (config, stage, status, detail = "") => {
+  const renderGenerationProgress = (config, stage, status) => {
     if (config !== studios.t2v) return;
     const panel = $(config.progress);
     if (!panel) return;
-    panel.hidden = false;
-    const stepsTarget = panel.querySelector("[data-zharf-progress-steps]");
-    const title = panel.querySelector("[data-zharf-progress-title]");
-    const description = panel.querySelector("[data-zharf-progress-detail]");
     const failed = ["failed", "canceled", "expired"].includes(status);
     const complete = ["completed", "billing_review"].includes(status);
-    const activeStage = generationStages.some((item) => item.id === stage)
-      ? stage
-      : status === "processing" ? "provider_processing" : "provider_check";
-    const activeIndex = complete ? generationStages.length - 1 : Math.max(0, generationStages.findIndex((item) => item.id === activeStage));
-    if (title) title.textContent = failed ? "فرایند ساخت ویدئو متوقف شد" : complete ? "ویدئو آماده شد" : "روند ساخت ویدئو در ژرف";
-    if (description) description.textContent = detail || (failed ? "وضعیت نهایی درخواست را بررسی کن." : complete ? "فایل ویدئو آمادهٔ نمایش است." : generationStages[activeIndex].label);
-    if (!stepsTarget) return;
-    if (stepsTarget.dataset.initialized !== "true") {
-      stepsTarget.replaceChildren();
-      generationStages.forEach((item, index) => {
-        const step = document.createElement("li");
-        step.className = "zharf-progress-step";
-        step.dataset.stage = item.id;
-        const marker = document.createElement("span");
-        marker.className = "zharf-progress-marker";
-        marker.setAttribute("aria-hidden", "true");
-        marker.textContent = String(index + 1).toLocaleString("fa-IR");
-        const label = document.createElement("span");
-        label.className = "zharf-progress-label";
-        label.textContent = item.label;
-        step.append(marker, label);
-        stepsTarget.append(step);
-      });
-      stepsTarget.dataset.initialized = "true";
-    }
-    [...stepsTarget.children].forEach((step, index) => {
-      const isDone = complete || (!failed && index < activeIndex);
-      const isActive = !complete && !failed && index === activeIndex;
-      step.classList.toggle("is-complete", isDone);
-      step.classList.toggle("is-active", isActive);
-      step.classList.toggle("is-failed", failed && index === activeIndex);
-      const marker = step.querySelector(".zharf-progress-marker");
-      if (marker) marker.textContent = isDone ? "✓" : String(index + 1).toLocaleString("fa-IR");
-    });
-    panel.classList.toggle("is-complete", complete);
-    panel.classList.toggle("is-failed", failed);
+    panel.hidden = failed || complete;
+    panel.classList.toggle("is-active", !failed && !complete);
+    panel.dataset.stage = String(stage || "provider_processing");
+    panel.setAttribute("aria-hidden", String(failed || complete));
   };
   const renderPrice = (config, type) => {
     const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
