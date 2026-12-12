@@ -10,6 +10,7 @@ test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /https:\/\/platform\.zharf\.ai\/v1/);
   assert.match(api, /\/video\/generations/);
   assert.match(api, /longcat-distilled-text-to-video/);
+  assert.match(api, /wan-3-0-text-to-video/);
   assert.match(api, /longcat-distilled-image-to-video/);
   assert.match(api, /longcat-image-to-video/);
   assert.match(api, /duration_seconds/);
@@ -438,4 +439,12 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
   assert.match(studios, /provider_processing/);
   assert.match(studios, /renderGenerationProgress\(config, job\.progress_stage, job\.status/);
   assert.match(reveal, /zharf-video-output-player/);
+});
+
+
+test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected resolution", () => {
+  assert.match(api, /model === "wan-3-0-text-to-video" \? 2/);
+  assert.match(api, /resolutionValues\.length && \(!resolution \|\| !resolutionValues\.includes\(resolution\)\)/);
+  assert.match(api, /\(\(!isT2V \|\| model === "wan-3-0-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
+  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
 });
