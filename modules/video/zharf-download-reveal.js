@@ -31,12 +31,9 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
   heading.className = "video-output-download-heading";
   const title = document.createElement("strong");
   title.textContent = "در حال دانلود ویدئوی نهایی";
-  const percentLabel = document.createElement("span");
-  percentLabel.textContent = "۰٪";
-  heading.append(title, percentLabel);
-  const detail = document.createElement("p");
-  detail.textContent = "فایل MP4 از فضای خصوصی LOKAL دریافت می‌شود.";
-  panel.append(heading, detail);
+  title.textContent = "در حال دانلود ویدئو…";
+  heading.append(title);
+  panel.append(heading);
 
   const actions = document.createElement("div");
   actions.className = "video-output-actions";
@@ -62,10 +59,9 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
     if (total > 0) {
       const percent = Math.min(99, Math.floor(received / total * 100));
       setReveal(percent);
-      percentLabel.textContent = percent.toLocaleString("fa-IR") + "٪";
-      detail.textContent = "دریافت‌شده: " + formatBytes(received) + " از " + formatBytes(total);
+      overlay.classList.remove("is-indeterminate");
     } else {
-      detail.textContent = "دریافت‌شده: " + formatBytes(received) + " · حجم کل از سرور اعلام نشده است.";
+      overlay.classList.add("is-indeterminate");
     }
   };
 
@@ -77,8 +73,8 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
     overlay.hidden = false;
     panel.hidden = false;
     title.textContent = "در حال دانلود ویدئوی نهایی";
-    percentLabel.textContent = "۰٪";
-    detail.textContent = "در حال برقراری اتصال امن به فایل ویدئو…";
+    title.textContent = "در حال دانلود ویدئو…";
+    overlay.classList.remove("is-indeterminate");
     onStatus("در حال دریافت فایل ویدئو از فضای خصوصی LOKAL…");
     try {
       const response = await fetch(sourceUrl, { cache: "no-store" });
@@ -132,14 +128,11 @@ export function mountZharfVideoOutput(target, sourceUrl, { filename = "lokal-ai-
 
       setReveal(100);
       overlay.hidden = true;
-      percentLabel.textContent = "۱۰۰٪";
       title.textContent = "دانلود ویدئو کامل شد";
-      detail.textContent = "فایل کامل و سالم دریافت شد؛ ویدئو برای پخش و ذخیره آماده است.";
       hint.textContent = "دانلود کامل شد · پخش از فایل دریافت‌شده";
       onStatus("دانلود کامل شد؛ فایل ویدئو با موفقیت دریافت و برای پخش آماده شد.");
     } catch (error) {
-      title.textContent = "دانلود کامل نشد";
-      detail.textContent = String(error?.message || "دریافت فایل ویدئو ناموفق بود.");
+      title.textContent = "دانلود ویدئو ناموفق بود";
       onStatus(String(error?.message || "دانلود فایل ویدئو ناموفق بود."), true);
     } finally {
       download.disabled = false;
