@@ -94,7 +94,7 @@ export async function onRequestGet({ request }) {
       headers: { Accept: "application/json" },
       signal: controller.signal,
     });
-    if (!response.ok) return Response.json({ success: false, error: "تعرفهٔ زندهٔ ژرف فعلاً در دسترس نیست." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    if (!response.ok) return Response.json({ success: false, error: "قیمت نهایی در حال حاضر در دسترس نیست." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     const catalog = await response.json();
     const root = object(catalog);
     const models = rowsFrom(catalog).filter((row) => MODELS.has(String(row.id || ""))).map((row) => {
@@ -156,7 +156,7 @@ export async function onRequestGet({ request }) {
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "AbortError";
-    return Response.json({ success: false, error: timedOut ? "دریافت تعرفهٔ روز ژرف بیش از حد طول کشید." : "ارتباط با کاتالوگ ژرف برقرار نشد." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ success: false, error: "قیمت نهایی در حال حاضر در دسترس نیست." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   } finally {
     clearTimeout(timeout);
   }
