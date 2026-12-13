@@ -207,31 +207,87 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   if(created.success!==true||!created.conversation?.id)throw new Error("ساخت گفتگوی امن برای بارگذاری تصویر ناموفق بود.");
   activeChatConversationId=created.conversation.id;
   chatTitle.textContent=created.conversation.title||"گفتگو با تصویر";
-  await loadChatHistoryList(session);
+  // History refresh is not required to upload; do it in the background so it
+  // cannot add another network round-trip to the critical upload path.
+  void loadChatHistoryList(session);
   return activeChatConversationId;
+ };
+ const uploadSignedMediaWithProgress=(session,init,file,index,total)=>{
+  const storageUrl=String(supabase.storage?.url||"").replace(/\\/$/,"");
+  const apiKey=supabase.supabaseKey||supabase.storage?.headers?.apikey||"";
+  if(!storageUrl||!apiKey)throw new Error("اتصال امن فضای ذخیره‌سازی آماده نیست؛ صفحه را تازه‌سازی کن.");
+  const objectPath=String(init.path).split("/").map(encodeURIComponent).join("/");
+  const endpoint=storageUrl+"/object/upload/sign/"+encodeURIComponent(init.bucket)+"/"+objectPath+"?token="+encodeURIComponent(init.token);
+  return new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();
+   xhr.open("PUT",endpoint,true);
+   xhr.timeout=Math.max(30000,Math.min(120000,15000+Math.ceil(file.size/(512*1024))*1000));
+   xhr.setRequestHeader("apikey",apiKey);
+   xhr.setRequestHeader("Authorization","Bearer "+session.access_token);
+   xhr.setRequestHeader("Content-Type",file.type);
+   xhr.setRequestHeader("Cache-Control","max-age=3600");
+   xhr.setRequestHeader("x-upsert","false");
+   xhr.upload.onprogress=event=>{
+    if(!event.lengthComputable||!event.total)return;
+    const percent=Math.min(100,Math.round(event.loaded/event.total*100));
+    setChatStatus("در حال انتقال تصویر "+index+" از "+total+" · "+percent+"٪");
+   };
+   xhr.onload=()=>{
+    if(xhr.status>=200&&xhr.status<300){resolve();return}
+    let detail="";
+    try{const body=JSON.parse(xhr.responseText||"{}");detail=body.message||body.error||""}catch{}
+    reject(Object.assign(new Error(detail||"پاسخ فضای ذخیره‌سازی ناموفق بود (HTTP "+xhr.status+")."),{status:xhr.status}));
+   };
+   xhr.onerror=()=>reject(Object.assign(new Error("ارتباط با فضای ذخیره‌سازی قطع شد؛ در حال بررسی امکان بازیابی آپلود…"),{code:"network"}));
+   xhr.ontimeout=()=>reject(Object.assign(new Error("انتقال تصویر بیش از زمان مجاز طول کشید؛ در حال بررسی امکان بازیابی آپلود…"),{code:"timeout"}));
+   xhr.onabort=()=>reject(Object.assign(new Error("انتقال تصویر متوقف شد."),{code:"aborted"}));
+   xhr.send(file);
+  });
  };
  const uploadSelectedImages=async(session)=>{
   if(!selectedImageFiles.length)return [];
   const conversationId=await ensureConversationForAttachment(session);
+  const total=selectedImageFiles.length;
   const completedAttachments=selectedImageFiles.map((_,index)=>uploadedAttachments[index]||null);
-  for(let index=0;index<selectedImageFiles.length;index++){
-   if(completedAttachments[index])continue;
-   const file=selectedImageFiles[index];
-   setChatStatus("در حال آماده‌سازی مجوز امن تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
+  const pending=selectedImageFiles.map((file,index)=>({file,index:index+1,slot:index}))
+   .filter(item=>!completedAttachments[item.slot]);
+  // Prepare signed upload grants concurrently, then transfer independent files
+  // concurrently. This avoids serial network round-trips for multi-image chat.
+  setChatStatus("در حال آماده‌سازی مجوز امن "+pending.length+" تصویر…");
+  await Promise.all(pending.map(async item=>{
    const init=await callArmexApi(session,"",{action:"create_media_upload",conversation_id:conversationId,
-    mime_type:file.type,filename:file.name,size_bytes:file.size});
-   if(init.success!==true||!init.attachment_id||!init.path||!init.token||!init.bucket)throw new Error("آماده‌سازی بارگذاری تصویر "+(index+1)+" ناموفق بود.");
-   setChatStatus("در حال انتقال فایل تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
-   const {error:uploadError}=await supabase.storage.from(init.bucket).uploadToSignedUrl(
-    init.path,init.token,file,{contentType:file.type,cacheControl:"3600"}
-   );
-   if(uploadError)throw new Error("آپلود تصویر "+(index+1)+" انجام نشد: "+uploadError.message);
-   setChatStatus("انتقال تصویر انجام شد؛ در حال تأیید امن فایل "+(index+1)+"…");
+    mime_type:item.file.type,filename:item.file.name,size_bytes:item.file.size});
+   if(init.success!==true||!init.attachment_id||!init.path||!init.token||!init.bucket)
+    throw new Error("آماده‌سازی بارگذاری تصویر "+item.index+" ناموفق بود.");
+   item.init=init;
+  }));
+  await Promise.all(pending.map(async item=>{
+   const {file,index,slot,init}=item;
+   setChatStatus("در حال انتقال تصویر "+index+" از "+total+"…");
+   try{
+    await uploadSignedMediaWithProgress(session,init,file,index,total);
+   }catch(uploadError){
+    // If the server accepted the bytes but the response was lost, finalize
+    // first instead of needlessly retransmitting the same image.
+    let recovered=null;
+    try{
+     const check=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
+     if(check.success===true&&check.attachment?.id)recovered=check.attachment;
+    }catch{}
+    if(recovered){
+     completedAttachments[slot]=recovered;uploadedAttachments=completedAttachments.slice();return;
+    }
+    if(uploadError?.code!=="network"&&uploadError?.code!=="timeout")throw uploadError;
+    setChatStatus("ارتباط ناپایدار بود؛ یک‌بار دیگر تصویر "+index+" را منتقل می‌کنم…");
+    await uploadSignedMediaWithProgress(session,init,file,index,total);
+   }
+   setChatStatus("انتقال تصویر "+index+" انجام شد؛ در حال تأیید امن…");
    const completed=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
-   if(completed.success!==true||!completed.attachment?.id)throw new Error("تأیید امن تصویر "+(index+1)+" انجام نشد.");
-   completedAttachments[index]=completed.attachment;
+   if(completed.success!==true||!completed.attachment?.id)
+    throw new Error("تأیید امن تصویر "+index+" ناموفق بود؛ دوباره ارسال کن.");
+   completedAttachments[slot]=completed.attachment;
    uploadedAttachments=completedAttachments.slice();
-  }
+  }));
   window.LOKAL_PROMPT_REFERENCE_IMAGE_URL=completedAttachments[0]?.signed_url||"";
   window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=completedAttachments.map(item=>item?.signed_url).filter(Boolean);
   window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=completedAttachments.map(item=>item?.id).filter(Boolean);
