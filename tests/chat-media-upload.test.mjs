@@ -21,7 +21,7 @@ test("chat uploads use the original sequential upload and finalize flow", () => 
 
 test("chat upload recovery reconciles direct Storage completion before using the authenticated API relay", () => {
   assert.match(chat, /uploadToSignedUrl\(/);
-  assert.match(chat, /if\(!recovered\)/);
+  assert.match(chat, /if\(!completed\)/);
   assert.match(chat, /chat_media_relay/);
   assert.match(chat, /relayChatMediaWithApi\(session,init,file\)/);
   assert.doesNotMatch(chat, /ارتباط ناپایدار بود؛ یک‌بار دیگر/);
