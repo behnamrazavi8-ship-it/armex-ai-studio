@@ -545,7 +545,7 @@
    return;
   }
   if(event.state?.lokalRoute==='workspace'){
-   window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:event.state.lokalWorkspacePage||'home'}}));
+   window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:event.state.lokalWorkspacePage||'home',history:false}}));
    return;
   }
   // No prior app route remains. If a workspace page was open, its first Back
@@ -1025,7 +1025,7 @@ else{
  document.getElementById("workspace-home").addEventListener("click",()=>{if(!activeSession)return;landingView=true;renderSession(activeSession);history.pushState({lokalRoute:'public'},'',location.pathname+location.search+'#top');window.scrollTo({top:0,behavior:"smooth"})});
  document.getElementById("return-workspace").addEventListener("click",()=>{if(!activeSession)return;landingView=false;renderSession(activeSession);window.lokalShowPage?.("home",{history:false});history.pushState({lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true},'',location.pathname+location.search+'#workspace-home');window.scrollTo({top:0,behavior:"smooth"})});
  window.addEventListener('lokal:show-public-home',()=>{landingView=true;renderSession(activeSession);window.scrollTo({top:0,behavior:'smooth'})});
- window.addEventListener('lokal:show-workspace',event=>{landingView=false;renderSession(activeSession);window.lokalShowPage?.(event.detail?.page||'home',{history:false});window.scrollTo({top:0,behavior:'smooth'})});
+ window.addEventListener('lokal:show-workspace',event=>{landingView=false;renderSession(activeSession);window.lokalShowPage?.(event.detail?.page||'home',{history:event.detail?.history!==false});window.scrollTo({top:0,behavior:'smooth'})});
  window.addEventListener('lokal:open-workspace',()=>{landingView=false;renderSession(activeSession);window.lokalShowPage?.('home',{history:false});history.pushState({lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true},'',location.pathname+location.search+'#workspace-home');window.scrollTo({top:0,behavior:'smooth'})});
  window.addEventListener('lokal:require-auth',event=>{
   landingView=true;
@@ -1060,7 +1060,7 @@ else{
     history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+publicHash);
    }
    history.pushState({lokalRoute:'workspace',lokalWorkspacePage:page},'',location.pathname+location.search+'#workspace-'+page);
-   window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page}}));
+   window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page,history:false}}));
   };
   card.addEventListener('click',openTool);
   card.addEventListener('keydown',event=>{
