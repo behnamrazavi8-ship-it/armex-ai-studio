@@ -112,7 +112,15 @@ const buildTariffs = (pricing) => {
 const safeModel = (row) => {
   const params = object(row.params) || {};
   const languages = strings(params.language || params.languages || row.languages);
-  const voices = strings(params.voice || params.voices || row.voices);
+  const voiceSource = params.voice || params.voices || row.voices;
+  const voices = strings(voiceSource);
+  const voiceDetails = Array.isArray(voiceSource) ? voiceSource.filter((item) => object(item)).map((item) => ({
+    name: String(item.name || item.value || item.id || ""),
+    gender: String(item.gender || ""),
+    accent: String(item.accent || item.dialect || ""),
+    language: String(item.language || ""),
+    description: String(item.description || ""),
+  })).filter((item) => item.name) : [];
   const operations = strings(row.operations);
   const tasks = classify(row).filter((task) => TASKS.includes(task));
   const persianKnown = languages.some((value) => /^(fa(?:[-_].*)?|fas|per|persian(?:\s*\(.*\))?|farsi)$/i.test(value));
@@ -124,6 +132,7 @@ const safeModel = (row) => {
     tasks,
     languages,
     voices,
+    voice_details: voiceDetails,
     operations,
     params,
     pricing: object(row.pricing) || {},
