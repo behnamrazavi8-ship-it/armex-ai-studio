@@ -11,7 +11,7 @@ const supabaseConfig = await readFile(new URL("../supabase/config.toml", import.
 test("GLM experiment is isolated behind its own Staging-only Edge Function and dedicated secret", () => {
   assert.match(endpoint, /PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN/);
   assert.match(endpoint, /CLOUDFLARE_ACCOUNT_ID/);
-  assert.match(endpoint, /configuredAccountId\.replace\(\/\^ID\(\?=\[0-9a-f\]\{32\}\)\$\/i, ""\)/);
+  assert.match(endpoint, /configuredAccountId\.replace\(\/\^ID\(\?=\[0-9a-f\]\{32\}\$\)\/i, ""\)/);
   assert.match(endpoint, /!\/\^\[0-9a-f\]\{32\}\$\/i\.test\(accountId\)/);
   assert.match(endpoint, /CLOUDFLARE_CHAT_URL \+ "\/" \+ accountId \+ "\/ai\/v1\/chat\/completions"/);
   assert.match(endpoint, /@cf\/zai-org\/glm-4\.7-flash/);
