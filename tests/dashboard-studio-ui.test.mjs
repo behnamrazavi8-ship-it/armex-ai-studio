@@ -201,13 +201,17 @@ test("Zharf studios use live prices and authenticated wallet-backed generation",
   assert.ok(html.includes('initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})'));
 });
 
-test("Video Studio uploads the selected image through the same-origin proxy before finalizing", () => {
-  assert.match(videoModuleSource, /fetch\("\/api\/video-image-upload"/);
-  assert.match(videoModuleSource, /"x-lokal-upload-bucket": reservation\.bucket/);
-  assert.match(videoModuleSource, /"x-lokal-upload-path": reservation\.path/);
-  assert.match(videoModuleSource, /"x-lokal-upload-token": reservation\.token/);
-  assert.match(videoModuleSource, /"x-lokal-upload-size": String\(file\.size\)/);
-  assert.match(videoModuleSource, /body: file/);
+test("Video Studio optimizes image uploads, reports measured progress and finalizes private storage", () => {
+  assert.match(videoModuleSource, /xhr\.open\("POST", "\/api\/video-image-upload", true\)/);
+  assert.match(videoModuleSource, /xhr\.upload\.onprogress/);
+  assert.match(videoModuleSource, /xhr\.timeout = 90000/);
+  assert.match(videoModuleSource, /prepareImageForUpload/);
+  assert.match(videoModuleSource, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
+  assert.match(videoModuleSource, /x-lokal-upload-bucket/);
+  assert.match(videoModuleSource, /x-lokal-upload-path/);
+  assert.match(videoModuleSource, /x-lokal-upload-token/);
+  assert.match(videoModuleSource, /x-lokal-upload-size/);
+  assert.match(videoModuleSource, /xhr\.send\(file\)/);
   assert.match(videoModuleSource, /action: "complete_media_upload"/);
   assert.doesNotMatch(videoModuleSource, /storage\.from\(reservation\.bucket\)\.uploadToSignedUrl/);
 });
