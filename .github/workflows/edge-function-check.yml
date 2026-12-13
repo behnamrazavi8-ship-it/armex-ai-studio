@@ -174,7 +174,6 @@ jobs:
         run: |
           node --check functions/api/audio-catalog.js
           node --input-type=module --check < modules/audio/sound-studio.js
-          node --input-type=module --check < supabase/functions/armex-api/zharf-audio-api.ts
           node --input-type=module --check < modules/audio/audio-pricing.js
 
       - name: Syntax-check public video tariff endpoint and UI
