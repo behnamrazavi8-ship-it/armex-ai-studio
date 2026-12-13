@@ -169,7 +169,7 @@ jobs:
       - name: Test public Zharf audio catalog
         run: node --test tests/audio-catalog.test.mjs
 
-      - name: Syntax-check Sound Studio audio catalog module
+      - name: Syntax-check Sound Studio audio catalog and live pricing modules
         run: |
           node --check functions/api/audio-catalog.js
           node --input-type=module --check < modules/audio/sound-studio.js
