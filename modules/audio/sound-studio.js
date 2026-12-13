@@ -18,13 +18,34 @@ function fillModels(){
  for(const [t,c] of Object.entries(tasks)){
   const models=catalogue?.tasks?.[t]||[];fillSelect($(c.model),models.map(m=>({value:m.id,label:m.name||m.id})));
  }
- fillVoices();updatePrice();
+ fillVoices();for(const task of ["music","effects","stt"])syncTaskControls(task);updatePrice();
 }
 function fillVoices(){
  const model=modelFor("tts"),params=model?.params||{},voices=optionsOf(params.voice||params.voices||model?.voices);
  fillSelect($("#sound-tts-voice"),voices);
  const formats=optionsOf(params.response_format||params.format||params.output_format);
  if(formats.length)fillSelect($("#sound-tts-format"),formats);
+ const speedOptions=optionsOf(params.speed),speedSelect=$("#sound-tts-speed");
+ if(speedOptions.length)fillSelect(speedSelect,speedOptions);
+ else if(params.speed&&Number.isFinite(Number(params.speed.min))&&Number.isFinite(Number(params.speed.max))){
+  const min=Number(params.speed.min),max=Number(params.speed.max);fillSelect(speedSelect,[min,Math.min(max,Math.max(min,1)),max]);
+ }
+ if(speedSelect?.parentElement)speedSelect.parentElement.hidden=!params.speed;
+ const volume=$("#sound-tts-volume");if(volume?.parentElement)volume.parentElement.hidden=!params.volume;
+}
+function syncTaskControls(task){
+ const model=modelFor(task),params=model?.params||{};
+ const volume=$("#sound-"+task+"-volume");if(volume?.parentElement)volume.parentElement.hidden=!params.volume;
+ if(task==="music"||task==="effects"){
+  const duration=$("#sound-"+task+"-duration"),values=optionsOf(params.duration_seconds||params.duration);
+  if(values.length)fillSelect(duration,values);
+  const formats=optionsOf(params.response_format||params.format||params.output_format);
+  const format=$("#sound-"+task+"-format");if(formats.length)fillSelect(format,formats);
+ }
+ if(task==="stt"){
+  const language=$("#sound-stt-language"),languages=optionsOf(params.language);
+  if(language&&languages.length){const prior=language.value;language.replaceChildren();const auto=document.createElement("option");auto.value="auto";auto.textContent="تشخیص خودکار";language.append(auto);languages.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;language.append(o)});if(languages.includes(prior))language.value=prior;}
+ }
 }
 function setStatus(message){const n=$("#sound-job-status");if(n)n.textContent=message;}
 function renderLibrary(){
@@ -129,8 +150,8 @@ async function generate(){
   const session=await currentSession(),model=modelFor(active);if(!model)throw new Error("مدل معتبری انتخاب نشده است.");
   const text=active==="tts"?$("#sound-tts-text")?.value.trim():active==="music"?$("#sound-music-prompt")?.value.trim():active==="effects"?$("#sound-effects-prompt")?.value.trim():"";
   let body={action:"create_zharf_audio",task:active,model:model.id,request_id:crypto.randomUUID()};
-  if(active==="tts"){if(!text)throw new Error("متن را وارد کن.");body={...body,text,voice:$("#sound-tts-voice")?.value||"",response_format:$("#sound-tts-format")?.value||"mp3"};}
-  if(active==="music"||active==="effects"){if(!text)throw new Error("شرح تولید را وارد کن.");body={...body,text,duration_seconds:Number(active==="music"?$("#sound-music-duration")?.value:$("#sound-effects-duration")?.value),instrumental:$("#sound-music-instrumental")?.checked===true};}
+  if(active==="tts"){if(!text)throw new Error("متن را وارد کن.");body={...body,text,voice:$("#sound-tts-voice")?.value||"",response_format:$("#sound-tts-format")?.value||"mp3",speed:Number($("#sound-tts-speed")?.value||1),volume:Number($("#sound-tts-volume")?.value??100)};}
+  if(active==="music"||active==="effects"){if(!text)throw new Error("شرح تولید را وارد کن.");body={...body,text:active==="music"?($("#sound-music-style")?.value||"")+" · "+text:text,duration_seconds:Number(active==="music"?$("#sound-music-duration")?.value:$("#sound-effects-duration")?.value),response_format:$("#sound-"+active+"-format")?.value||"mp3",volume:Number($("#sound-"+active+"-volume")?.value??100),instrumental:$("#sound-music-instrumental")?.checked===true};}
   if(active==="stt"){
    const file=$("#sound-stt-file")?.files?.[0];if(!file)throw new Error("فایل صوتی را انتخاب کن.");
    if(file.size>25*1024*1024)throw new Error("حداکثر حجم فایل ۲۵ مگابایت است.");
@@ -156,8 +177,8 @@ export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}
  supabase=client;callApi=callArmexApi;loadWallet=loadWalletBalance;
  const status=$("#sound-studio-status"),refresh=$("#sound-studio-refresh"),generateButton=$("#sound-generate");
  document.querySelectorAll("[data-sound-tab]").forEach(b=>b.addEventListener("click",()=>switchTask(b.dataset.soundTab)));
- Object.values(tasks).forEach(c=>$(c.model)?.addEventListener("change",()=>{if(active==="tts")fillVoices();updatePrice();}));
- ["#sound-tts-text","#sound-music-prompt","#sound-effects-prompt","#sound-music-duration","#sound-effects-duration","#sound-stt-duration","#sound-tts-voice","#sound-tts-format"].forEach(sel=>$(sel)?.addEventListener("input",()=>updatePrice()));
+ Object.values(tasks).forEach(c=>$(c.model)?.addEventListener("change",()=>{if(active==="tts")fillVoices();syncTaskControls(active);updatePrice();}));
+ ["#sound-tts-text","#sound-music-prompt","#sound-effects-prompt","#sound-music-duration","#sound-effects-duration","#sound-stt-duration","#sound-tts-voice","#sound-tts-format","#sound-tts-speed","#sound-tts-volume","#sound-music-volume","#sound-effects-volume","#sound-music-format","#sound-effects-format"].forEach(sel=>$(sel)?.addEventListener("input",()=>updatePrice()));
  $("#sound-tts-model")?.addEventListener("change",()=>{fillVoices();updatePrice()});
  $("#sound-stt-file")?.addEventListener("change",async()=>{const file=$("#sound-stt-file")?.files?.[0];sttDurationSeconds=0;if(!file){updatePrice();return;}try{sttDurationSeconds=await audioDuration(file);updatePrice();}catch(e){setStatus(e.message||"مدت فایل خوانده نشد.");}});
  $("#sound-generate")?.addEventListener("click",generate);
