@@ -445,7 +445,7 @@
  const copyText=async text=>{try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return true}}catch{}const field=document.createElement('textarea');field.value=String(text||'');field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';field.style.pointerEvents='none';document.body.append(field);field.focus();field.select();field.setSelectionRange(0,field.value.length);let copied=false;try{copied=document.execCommand('copy')}catch{}field.remove();return copied};
  const readProjects=()=>{try{return JSON.parse(localStorage.getItem(storeKey)||'[]')}catch{return []}};
  const writeProjects=p=>{try{localStorage.setItem(storeKey,JSON.stringify(p));return true}catch{return false}};
- const workspacePages=new Set(['home','prompt','projects','account','image','video','image-to-video','video-to-video','text-to-video','chat','support','image-editor','wallet']);
+ const workspacePages=new Set(['home','prompt','projects','account','image','video','image-to-video','video-to-video','text-to-video','sound-studio','chat','support','image-editor','wallet']);
  const workspaceRoot=document.getElementById('workspace-app');
  function showPage(name,options={}){
   const target=workspacePages.has(name)?name:'home';
