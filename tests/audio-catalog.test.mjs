@@ -65,6 +65,7 @@ test("Sound Studio is a registered homepage destination with all four tools", ()
   assert.match(html, /modules\/audio\/sound-studio\.js/);
   assert.match(moduleSource, /fetch\("\/api\/audio-catalog"/);
   assert.match(html, /id="audio-pricing"/);
+  assert.match(html, /pricing-grid pricing-grid-four" id="audio-tariff-grid"/);
   assert.match(html, /data-audio-tariff="tts"/);
   assert.match(html, /data-audio-tariff="music"/);
   assert.match(html, /data-audio-tariff="effects"/);
