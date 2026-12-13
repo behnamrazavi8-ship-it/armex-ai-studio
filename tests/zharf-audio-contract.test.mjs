@@ -33,7 +33,12 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(migration, /armex_settle_zharf_audio_job/);
   assert.match(migration, /'lokal-zharf-audio','lokal-zharf-audio',false/i);
   assert.match(api, /lokal-zharf-audio/);
-  assert.match(api, /provider_usage_unverified/);\n  assert.doesNotMatch(api, /priced\\.unit/);\n  assert.match(api, /armex_reserve_zharf_audio_job/);\n  assert.match(api, /armex_settle_zharf_audio_job/);\n  assert.match(api, /audio\\/speech/);\n  assert.match(api, /audio\\/transcriptions/);
+  assert.match(api, /provider_usage_unverified/);
+  assert.doesNotMatch(api, /priced\.unit/);
+  assert.match(api, /armex_reserve_zharf_audio_job/);
+  assert.match(api, /armex_settle_zharf_audio_job/);
+  assert.ok(api.includes("/audio/speech"));
+  assert.ok(api.includes("/audio/transcriptions"));
   assert.match(api, /url\.origin\s*!==\s*"https:\/\/platform\.zharf\.ai"/);
   assert.match(api, /MARKUP_TOMAN\s*=\s*10_000/);
   assert.match(api, /audio_enabled:\s*true/);
