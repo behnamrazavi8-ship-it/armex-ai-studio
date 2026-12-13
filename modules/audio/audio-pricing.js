@@ -3,6 +3,7 @@ const tasks=["tts","music","effects","stt"];
 async function load(){
  const refresh=document.getElementById("refresh-audio-tariffs");
  const targets=[...document.querySelectorAll("[data-audio-summary]")];
+ const validity=document.getElementById("audio-tariff-validity");
  if(refresh)refresh.disabled=true;
  targets.forEach(x=>x.textContent="…");
  try{
@@ -11,6 +12,7 @@ async function load(){
   if(!response.ok||result.success!==true||!result.tasks)throw new Error("تعرفه در دسترس نیست");
   const until=result.prices_valid_until?new Date(result.prices_valid_until):null;
   const expired=until&&!Number.isNaN(until.getTime())&&until.getTime()<=Date.now();
+  if(validity)validity.textContent="قیمت‌ها از کاتالوگ زندهٔ ژرف دریافت شده‌اند؛ قیمت نهایی هر درخواست هنگام ثبت دوباره محاسبه می‌شود.";
   for(const task of tasks){
    const target=document.querySelector('[data-audio-summary="'+task+'"]');if(!target)continue;
    if(expired){target.textContent="تعرفه منقضی شده";continue;}
