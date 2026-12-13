@@ -15,6 +15,13 @@ const ceil=(v:number)=>Math.ceil(v-1e-9);
 const zharfToman=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?ceil(n*1000):null;};
 const rows=(payload:unknown):Row[]=>{const root=obj(payload);const a=Array.isArray(payload)?payload:Array.isArray(root?.data)?root.data:Array.isArray(root?.models)?root.models:[];return a.map(obj).filter((x):x is Row=>!!x);};
 const allowed=(value:unknown):string[]=>{if(Array.isArray(value))return value.map(x=>String(obj(x)?.value??obj(x)?.name??x));const r=obj(value);for(const k of ["enum","options","values","allowed_values"])if(Array.isArray(r?.[k]))return allowed(r[k]);return [];};
+function volumeValue(param:unknown,slider:number):number|undefined{
+ const p=obj(param);if(!p)return undefined;
+ const min=Number(p.min),max=Number(p.max);
+ if(Number.isFinite(min)&&Number.isFinite(max)&&max>=min)return min+(max-min)*Math.max(0,Math.min(100,slider))/100;
+ const values=allowed(param);if(values.length){const picked=values[Math.round((values.length-1)*Math.max(0,Math.min(100,slider))/100)];const n=Number(picked);return Number.isFinite(n)?n:undefined;}
+ return undefined;
+}
 const taskFor=(r:Row):string[]=>{const id=String(r.id||"").toLowerCase(),name=String(r.name||"").toLowerCase(),desc=String(r.description||"").toLowerCase(),ops=allowed(r.operations).join(" ").toLowerCase(),txt=[id,name,desc,ops].join(" ");const out=allowed(r.output_modalities||r.output).join(" ").toLowerCase(),input=allowed(r.input_modalities||r.input).join(" ").toLowerCase();const t:string[]=[];if(/text.?to.?speech|speech.?synthesis|\btts\b/.test(txt))t.push("tts");if(/speech.?to.?text|transcri|\basr\b|whisper/.test(txt))t.push("stt");if(/music/.test(txt))t.push("music");if(/sound.?effect|text.?to.?audio|audio.?generation/.test(txt))t.push("effects");if(!t.length&&input.includes("text")&&out.includes("audio"))t.push("effects");if(!t.length&&input.includes("audio")&&out.includes("text"))t.push("stt");return [...new Set(t)];};
 async function catalog(){const res=await fetch(BASE+"/models",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});if(!res.ok)throw new Error("CATALOG_UNAVAILABLE");const payload=await res.json();return {root:obj(payload),models:rows(payload)};}
 function pricingFor(task:string,model:Row,input:Row):{providerToman:number;unit:string}|null{
@@ -101,7 +108,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  const text=typeof body.text==="string"?body.text.trim():"";
  const duration=Number(body.duration_seconds||0),voice=typeof body.voice==="string"?body.voice:"";
  const format=typeof body.response_format==="string"?body.response_format:"mp3";
- const params:Row={duration_seconds:duration,voice,response_format:format,language:typeof body.language==="string"?body.language:"",instrumental:body.instrumental===true};
+ const speed=Number(body.speed??1),volume=Number(body.volume??100),params:Row={duration_seconds:duration,voice,response_format:format,speed,volume,language:typeof body.language==="string"?body.language:"",instrumental:body.instrumental===true};
  if(task==="tts"&&(!text||text.length>MAX_TEXT))return fail("متن برای تبدیل به گفتار معتبر نیست.",400,cors);
  if(task==="stt"&&!validAudioPath(userId,body.input_audio_path))return fail("ابتدا فایل صوتی را به‌صورت امن بارگذاری کن.",400,cors);
  if((task==="music"||task==="effects")&&(!text||text.length>3000||duration<1||duration>600))return fail("شرح و مدت تولید معتبر نیست.",400,cors);
@@ -111,6 +118,8 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  if(task==="tts"&&voice&&voiceValues.length&&!voiceValues.includes(voice))return fail("صدای انتخاب‌شده برای این مدل معتبر نیست.",400,cors);
  const durationValues=allowed(modelParams.duration_seconds||modelParams.duration);
  if((task==="music"||task==="effects")&&durationValues.length&&!durationValues.includes(String(duration)))return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
+ const speedValues=allowed(modelParams.speed);if(task==="tts"&&modelParams.speed&&speedValues.length&&!speedValues.includes(String(speed)))return fail("سرعت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
+ const volumeParam=modelParams.volume;const normalizedVolume=volumeValue(volumeParam,volume);
  const priced=pricingFor(task,found.model,{text,duration_seconds:duration});if(!priced)return fail("تعرفهٔ معتبر برای این درخواست دریافت نشد؛ هیچ مبلغی رزرو نشد.",503,cors);
  const finalPrice=priced.providerToman+MARKUP;
  let reserved:Row;try{reserved=await reserve(db,userId,requestId,task,model,task==="stt"?null:text,params,finalPrice);}catch(error){const message=error instanceof Error?error.message:"رزرو امن اعتبار انجام نشد.";return fail(message,message.includes("موجودی")?402:message.includes("قبلی")?409:503,cors);}
@@ -121,7 +130,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  const apiKey=Deno.env.get("ZHARF_API_KEY")?.trim();if(!apiKey){await failJob(db,localId,"missing_provider_key").catch(()=>null);return fail("کلید امن ژرف در سرور تنظیم نشده است.",503,cors);}
  try{
   if(task==="tts"){
-   const response=await provider(apiKey,"/audio/speech",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify({model,input:text,voice:voice||undefined,response_format:format})});
+   const response=await provider(apiKey,"/audio/speech",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify({model,input:text,voice:voice||undefined,response_format:format,...(modelParams.speed?{speed}:{}),...(normalizedVolume!==undefined?{volume:normalizedVolume}:{})})});
    if(!response.ok){const payload=await response.text().catch(()=>"");if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status)){await failJob(db,localId,"provider_rejected_"+response.status);return fail("ژرف درخواست گفتار را رد کرد؛ اعتبار آزاد شد.",502,cors);}await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_http_"+response.status});return json({success:false,error_code:"provider_submission_unknown",job:{id:localId,status:"submission_unknown"},error:"پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد و درخواست را دوباره نفرست."},503,cors);}
    const mime=(response.headers.get("content-type")||"audio/mpeg").split(";")[0].toLowerCase();
    const bytes=new Uint8Array(await response.arrayBuffer());const path=await uploadOutput(db,userId,localId,bytes,mime);
@@ -143,7 +152,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
    const settled=await settle(db,localId,actualPrice.providerToman,null,null,transcript);await deleteInput(db,userId,path);
    return json({success:true,job:{id:localId,status:"completed",transcript,final_cost_toman:settled.final_cost_toman}},200,cors);
   }
-  const payload={model,prompt:text,duration_seconds:duration,...(task==="music"?{instrumental:body.instrumental===true,...(typeof body.lyrics==="string"?{lyrics:body.lyrics.slice(0,5000)}:{})}:{})};
+  const payload={model,prompt:text,duration_seconds:duration,...(normalizedVolume!==undefined?{volume:normalizedVolume}:{}),...(typeof body.response_format==="string"&&body.response_format?{format:body.response_format}:{}),...(task==="music"?{instrumental:body.instrumental===true,...(typeof body.lyrics==="string"?{lyrics:body.lyrics.slice(0,5000)}:{})}:{})};
   const response=await provider(apiKey,"/music/generations",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>null),providerId=safeId(obj(result)?.id??obj(obj(result)?.data)?.id);
   if(!response.ok){if(providerId&&[408,409,429].includes(response.status)||providerId&&response.status>=500){const {data:attached,error:attachError}=await db.rpc("armex_attach_zharf_audio_provider_id",{p_job_id:localId,p_provider_job_id:providerId});if(!attachError&&attached===true)return json({success:true,job:{id:localId,status:"processing"},reserved_toman:finalPrice,provider_job_id:providerId},202,cors);}
