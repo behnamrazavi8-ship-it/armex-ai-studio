@@ -201,7 +201,7 @@ test("Zharf studios use live prices and authenticated wallet-backed generation",
   assert.ok(html.includes('initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})'));
 });
 
-test("Video Studio optimizes image uploads, reports measured progress and finalizes private storage", () => {
+test("Video Studio optimizes images and uploads directly to private signed Storage before finalizing", () => {
   assert.match(videoModuleSource, /uploadToSignedUrl\(reservation\.path, reservation\.token, file/);
   assert.match(videoModuleSource, /contentType: file\.type/);
   assert.match(videoModuleSource, /upsert: false/);
