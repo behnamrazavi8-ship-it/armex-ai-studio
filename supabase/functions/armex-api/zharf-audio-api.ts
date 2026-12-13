@@ -63,6 +63,8 @@ async function quote(task:string,body:Row,cors:HeadersInit){
   const voice=typeof body.voice==="string"?body.voice:"";
   const voices=allowed(params.voice||params.voices||found.model.voices);
   if(task==="tts"&&voice&&voices.length&&!voices.includes(voice))return fail("صدای انتخاب‌شده برای این مدل معتبر نیست.",400,cors);
+  const durationValues=allowed(params.duration_seconds||params.duration);
+  if((task==="music"||task==="effects")&&durationValues.length&&!durationValues.includes(String(input.duration_seconds)))return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
   return json({success:true,task,model:modelId,provider_cost_toman:priced.providerToman,markup_toman:MARKUP,price_toman:priced.providerToman+MARKUP,pricing_unit:priced.unit,model_params:params},200,cors);
  }catch(e){return fail("کاتالوگ زندهٔ ژرف در دسترس نیست؛ قیمت حدسی اعلام نمی‌شود.",503,cors);}
 }
