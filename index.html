@@ -538,30 +538,21 @@
  }
  window.lokalShowPage=showPage;
  window.addEventListener('popstate',event=>{
-  // Android hardware Back is navigation only; it must never sign out or
-  // discard an authenticated session. Keep a safe homepage history entry
-  // so Back at the public root cannot leave the app's authenticated surface.
-  const signedIn=Boolean(activeSession?.user);
+  // Back follows the actual previous route. The public homepage is the
+  // terminal in-app route: a further Back is left to Android/WebView to exit.
   if(event.state?.lokalRoute==='public'){
    window.dispatchEvent(new CustomEvent('lokal:show-public-home'));
-   if(signedIn&&landingView){
-    history.pushState({lokalRoute:'public',lokalBackGuard:true},'',location.pathname+location.search+(location.hash||'#top'));
-   }
    return;
   }
   if(event.state?.lokalRoute==='workspace'){
    window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:event.state.lokalWorkspacePage||'home'}}));
    return;
   }
-  if(!workspaceRoot||workspaceRoot.hidden){
-   if(signedIn){
-    window.dispatchEvent(new CustomEvent('lokal:show-public-home'));
-    history.pushState({lokalRoute:'public',lokalBackGuard:true},'',location.pathname+location.search+'#top');
-   }
-   return;
+  // No prior app route remains. If a workspace page was open, its first Back
+  // lands on the public homepage; if already there, do not trap native Back.
+  if(workspaceRoot&&!workspaceRoot.hidden){
+   window.dispatchEvent(new CustomEvent('lokal:show-public-home'));
   }
-  window.dispatchEvent(new CustomEvent('lokal:show-public-home'));
-  if(signedIn)history.pushState({lokalRoute:'public',lokalBackGuard:true},'',location.pathname+location.search+'#top');
  });
  document.querySelectorAll('[data-page]:not(.feature)').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
  document.querySelectorAll(".feature[data-page]").forEach(card=>{const open=()=>showPage(card.dataset.page);card.addEventListener("click",open);card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}});});
