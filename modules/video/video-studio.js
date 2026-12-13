@@ -304,6 +304,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const uploadDirectToStorage = async (reservation, file) => {
     imageUploadProgress.update("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…", null,
       "انتقال مستقیم؛ بدون عبور فایل از سرور واسط.");
+    setStatus("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…");
     const { data, error } = await supabase.storage
       .from(reservation.bucket)
       .uploadToSignedUrl(reservation.path, reservation.token, file, {
@@ -326,6 +327,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
   const uploadReference = async (session, conversationId, file) => {
     imageUploadProgress.update("در حال آماده‌سازی تصویر…", null, "در حال دریافت مجوز امن آپلود.");
+    setStatus("در حال دریافت مجوز امن آپلود تصویر…");
     const reservation = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "create_media_upload",
       conversation_id: conversationId,
@@ -339,8 +341,10 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
 
     imageUploadProgress.update("در حال ارسال تصویر…", 0, "حجم فایل آماده‌شده: " + formatBytes(file.size));
+    setStatus("در حال ارسال تصویر به فضای ذخیره‌سازی…");
     await uploadDirectToStorage(reservation, file);
 
+    setStatus("تصویر ارسال شد؛ در حال تأیید نهایی تصویر…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
       attachment_id: reservation.attachment_id,
@@ -349,6 +353,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(finalized.error || "تأیید نهایی تصویر ناموفق بود.");
     }
     imageUploadProgress.update("تصویر با موفقیت آماده شد", 100, "حجم نهایی: " + formatBytes(file.size));
+    setStatus("تصویر با موفقیت ارسال و تأیید شد.");
     return reservation.attachment_id;
   };
 
@@ -372,9 +377,13 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     const fileBeingUploaded = selectedFile;
     if (imageOpen) imageOpen.disabled = true;
     try {
+      if (imageName) imageName.textContent = fileBeingUploaded.name + " · در حال ارسال…";
+      if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
+      setStatus("در حال بررسی ورود به حساب و آماده‌سازی آپلود تصویر…");
       const session = await currentSession();
       if (!sameFile(uploadedReference, fileBeingUploaded) || uploadedReference.user_id !== session.user.id) {
         imageUploadProgress.update("در حال بهینه‌سازی تصویر…", null, "در صورت بزرگ بودن عکس، حجم آن بدون تغییر محسوس در کیفیت کاهش می‌یابد.");
+        setStatus("در حال بهینه‌سازی تصویر برای ارسال…");
         const uploadFile = await withUploadTimeout(() => prepareImageForUpload(fileBeingUploaded), 30000, "بهینه‌سازی تصویر");
         const conversationId = await createConversation(session);
         const attachmentId = await uploadReference(session, conversationId, uploadFile);
@@ -706,8 +715,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     uploadedReference = null;
     try { localStorage.removeItem(DRAFT_KEY); } catch {}
     setImagePreview(file);
-    if (imageName) imageName.textContent = file.name;
-    if (imageOpen) imageOpen.textContent = "ارسال تصویر";
+    if (imageName) imageName.textContent = file.name + " · در حال ارسال…";
+    if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
+    setStatus("تصویر انتخاب شد؛ در حال ارسال…");
     void uploadSelectedImage();
   };
 
