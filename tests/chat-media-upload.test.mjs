@@ -11,7 +11,7 @@ test("chat sends every selected image through one authenticated raw upload reque
   assert.match(chat, /action:"chat_media_upload"/);
   assert.match(chat, /callArmexApi\(session,"\?"\+query\.toString\(\),file,\{raw:true\}\)/);
   assert.match(chat, /payload\.attachment_ids=attachments\.map\(item=>item\.id\)/);
-  assert.doesNotMatch(chat, /inline_images|FileReader|data_url/);
+  assert.doesNotMatch(chat, /inline_images|inlineImages|FileReader|data_url/);
 });
 
 test("one-step upload validates owner, conversation, MIME, size and image signature", () => {
