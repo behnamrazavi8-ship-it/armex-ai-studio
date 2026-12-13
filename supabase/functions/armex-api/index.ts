@@ -495,7 +495,23 @@ const relayChatMediaUpload = async (
   }
   let bytes: Uint8Array;
   try {
-    bytes = new Uint8Array(await request.arrayBuffer());
+    const reader = request.body?.getReader();
+    if (!reader) return fail("Image body is missing", 400, cors);
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      received += part.value.byteLength;
+      if (received > expectedSize || received > CHAT_MEDIA_MAX_IMAGE_BYTES) {
+        await reader.cancel();
+        return fail("Image body exceeds its registered size", 413, cors);
+      }
+      chunks.push(part.value);
+    }
+    bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   } catch {
     return fail("Could not receive the image through the secure API relay", 400, cors);
   }
