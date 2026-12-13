@@ -31,7 +31,7 @@ grant select,insert,update on public.armex_zharf_audio_jobs to service_role;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('lokal-zharf-audio','lokal-zharf-audio',false,52428800,
-  array['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/flac','audio/ogg','audio/opus','audio/aac','audio/mp4','audio/webm','application/octet-stream'])
+  array['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/flac','audio/ogg','audio/opus','audio/aac','audio/mp4','audio/webm','audio/pcm','application/octet-stream'])
 on conflict(id) do update set public=false,file_size_limit=52428800,
   allowed_mime_types=excluded.allowed_mime_types;
 
