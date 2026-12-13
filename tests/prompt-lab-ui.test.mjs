@@ -81,11 +81,12 @@ test("successful login and restored sessions stay on the public homepage until a
 });
 
 
-test("Android hardware Back never signs out and is guarded at the authenticated homepage", async () => {
+test("Android hardware Back follows app routes and exits from public home without signing out", async () => {
  const html = await read("index.html");
- assert.match(html, /window\.addEventListener\('popstate',event=>\{[\s\S]*?const signedIn=Boolean\(activeSession\?\.user\)/);
- assert.match(html, /lokalBackGuard:true/);
- assert.match(html, /if\(signedIn&&landingView\)\{[\s\S]*?history\.pushState\(\{lokalRoute:'public',lokalBackGuard:true\}/);
- assert.match(html, /if\(signedIn\)history\.pushState\(\{lokalRoute:'public',lokalBackGuard:true\}/);
+ const handler = html.match(/window\.addEventListener\('popstate',event=>\{([\s\S]*?)\n \}\);/)?.[1] || "";
+ assert.match(handler, /event\.state\?\.lokalRoute==='public'[\s\S]*?lokal:show-public-home/);
+ assert.match(handler, /event\.state\?\.lokalRoute==='workspace'[\s\S]*?lokal:show-workspace/);
+ assert.match(handler, /if\(workspaceRoot&&!workspaceRoot\.hidden\)[\s\S]*?lokal:show-public-home/);
+ assert.doesNotMatch(handler, /history\.pushState|lokalBackGuard|signOut/);
  assert.match(html, /document\.getElementById\("auth-signout"\)\.addEventListener\("click",async\(\)=>\{const \{error\}=await supabase\.auth\.signOut\(\)/);
 });
