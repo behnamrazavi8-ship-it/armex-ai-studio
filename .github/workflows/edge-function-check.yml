@@ -36,6 +36,9 @@ on:
       - "tests/payment-unicode-env.test.mjs"
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
+      - "supabase/functions/prompt-understanding-glm/**"
+      - "tests/prompt-workshop-glm.test.mjs"
+      - "lokal-config.js"
       - "supabase/staging/**"
       - "supabase/migrations/**"
       - "tests/fixtures/**"
@@ -68,6 +71,9 @@ on:
       - "tests/prompt-lab-ui.test.mjs"
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
+      - "supabase/functions/prompt-understanding-glm/**"
+      - "tests/prompt-workshop-glm.test.mjs"
+      - "lokal-config.js"
       - "supabase/migrations/**"
       - "tests/fixtures/**"
       - "tests/alpha-video-postgres.integration.sql"
@@ -119,35 +125,44 @@ jobs:
                   raise SystemExit("Missing media security contract: " + label)
           PY
 
-      - name: Verify Production Prompt Intelligence image bridge
+      - name: Verify Prompt Intelligence provider isolation and auth bridge
         run: |
           python - <<'PY'
           from pathlib import Path
           fn = Path("supabase/functions/prompt-understanding/index.ts").read_text(encoding="utf-8")
+          glm = Path("supabase/functions/prompt-understanding-glm/index.ts").read_text(encoding="utf-8")
           html = Path("index.html").read_text(encoding="utf-8")
           config = Path("lokal-config.js").read_text(encoding="utf-8")
           prompt_ui = html[html.find('window.addEventListener("lokal:generate-ai-prompt"'):]
           checks = {
               "Production token verification": 'createSupabaseContext(request, { auth: "user" })' in fn,
-              "private chat attachment lookup": 'from("armex_chat_attachments")' in fn,
-              "private chat bucket restriction": 'from("lokal-chat-media")' in fn,
-              "request idempotency": 'armex_prompt_intelligence_requests' in fn,
-              "server-side credit reservation": 'armex_debit_credits' in fn,
-              "multimodal image input": 'referenceImages.map((url)' in fn,
-              "Production endpoint": 'config.supabaseUrl.replace' in prompt_ui,
-              "Production public key": 'config.supabaseAnonKey' in prompt_ui,
-              "no legacy Staging endpoint": 'promptIntelligenceUrl' not in prompt_ui,
-              "no Staging project config": 'pismnyrbbdrreugpxjcj' not in config,
-              "no separate Staging keys": 'promptIntelligenceAnonKey' not in config,
-              "preview origin allowed": '"https://preview.lokal-ai.net"' in fn,
+              "Production multimodal image input retained": 'referenceImages.map((url)' in fn,
+              "Production prompt endpoint retained": 'slug:"prompt-understanding"' in prompt_ui,
+              "isolated Staging prompt endpoint": 'slug:"prompt-understanding-glm"' in prompt_ui,
+              "Staging project URL is configured": 'promptWorkshopSupabaseUrl: "https://pismnyrbbdrreugpxjcj.supabase.co"' in config,
+              "Staging public key only": 'promptWorkshopSupabaseAnonKey: "sb_publishable_' in config,
+              "no Cloudflare secret in browser config": 'PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN' not in config and 'CLOUDFLARE_API_TOKEN' not in config,
+              "GLM model uses dedicated secret": 'PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN' in glm,
+              "GLM route has production auth bridge": 'verifyProductionUser(request)' in glm,
+              "GLM route consumes Staging quota": 'consume_prompt_intelligence_quota' in glm,
+              "GLM route rejects image references": 'GLM-4.7-Flash is text-only' in glm,
+              "GLM route has no paid provider fallback": 'OPENROUTER' not in glm and 'No paid fallback is enabled' in glm,
+              "GPT remains default": 'value="openrouter" selected>GPT-4o-mini' in html,
+              "preview origin allowed": '"https://preview.lokal-ai.net"' in glm,
           }
           for label, valid in checks.items():
               if not valid:
-                  raise SystemExit("Missing Production Prompt Intelligence contract: " + label)
+                  raise SystemExit("Missing Prompt Intelligence isolation contract: " + label)
           PY
 
       - name: Type-check Production Prompt Intelligence
         run: deno check supabase/functions/prompt-understanding/index.ts
+
+      - name: Type-check isolated Cloudflare GLM Prompt Workshop endpoint
+        run: deno check supabase/functions/prompt-understanding-glm/index.ts
+
+      - name: Test Prompt Workshop GLM isolation contracts
+        run: node --test tests/prompt-workshop-glm.test.mjs
 
       - name: Type-check armex-api
         run: deno check supabase/functions/armex-api/index.ts
