@@ -21,13 +21,18 @@ function modelCard(model, task) {
   const persian = document.createElement("span");
   persian.className = "tag" + (model.persian_support === "confirmed_by_catalog" ? "" : " soon");
   persian.textContent = model.persian_support === "confirmed_by_catalog"
-    ? "فارسی در کاتالوگ تأیید شده"
-    : model.persian_support === "not_listed" ? "فارسی در زبان‌های اعلام‌شده نیست" : "پشتیبانی فارسی نیازمند تأیید";
+    ? "زبان فارسی در کاتالوگ اعلام شده"
+    : model.persian_support === "not_listed" ? "فارسی در کاتالوگ اعلام نشده" : "پشتیبانی فارسی نیازمند تأیید";
   details.append(persian);
   if (model.voices?.length) {
     const voices = document.createElement("span");
-    voices.textContent = format(model.voices.length) + " صدای اعلام‌شده";
+    voices.textContent = "صداها: " + model.voices.slice(0, 10).join("، ") + (model.voices.length > 10 ? " و موارد دیگر" : "");
     details.append(voices);
+  }
+  if (model.languages?.length) {
+    const languages = document.createElement("span");
+    languages.textContent = "زبان‌ها: " + model.languages.slice(0, 8).join("، ");
+    details.append(languages);
   }
   card.append(title, id, description, details);
   return card;
