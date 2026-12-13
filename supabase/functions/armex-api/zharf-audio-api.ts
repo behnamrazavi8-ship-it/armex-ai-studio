@@ -79,7 +79,7 @@ async function createUpload(db:SupabaseClient,userId:string,body:Row|null,cors:H
 async function deleteInput(db:SupabaseClient,userId:string,path:unknown){if(!validAudioPath(userId,path))return;await db.storage.from(BUCKET).remove([path]);}
 async function reserve(db:SupabaseClient,userId:string,requestId:string,task:string,model:string,text:string|null,params:Row,price:number){
  const result=await db.rpc("armex_reserve_zharf_audio_job",{p_user_id:userId,p_request_id:requestId,p_task:task,p_model:model,p_input_text:text,p_parameters:params,p_reserved_toman:price});
- if(result.error||!result.data?.success)throw new Error(result.data?.code==="insufficient_credits"?"موجودی کیف پول کافی نیست.":"رزرو امن اعتبار انجام نشد؛ هیچ درخواست پولی ارسال نشد.");
+ if(result.error||!result.data?.success){const code=result.data?.code;if(code==="insufficient_credits")throw new Error("موجودی کیف پول کافی نیست.");if(code==="submission_reconciliation_required")throw new Error("یک درخواست صوتی قبلی هنوز از ژرف تعیین‌تکلیف نشده است؛ برای جلوگیری از کسر دوباره، درخواست جدید موقتاً متوقف شد.");throw new Error("رزرو امن اعتبار انجام نشد؛ هیچ درخواست پولی ارسال نشد.");}
  return result.data;
 }
 async function failJob(db:SupabaseClient,id:string,code:string){const {data,error}=await db.rpc("armex_fail_zharf_audio_job",{p_job_id:id,p_terminal_status:"failed",p_error_code:code});if(error||data!==true)throw new Error("AUDIO_REFUND_UNCONFIRMED");}
@@ -113,8 +113,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  if((task==="music"||task==="effects")&&durationValues.length&&!durationValues.includes(String(duration)))return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const priced=pricingFor(task,found.model,{text,duration_seconds:duration});if(!priced)return fail("تعرفهٔ معتبر برای این درخواست دریافت نشد؛ هیچ مبلغی رزرو نشد.",503,cors);
  const finalPrice=priced.providerToman+MARKUP;
- const reserved=await reserve(db,userId,requestId,task,model,task==="stt"?null:text,params,finalPrice).catch(e=>null);
- if(!reserved)return fail("رزرو امن اعتبار انجام نشد یا موجودی کافی نیست.",402,cors);
+ let reserved:Row;try{reserved=await reserve(db,userId,requestId,task,model,task==="stt"?null:text,params,finalPrice);}catch(error){const message=error instanceof Error?error.message:"رزرو امن اعتبار انجام نشد.";return fail(message,message.includes("موجودی")?402:message.includes("قبلی")?409:503,cors);}
  const localId=String(reserved.job_id||"");
  if(reserved.duplicate)return json({success:true,duplicate:true,job:{id:localId,status:reserved.status},reserved_toman:reserved.reserved_toman},200,cors);
  const {data:marked,error:markError}=await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submitting",p_error_code:null});
@@ -147,7 +146,8 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
   const payload={model,prompt:text,duration_seconds:duration,...(task==="music"?{instrumental:body.instrumental===true,...(typeof body.lyrics==="string"?{lyrics:body.lyrics.slice(0,5000)}:{})}:{})};
   const response=await provider(apiKey,"/music/generations",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>null),providerId=safeId(obj(result)?.id??obj(obj(result)?.data)?.id);
-  if(!response.ok){if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status)){await failJob(db,localId,"provider_rejected_"+response.status);return fail("ژرف درخواست تولید را نپذیرفت؛ اعتبار آزاد شد.",502,cors);}await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_http_"+response.status});return json({success:false,error_code:"provider_submission_unknown",job:{id:localId,status:"submission_unknown"},error:"پاسخ ثبت درخواست نامشخص است؛ رزرو حفظ شد."},503,cors);}
+  if(!response.ok){if(providerId&&[408,409,429].includes(response.status)||providerId&&response.status>=500){const {data:attached,error:attachError}=await db.rpc("armex_attach_zharf_audio_provider_id",{p_job_id:localId,p_provider_job_id:providerId});if(!attachError&&attached===true)return json({success:true,job:{id:localId,status:"processing"},reserved_toman:finalPrice,provider_job_id:providerId},202,cors);}
+   if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status)){await failJob(db,localId,"provider_rejected_"+response.status);return fail("ژرف درخواست تولید را نپذیرفت؛ اعتبار آزاد شد.",502,cors);}await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_http_"+response.status});return json({success:false,error_code:"provider_submission_unknown",job:{id:localId,status:"submission_unknown"},error:"پاسخ ثبت درخواست نامشخص است؛ رزرو حفظ شد."},503,cors);}
   if(!providerId){await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_id_missing"});return json({success:false,error_code:"provider_response_unverified",job:{id:localId,status:"submission_unknown"},error:"ژرف شناسهٔ پیگیری برنگرداند؛ رزرو حفظ شد."},503,cors);}
   const {data:attached,error:attachError}=await db.rpc("armex_attach_zharf_audio_provider_id",{p_job_id:localId,p_provider_job_id:providerId});
   if(attachError||attached!==true){await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_id_persist_failed"});return json({success:false,error_code:"provider_id_persist_failed",job:{id:localId,status:"submission_unknown"},error:"شناسهٔ ژرف ذخیره نشد؛ رزرو حفظ شد."},503,cors);}
