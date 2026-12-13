@@ -48,6 +48,7 @@ function syncTaskControls(task){
  }
 }
 function setStatus(message){const n=$("#sound-job-status");if(n)n.textContent=message;}
+function setProgress(value,visible=true){const wrap=$("#sound-progress"),bar=$("#sound-progress-bar");if(wrap)wrap.hidden=!visible;if(bar&&Number.isFinite(Number(value)))bar.style.width=Math.max(0,Math.min(100,Number(value)))+"%";}
 function renderLibrary(){
  const target=$("#sound-library-list");if(!target)return;target.replaceChildren();
  const rows=[...serverRows.filter(x=>x.task===active),...getSaved().filter(x=>x.task===active)];
@@ -114,13 +115,15 @@ async function uploadAudio(session,file){
  return reservation.path;
 }
 async function poll(jobId,session){
+ setProgress(4,true);
  const labels={queued:"در صف تولید…",running:"در حال تولید صدا…",processing:"در حال تولید صدا…"};
  for(let attempt=0;attempt<120;attempt++){
   await new Promise(resolve=>setTimeout(resolve,3000));
   const result=await callApi(session,"?action=zharf_audio_status&job_id="+encodeURIComponent(jobId));
   if(!result.success||!result.job)throw new Error(result.error||"وضعیت تولید دریافت نشد.");
   const job=result.job;
-  if(job.status==="completed"){setStatus("تولید کامل شد؛ فایل در کتابخانه ذخیره شد. هزینه نهایی: "+money(job.final_cost_toman||0));showOutput(job);await loadWallet?.(session);await refreshHistory();return;}
+  if(Number.isFinite(Number(job.progress_percent)))setProgress(Number(job.progress_percent),true);else setProgress(24,true);
+  if(job.status==="completed"){setProgress(100,true);setStatus("تولید کامل شد؛ فایل در کتابخانه ذخیره شد. هزینه نهایی: "+money(job.final_cost_toman||0));showOutput(job);await loadWallet?.(session);await refreshHistory();return;}
   if(["failed","canceled"].includes(job.status))throw new Error(job.refunded?"تولید ناموفق بود؛ اعتبار به کیف پول برگشت.":"تولید ناموفق بود؛ وضعیت بازگشت اعتبار در حال بررسی است.");
   if(job.status==="billing_review")throw new Error("فایل تولید شده اما تسویهٔ هزینه نیازمند بررسی است؛ رزرو اعتبار حفظ شده است.");
   if(job.status==="submission_unknown")throw new Error("پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شده است. درخواست را دوباره نفرست.");
@@ -163,13 +166,13 @@ async function generate(){
   if(!q.success||!q.price_toman)throw new Error(q.error||"قیمت نهایی این درخواست مشخص نیست.");
   const confirmed=window.confirm("هزینه نهایی این درخواست: "+money(q.price_toman)+"\nبا تأیید، مبلغ از کیف پول رزرو می‌شود. ادامه می‌دهی؟");
   if(!confirmed){if(body.input_audio_path)await callApi(session,"",{action:"zharf_audio_delete_upload",input_audio_path:body.input_audio_path}).catch(()=>{});setStatus("درخواست لغو شد؛ اعتباری کسر نشد.");return;}
-  setStatus("در حال ارسال به ژرف؛ مبلغ "+money(q.price_toman)+" رزرو می‌شود…");
+  setProgress(3,true);setStatus("در حال ارسال به ژرف؛ مبلغ "+money(q.price_toman)+" رزرو می‌شود…");
   const result=await callApi(session,"",body);
   if(!result.success)throw new Error(result.error||"ارسال درخواست ناموفق بود.");
-  if(result.job?.status==="completed"){showOutput(result.job);setStatus("خروجی آماده و ذخیره شد. هزینه نهایی: "+money(result.job.final_cost_toman||q.price_toman));await loadWallet?.(session);await refreshHistory();return;}\n  if(result.job?.status==="billing_review"&&result.job?.transcript){showOutput({id:result.job.id,transcript:result.job.transcript});setStatus("متن آماده است؛ تسویه هزینه در حال بررسی است و رزرو اعتبار حفظ شده.");await refreshHistory();return;}
+  if(result.job?.status==="completed"){setProgress(100,true);showOutput(result.job);setStatus("خروجی آماده و ذخیره شد. هزینه نهایی: "+money(result.job.final_cost_toman||q.price_toman));await loadWallet?.(session);await refreshHistory();return;}\n  if(result.job?.status==="billing_review"&&result.job?.transcript){showOutput({id:result.job.id,transcript:result.job.transcript});setStatus("متن آماده است؛ تسویه هزینه در حال بررسی است و رزرو اعتبار حفظ شده.");await refreshHistory();return;}
   if(result.job?.id){setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت تولید…");await poll(result.job.id,session);return;}
   throw new Error("پاسخ ژرف قابل‌تشخیص نیست.");
- }catch(e){setStatus(e?.message||"تولید صدا ناموفق بود.");await refreshHistory();try{const session=await currentSession();await loadWallet?.(session);}catch{}}
+ }catch(e){setProgress(0,false);setStatus(e?.message||"تولید صدا ناموفق بود.");await refreshHistory();try{const session=await currentSession();await loadWallet?.(session);}catch{}}
  finally{if(button)button.disabled=false;}
 }
 export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}={}){
