@@ -309,6 +309,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d lokal_test -v ON_ERROR_STOP=1 -f tests/zharf-video-worker-postgres.integration.sql
+      - name: Create isolated Zharf audio billing database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres lokal_audio_test
+      - name: Bootstrap isolated audio wallet and storage fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f tests/fixtures/zharf-audio-postgres-schema.sql
+      - name: Apply Zharf audio studio migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213100000_lokal_zharf_audio_studio.sql
+      - name: Verify audio wallet settlement, refunds, privacy and RPC ACLs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f tests/zharf-audio-postgres.integration.sql
 
 
   alpha-video-local-storage-integration:
