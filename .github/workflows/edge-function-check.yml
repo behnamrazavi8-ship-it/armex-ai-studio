@@ -120,10 +120,9 @@ jobs:
               "attachment RLS enabled": "enable row level security",
               "video size limit": "CHAT_MEDIA_MAX_VIDEO_BYTES",
               "image attachment to multimodal model": "image_url: { url: imageSignedUrl }",
-              "authenticated one-step server image upload": "chat_media_upload",
-              "single-request server upload handler": "uploadChatMediaInOneRequest",
+              "signed direct-to-private-storage upload": "uploadToSignedUrl",
               "sequential image upload": "for(let index=0;index<selectedImageFiles.length;index++)",
-              "image content type preserved by raw relay": 'raw?(body.type||"application/octet-stream")',
+              "chat no longer relays raw image bytes through API proxy": 'action:"create_media_upload"',
           }
           sources = {"api": api, "migration": migration, "html": html, "chat module": chat}
           for label, token in checks.items():
