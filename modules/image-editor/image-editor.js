@@ -23,7 +23,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
           <textarea id="ie-prompt" class="textarea ie-prompt" maxlength="1600" placeholder="مثلاً: پس‌زمینه را کاملاً سفید کن، نور و سایه طبیعی بماند و تمام جزئیات سوژه بدون تغییر حفظ شود."></textarea>
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
           <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش رایگان</button>
-          <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع یک تصویر انتخاب کن.</p>
+          <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
         </div>
         <div class="ie-result-panel">
           <div class="ie-label">۳. نتیجه و مقایسه</div>
