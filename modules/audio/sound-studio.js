@@ -62,7 +62,7 @@ function renderLibrary(){
  rows.forEach(row=>{
   const item=document.createElement("div");item.className="sound-library-item";
   const title=document.createElement("strong");title.textContent=row.title||row.model||tasks[row.task].title;
-  const meta=document.createElement("small");meta.textContent=new Date(row.savedAt).toLocaleString("fa-IR");
+  const meta=document.createElement("small");const dateValue=row.savedAt||row.created_at;const dateLabel=dateValue?new Date(dateValue).toLocaleString("fa-IR"):"";const statusLabel=({processing:"در حال تولید",queued:"در صف",submitting:"در حال ارسال",submission_unknown:"نیازمند پیگیری",billing_review:"در حال بررسی تسویه",failed:"ناموفق",canceled:"لغوشده",completed:"تکمیل‌شده"})[row.status]||"ذخیره‌شده";meta.textContent=[dateLabel,statusLabel,row.final_cost_toman?money(row.final_cost_toman):""].filter(Boolean).join(" · ");
   item.append(title,meta);
   if(row.audioUrl||row.audio_url){const a=document.createElement("audio");a.controls=true;a.preload="none";a.src=row.audioUrl||row.audio_url;a.style.width="100%";item.append(a);}
   if(row.transcript||row.transcript_text){const p=document.createElement("p");p.textContent=row.transcript||row.transcript_text;p.style.whiteSpace="pre-wrap";item.append(p);}
