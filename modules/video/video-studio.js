@@ -148,6 +148,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const imageClear = $("#video-image-clear");
   const imageName = $("#video-image-name");
   const imageUploadProgress = (() => {
+    const animationStyle = document.createElement("style");
+    animationStyle.textContent = "@keyframes lokal-image-upload-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}";
+    document.head.append(animationStyle);
     const track = document.createElement("div");
     track.className = "video-image-upload-progress";
     track.hidden = true;
@@ -157,7 +160,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     track.setAttribute("aria-valuemax", "100");
     track.style.cssText = "height:7px;margin:10px 0 14px;border-radius:20px;overflow:hidden;background:rgba(77,184,216,.16)";
     const bar = document.createElement("div");
-    bar.style.cssText = "height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#4db8d8,#8ce5e6,#f0c98c);transition:width .15s ease";
+    bar.style.cssText = "height:100%;width:35%;border-radius:20px;background:linear-gradient(90deg,#4db8d8,#8ce5e6,#f0c98c);transition:width .15s ease";
     track.append(bar);
     preview?.insertAdjacentElement("afterend", track);
     return {
@@ -165,12 +168,13 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       update(_label, percent = null) {
         track.hidden = false;
         if (percent == null) {
-          bar.style.width = "indeterminate";
           bar.style.width = "35%";
+          bar.style.transform = "translateX(-110%)";
           bar.style.animation = "lokal-image-upload-indeterminate 1.2s ease-in-out infinite alternate";
           track.removeAttribute("aria-valuenow");
         } else {
           bar.style.animation = "none";
+          bar.style.transform = "none";
           bar.style.width = Math.max(0, Math.min(100, percent)) + "%";
           track.setAttribute("aria-valuenow", String(Math.round(percent)));
         }
@@ -179,6 +183,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
         track.hidden = true;
         bar.style.width = "0";
         bar.style.animation = "none";
+        bar.style.transform = "none";
         track.removeAttribute("aria-valuenow");
       },
     };
