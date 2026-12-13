@@ -67,12 +67,12 @@ test("Sound Studio has four focused workspaces, compact live prices and no artic
   assert.match(html, /id="sound-effects-duration"/);
   assert.match(html, /id="sound-stt-file"/);
   assert.match(html, /id="sound-library-list"/);
-  assert.match(html, /modules\\/audio\\/sound-studio\\.js/);
+  assert.match(html, /modules\/audio\/sound-studio\.js/);
   assert.match(moduleSource, /fetch\("\/api\/audio-catalog"/);
   assert.match(moduleSource, /localStorage/);
   assert.match(html, /id="audio-pricing"/);
   for (const task of ["tts","music","effects","stt"]) assert.match(html, new RegExp('data-audio-summary="' + task + '"'));
   assert.doesNotMatch(html, /data-audio-tariff=/);
   assert.match(pricingModuleSource, /10000/);
-  assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\\s*:/);
+  assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\s*:/);
 });
