@@ -93,8 +93,10 @@ test("public homepage marks implemented studios active and routes image editing 
   const studios = html.slice(html.indexOf('<section class="section" id="studios">'), html.indexOf('<section class="section" id="how">'));
   const chatPage = html.slice(html.indexOf('<section class="page" id="page-chat">'), html.indexOf('<section class="page" id="page-image">'));
   assert.ok(publicFeatures.includes('<article class="feature" data-page="chat">') && publicFeatures.includes('<h3>AI Core</h3>'));
-  assert.ok(publicFeatures.includes('<h3>ویرایش تصویر</h3>'));
+  assert.ok(publicFeatures.includes('<article class="feature" data-page="image-editor">') && publicFeatures.includes('<h3>ویرایش تصویر</h3>'));
+  assert.ok(publicFeatures.includes('<article class="feature" data-page="chat">') && publicFeatures.includes('<h3>AI Core</h3>'));
   assert.ok(studios.includes('<span class="tag">فعال</span><h3>ویرایش تصویر</h3>'));
+  assert.ok(studios.includes('data-page="image-editor"'));
   assert.ok(studios.includes('<span class="tag">فعال</span><h3>Video & Audio Studio</h3>'));
   assert.doesNotMatch(studios, /مرحله بعد|پس از اتصال|در حال تکمیل/);
   assert.ok(chatPage.includes("چت هوشمند و ویرایش تصویر"));
@@ -108,9 +110,11 @@ test("public homepage marks implemented studios active and routes image editing 
 test("audio tariff section uses the same four-card pricing structure as video without changing its title", () => {
   const section = html.slice(html.indexOf('<section class="section pricing-section audio-pricing-compact"'), html.indexOf('<section class="auth-section"'));
   assert.ok(section.includes("<h2>تعرفهٔ تولید صدا</h2>"));
-  assert.ok(section.includes('class="pricing-grid pricing-grid-four audio-pricing-grid"'));
-  assert.equal((section.match(/class="pricing-card"/g) || []).length, 4);
+  assert.ok(section.includes('class="pricing-card pricing-featured audio-pricing-panel"'));
+  assert.equal((section.match(/class="audio-tariff-row"/g) || []).length, 4);
+  assert.equal((section.match(/class="pricing-card/g) || []).length, 1);
   assert.ok(section.includes('class="pricing-price"'));
   assert.ok(!section.includes("audio-price-tiles"));
+  assert.ok(section.includes('id="audio-tariff-validity"'));
   for (const task of ["tts", "music", "effects", "stt"]) assert.ok(section.includes('data-audio-summary="' + task + '"'));
 });
