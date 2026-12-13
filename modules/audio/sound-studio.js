@@ -2,7 +2,7 @@ const $=(s)=>document.querySelector(s);
 const tasks={tts:{title:"متن به گفتار",model:"#sound-tts-model"},music:{title:"تولید موسیقی",model:"#sound-music-model"},effects:{title:"افکت صوتی",model:"#sound-effects-model"},stt:{title:"گفتار به متن",model:"#sound-stt-model"}};
 const fmt=n=>Number(n).toLocaleString("fa-IR",{maximumFractionDigits:0});
 const money=n=>fmt(n)+" تومان";
-let catalogue=null,active="tts",supabase=null,callApi=null,loadWallet=null,quote=null,quoteBusy=false,serverRows=[];
+let catalogue=null,active="tts",supabase=null,callApi=null,loadWallet=null,quote=null,quoteBusy=false,serverRows=[],sttDurationSeconds=0;
 const libraryKey="lokal_sound_studio_saved_v2";
 const getSaved=()=>{try{const x=JSON.parse(localStorage.getItem(libraryKey)||"[]");return Array.isArray(x)?x:[]}catch{return[]}};
 const saveSaved=x=>{try{localStorage.setItem(libraryKey,JSON.stringify(x.slice(0,40)));return true}catch{return false}};
@@ -63,7 +63,7 @@ async function currentSession(){const {data:{session}}=await supabase.auth.getSe
 async function getQuote(task){
  const model=modelFor(task);if(!model)return null;
  const text=task==="tts"?$("#sound-tts-text")?.value||"":task==="music"?$("#sound-music-prompt")?.value||"":task==="effects"?$("#sound-effects-prompt")?.value||"":"";
- const duration=Number(task==="music"?$("#sound-music-duration")?.value:task==="effects"?$("#sound-effects-duration")?.value:$("#sound-stt-duration")?.value||0);
+ const duration=Number(task==="music"?$("#sound-music-duration")?.value:task==="effects"?$("#sound-effects-duration")?.value:task==="stt"?sttDurationSeconds:0);
  const result=await callApi(await currentSession(),"",{action:"zharf_audio_quote",task,model:model.id,text,duration_seconds:duration,voice:$("#sound-tts-voice")?.value||""});
  return result;
 }
@@ -143,6 +143,7 @@ export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}
  Object.values(tasks).forEach(c=>$(c.model)?.addEventListener("change",()=>{if(active==="tts")fillVoices();updatePrice();}));
  ["#sound-tts-text","#sound-music-prompt","#sound-effects-prompt","#sound-music-duration","#sound-effects-duration","#sound-stt-duration","#sound-tts-voice","#sound-tts-format"].forEach(sel=>$(sel)?.addEventListener("input",()=>updatePrice()));
  $("#sound-tts-model")?.addEventListener("change",()=>{fillVoices();updatePrice()});
+ $("#sound-stt-file")?.addEventListener("change",async()=>{const file=$("#sound-stt-file")?.files?.[0];sttDurationSeconds=0;if(!file){updatePrice();return;}try{sttDurationSeconds=await audioDuration(file);updatePrice();}catch(e){setStatus(e.message||"مدت فایل خوانده نشد.");}});
  $("#sound-generate")?.addEventListener("click",generate);
  $("#sound-save-draft")?.addEventListener("click",()=>{const content=active==="tts"?$("#sound-tts-text")?.value:active==="music"?$("#sound-music-prompt")?.value:active==="effects"?$("#sound-effects-prompt")?.value:"";const rows=getSaved();rows.unshift({task:active,title:"پروژهٔ "+tasks[active].title,transcript:String(content||""),savedAt:new Date().toISOString()});setStatus(saveSaved(rows)?"پروژه ذخیره شد.":"ذخیره‌سازی در دسترس نیست.");renderLibrary()});
  $("#sound-library-refresh")?.addEventListener("click",()=>void refreshHistory());
