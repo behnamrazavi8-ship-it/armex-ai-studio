@@ -25,28 +25,8 @@ export function initDashboardStudio() {
   if(typeof value!=="string"||!value.trim())return "";
   try{const url=new URL(value,location.origin);return url.protocol==="https:"||url.origin===location.origin?url.href:""}catch{return ""}
  };
- const openViewer=url=>{
-  const overlay=document.createElement("div");
-  overlay.className="lokal-video-viewer";
-  overlay.innerHTML='<video controls autoplay playsinline></video>';
-  const player=overlay.querySelector("video");
-  player.src=url;
-  document.body.append(overlay);
-  document.body.style.overflow="hidden";
-  const close=()=>{
-   player.pause();
-   player.removeAttribute("src");
-   player.load();
-   overlay.remove();
-   document.body.style.overflow="";
-   document.removeEventListener("keydown",onKey);
-  };
-  const onKey=event=>{if(event.key==="Escape")close()};
-  overlay.addEventListener("click",event=>{if(event.target===overlay)close()});
-  document.addEventListener("keydown",onKey);
-  const play=player.play();
-  if(play&&typeof play.catch==="function")play.catch(()=>{});
- };
+ // Dashboard gallery tiles are decorative previews only. Playback controls
+ // and saved-video interactions belong exclusively to Studio Video.
  const tileById=new Map();
  // Keep first-frame downloads bounded on mobile: only two previews may fetch at once,
  // and only the most visible ready preview is allowed to play automatically.
@@ -135,10 +115,9 @@ export function initDashboardStudio() {
    activeIds.add(id);
    let tile=tileById.get(id);
    if(!tile){
-    tile=document.createElement("button");
-    tile.type="button";
+    tile=document.createElement("div");
     tile.className="lokal-video-tile";
-    tile.setAttribute("aria-label","Play video");
+    tile.setAttribute("aria-hidden","true");
     tile.dataset.videoId=id;
     tile.dataset.galleryIndex=String(index);
     tile.dataset.videoUrl=url;
@@ -160,7 +139,6 @@ export function initDashboardStudio() {
      tile.dataset.mediaError="true";
     });
     tile.append(video);
-    tile.addEventListener("click",()=>openViewer(tile.dataset.videoUrl||url));
     tileById.set(id,tile);
     const provisionalGrid=allGrids[index%allGrids.length];
     provisionalGrid.append(tile);
