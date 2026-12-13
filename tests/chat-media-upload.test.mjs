@@ -36,5 +36,5 @@ test("chat composer is compact and the chat header has no icon or dashboard-exit
 });
 
 test("chat module cache key changes so clients receive the direct-storage sender", () => {
-  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-2/);
+  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-3/);
 });
