@@ -182,10 +182,10 @@ async function status(db:SupabaseClient,userId:string,jobId:string,apiKey:string
   const payload=await response.json().catch(()=>null);if(!response.ok)return fail("وضعیت پردازش ژرف دریافت نشد.",502,cors);
   const root=obj(payload),data=obj(root?.data)||root,statusValue=String(data?.status||data?.state||data?.job_status||"").toLowerCase();
   if(["failed","error","expired","canceled","cancelled"].includes(statusValue)){await failJob(db,String(job.id),"provider_"+statusValue);return json({success:true,job:{id:job.id,status:"failed",refunded:true}},200,cors);}
-  if(["succeeded","completed","ready"].includes(statusValue)){
-   const usage=obj(data?.usage)||{},costZharf=Number(usage.cost_zharf??usage.total_cost_zharf);
-   const results=Array.isArray(data?.results)?data.results:Array.isArray(data?.artifacts)?data.artifacts:[];
-   const first=obj(results[0]),rawUrl=first?.url??first?.audio_url??data?.audio_url??data?.url;
+  if(["succeeded","completed","ready","success","done","finished"].includes(statusValue)){
+   const usage=obj(data?.usage)||{},costZharf=Number(usage.cost_zharf??usage.total_cost_zharf??data?.cost_zharf??data?.total_cost_zharf);
+   const results=Array.isArray(data?.results)?data.results:Array.isArray(data?.artifacts)?data.artifacts:Array.isArray(data?.outputs)?data.outputs:[];
+   const first=obj(results[0])||obj(data?.output)||obj(data?.result),rawUrl=(typeof results[0]==="string"?results[0]:null)??first?.url??first?.audio_url??first?.file_url??data?.audio_url??data?.url;
    if(typeof rawUrl!=="string")return json({success:true,job:{id:job.id,status:"processing",progress_percent:null}},202,cors);
    const url=new URL(rawUrl,BASE+"/");
    if(url.origin!=="https://platform.zharf.ai"||!url.pathname.startsWith("/v1/"))throw new Error("PROVIDER_AUDIO_URL_INVALID");
