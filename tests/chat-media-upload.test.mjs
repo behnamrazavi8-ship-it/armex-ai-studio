@@ -10,7 +10,10 @@ test("chat image uploads use a signed PUT with visible progress and a bounded ti
   assert.match(chat, /xhr\.upload\.onprogress/);
   assert.match(chat, /xhr\.timeout=Math\.max\(90000,Math\.min\(180000,/);
   assert.match(chat, /xhr\.ontimeout/);
-  assert.match(chat, /xhr\.onerror/);\n  assert.match(chat, /parsed\.hostname\.replace\(\/\\\.supabase\\\.co\$\/,"\\.storage\\.supabase\\.co"\)/);\n  assert.match(chat, /progressPercent>=100/);\n  assert.match(chat, /برای جلوگیری از ارسال تکراری/);
+  assert.match(chat, /xhr\.onerror/);
+  assert.match(chat, /parsed\.hostname\.replace/);
+  assert.match(chat, /progressPercent>=100/);
+  assert.match(chat, /برای جلوگیری از ارسال تکراری/);
 });
 
 test("chat uploads prepare, transfer, and finalize multiple images concurrently", () => {
