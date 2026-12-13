@@ -370,7 +370,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     throw new Error(result.error||"پاسخ معتبر از سرویس چت دریافت نشد.");
    }
    activeChatConversationId=result.conversation_id;
-   addChatMessage("user",message,inlineImages.map((item,index)=>({mime_type:item.mime_type,original_filename:item.filename,preview_url:selectedImageUrls[index]})).concat(attachments));
+   addChatMessage("user",message,inlineImages.map((item,index)=>({mime_type:item.mime_type,original_filename:item.filename,preview_url:item.data_url})).concat(attachments));
    addChatMessage("assistant",result.answer);
    chatInput.value="";clearSelectedImage();chatTitle.textContent="گفتگو";
    const creditsCharged=Number(result.usage?.credits_charged??0);
