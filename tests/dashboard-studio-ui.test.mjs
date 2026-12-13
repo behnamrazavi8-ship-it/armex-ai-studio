@@ -279,3 +279,7 @@ test("dashboard active tool count is derived from the four rendered video tool d
   assert.ok(html.includes('activeToolCount.textContent=document.querySelectorAll("#page-home .video-tool[data-page]").length.toLocaleString("fa-IR")'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(html, new RegExp('data-video-tool="' + tool + '"'));
 });
+
+  assert.match(videoModuleSource, /video-image-upload-progress/);
+  assert.match(videoModuleSource, /preview\?\.insertAdjacentElement\("afterend", track\)/);
+  assert.doesNotMatch(videoModuleSource, /در حال بارگذاری تصویر…| · در حال ارسال…/);
