@@ -209,6 +209,9 @@ test("Video Studio optimizes images and uploads directly to private signed Stora
   assert.match(videoModuleSource, /prepareImageForUpload/);
   assert.match(videoModuleSource, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(videoModuleSource, /action: "complete_media_upload"/);
+  assert.match(videoModuleSource, /video-image-upload-progress/);
+  assert.match(videoModuleSource, /preview\\?\\.insertAdjacentElement\\("afterend", track\\)/);
+  assert.doesNotMatch(videoModuleSource, /در حال بارگذاری تصویر…| · در حال ارسال…/);
 });
 
 test("Zharf I2V can be submitted when the provider omits optional aspect ratio or resolution metadata", () => {
@@ -280,6 +283,3 @@ test("dashboard active tool count is derived from the four rendered video tool d
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(html, new RegExp('data-video-tool="' + tool + '"'));
 });
 
-  assert.match(videoModuleSource, /video-image-upload-progress/);
-  assert.match(videoModuleSource, /preview\?\.insertAdjacentElement\("afterend", track\)/);
-  assert.doesNotMatch(videoModuleSource, /در حال بارگذاری تصویر…| · در حال ارسال…/);
