@@ -212,41 +212,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   void loadChatHistoryList(session);
   return activeChatConversationId;
  };
- const uploadSignedMediaWithProgress=(session,init,file,index,total)=>{
-  const configuredStorageUrl=String(supabase.storage?.url||"").replace(/\/$/,"");
-  if(!configuredStorageUrl)throw new Error("اتصال امن فضای ذخیره‌سازی آماده نیست؛ صفحه را تازه‌سازی کن.");
-  // Keep the project's canonical Supabase URL. The dedicated-host rewrite
-  // caused signed uploads from Android Chrome to be aborted by Storage.
-  const storageUrl=configuredStorageUrl;
-  const objectPath=String(init.path).split("/").map(encodeURIComponent).join("/");
-  const endpoint=storageUrl+"/object/upload/sign/"+encodeURIComponent(init.bucket)+"/"+objectPath+"?token="+encodeURIComponent(init.token);
-  return new Promise((resolve,reject)=>{
-   const xhr=new XMLHttpRequest();
-   let progressPercent=0;
-   // Give Storage time to commit the object after the browser has sent the bytes.
-   xhr.timeout=45000;
-   xhr.open("PUT",endpoint,true);
-   xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
-   xhr.setRequestHeader("Cache-Control","max-age=3600");
-   xhr.upload.onprogress=event=>{
-    if(!event.lengthComputable||!event.total)return;
-    progressPercent=Math.min(100,Math.round(event.loaded/event.total*100));
-    setChatStatus(progressPercent>=100
-     ?"تصویر منتقل شد؛ منتظر تأیید ذخیره‌سازی…"
-     :"در حال انتقال تصویر "+index+" از "+total+" · "+progressPercent+"٪");
-   };
-   xhr.onload=()=>{
-    if(xhr.status>=200&&xhr.status<300){resolve({progressPercent});return}
-    let detail="";
-    try{const body=JSON.parse(xhr.responseText||"{}");detail=body.message||body.error||""}catch{}
-    reject(Object.assign(new Error(detail||"پاسخ فضای ذخیره‌سازی ناموفق بود (HTTP "+xhr.status+")."),{status:xhr.status,progressPercent}));
-   };
-   xhr.onerror=()=>reject(Object.assign(new Error("ارتباط با فضای ذخیره‌سازی قطع شد."),{code:"network",progressPercent}));
-   xhr.ontimeout=()=>reject(Object.assign(new Error("پاسخ فضای ذخیره‌سازی در مهلت مجاز دریافت نشد."),{code:"timeout",progressPercent}));
-   xhr.onabort=()=>reject(Object.assign(new Error("انتقال تصویر متوقف شد."),{code:"aborted",progressPercent}));
-   xhr.send(file);
-  });
- };
  const relayChatMediaWithApi=async(session,init,file)=>{
   const result=await callArmexApi(session,
    "?action=chat_media_relay&attachment_id="+encodeURIComponent(init.attachment_id),
@@ -258,55 +223,53 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const uploadSelectedImages=async(session)=>{
   if(!selectedImageFiles.length)return [];
   const conversationId=await ensureConversationForAttachment(session);
-  const total=selectedImageFiles.length;
   const completedAttachments=selectedImageFiles.map((_,index)=>uploadedAttachments[index]||null);
-  const pending=selectedImageFiles.map((file,index)=>({file,index:index+1,slot:index}))
-   .filter(item=>!completedAttachments[item.slot]);
-  // Prepare signed upload grants concurrently, then transfer independent files
-  // concurrently. This avoids serial network round-trips for multi-image chat.
-  setChatStatus("در حال آماده‌سازی مجوز امن "+pending.length+" تصویر…");
-  await Promise.all(pending.map(async item=>{
+  for(let index=0;index<selectedImageFiles.length;index++){
+   if(completedAttachments[index])continue;
+   const file=selectedImageFiles[index];
+   setChatStatus("در حال آماده‌سازی مجوز امن تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
    const init=await callArmexApi(session,"",{action:"create_media_upload",conversation_id:conversationId,
-    mime_type:item.file.type,filename:item.file.name,size_bytes:item.file.size});
+    mime_type:file.type,filename:file.name,size_bytes:file.size});
    if(init.success!==true||!init.attachment_id||!init.path||!init.token||!init.bucket)
-    throw new Error("آماده‌سازی بارگذاری تصویر "+item.index+" ناموفق بود.");
-   item.init=init;
-  }));
-  await Promise.all(pending.map(async item=>{
-   const {file,index,slot,init}=item;
-   setChatStatus("در حال انتقال تصویر "+index+" از "+total+"…");
-   try{
-    await uploadSignedMediaWithProgress(session,init,file,index,total);
-   }catch(uploadError){
-    // If the server accepted the bytes but the response was lost, finalize
-    // first instead of needlessly retransmitting the same image.
-    let recovered=null;
+    throw new Error("آماده‌سازی بارگذاری تصویر "+(index+1)+" ناموفق بود.");
+   setChatStatus("در حال انتقال تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
+   let completed=null;
+   const {error:uploadError}=await supabase.storage.from(init.bucket).uploadToSignedUrl(
+    init.path,init.token,file,{contentType:file.type,cacheControl:"3600"}
+   );
+   if(uploadError){
+    // Reconcile first in case Storage committed the bytes but its response was lost.
     try{
      const check=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
-     if(check.success===true&&check.attachment?.id)recovered=check.attachment;
+     if(check.success===true&&check.attachment?.id)completed=check.attachment;
     }catch{}
-    // If direct Storage upload did not finish, send the same registered file
-    // through the authenticated armex-api host. The phone never contacts Storage.
-    if(!recovered){
-     try{recovered=await relayChatMediaWithApi(session,init,file)}
+    // Preserve the previously working Supabase SDK upload as the primary path.
+    // Use the authenticated server relay only when that original path fails.
+    if(!completed){
+     try{completed=await relayChatMediaWithApi(session,init,file)}
      catch(relayError){
-      throw new Error("آپلود مستقیم قطع شد و مسیر جایگزین سرور هم موفق نشد. انتقال مستقیم: "+
-       String(uploadError?.message||"خطای شبکه")+"؛ مسیر جایگزین: "+
+      throw new Error("آپلود تصویر از روش اصلی و مسیر جایگزین انجام نشد. روش اصلی: "+
+       String(uploadError.message||"خطای Storage")+"؛ مسیر جایگزین: "+
        String(relayError?.message||"خطای سرور"));
      }
     }
-    if(recovered){
-     completedAttachments[slot]=recovered;uploadedAttachments=completedAttachments.slice();return;
+   }else{
+    setChatStatus("انتقال تصویر انجام شد؛ در حال تأیید امن فایل "+(index+1)+"…");
+    const result=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
+    if(result.success===true&&result.attachment?.id)completed=result.attachment;
+    else{
+     // If finalization failed after a successful transfer, reconcile through
+     // the server relay; it verifies the same registered object before reuse.
+     try{
+      const check=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
+      if(check.success===true&&check.attachment?.id)completed=check.attachment;
+     }catch{}
+     if(!completed)throw new Error("تأیید امن تصویر "+(index+1)+" ناموفق بود.");
     }
-    throw new Error("تأیید ذخیره تصویر از مسیر مستقیم و جایگزین دریافت نشد.");
    }
-   setChatStatus("انتقال تصویر "+index+" انجام شد؛ در حال تأیید امن…");
-   const completed=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
-   if(completed.success!==true||!completed.attachment?.id)
-    throw new Error("تأیید امن تصویر "+index+" ناموفق بود؛ دوباره ارسال کن.");
-   completedAttachments[slot]=completed.attachment;
+   completedAttachments[index]=completed;
    uploadedAttachments=completedAttachments.slice();
-  }));
+  }
   window.LOKAL_PROMPT_REFERENCE_IMAGE_URL=completedAttachments[0]?.signed_url||"";
   window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=completedAttachments.map(item=>item?.signed_url).filter(Boolean);
   window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=completedAttachments.map(item=>item?.id).filter(Boolean);
@@ -314,7 +277,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   window.LOKAL_PROMPT_REFERENCE_IMAGE=null;
   return completedAttachments;
  };
-
  const persistEditedImageInConversation=async(session,imageUrl)=>{
   const conversationId=await ensureConversationForAttachment(session);
   const response=await fetch(imageUrl,{cache:"no-store"});
