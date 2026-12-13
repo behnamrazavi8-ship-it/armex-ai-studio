@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+const html = await readFile("index.html", "utf8");
+const moduleSource = await readFile("modules/audio/sound-studio.js", "utf8");
+
 const endpointSource = await readFile(new URL("../functions/api/audio-catalog.js", import.meta.url), "utf8");
 const { onRequestGet } = await import("data:text/javascript;base64," + Buffer.from(endpointSource).toString("base64"));
 
@@ -42,4 +45,17 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
 test("catalog endpoint rejects unknown paths and hides stale or guessed prices", async () => {
   const response = await onRequestGet({ request: new Request("https://lokal-ai.net/api/not-audio") });
   assert.equal(response.status, 404);
+});
+
+test("Sound Studio is a registered homepage destination with all four tools", () => {
+  assert.match(html, /data-page="sound-studio"/);
+  assert.match(html, /id="page-sound-studio"/);
+  assert.match(html, /'sound-studio'/);
+  assert.match(html, /sound-models-tts/);
+  assert.match(html, /sound-models-music/);
+  assert.match(html, /sound-models-effects/);
+  assert.match(html, /sound-models-stt/);
+  assert.match(html, /modules\/audio\/sound-studio\.js/);
+  assert.match(moduleSource, /fetch\("\/api\/audio-catalog"/);
+  assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\s*:/);
 });
