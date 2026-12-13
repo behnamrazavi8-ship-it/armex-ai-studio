@@ -515,6 +515,10 @@
   if(target!=='home'&&workspaceRoot?.hidden){window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:target}}));return;}
   // Apply chat viewport mode even when navigation resolves to the already-active page.
   document.body.classList.toggle('lokal-chat-active',target==='chat');
+  if(target!=='chat'){
+   document.body.classList.remove('lokal-chat-active');
+   for(const node of [document.documentElement,document.body]){node.style.removeProperty('overflow');node.style.removeProperty('overflow-y');node.style.removeProperty('position');node.style.removeProperty('top');node.style.removeProperty('height');node.style.removeProperty('touch-action');}
+  }
   document.body.classList.toggle('lokal-prompt-active',target==='prompt');
   // Keep the workspace route and its rendered page in sync even if a stale
   // hidden attribute or display style survived a previous mobile navigation.
@@ -1103,7 +1107,7 @@ else{
  // Load them concurrently so one slow module cannot delay the rest of the app.
  const initializeOptionalModules=async()=>{
   const results=await Promise.allSettled([
-   import("./modules/chat/chat.js?v=lokal-smart-chat-image-rewrite-5").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
+   import("./modules/chat/chat.js?v=lokal-smart-chat-image-rewrite-6").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
    import("./modules/support/support.js?v=lokal-support-1").then(({initLokalSupport})=>initLokalSupport({supabase,callArmexApi})),
    import("./modules/image-editor/image-editor.js?v=lokal-image-editor-3").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi})),
    import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
