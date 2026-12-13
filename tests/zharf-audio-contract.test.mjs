@@ -47,5 +47,8 @@ test("audio UI sends authenticated requests and presents generated files or tran
   assert.match(ui, /zharf_audio_history/);
   assert.match(ui, /zharf_audio_status/);
   assert.match(ui, /zharf_audio_health/);
+  assert.match(ui, /voice_details/);
+  assert.match(ui, /persian_support/);
+  assert.match(ui, /sound-tts-language/);
   assert.match(ui, /نسخهٔ جدید سرویس تولید صدا هنوز فعال نشده است/);
 });
