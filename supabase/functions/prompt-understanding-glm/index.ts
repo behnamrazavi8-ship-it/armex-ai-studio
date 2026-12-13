@@ -181,7 +181,16 @@ Deno.serve(async (request: Request) => {
   if (imageBase64 || imageUrls.length) {
     return reply({ success: false, error: "GLM-4.7-Flash is text-only. Remove reference images or choose GPT-4o-mini." }, 415, cors);
   }
-  const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim();
+  const configuredAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() ?? "";
+  // Dashboard/exported values may include a leading "ID" label. The API path
+  // must receive only the raw 32-character hexadecimal Cloudflare account ID.
+  const accountId = configuredAccountId.replace(/^ID(?=[0-9a-f]{32}$)/i, "");
+  if (accountId && !/^[0-9a-f]{32}$/i.test(accountId)) {
+    console.error("Prompt Workshop Cloudflare account ID has an invalid format", {
+      length: accountId.length,
+    });
+    return reply({ success: false, error: "The isolated Cloudflare Prompt Workshop provider is misconfigured" }, 503, cors);
+  }
   const apiToken = Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN")?.trim();
   if (!accountId || !apiToken) {
     return reply({ success: false, error: "The isolated Cloudflare Prompt Workshop provider is not configured" }, 503, cors);
@@ -226,7 +235,7 @@ Deno.serve(async (request: Request) => {
         ? "Reference images are attached. Inspect every image carefully, describe only visible details, keep the images distinct, and preserve the user's exact written constraints."
         : "",
     ].filter(Boolean).join("\n\n");
-    const cloudflareUrl = CLOUDFLARE_CHAT_URL + "/" + encodeURIComponent(accountId) + "/ai/v1/chat/completions";
+    const cloudflareUrl = CLOUDFLARE_CHAT_URL + "/" + accountId + "/ai/v1/chat/completions";
     const response = await fetch(cloudflareUrl, {
       method: "POST",
       signal: controller.signal,
