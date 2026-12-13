@@ -357,7 +357,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     await loadChatHistoryList(session);
     return;
    }
-   setChatStatus("در حال دریافت پاسخ هوش مصنوعی…");
+   setChatStatus(inlineImages.length?"در حال ارسال تصویر و پیام به سرویس…":"در حال ارسال پیام به سرویس…");
    const safeMessage=String(message||"").trim();
    if(!safeMessage||safeMessage.length>12000)throw new Error("متن پیام برای ارسال معتبر نیست؛ لطفاً دوباره تلاش کن.");
    const payload={request_id:crypto.randomUUID(),message:safeMessage,model:"openai/gpt-4o-mini",max_tokens:1200};
@@ -365,6 +365,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    if(attachments.length)payload.attachment_ids=attachments.map(item=>item.id);
     if(inlineImages.length)payload.inline_images=inlineImages;
    const result=await callArmexApi(session,"",payload);
+   setChatStatus("در حال دریافت پاسخ هوش مصنوعی…");
    if(result.success!==true||!result.answer||!result.conversation_id){
     if(result.pending)throw new Error("درخواستت در حال بررسی است؛ برای جلوگیری از اجرای تکراری، پیام را دوباره ارسال نکن.");
     throw new Error(result.error||"پاسخ معتبر از سرویس چت دریافت نشد.");
