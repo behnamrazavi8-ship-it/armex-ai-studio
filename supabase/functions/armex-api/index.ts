@@ -473,6 +473,52 @@ const completeChatMediaUpload = async (
   return json({ success: true, attachment: { ...updated, signed_url: signed.signedUrl } }, 200, cors);
 };
 
+const relayChatMediaUpload = async (
+  request: Request, db: SupabaseClient, userId: string, attachmentId: string, cors: HeadersInit,
+): Promise<Response> => {
+  if (!isUuid(attachmentId)) return fail("Invalid attachment_id", 400, cors);
+  const { data: attachment, error } = await db.from("armex_chat_attachments")
+    .select("id,user_id,storage_path,mime_type,size_bytes,status")
+    .eq("id", attachmentId).eq("user_id", userId).maybeSingle();
+  if (error || !attachment) return fail("Attachment not found", 404, cors);
+  if (attachment.status === "ready") {
+    return await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
+  }
+  if (attachment.status !== "pending") return fail("Attachment is not awaiting upload", 409, cors);
+  const mediaType = CHAT_MEDIA_TYPES[String(attachment.mime_type || "").toLowerCase()];
+  if (!mediaType || mediaType.kind !== "image") return fail("The server relay accepts image attachments only", 415, cors);
+  const expectedSize = Number(attachment.size_bytes);
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0 || expectedSize > CHAT_MEDIA_MAX_IMAGE_BYTES ||
+      (declaredLength > 0 && declaredLength !== expectedSize)) {
+    return fail("Image size does not match the registered attachment", 413, cors);
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await request.arrayBuffer());
+  } catch {
+    return fail("Could not receive the image through the secure API relay", 400, cors);
+  }
+  if (bytes.byteLength !== expectedSize || !hasValidMediaSignature(bytes, String(attachment.mime_type))) {
+    return fail("Image bytes or file signature do not match the registered attachment", 415, cors);
+  }
+  const { error: uploadError } = await db.storage.from(CHAT_MEDIA_BUCKET).upload(
+    String(attachment.storage_path), bytes,
+    { contentType: String(attachment.mime_type), cacheControl: "3600", upsert: false },
+  );
+  if (uploadError) {
+    // A direct upload may have completed while its browser response was lost.
+    // Reconcile the already-stored object rather than overwriting or duplicating it.
+    const recovered = await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
+    if (recovered.ok) return recovered;
+    console.error("Chat media relay Storage upload failed", {
+      attachmentId, code: (uploadError as { statusCode?: string }).statusCode || "storage_upload_failed",
+    });
+    return fail("Server relay could not save the image; the attachment remains available for a safe retry", 503, cors);
+  }
+  return await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
+};
+
 const listChatAttachments = async (
   db: SupabaseClient, userId: string, conversationId: string,
 ): Promise<Json[]> => {
@@ -749,6 +795,15 @@ const handle = async (request: Request): Promise<Response> => {
 
   const db: SupabaseClient = supabaseContext.supabaseAdmin;
   const modelsAllowed = allowedModels();
+
+  // Authenticated same-origin fallback for Android/network paths that abort
+  // direct browser-to-Storage uploads. This route accepts raw image bytes,
+  // never a client-supplied Storage path or privileged key.
+  if (request.method === "POST" && url.searchParams.get("action") === "chat_media_relay") {
+    return await relayChatMediaUpload(
+      request, db, userId, url.searchParams.get("attachment_id") || "", cors,
+    );
+  }
 
   if (request.method === "GET" && url.searchParams.get("action") === "balance") {
     const { data: wallet, error: walletError } = await db.from("armex_wallets")
