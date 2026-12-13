@@ -300,8 +300,11 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
     const useMusicEndpoint = task === "music" || task === "effects" ||
       (task === "tts" && (price.basis === "per_second" || /seed.?audio/i.test(modelId)));
     if (!useMusicEndpoint) {
+      const modelParams = object(model.params) || {};
       const payload: Row = { model: modelId, input: text, ...(voice ? { voice } : {}),
-        response_format: String(body.response_format || "mp3"), ...(Number.isFinite(Number(body.speed)) ? { speed: Math.max(0.25, Math.min(4, Number(body.speed))) } : {}) };
+        response_format: String(body.response_format || "mp3"),
+        ...(modelParams.speed ? { speed: Math.max(0.25, Math.min(4, Number(body.speed || 1))) } : {}),
+        ...(modelParams.language && body.language ? { language: String(body.language) } : {}) };
       const response = await provider(apiKey, "/audio/speech", { method: "POST", headers: {
         "Content-Type": "application/json", "Idempotency-Key": localId,
       }, body: JSON.stringify(payload) });
@@ -313,7 +316,10 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
         await db.rpc("armex_mark_zharf_audio_submission", { p_job_id: localId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
         return json({ success: false, job: { id: localId, status: "submission_unknown" }, error: "پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد." }, 503, cors);
       }
-      const mime = (response.headers.get("content-type") || "audio/mpeg").split(";")[0].toLowerCase();
+      const requestedFormat = String(body.response_format || "mp3").toLowerCase();
+      const fallbackMime = requestedFormat === "wav" ? "audio/wav" : requestedFormat === "flac" ? "audio/flac" : requestedFormat === "ogg" ? "audio/ogg" : "audio/mpeg";
+      const responseMime = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      const mime = responseMime.startsWith("audio/") ? responseMime : fallbackMime;
       const bytes = new Uint8Array(await response.arrayBuffer());
       const path = await uploadOutput(db, userId, localId, bytes, mime);
       const settled = await settle(db, localId, price.providerZharf, path, mime, null);
@@ -321,7 +327,7 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
         audio_url: await sign(db, path), mime_type: mime, final_cost_toman: settled.final_cost_toman } }, settled.billingReview ? 202 : 200, cors);
     }
     const payload: Row = { model: modelId, prompt: text, text, duration_seconds: duration,
-      ...(voice ? { voice } : {}), ...(body.response_format ? { format: String(body.response_format) } : {}),
+      ...(voice ? { voice } : {}), ...(body.response_format ? { format: String(body.response_format) } : {}), ...(modelParams.language && body.language ? { language: String(body.language) } : {}),
       ...(typeof body.instrumental === "boolean" ? { instrumental: body.instrumental } : {}),
       ...(typeof body.lyrics === "string" ? { lyrics: body.lyrics.slice(0, 5000) } : {}) };
     const response = await provider(apiKey, "/music/generations", { method: "POST", headers: {
