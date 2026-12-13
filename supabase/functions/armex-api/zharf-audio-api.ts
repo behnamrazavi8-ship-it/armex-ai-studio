@@ -116,6 +116,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  const modelParams=obj(found.model.params)||{};
  const voiceValues=allowed(modelParams.voice||modelParams.voices||found.model.voices);
  if(task==="tts"&&voice&&voiceValues.length&&!voiceValues.includes(voice))return fail("صدای انتخاب‌شده برای این مدل معتبر نیست.",400,cors);
+ const languageValues=allowed(modelParams.language);if(task==="tts"&&params.language&&languageValues.length&&!languageValues.includes(String(params.language)))return fail("زبان انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const durationValues=allowed(modelParams.duration_seconds||modelParams.duration);
  if((task==="music"||task==="effects")&&durationValues.length&&!durationValues.includes(String(duration)))return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const speedValues=allowed(modelParams.speed);if(task==="tts"&&modelParams.speed&&speedValues.length&&!speedValues.includes(String(speed)))return fail("سرعت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
@@ -131,7 +132,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  const apiKey=Deno.env.get("ZHARF_API_KEY")?.trim();if(!apiKey){await failJob(db,localId,"missing_provider_key").catch(()=>null);return fail("کلید امن ژرف در سرور تنظیم نشده است.",503,cors);}
  try{
   if(task==="tts"){
-   const response=await provider(apiKey,"/audio/speech",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify({model,input:text,voice:voice||undefined,response_format:format,...(modelParams.speed?{speed}:{}),...(normalizedVolume!==undefined?{volume:normalizedVolume}:{})})});
+   const response=await provider(apiKey,"/audio/speech",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify({model,input:text,voice:voice||undefined,response_format:format,...(modelParams.speed?{speed}:{}),...(normalizedVolume!==undefined?{volume:normalizedVolume}:{}),...(params.language&&languageValues.includes(String(params.language))?{language:String(params.language)}:{})})});
    if(!response.ok){const payload=await response.text().catch(()=>"");if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status)){await failJob(db,localId,"provider_rejected_"+response.status);return fail("ژرف درخواست گفتار را رد کرد؛ اعتبار آزاد شد.",502,cors);}await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_http_"+response.status});return json({success:false,error_code:"provider_submission_unknown",job:{id:localId,status:"submission_unknown"},error:"پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد و درخواست را دوباره نفرست."},503,cors);}
    const mime=(response.headers.get("content-type")||"audio/mpeg").split(";")[0].toLowerCase();
    const bytes=new Uint8Array(await response.arrayBuffer());const path=await uploadOutput(db,userId,localId,bytes,mime);
