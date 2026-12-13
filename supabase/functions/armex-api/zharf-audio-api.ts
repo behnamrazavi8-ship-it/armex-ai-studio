@@ -192,7 +192,8 @@ async function status(db:SupabaseClient,userId:string,jobId:string,apiKey:string
    const settled=await settle(db,String(job.id),providerToman,path,mime,null);
    return json({success:true,job:{id:job.id,status:"completed",audio_url:await sign(db,path),mime_type:mime,final_cost_toman:settled.final_cost_toman}},200,cors);
   }
-  return json({success:true,job:{id:job.id,status:statusValue||"processing",progress_percent:Number.isFinite(Number(data?.progress_percent))?Number(data?.progress_percent):null}},202,cors);
+  const rawProgress=Number(data?.progress_percent??data?.progress);const progressPercent=Number.isFinite(rawProgress)?Math.max(0,Math.min(100,rawProgress<=1?rawProgress*100:rawProgress)):null;
+  return json({success:true,job:{id:job.id,status:statusValue||"processing",progress_percent:progressPercent}},202,cors);
  }catch(e){console.error("Zharf audio status failed",{jobId,code:e instanceof Error?e.message:"unknown"});return fail("پیگیری یا ذخیرهٔ خروجی صوتی ناموفق بود؛ رزرو اعتبار حفظ شده است.",503,cors);}
 }
 export async function handleZharfAudioApi(db:SupabaseClient,userId:string,action:string,body:Row|null,jobId:string,cors:HeadersInit){
