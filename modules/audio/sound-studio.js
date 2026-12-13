@@ -14,11 +14,30 @@ function fillSelect(node,values,empty="گزینه‌ای موجود نیست"){
  values.forEach(v=>{const o=document.createElement("option");o.value=String(v.value??v);o.textContent=String(v.label??v.value??v);node.append(o)});
  node.disabled=false;if(values.some(v=>String(v.value??v)===previous))node.value=previous;
 }
+
+function renderPersianModels(){
+ const target=$("#sound-persian-model-list");if(!target)return;target.replaceChildren();
+ const verified=[{id:"elevenlabs-tts-v4-turbo",voice:"Aria",sampleCost:11247,evidence:"تست واقعی موفق در LOKAL AI"}];
+ const available=verified.map(item=>({item,model:catalogue?.tasks?.tts?.find(model=>model.id===item.id)})).filter(row=>row.model);
+ if(!available.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="فعلاً هیچ مدل دیگری با شواهد کافی برای فارسی تأیید نشده است.";target.append(empty);return;}
+ available.forEach(({item,model})=>{
+  const card=document.createElement("article");card.className="pricing-card";
+  const name=document.createElement("strong");name.textContent=model.name||model.id;
+  const voice=document.createElement("p");voice.textContent="صدای آزموده‌شده: "+item.voice;
+  const evidence=document.createElement("small");evidence.textContent=item.evidence;
+  const sample=document.createElement("p");sample.textContent="آخرین هزینهٔ تست موفق: "+money(item.sampleCost)+" (مربوط به همان متن و تنظیمات)";
+  const price=document.createElement("p");price.className="sound-language-note";price.textContent="قیمت نهایی درخواست جدید پس از واردکردن متن، به‌صورت زنده محاسبه می‌شود.";
+  const choose=document.createElement("button");choose.type="button";choose.className="btn btn-ghost btn-small";choose.textContent="انتخاب این مدل";
+  choose.addEventListener("click",()=>{const select=$("#sound-tts-model");if(select){select.value=item.id;select.dispatchEvent(new Event("change",{bubbles:true}));}const voiceSelect=$("#sound-tts-voice");if(voiceSelect&&[...voiceSelect.options].some(option=>option.value===item.voice))voiceSelect.value=item.voice;fillVoices();if(voiceSelect&&[...voiceSelect.options].some(option=>option.value===item.voice))voiceSelect.value=item.voice;updatePrice();});
+  card.append(name,voice,evidence,sample,price,choose);target.append(card);
+ });
+}
+
 function fillModels(){
  for(const [t,c] of Object.entries(tasks)){
   const models=[...(catalogue?.tasks?.[t]||[])];if(t==="tts")models.sort((a,b)=>({confirmed_by_catalog:0,unconfirmed:1,not_listed:2}[a.persian_support]??1)-({confirmed_by_catalog:0,unconfirmed:1,not_listed:2}[b.persian_support]??1));fillSelect($(c.model),models.map(m=>({value:m.id,label:(m.name||m.id)+(t==="tts"?(m.persian_support==="confirmed_by_catalog"?" · فارسی تأییدشده":m.persian_support==="not_listed"?" · فارسی اعلام‌نشده":" · فارسی نامشخص"):"")})));
  }
- fillVoices();for(const task of ["music","effects","stt"])syncTaskControls(task);updatePrice();
+ fillVoices();for(const task of ["music","effects","stt"])syncTaskControls(task);renderPersianModels();updatePrice();
 }
 function fillVoices(){
  const model=modelFor("tts"),params=model?.params||{},voices=optionsOf(params.voice||params.voices||model?.voices);
@@ -198,7 +217,7 @@ export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}
  $("#sound-generate")?.addEventListener("click",generate);
  $("#sound-save-draft")?.addEventListener("click",()=>{const content=active==="tts"?$("#sound-tts-text")?.value:active==="music"?$("#sound-music-prompt")?.value:active==="effects"?$("#sound-effects-prompt")?.value:"";const rows=getSaved();rows.unshift({task:active,title:"پروژهٔ "+tasks[active].title,transcript:String(content||""),savedAt:new Date().toISOString()});setStatus(saveSaved(rows)?"پروژه ذخیره شد.":"ذخیره‌سازی در دسترس نیست.");renderLibrary()});
  $("#sound-library-refresh")?.addEventListener("click",()=>void refreshHistory());
- const load=async()=>{if(refresh)refresh.disabled=true;if(status)status.textContent="در حال دریافت مدل‌های زنده…";try{const r=await fetch("/api/audio-catalog",{headers:{Accept:"application/json"},cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok||data.success!==true||!data.tasks)throw new Error(data.error||"کاتالوگ صوتی دریافت نشد.");catalogue=data;fillModels();if(status)status.textContent="مدل‌های آماده‌اند.";}catch(e){if(status)status.textContent=e.message||"دریافت مدل‌ها ناموفق بود.";}finally{if(refresh)refresh.disabled=false;}};
+ const load=async()=>{if(refresh)refresh.disabled=true;if(status)status.textContent="در حال دریافت مدل‌های زنده…";try{const r=await fetch("/api/audio-catalog",{headers:{Accept:"application/json"},cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok||data.success!==true||!data.tasks)throw new Error(data.error||"کاتالوگ صوتی دریافت نشد.");catalogue=data;fillModels();renderPersianModels();if(status)status.textContent="مدل‌های آماده‌اند.";}catch(e){if(status)status.textContent=e.message||"دریافت مدل‌ها ناموفق بود.";}finally{if(refresh)refresh.disabled=false;}};
  refresh?.addEventListener("click",()=>void load());
  if(generateButton){generateButton.disabled=true;generateButton.textContent="شروع تولید";}
  supabase?.auth?.onAuthStateChange?.(()=>{void checkApiReady();void updatePrice();});
