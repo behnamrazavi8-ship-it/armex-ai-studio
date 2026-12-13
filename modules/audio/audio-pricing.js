@@ -13,15 +13,16 @@ async function load(){
   const expired=until&&!Number.isNaN(until.getTime())&&until.getTime()<=Date.now();
   for(const task of tasks){
    const target=document.querySelector('[data-audio-summary="'+task+'"]');if(!target)continue;
-   if(expired){target.textContent="—";continue;}
+   if(expired){target.textContent="تعرفه منقضی شده";continue;}
    const models=(result.tasks[task]||[]).flatMap(model=>(model.tariffs||[]).filter(t=>Number.isFinite(Number(t.provider_price_toman))).map(t=>({name:model.name,base:Number(t.provider_price_toman),unit:t.unit_label})));
-   if(!models.length){target.textContent="در انتظار تعرفه";continue;}
+   if(!models.length){target.textContent="تعرفهٔ معتبر موجود نیست";continue;}
    models.sort((a,b)=>a.base-b.base);
    const best=models[0],final=best.base+10000;
    target.textContent="از "+format(final)+" تومان · "+best.unit;
   }
  }catch{
-  targets.forEach(x=>x.textContent="—");
+  targets.forEach(x=>x.textContent="تعرفه در دسترس نیست");
+  if(validity)validity.textContent="برای جلوگیری از اعلام قیمت نادرست، تعرفه تا دریافت پاسخ معتبر نمایش داده نمی‌شود.";
  }finally{if(refresh)refresh.disabled=false;}
 }
 document.getElementById("refresh-audio-tariffs")?.addEventListener("click",()=>void load());
