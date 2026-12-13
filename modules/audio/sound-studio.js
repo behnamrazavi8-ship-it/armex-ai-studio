@@ -17,7 +17,7 @@ function fillSelect(node,values,empty="گزینه‌ای موجود نیست"){
 
 function renderPersianModels(){
  const target=$("#sound-persian-model-list");if(!target)return;target.replaceChildren();
- const verified=[{id:"elevenlabs-tts-v4-turbo",voice:"Aria",sampleCost:11247,evidence:"تست واقعی موفق در LOKAL AI"}];
+ const verified=[{id:"elevenlabs-tts-v4-turbo",voice:"Aria",evidence:"تست واقعی موفق در LOKAL AI"}];
  const available=verified.map(item=>({item,model:catalogue?.tasks?.tts?.find(model=>model.id===item.id)})).filter(row=>row.model);
  if(!available.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="فعلاً هیچ مدل دیگری با شواهد کافی برای فارسی تأیید نشده است.";target.append(empty);return;}
  available.forEach(({item,model})=>{
@@ -25,11 +25,10 @@ function renderPersianModels(){
   const name=document.createElement("strong");name.textContent=model.name||model.id;
   const voice=document.createElement("p");voice.textContent="صدای آزموده‌شده: "+item.voice;
   const evidence=document.createElement("small");evidence.textContent=item.evidence;
-  const sample=document.createElement("p");sample.textContent="آخرین هزینهٔ تست موفق: "+money(item.sampleCost)+" (مربوط به همان متن و تنظیمات)";
   const price=document.createElement("p");price.className="sound-language-note";price.textContent="قیمت نهایی درخواست جدید پس از واردکردن متن، به‌صورت زنده محاسبه می‌شود.";
   const choose=document.createElement("button");choose.type="button";choose.className="btn btn-ghost btn-small";choose.textContent="انتخاب این مدل";
   choose.addEventListener("click",()=>{const select=$("#sound-tts-model");if(select){select.value=item.id;select.dispatchEvent(new Event("change",{bubbles:true}));}const voiceSelect=$("#sound-tts-voice");if(voiceSelect&&[...voiceSelect.options].some(option=>option.value===item.voice))voiceSelect.value=item.voice;fillVoices();if(voiceSelect&&[...voiceSelect.options].some(option=>option.value===item.voice))voiceSelect.value=item.voice;updatePrice();});
-  card.append(name,voice,evidence,sample,price,choose);target.append(card);
+  card.append(name,voice,evidence,price,choose);target.append(card);
  });
 }
 
