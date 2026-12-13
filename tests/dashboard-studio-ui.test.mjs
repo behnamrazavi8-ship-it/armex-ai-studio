@@ -202,9 +202,10 @@ test("Zharf studios use live prices and authenticated wallet-backed generation",
 });
 
 test("Video Studio optimizes image uploads, reports measured progress and finalizes private storage", () => {
-  assert.match(videoModuleSource, /xhr\.open\("POST", "\/api\/video-image-upload", true\)/);
-  assert.match(videoModuleSource, /xhr\.upload\.onprogress/);
-  assert.match(videoModuleSource, /xhr\.timeout = 90000/);
+  assert.match(videoModuleSource, /uploadToSignedUrl\(reservation\.path, reservation\.token, file/);
+  assert.match(videoModuleSource, /contentType: file\.type/);
+  assert.match(videoModuleSource, /upsert: false/);
+  assert.doesNotMatch(videoModuleSource, /uploadThroughProxy|video-image-upload/);
   assert.match(videoModuleSource, /prepareImageForUpload/);
   assert.match(videoModuleSource, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(videoModuleSource, /x-lokal-upload-bucket/);
