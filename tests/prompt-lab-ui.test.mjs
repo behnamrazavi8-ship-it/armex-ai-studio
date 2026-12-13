@@ -59,3 +59,22 @@ test("The experimental GLM option exists only inside Prompt Factory, not Image S
  assert.match(promptPage, /مدل تحلیل هوشمند/);
  assert.doesNotMatch(imagePage, /promptModel|cloudflare-glm/);
 });
+
+
+test("Prompt Factory hides dashboard entry controls while the prompt editor is active", async () => {
+ const html = await read("index.html");
+ const css = await read("modules/prompt-lab/prompt-lab.css");
+ assert.match(html, /lokal-prompt-active',target==='prompt'/);
+ assert.match(css, /lokal-prompt-active #workspace-app \.sidebar \[data-page="home"\]/);
+ assert.match(css, /lokal-prompt-active \.mobile-nav \[data-open-workspace\]/);
+ assert.match(module = await read("modules/prompt-lab/prompt-lab.js"), /factory-send-image/);
+ assert.match(module, /lokalShowPage\?\.\("image"\)/);
+});
+
+test("successful login and restored sessions stay on the public homepage until a tool is selected", async () => {
+ const html = await read("index.html");
+ assert.match(html, /let landingView=true;let activeSession=null;let routeInitialized=false;/);
+ assert.match(html, /if\(user&&!routeInitialized\)\{[\s\S]*?landingView=true;routeInitialized=true;/);
+ assert.doesNotMatch(html, /if\(session\)\{window\.lokalShowPage\?\.\("home"\)/);
+ assert.doesNotMatch(html, /if\(next&&\(event==="SIGNED_IN"\|\|event==="INITIAL_SESSION"\)\)\{window\.lokalShowPage\?\.\("home"\)/);
+});
