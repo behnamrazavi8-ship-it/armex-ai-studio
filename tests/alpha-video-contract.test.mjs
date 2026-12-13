@@ -173,6 +173,9 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /prepareImageForUpload/);
   assert.match(module, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(module, /action: "complete_media_upload"/);
+  assert.match(module, /video-image-upload-progress/);
+  assert.match(module, /preview\\?\\.insertAdjacentElement\\("afterend", track\\)/);
+  assert.doesNotMatch(module, /در حال بارگذاری تصویر…| · در حال ارسال…/);
   assert.doesNotMatch(module, /ALPHA_API_KEY|provider_api_key/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
@@ -396,6 +399,3 @@ test("video generation progress uses a top-down visual reveal instead of the lin
   assert.match(ui, /downloadOutputOverlay\.style\.setProperty\("--download-reveal"/);
 });
 
-  assert.match(module, /video-image-upload-progress/);
-  assert.match(module, /preview\?\.insertAdjacentElement\("afterend", track\)/);
-  assert.doesNotMatch(module, /در حال بارگذاری تصویر…| · در حال ارسال…/);
