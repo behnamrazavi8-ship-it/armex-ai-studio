@@ -8,3 +8,7 @@
 #page-prompt .welcome h1{font-size:clamp(24px,3vw,34px)}#page-prompt .prompt-factory-layout .panel{margin-top:0}
 @media(max-width:900px){.prompt-factory-layout{grid-template-columns:1fr}.prompt-factory-side{grid-template-columns:repeat(2,minmax(0,1fr))}.prompt-factory-side .factory-engine-card{grid-column:1/-1}}
 @media(max-width:560px){.prompt-factory-shell{padding:13px}.prompt-factory-head{display:block}.prompt-factory-state{display:inline-flex;margin-top:10px}.prompt-factory-side{grid-template-columns:1fr}.prompt-factory-side .factory-engine-card{grid-column:auto}.factory-actions .btn{flex:1 1 auto}}
+
+/* Keep dashboard-entry controls out of the Prompt Factory workspace. */
+body.lokal-prompt-active #workspace-app .sidebar [data-page="home"],
+body.lokal-prompt-active .mobile-nav [data-open-workspace]{display:none!important}
