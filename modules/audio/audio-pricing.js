@@ -1,7 +1,7 @@
 const format=(value)=>Number(value).toLocaleString("fa-IR",{maximumFractionDigits:0});
 const tasks=["tts","music","effects","stt"];
 async function load(){
- const refresh=document.getElementById("refresh-audio-tariffs"), validity=document.getElementById("audio-tariff-validity");
+ const refresh=document.getElementById("refresh-audio-tariffs");
  const targets=[...document.querySelectorAll("[data-audio-summary]")];
  if(refresh)refresh.disabled=true;
  targets.forEach(x=>x.textContent="…");
@@ -20,10 +20,8 @@ async function load(){
    const best=models[0],final=best.base+10000;
    target.textContent="از "+format(final)+" تومان · "+best.unit;
   }
-  if(validity)validity.textContent=expired?"تعرفه منقضی شده است.": "قیمت نهایی شامل ۱۰٬۰۰۰ تومان سود LOKAL برای هر درخواست است.";
  }catch{
   targets.forEach(x=>x.textContent="—");
-  if(validity)validity.textContent="دریافت تعرفه ناموفق بود.";
  }finally{if(refresh)refresh.disabled=false;}
 }
 document.getElementById("refresh-audio-tariffs")?.addEventListener("click",()=>void load());
