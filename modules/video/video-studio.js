@@ -405,44 +405,29 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     }
   };
 
-  const uploadThroughProxy = (session, reservation, file) => new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/video-image-upload", true);
-    xhr.timeout = 90000;
-    xhr.setRequestHeader("apikey", supabase.supabaseKey);
-    xhr.setRequestHeader("authorization", "Bearer " + session.access_token);
-    xhr.setRequestHeader("x-lokal-upload-bucket", reservation.bucket);
-    xhr.setRequestHeader("x-lokal-upload-path", reservation.path);
-    xhr.setRequestHeader("x-lokal-upload-token", reservation.token);
-    xhr.setRequestHeader("x-lokal-upload-size", String(file.size));
-    xhr.setRequestHeader("content-type", file.type);
-    xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable || event.total <= 0) {
-        imageUploadProgress.update("در حال ارسال تصویر به فضای ذخیره‌سازی…", null,
-          "حجم فایل: " + formatBytes(file.size));
-        return;
-      }
-      const percent = Math.min(99, event.loaded / event.total * 100);
-      imageUploadProgress.update("در حال ارسال تصویر…", percent,
-        formatBytes(event.loaded) + " از " + formatBytes(event.total));
-      setStatus("در حال ارسال تصویر · " + Math.round(percent).toLocaleString("fa-IR") + "٪");
-    };
-    xhr.onload = () => {
-      let payload = {};
-      try { payload = JSON.parse(xhr.responseText || "{}"); } catch {}
-      if (xhr.status >= 200 && xhr.status < 300 && payload.success === true && payload.uploaded === true) {
-        imageUploadProgress.update("آپلود انجام شد؛ در حال بررسی سلامت تصویر…", 99,
-          "انتقال فایل تمام شد؛ تأیید نهایی در حال انجام است.");
-        resolve(payload);
-      } else {
-        reject(new Error(payload.error || "آپلود تصویر ناموفق بود (HTTP " + xhr.status + ")."));
-      }
-    };
-    xhr.onerror = () => reject(new Error("ارتباط هنگام ارسال تصویر قطع شد؛ اتصال اینترنت را بررسی و دوباره تلاش کن."));
-    xhr.ontimeout = () => reject(new Error("ارسال تصویر بیش از ۹۰ ثانیه طول کشید؛ فایل بهینه‌سازی‌شده یا اتصال اینترنت را بررسی کن."));
-    xhr.onabort = () => reject(new Error("ارسال تصویر متوقف شد."));
-    xhr.send(file);
-  });
+  const uploadDirectToStorage = async (reservation, file) => {
+    imageUploadProgress.update("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…", null,
+      "انتقال مستقیم؛ بدون عبور فایل از سرور واسط.");
+    setStatus("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی…");
+    const { data, error } = await supabase.storage
+      .from(reservation.bucket)
+      .uploadToSignedUrl(reservation.path, reservation.token, file, {
+        contentType: file.type,
+        upsert: false,
+      });
+    if (error) {
+      console.warn("Wan 2.2 direct signed upload failed", {
+        message: error.message,
+        statusCode: error.statusCode,
+        error: error.error,
+      });
+      throw new Error("ارسال مستقیم تصویر به فضای ذخیره‌سازی ناموفق بود: " +
+        String(error.message || "خطای نامشخص"));
+    }
+    imageUploadProgress.update("آپلود مستقیم انجام شد؛ در حال بررسی سلامت تصویر…", 99,
+      "فایل مستقیماً به Storage رسیده؛ تأیید نهایی در حال انجام است.");
+    return data;
+  };
 
   const uploadReference = async (session, conversationId, file) => {
     imageUploadProgress.update("در حال آماده‌سازی تصویر…", null, "در حال دریافت مجوز امن آپلود.");
@@ -461,7 +446,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
 
     imageUploadProgress.update("در حال ارسال تصویر…", 0, "حجم فایل آماده‌شده: " + formatBytes(file.size));
     setStatus("در حال ارسال تصویر به فضای ذخیره‌سازی…");
-    await uploadThroughProxy(session, reservation, file);
+    await uploadDirectToStorage(reservation, file);
 
     setStatus("تصویر ارسال شد؛ در حال تأیید نهایی…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
