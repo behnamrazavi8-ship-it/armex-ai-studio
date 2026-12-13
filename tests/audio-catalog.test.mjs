@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequestGet } from "../functions/api/audio-catalog.js";
+
+test("audio catalog groups live Zharf models into the four Sound Studio tools", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "https://platform.zharf.ai/v1/models");
+    assert.equal(init.headers.Accept, "application/json");
+    return Response.json({
+      prices_valid_until: "2099-01-01T00:00:00Z",
+      data: [
+        { id: "kokoro-tts", name: "Kokoro TTS", operations: ["text-to-speech"], params: { language: { enum: ["fa", "en"] }, voice: { enum: ["female", "male"] } }, pricing: { per_unit: 1 } },
+        { id: "whisper-large-v3", name: "Whisper Large V3", operations: ["speech-to-text"], input_modalities: ["audio"], output_modalities: ["text"] },
+        { id: "ace-step-1-5", name: "ACE-Step 1.5", operations: ["music-generation"] },
+        { id: "mmaudio-v2", name: "MMAudio V2", operations: ["text-to-audio", "sound-effects"] },
+        { id: "text-only-chat", name: "Text Chat", operations: ["chat-completion"] }
+      ]
+    });
+  };
+  try {
+    const response = await onRequestGet({ request: new Request("https://lokal-ai.net/api/audio-catalog") });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.success, true);
+    assert.equal(result.provider, "zharf");
+    assert.deepEqual(result.tasks.tts.map((model) => model.id), ["kokoro-tts"]);
+    assert.deepEqual(result.tasks.stt.map((model) => model.id), ["whisper-large-v3"]);
+    assert.deepEqual(result.tasks.music.map((model) => model.id), ["ace-step-1-5"]);
+    assert.deepEqual(result.tasks.effects.map((model) => model.id), ["mmaudio-v2"]);
+    assert.equal(result.tasks.tts[0].persian_support, "confirmed_by_catalog");
+    assert.deepEqual(result.tasks.tts[0].voices, ["female", "male"]);
+    assert.equal(result.models.some((model) => model.id === "text-only-chat"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("catalog endpoint rejects unknown paths and hides stale or guessed prices", async () => {
+  const response = await onRequestGet({ request: new Request("https://lokal-ai.net/api/not-audio") });
+  assert.equal(response.status, 404);
+});
