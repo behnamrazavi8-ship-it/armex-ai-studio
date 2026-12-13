@@ -114,7 +114,8 @@ const safeModel = (row) => {
   const languages = strings(params.language || params.languages || row.languages);
   const voiceSource = params.voice || params.voices || row.voices;
   const voices = strings(voiceSource);
-  const voiceDetails = Array.isArray(voiceSource) ? voiceSource.filter((item) => object(item)).map((item) => ({
+  const voiceItems = Array.isArray(voiceSource) ? voiceSource : Array.isArray(object(voiceSource)?.enum) ? object(voiceSource).enum : [];
+  const voiceDetails = voiceItems.filter((item) => object(item)).map((item) => ({
     name: String(item.name || item.value || item.id || ""),
     gender: String(item.gender || ""),
     accent: String(item.accent || item.dialect || ""),
