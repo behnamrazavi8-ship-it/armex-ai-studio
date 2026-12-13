@@ -329,7 +329,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     await loadChatHistoryList(session);
     return;
    }
-   setChatStatus(inlineImages.length?"در حال ارسال تصویر و پیام به سرویس…":"در حال ارسال پیام به سرویس…");
+   setChatStatus(attachments.length?"در حال ارسال پیام همراه تصویر به سرویس…":"در حال ارسال پیام به سرویس…");
    const safeMessage=String(message||"").trim();
    if(!safeMessage||safeMessage.length>12000)throw new Error("متن پیام برای ارسال معتبر نیست؛ لطفاً دوباره تلاش کن.");
    const payload={request_id:crypto.randomUUID(),message:safeMessage,model:"openai/gpt-4o-mini",max_tokens:1200};
