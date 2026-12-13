@@ -98,10 +98,16 @@ function priceFor(task: Task, model: Row, input: Row): Price | null {
       if (unitPrice === null && perUnit !== null && /track|piece|job|generation|request/.test(unit)) unitPrice = perUnit;
       if (unitPrice !== null) { quantity = 1; basis = "per_generation"; label = "هر درخواست"; }
       else {
-        unitPrice = first(["per_second", "per_audio_second"]);
+        unitPrice = first(["per_minute", "per_audio_minute"]) ??
+          (/minute|min/.test(unit) ? perUnit : null);
+        if (unitPrice !== null && duration > 0) {
+          quantity = duration / 60; basis = "per_minute"; label = "هر دقیقهٔ خروجی";
+        } else {
+          unitPrice = first(["per_second", "per_audio_second"]);
         if (unitPrice === null && perUnit !== null && /second|sec/.test(unit)) unitPrice = perUnit;
         if (unitPrice === null || duration <= 0) return null;
-        quantity = duration; basis = "per_second"; label = "هر ثانیهٔ خروجی";
+          quantity = duration; basis = "per_second"; label = "هر ثانیهٔ خروجی";
+        }
       }
     }
   }
@@ -147,8 +153,7 @@ async function uploadOutput(db: SupabaseClient, userId: string, jobId: string, b
   if (!mime.startsWith("audio/") || !extension(mime) || bytes.length <= 0 || bytes.length > MAX_OUTPUT) throw new Error("INVALID_AUDIO_OUTPUT");
   const path = userId + "/output/" + jobId + "." + extension(mime);
   const { error } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: false });
-  if (error) throw new Error("AUDIO_OUTPUT_STORE_FAILED");
-  return path;
+  if (error) throw new Error("AUDIO_OUTPUT_STORE_FAILED");  return path;
 }
 async function deleteInput(db: SupabaseClient, userId: string, pathValue: unknown) {
   const path = typeof pathValue === "string" ? pathValue : "";
@@ -297,8 +302,7 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
       return json({ success: true, job: { id: localId, status: settled.billingReview ? "billing_review" : "completed",
         transcript, final_cost_toman: settled.final_cost_toman } }, settled.billingReview ? 202 : 200, cors);
     }
-    const modelParams = object(model.params) || {};
-    const voice = String(body.voice || "");
+    const modelParams = object(model.params) || {};    const voice = String(body.voice || "");
     if (voice && !asStrings(modelParams.voice || modelParams.voices || model.voices).includes(voice)) {
       await failJob(db, localId, "unsupported_voice"); return fail("صدای انتخاب‌شده در مشخصات مدل موجود نیست؛ اعتبار آزاد شد.", 400, cors);
     }
@@ -447,8 +451,7 @@ export async function handleZharfAudioApi(db: SupabaseClient, userId: string, ac
     const jobs = await Promise.all((data || []).map(async (item: Row) => ({
       id: item.id, task: item.task, model: item.model, status: item.status, transcript: item.transcript_text,
       audio_url: item.output_storage_path ? await sign(db, String(item.output_storage_path)).catch(() => null) : null,
-      mime_type: item.output_mime_type, final_cost_toman: item.final_cost_toman, error_code: item.error_code, created_at: item.created_at,
-    })));
+      mime_type: item.output_mime_type, final_cost_toman: item.final_cost_toman, error_code: item.error_code, created_at: item.created_at,    })));
     return json({ success: true, jobs }, 200, cors);
   }
   if (action === "zharf_audio_status") {    const key = Deno.env.get("ZHARF_API_KEY")?.trim();

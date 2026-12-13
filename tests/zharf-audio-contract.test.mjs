@@ -44,6 +44,8 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(api, /perUnit !== null && \/char\|character\|text\//);
   assert.match(api, /perThousand \? chars \/ 1000 : chars/);
   assert.match(api, /price_unit/);
+  assert.match(api, /per_minute.*per_audio_minute/);
+  assert.match(api, /quantity = duration \/ 60/);
   assert.match(api, /track\|piece\|job\|generation\|request/);
   assert.match(api, /audio_enabled:\s*true/);
   assert.match(api, /provider_key_missing/);
