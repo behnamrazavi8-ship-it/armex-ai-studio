@@ -10,6 +10,7 @@ on:
       - "functions/api/audio-catalog.js"
       - "modules/audio/**"
       - "tests/audio-catalog.test.mjs"
+      - "tests/zharf-audio-contract.test.mjs"
       - "tests/video-pricing-ui.test.mjs"
       - "modules/wallet/**"
       - "tests/payment-card-transfer.test.mjs"
@@ -167,12 +168,13 @@ jobs:
         run: node --test tests/video-pricing-ui.test.mjs
 
       - name: Test public Zharf audio catalog
-        run: node --test tests/audio-catalog.test.mjs
+        run: node --test tests/audio-catalog.test.mjs tests/zharf-audio-contract.test.mjs
 
       - name: Syntax-check Sound Studio audio catalog and live pricing modules
         run: |
           node --check functions/api/audio-catalog.js
           node --input-type=module --check < modules/audio/sound-studio.js
+          node --input-type=module --check < supabase/functions/armex-api/zharf-audio-api.ts
           node --input-type=module --check < modules/audio/audio-pricing.js
 
       - name: Syntax-check public video tariff endpoint and UI
