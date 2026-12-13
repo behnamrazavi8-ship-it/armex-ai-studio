@@ -11,6 +11,23 @@ const [html, moduleSource, styles, videoModuleSource, zharfModuleSource, publicV
   readFile("functions/api/armex-api.js", "utf8"),
 ]);
 
+test("Sound Studio is launched from the public homepage and never appears in the video dashboard", () => {
+  const publicFeatures = html.slice(html.indexOf('<section class="section" id="features">'), html.indexOf('<section class="section" id="studios">'));
+  const dashboardHome = html.slice(html.indexOf('<section class="page active" id="page-home">'), html.indexOf('<section class="page" id="page-sound-studio">'));
+  assert.match(publicFeatures, /class="feature" data-page="sound-studio" role="button" tabindex="0"/);
+  assert.match(publicFeatures, /<h3>Sound Studio<\/h3>/);
+  assert.match(publicFeatures, /class="feature" data-page="video"[^>]*role="button"/);
+  assert.match(html, /document\.querySelectorAll\("\.feature\[data-page\]"\)/);
+  assert.match(html, /initSoundStudio/);
+  assert.match(html, /id="page-sound-studio"/);
+  assert.doesNotMatch(dashboardHome, /Sound Studio|sound-studio|data-page="sound/);
+  assert.match(dashboardHome, /<h3>Video Studio · ابزارهای ویدئویی<\/h3>/);
+  assert.equal((dashboardHome.match(/class="app-tool video-tool/g) || []).length, 4);
+  assert.match(html, /document\.querySelectorAll\("#page-home \.video-tool\[data-page\]"\)/);
+  assert.match(dashboardHome, /پروژه‌های ذخیره‌شده/);
+  assert.doesNotMatch(dashboardHome, /خروجی‌های صوتی/);
+});
+
 test("dashboard loads its visual-only video wall module", () => {
   assert.match(html, /dashboard-studio\.css/);
   assert.match(html, /import\("\.\/modules\/dashboard-studio\/dashboard-studio\.js"\)\.then\(\(\{initDashboardStudio\}\)=>initDashboardStudio\(\)\)\.catch\(error=>/);
