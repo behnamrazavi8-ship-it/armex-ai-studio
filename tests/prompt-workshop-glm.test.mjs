@@ -6,6 +6,7 @@ const endpoint = await readFile(new URL("../supabase/functions/prompt-understand
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const config = await readFile(new URL("../lokal-config.js", import.meta.url), "utf8");
 const productionEndpoint = await readFile(new URL("../supabase/functions/prompt-understanding/index.ts", import.meta.url), "utf8");
+const supabaseConfig = await readFile(new URL("../supabase/config.toml", import.meta.url), "utf8");
 
 test("GLM experiment is isolated behind its own Staging-only Edge Function and dedicated secret", () => {
   assert.match(endpoint, /PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN/);
@@ -15,6 +16,7 @@ test("GLM experiment is isolated behind its own Staging-only Edge Function and d
   assert.doesNotMatch(endpoint, /OPENROUTER|openrouter\.ai/);
   assert.match(endpoint, /verifyProductionUser\(request\)/);
   assert.match(endpoint, /consume_prompt_intelligence_quota/);
+  assert.match(supabaseConfig, /\[functions\.prompt-understanding-glm\][\s\S]*?verify_jwt = false/);
 });
 
 test("GLM path fails closed for reference images and never falls back to another provider", () => {
