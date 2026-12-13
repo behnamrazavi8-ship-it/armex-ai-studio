@@ -12,6 +12,14 @@ test("dedicated Image Editor accepts up to three images in one selection", () =>
   assert.match(editor, /for \(let index = 0; index < selectedFiles.length; index\+\+\)/);
 });
 
+test("selected source images can be removed individually and final output download remains available", () => {
+  assert.match(editor, /className = "ie-remove-source"/);
+  assert.match(editor, /selectedFiles\.splice\(index, 1\)/);
+  assert.match(editor, /aria-label", "حذف تصویر شماره "/);
+  assert.match(editor, /id="ie-download"[^>]*>دانلود تصویر نهایی/);
+  assert.match(editor, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(localUrl\), 60000\)/);
+});
+
 test("dedicated Image Editor uses the same secure upload and edit_image request path as Smart Chat", () => {
   assert.match(editor, /action: "create_media_upload"/);
   assert.match(editor, /uploadToSignedUrl/);
