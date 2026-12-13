@@ -41,19 +41,32 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     target.textContent = message;
     target.classList.toggle("error", error);
   };
-  const renderGenerationProgress = (config, stage, status, detail = "") => {
+  const renderGenerationProgress = (config, stage, status, detail = "", percent = null) => {
     if (config !== studios.t2v) return;
     const panel = $(config.progress);
     if (!panel) return;
     const failed = ["failed", "canceled", "expired"].includes(status);
     const complete = ["completed", "billing_review"].includes(status);
     const stageName = String(stage || "provider_processing");
-    const fallback = "مراحل تولید ویدئو · " + stageName.replaceAll("_", " ");
-    const message = String(detail || fallback);
-    const caption = panel.querySelector(".zharf-generation-caption");
+    const caption = panel.querySelector("[data-zharf-progress-caption]");
     const description = panel.querySelector("[data-zharf-progress-detail]");
-    if (caption) caption.textContent = "مراحل تولید ویدئو";
+    const track = panel.querySelector("[data-zharf-progress-track]");
+    const bar = panel.querySelector("[data-zharf-progress-bar]");
+    const message = String(detail || (stageName === "downloading" ? "در حال دریافت فایل ویدئو…" : stageName === "saving" ? "در حال ذخیره ویدئو…" : "موتور ژرف در حال تولید فریم‌های ویدئو است…"));
+    const numericPercent = Number(percent);
+    const hasPercent = percent !== null && percent !== undefined && Number.isFinite(numericPercent) && numericPercent >= 0 && numericPercent <= 100;
+    if (caption) caption.textContent = complete ? "ویدئو آماده است" : failed ? "تولید ویدئو ناموفق بود" : stageName === "downloading" ? "در حال دانلود ویدئو…" : stageName === "saving" || stageName === "finalizing" ? "در حال ذخیره ویدئو…" : "در حال تولید ویدئو…";
     if (description) description.textContent = message;
+    if (track) {
+      track.classList.toggle("is-indeterminate", !failed && !complete && !hasPercent);
+      track.classList.toggle("is-complete", complete);
+      track.classList.toggle("is-failed", failed);
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      if (hasPercent) track.setAttribute("aria-valuenow", String(Math.round(numericPercent)));
+      else track.removeAttribute("aria-valuenow");
+    }
+    if (bar) bar.style.width = complete ? "100%" : hasPercent ? numericPercent + "%" : "";
     panel.hidden = failed || complete;
     panel.classList.toggle("is-active", !failed && !complete);
     panel.dataset.stage = stageName;
@@ -198,7 +211,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (type === "t2v") {
             renderGenerationProgress(config, job.progress_stage, job.status, mismatch
               ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ برداشت اضافه انجام نمی‌شود. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان."
-              : statusMessage);
+              : statusMessage, job.progress_percent);
             setStatus(config, mismatch ? "درخواست به‌دلیل اختلاف مبلغ در حال پیگیری است؛ رزرو اولیه حفظ شده است." : "", refundTerminal && !refundConfirmed);
           } else {
             setStatus(config, mismatch

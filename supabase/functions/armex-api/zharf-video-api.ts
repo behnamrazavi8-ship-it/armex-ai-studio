@@ -418,6 +418,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     return json({ success: true, job: {
       id: local.id, status: local.status,
       progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_check",
+      progress_percent: Number.isFinite(Number(record(local.parameters)?._lokal_progress_percent)) ? Number(record(local.parameters)?._lokal_progress_percent) : null,
       message: "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
     } }, 200, cors);
   }
@@ -446,7 +447,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       .maybeSingle();
     return json({ success: true, job: {
       id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman,
-      progress_stage: record(local.parameters)?._lokal_progress_stage || "completed",
+      progress_stage: record(local.parameters)?._lokal_progress_stage || "completed", progress_percent: 100,
       error_code: local.error_code, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
@@ -506,6 +507,7 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     return json({ success: true, job: {
       id: jobId, status: "processing",
       progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_processing",
+      progress_percent: Number.isFinite(Number(record(local.parameters)?._lokal_progress_percent)) ? Number(record(local.parameters)?._lokal_progress_percent) : null,
       error_code: local.error_code, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),

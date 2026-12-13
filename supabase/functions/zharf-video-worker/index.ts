@@ -45,11 +45,14 @@ async function cleanupInput(db: any, job: any) {
     await db.storage.from(BUCKET).remove([path]);
   }
 }
-async function setProgress(db: any, job: any, stage: string) {
+async function setProgress(db: any, job: any, stage: string, percent?: number) {
   const parameters = job?.parameters && typeof job.parameters === "object" && !Array.isArray(job.parameters)
-    ? job.parameters : {};
+    ? { ...job.parameters } : {};
+  parameters._lokal_progress_stage = stage;
+  if (Number.isFinite(percent)) parameters._lokal_progress_percent = Math.max(0, Math.min(99, Math.floor(Number(percent))));
+  else if (stage !== "downloading") delete parameters._lokal_progress_percent;
   const { error } = await db.from("armex_zharf_video_jobs")
-    .update({ parameters: { ...parameters, _lokal_progress_stage: stage }, updated_at: new Date().toISOString() })
+    .update({ parameters, updated_at: new Date().toISOString() })
     .eq("id", job.id).eq("worker_lease_token", token);
   if (error) console.warn("Zharf progress stage update deferred", { jobId: job.id, code: error.code });
 }
@@ -138,7 +141,40 @@ async function processOne(db: any, apiKey: string) {
       await cleanupInput(db, job);
       return { worked: true, status: "failed", refunded: true };
     }
-    const bytes = new Uint8Array(await content.arrayBuffer());
+    let bytes: Uint8Array;
+    const chunks: Uint8Array[] = [];
+    let receivedBytes = 0;
+    const totalBytes = Number(content.headers.get("content-length") || 0);
+    if (content.body) {
+      const reader = content.body.getReader();
+      let lastReported = -1;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        receivedBytes += value.byteLength;
+        if (receivedBytes > MAX_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          await failAndRefund(db, id, "failed", "provider_video_size_invalid");
+          await cleanupInput(db, job);
+          return { worked: true, status: "failed", refunded: true };
+        }
+        chunks.push(value);
+        if (totalBytes > 0) {
+          const percent = Math.min(99, Math.floor(receivedBytes / totalBytes * 100));
+          if (percent >= lastReported + 5) {
+            lastReported = percent;
+            await setProgress(db, job, "downloading", percent);
+          }
+        }
+      }
+      bytes = new Uint8Array(receivedBytes);
+      let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    } else {
+      bytes = new Uint8Array(await content.arrayBuffer());
+      receivedBytes = bytes.byteLength;
+      if (totalBytes > 0) await setProgress(db, job, "downloading", Math.min(99, receivedBytes / totalBytes * 100));
+    }
     if (!bytes.length || bytes.length > MAX_BYTES) {
       await failAndRefund(db, id, "failed", "provider_video_size_invalid");
       await cleanupInput(db, job);
