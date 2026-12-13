@@ -6,10 +6,10 @@ const chat = await readFile(new URL("../modules/chat/chat.js", import.meta.url),
 const api = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const app = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
-test("chat image uploads preserve the previously working Supabase SDK signed-upload path", () => {
-  assert.match(chat, /uploadToSignedUrl\(/);
-  assert.match(chat, /contentType:file\.type,cacheControl:"3600"/);
-  assert.doesNotMatch(chat, /xhr\.open\("PUT",endpoint,true\)/);
+test("chat image uploads use the authenticated server relay as the primary transfer path", () => {
+  assert.match(chat, /completed=await relayChatMediaWithApi\(session,init,file\)/);
+  assert.match(chat, /ارسال امن تصویر به فضای ذخیره‌سازی/);
+  assert.doesNotMatch(chat, /uploadToSignedUrl\(/);
 });
 
 test("chat uploads use the original sequential upload and finalize flow", () => {
@@ -19,11 +19,12 @@ test("chat uploads use the original sequential upload and finalize flow", () => 
   assert.match(chat, /uploadedAttachments=completedAttachments\.slice\(\)/);
 });
 
-test("chat upload recovery reconciles direct Storage completion before using the authenticated API relay", () => {
-  assert.match(chat, /uploadToSignedUrl\(/);
-  assert.match(chat, /if\(!completed\)/);
+test("chat upload recovery reconciles completion after a failed authenticated API relay", () => {
   assert.match(chat, /chat_media_relay/);
   assert.match(chat, /relayChatMediaWithApi\(session,init,file\)/);
+  assert.match(chat, /action:"complete_media_upload"/);
+  assert.match(chat, /if\(!completed\)/);
+  assert.doesNotMatch(chat, /uploadToSignedUrl\(/);
   assert.doesNotMatch(chat, /ارتباط ناپایدار بود؛ یک‌بار دیگر/);
 });
 
