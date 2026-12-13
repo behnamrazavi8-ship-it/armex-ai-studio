@@ -16,9 +16,9 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
     return Response.json({
       prices_valid_until: "2099-01-01T00:00:00Z",
       data: [
-        { id: "kokoro-tts", name: "Kokoro TTS", operations: ["text-to-speech"], params: { language: { enum: ["fa", "en"] }, voice: { enum: ["female", "male"] } }, pricing: { per_unit: 1 } },
+        { id: "kokoro-tts", name: "Kokoro TTS", operations: ["text-to-speech"], params: { language: { enum: ["fa", "en"] }, voice: { enum: ["female", "male"] } }, pricing: { per_unit: 1, media_unit: "1000_characters" } },
         { id: "whisper-large-v3", name: "Whisper Large V3", operations: ["speech-to-text"], input_modalities: ["audio"], output_modalities: ["text"] },
-        { id: "ace-step-1-5", name: "ACE-Step 1.5", operations: ["music-generation"] },
+        { id: "ace-step-1-5", name: "ACE-Step 1.5", operations: ["music-generation"], pricing: { media_price_by_duration: { "60": 7.7 } } },
         { id: "mmaudio-v2", name: "MMAudio V2", operations: ["text-to-audio", "sound-effects"] },
         { id: "text-only-chat", name: "Text Chat", operations: ["chat-completion"] }
       ]
@@ -33,8 +33,13 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
     assert.deepEqual(result.tasks.tts.map((model) => model.id), ["kokoro-tts"]);
     assert.deepEqual(result.tasks.stt.map((model) => model.id), ["whisper-large-v3"]);
     assert.deepEqual(result.tasks.music.map((model) => model.id), ["ace-step-1-5"]);
+    assert.equal(result.tasks.music[0].tariffs[0].provider_price_toman, 7700);
+    assert.equal(result.tasks.music[0].tariffs[0].final_price_toman, 17700);
     assert.deepEqual(result.tasks.effects.map((model) => model.id), ["mmaudio-v2"]);
     assert.equal(result.tasks.tts[0].persian_support, "confirmed_by_catalog");
+    assert.equal(result.request_markup_toman, 10000);
+    assert.equal(result.tasks.tts[0].tariffs[0].provider_price_toman, 1000);
+    assert.equal(result.tasks.tts[0].tariffs[0].unit_label, "هر ۱۰۰۰ نویسه");
     assert.deepEqual(result.tasks.tts[0].voices, ["female", "male"]);
     assert.equal(result.models.some((model) => model.id === "text-only-chat"), false);
   } finally {
