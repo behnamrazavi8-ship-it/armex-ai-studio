@@ -209,7 +209,8 @@ test("Zharf worker publishes truthful generation, provider-download, and private
   }
   assert.match(api, /progress_stage: record\(local\.parameters\)\?\._lokal_progress_stage/);
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
-  assert.match(studios, /مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف/);
+  assert.match(studios, /در حال دانلود فایل ویدئو از ژرف/);
+  assert.match(studios, /job\.progress_percent/);
   assert.match(studios, /setTimeout\(resolve, 8000\)/);
 });
 
