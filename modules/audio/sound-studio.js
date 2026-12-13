@@ -1,88 +1,97 @@
 const $ = (selector) => document.querySelector(selector);
-const labels = {
-  tts: { title: "متن به گفتار", description: "تبدیل متن فارسی و دیگر زبان‌ها به صدای طبیعی" },
-  music: { title: "تولید موسیقی", description: "ساخت موسیقی با توضیح متنی و مدل‌های موجود" },
-  effects: { title: "افکت صوتی", description: "ساخت صداهای محیطی و افکت از توضیح متنی" },
-  stt: { title: "گفتار به متن", description: "تبدیل فایل صوتی به متن، با بررسی پشتیبانی فارسی" },
+const tasks = {
+  tts: { title:"متن به گفتار", model:"#sound-tts-model", voice:"#sound-tts-voice" },
+  music: { title:"تولید موسیقی", model:"#sound-music-model" },
+  effects: { title:"افکت صوتی", model:"#sound-effects-model" },
+  stt: { title:"گفتار به متن", model:"#sound-stt-model" },
 };
-const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
-const safeText = (value) => String(value ?? "").slice(0, 1000);
-function modelCard(model, task) {
-  const card = document.createElement("article");
-  card.className = "sound-model-card";
-  const title = document.createElement("strong");
-  title.textContent = model.name || model.id;
-  const id = document.createElement("small");
-  id.textContent = model.id;
-  const description = document.createElement("p");
-  description.textContent = safeText(model.description) || labels[task].description;
-  const details = document.createElement("div");
-  details.className = "sound-model-meta";
-  const persian = document.createElement("span");
-  persian.className = "tag" + (model.persian_support === "confirmed_by_catalog" ? "" : " soon");
-  persian.textContent = model.persian_support === "confirmed_by_catalog"
-    ? "زبان فارسی در کاتالوگ اعلام شده"
-    : model.persian_support === "not_listed" ? "فارسی در کاتالوگ اعلام نشده" : "پشتیبانی فارسی نیازمند تأیید";
-  details.append(persian);
-  if (model.voices?.length) {
-    const voices = document.createElement("span");
-    voices.textContent = "صداها: " + model.voices.slice(0, 10).join("، ") + (model.voices.length > 10 ? " و موارد دیگر" : "");
-    details.append(voices);
-  }
-  if (model.languages?.length) {
-    const languages = document.createElement("span");
-    languages.textContent = "زبان‌ها: " + model.languages.slice(0, 8).join("، ");
-    details.append(languages);
-  }
-  card.append(title, id, description, details);
-  return card;
+const money = (value) => Number(value).toLocaleString("fa-IR",{maximumFractionDigits:0})+" تومان";
+let catalogue = null, active = "tts";
+const libraryKey = "lokal_sound_studio_saved_v1";
+const getLibrary = () => { try { const x=JSON.parse(localStorage.getItem(libraryKey)||"[]"); return Array.isArray(x)?x:[]; } catch { return []; } };
+const setLibrary = (items) => { try { localStorage.setItem(libraryKey,JSON.stringify(items.slice(0,40))); return true; } catch { return false; } };
+function fillSelect(node, options, placeholder) {
+  if(!node) return;
+  const previous=node.value;
+  node.replaceChildren();
+  if(!options.length){const opt=document.createElement("option");opt.value="";opt.textContent="مدلی موجود نیست";node.append(opt);node.disabled=true;return;}
+  node.disabled=false;
+  options.forEach((item,index)=>{const opt=document.createElement("option");opt.value=item.value;opt.textContent=item.label;node.append(opt);});
+  if(options.some(x=>x.value===previous))node.value=previous;
+  else if(placeholder)node.selectedIndex=0;
 }
-export function initSoundStudio() {
-  const root = $("#sound-studio");
-  if (!root) return;
-  const status = $("#sound-studio-status");
-  const refresh = $("#sound-studio-refresh");
-  const groups = {
-    tts: $("#sound-models-tts"),
-    music: $("#sound-models-music"),
-    effects: $("#sound-models-effects"),
-    stt: $("#sound-models-stt"),
-  };
-  let loading = false;
-  const load = async () => {
-    if (loading) return;
-    loading = true;
-    if (refresh) refresh.disabled = true;
-    if (status) status.textContent = "در حال دریافت فهرست زندهٔ مدل‌های صوتی ژرف…";
-    Object.values(groups).forEach((node) => { if (node) node.replaceChildren(); });
-    try {
-      const response = await fetch("/api/audio-catalog", { headers: { Accept: "application/json" }, cache: "no-store" });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.success !== true || !result.tasks) throw new Error(result.error || "کاتالوگ صوتی دریافت نشد.");
-      for (const [task, target] of Object.entries(groups)) {
-        if (!target) continue;
-        const models = Array.isArray(result.tasks[task]) ? result.tasks[task] : [];
-        if (!models.length) {
-          const empty = document.createElement("div");
-          empty.className = "empty";
-          empty.textContent = "مدل فعالی برای این قابلیت در کاتالوگ زنده پیدا نشد.";
-          target.append(empty);
-        } else {
-          models.forEach((model) => target.append(modelCard(model, task)));
-        }
-      }
-      if (status) {
-        const valid = result.prices_valid_until ? new Date(result.prices_valid_until) : null;
-        status.textContent = "کاتالوگ ژرف به‌روز شد · " + format(result.models.length) + " مدل صوتی · دریافت " + new Date(result.fetched_at).toLocaleString("fa-IR") +
-          (valid && !Number.isNaN(valid.getTime()) ? " · اعتبار تعرفه تا " + valid.toLocaleString("fa-IR") : "");
-      }
-    } catch (error) {
-      if (status) status.textContent = String(error?.message || "اتصال به کاتالوگ صوتی ناموفق بود؛ تعرفه یا مدل حدسی نمایش داده نمی‌شود.");
-    } finally {
-      loading = false;
-      if (refresh) refresh.disabled = false;
+function selectedModel(task) {
+  const id=$(tasks[task].model)?.value;
+  return catalogue?.tasks?.[task]?.find(x=>x.id===id)||null;
+}
+function fillModels() {
+  for(const [task,config] of Object.entries(tasks)){
+    const models=Array.isArray(catalogue?.tasks?.[task])?catalogue.tasks[task]:[];
+    fillSelect($(config.model),models.map(m=>({value:m.id,label:m.name||m.id})),true);
+    if(config.voice){
+      const model=selectedModel(task), voices=Array.isArray(model?.voices)?model.voices:[];
+      fillSelect($(config.voice),voices.map(v=>({value:v,label:v})),true);
     }
+  }
+  updatePrice();
+}
+function updatePrice(){
+  const model=selectedModel(active), price=$("#sound-live-price");
+  if(!price)return;
+  const tariff=model?.tariffs?.find(x=>Number.isFinite(Number(x.provider_price_toman)));
+  if(!tariff){price.textContent="تعرفهٔ معتبر برای این مدل اعلام نشده است.";return;}
+  const base=Number(tariff.provider_price_toman), final=base+10000;
+  price.textContent="هزینهٔ نهایی از "+money(final)+" · "+tariff.unit_label;
+}
+function renderLibrary(){
+  const target=$("#sound-library-list"); if(!target)return;
+  const rows=getLibrary().filter(x=>x.task===active);
+  target.replaceChildren();
+  if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="هنوز موردی ذخیره نشده است.";target.append(empty);return;}
+  rows.forEach(row=>{
+    const item=document.createElement("div");item.className="sound-library-item";
+    const title=document.createElement("strong");title.textContent=row.title;
+    const date=document.createElement("small");date.textContent=new Date(row.savedAt).toLocaleString("fa-IR");
+    item.append(title,date);target.append(item);
+  });
+}
+function switchTask(task){
+  if(!tasks[task])return;
+  active=task;
+  document.querySelectorAll("[data-sound-tab]").forEach(b=>b.classList.toggle("active",b.dataset.soundTab===task));
+  document.querySelectorAll("[data-sound-panel]").forEach(p=>{const on=p.dataset.soundPanel===task;p.hidden=!on;p.classList.toggle("active",on);});
+  const title=$("#sound-active-title");if(title)title.textContent=tasks[task].title;
+  updatePrice();renderLibrary();
+}
+export function initSoundStudio(){
+  const root=$("#sound-studio"); if(!root)return;
+  const status=$("#sound-studio-status"), refresh=$("#sound-studio-refresh"), generate=$("#sound-generate");
+  document.querySelectorAll("[data-sound-tab]").forEach(b=>b.addEventListener("click",()=>switchTask(b.dataset.soundTab)));
+  Object.keys(tasks).forEach(task=>$(tasks[task].model)?.addEventListener("change",()=>{if(task==="tts")fillModels();else updatePrice();}));
+  $("#sound-tts-model")?.addEventListener("change",()=>{const model=selectedModel("tts");fillSelect($("#sound-tts-voice"),(model?.voices||[]).map(v=>({value:v,label:v})),true);updatePrice();});
+  $("#sound-save-draft")?.addEventListener("click",()=>{
+    const model=selectedModel(active), input=active==="tts"?"#sound-tts-text":active==="music"?"#sound-music-prompt":active==="effects"?"#sound-effects-prompt":null;
+    const content=input?$(input)?.value?.trim()||"":$("#sound-stt-file")?.files?.[0]?.name||"تنظیمات گفتار به متن";
+    const title=model?.name||tasks[active].title;
+    const rows=getLibrary();rows.unshift({task:active,title,content:content.slice(0,500),savedAt:new Date().toISOString()});
+    const ok=setLibrary(rows), message=$("#sound-job-status");
+    if(message)message.textContent=ok?"تنظیمات این استودیو در بخش ذخیره‌های من ثبت شد.":"ذخیره‌سازی در این مرورگر در دسترس نیست.";
+    renderLibrary();
+  });
+  $("#sound-library-refresh")?.addEventListener("click",renderLibrary);
+  if(generate){generate.disabled=true;generate.title="اتصال امن API و سامانهٔ اعتبار هنوز پیاده‌سازی نشده است.";}
+  const load=async()=>{
+    if(refresh)refresh.disabled=true;
+    if(status)status.textContent="در حال دریافت کاتالوگ زندهٔ ژرف…";
+    try{
+      const response=await fetch("/api/audio-catalog",{headers:{Accept:"application/json"},cache:"no-store"});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||result.success!==true||!result.tasks)throw new Error(result.error||"دریافت مدل‌ها ناموفق بود.");
+      catalogue=result;fillModels();
+      if(status)status.textContent="مدل‌ها به‌روز شدند.";
+    }catch(error){if(status)status.textContent=String(error?.message||"اتصال به کاتالوگ برقرار نشد.");}
+    finally{if(refresh)refresh.disabled=false;}
   };
-  refresh?.addEventListener("click", () => { void load(); });
-  void load();
+  refresh?.addEventListener("click",()=>void load());
+  switchTask("tts");renderLibrary();void load();
 }
