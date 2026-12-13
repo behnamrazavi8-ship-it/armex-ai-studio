@@ -17,9 +17,9 @@ function fillSelect(node,values,empty="گزینه‌ای موجود نیست"){
 
 function renderPersianModels(){
  const target=$("#sound-persian-model-list");if(!target)return;target.replaceChildren();
- const verified=["elevenlabs-tts-v4-turbo"];
- const available=verified.map(id=>catalogue?.tasks?.tts?.find(model=>model.id===id)).filter(Boolean);
- if(!available.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="فعلاً مدل تأییدشده‌ای برای فارسی در کاتالوگ موجود نیست.";target.append(empty);return;}
+ const recommended=["elevenlabs-tts-v4","elevenlabs-tts-v4-turbo","elevenlabs-tts-v3"];
+ const available=recommended.map(id=>catalogue?.tasks?.tts?.find(model=>model.id===id)).filter(Boolean);
+ if(!available.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="مدل‌های پیشنهادی فارسی فعلاً در کاتالوگ زنده در دسترس نیستند.";target.append(empty);return;}
  available.forEach(model=>{
   const name=document.createElement("strong");name.className="sound-persian-model-name";name.textContent=model.name||model.id;
   target.append(name);
