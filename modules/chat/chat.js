@@ -30,7 +30,13 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  historyDrawer?.addEventListener("click",event=>{
   if(event.target?.matches?.("[data-chat-history-close]"))closeHistoryDrawer();
  });
- window.addEventListener("lokal:show-public-home",()=>document.body.classList.remove("lokal-chat-active"));
+ const releaseChatViewport=()=>{
+  document.body.classList.remove("lokal-chat-active","lokal-prompt-active");
+  document.documentElement.classList.remove("lokal-chat-active");
+  for(const node of [document.documentElement,document.body]){node.style.removeProperty("overflow");node.style.removeProperty("overflow-y");node.style.removeProperty("position");node.style.removeProperty("top");node.style.removeProperty("height");node.style.removeProperty("touch-action");}
+  closeHistoryDrawer();
+ };
+ window.addEventListener("lokal:show-public-home",releaseChatViewport);
  let activeChatConversationId=null;
  let chatRequestBusy=false;
  let selectedImageFiles=[];
@@ -70,10 +76,11 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-attachment-history a{display:flex;align-items:center;gap:7px;color:#a8e7eb;font-size:10px;text-decoration:none;max-width:100%}
   .chat-attachment-history img{width:54px;height:54px;object-fit:cover;border-radius:8px}
   @media(max-width:560px){.chat-compose-actions{align-items:stretch}.chat-compose-actions .muted-copy{width:100%}.chat-compose-tools{width:100%}#chat-attach{flex:1}}
-  .chat-workspace{display:block;height:calc(100dvh - 176px);min-height:0}
-  .chat-conversation{height:100%;min-height:0;overflow:hidden}
-  .chat-transcript{flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+  .chat-workspace{display:block;height:auto;min-height:0}
+  .chat-conversation{height:auto;min-height:calc(100dvh - 260px);overflow:visible}
+  .chat-transcript{flex:1;min-height:220px;max-height:calc(100dvh - 430px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
   .chat-compose-box{flex:0 0 auto}
+  @media(max-width:760px){.chat-conversation{min-height:calc(100dvh - 230px)}.chat-transcript{min-height:180px;max-height:42dvh}}
   .chat-history-drawer{position:fixed;inset:0;z-index:70;display:flex;align-items:stretch;justify-content:flex-start}
   .chat-history-drawer[hidden]{display:none}
   .chat-history-backdrop{position:absolute;inset:0;background:#02070bd9}
