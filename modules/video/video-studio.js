@@ -148,9 +148,9 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const imageClear = $("#video-image-clear");
   const imageName = $("#video-image-name");
   const imageUploadProgress = (() => {
-    const animationStyle = document.createElement("style");
-    animationStyle.textContent = "@keyframes lokal-image-upload-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}";
-    document.head.append(animationStyle);
+    const style = document.createElement("style");
+    style.textContent = "@keyframes lokal-image-upload-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}";
+    document.head.append(style);
     const track = document.createElement("div");
     track.className = "video-image-upload-progress";
     track.hidden = true;
@@ -188,6 +188,121 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       },
     };
   })();
+  const progressPanel = $("#video-progress-panel");
+  const progressTitle = $("#video-progress-title");
+  const progressValue = $("#video-progress-value");
+  const progressDetail = $("#video-progress-detail");
+  const progressBar = $("#video-progress-bar");
+  const progressVisual = $("#video-progress-visual");
+  const progressVisualImage = $("#video-progress-visual-image");
+  const progressVisualOverlay = $("#video-progress-visual-overlay");
+  const outputPreview = $("#video-output-preview");
+  const outputVideo = $("#video-output-video");
+  let selectedFile = null;
+  let uploadedReference = null;
+  let previewUrl = null;
+  let pollingJobId = null;
+  let pollController = null;
+  let lastDownloadRevealPercent = 0;
+  let lastJobRevealPercent = 0;
+
+  const downloadOutputButton = $("#video-output-download");
+  const downloadOutputPanel = $("#video-output-download-panel");
+  const downloadOutputTitle = $("#video-output-download-title");
+  const downloadOutputPercent = $("#video-output-download-percent");
+  const downloadOutputDetail = $("#video-output-download-detail");
+  const downloadOutputBar = $("#video-output-download-bar");
+  const downloadOutputOverlay = $("#video-output-download-overlay");
+  const formatBytes = (bytes) => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+    return (bytes / (1024 * 1024)).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " مگابایت";
+  };
+  const showDownloadProgress = ({ percent = null, received = 0, total = 0, state = "downloading" } = {}) => {
+    if (!downloadOutputPanel) return;
+    downloadOutputPanel.hidden = false;
+    downloadOutputPanel.classList.toggle("is-indeterminate", percent == null);
+    if (downloadOutputTitle) downloadOutputTitle.textContent =
+      state === "complete" ? "دانلود ویدئو کامل شد" :
+      state === "failed" ? "دانلود کامل نشد" : "در حال دانلود ویدئوی نهایی";
+    if (downloadOutputPercent) downloadOutputPercent.textContent =
+      percent == null ? "…" : Math.max(0, Math.min(100, percent)).toLocaleString("fa-IR") + "٪";
+    if (downloadOutputBar) downloadOutputBar.style.width =
+      percent == null ? "" : Math.max(0, Math.min(100, percent)) + "%";
+    if (downloadOutputOverlay) {
+      // Only measured bytes advance the reveal; unknown total stays covered until complete.
+      const visualReveal = state === "complete" ? 100 : percent == null ? lastDownloadRevealPercent : Math.min(99, Math.max(0, percent));
+      lastDownloadRevealPercent = Math.max(lastDownloadRevealPercent, visualReveal);
+      downloadOutputOverlay.hidden = false;
+      downloadOutputOverlay.style.setProperty("--download-reveal", lastDownloadRevealPercent + "%");
+      downloadOutputOverlay.classList.remove("is-indeterminate");
+    }
+    if (downloadOutputDetail) downloadOutputDetail.textContent =
+      state === "complete" ? "دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد." :
+      state === "failed" ? "دریافت کامل یا بررسی سلامت فایل ناموفق بود؛ فایل ناقص ذخیره نشد." :
+      total > 0 ? "دریافت‌شده: " + formatBytes(received) + " از " + formatBytes(total) :
+      "دریافت‌شده: " + formatBytes(received) + " · حجم کل از سرور اعلام نشده است.";
+  };
+  downloadOutputButton?.addEventListener("click", async () => {
+    if (!outputVideo?.src || downloadOutputButton.disabled) return;
+    downloadOutputButton.disabled = true;
+    lastDownloadRevealPercent = 0;
+    showDownloadProgress({ percent: null, received: 0 });
+    try {
+      const response = await fetch(outputVideo.currentSrc || outputVideo.src, { cache: "no-store" });
+      if (response.status !== 200) throw new Error("دریافت کامل فایل ممکن نشد (HTTP " + response.status + ").");
+      const contentType = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (contentType !== "video/mp4" && contentType !== "application/octet-stream") {
+        throw new Error("سرور به‌جای فایل MP4، نوع محتوای نامعتبر برگرداند.");
+      }
+      if (response.headers.has("content-range")) {
+        throw new Error("سرور فقط بخشی از ویدئو را فرستاد؛ فایل ناقص ذخیره نشد.");
+      }
+      const total = Number(response.headers.get("content-length") || 0);
+      const chunks = [];
+      let received = 0;
+      if (response.body) {
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          const percent = total > 0 ? Math.min(99, Math.floor(received / total * 100)) : null;
+          showDownloadProgress({ percent, received, total });
+        }
+      } else {
+        const partialBlob = await response.blob();
+        chunks.push(new Uint8Array(await partialBlob.arrayBuffer()));
+        received = partialBlob.size;
+      }
+      if (total > 0 && received !== total) {
+        throw new Error("دانلود ناقص بود: " + formatBytes(received) + " از " + formatBytes(total) + " دریافت شد. فایل ذخیره نشد.");
+      }
+      const blob = new Blob(chunks, { type: "video/mp4" });
+      if (blob.size < 12) throw new Error("فایل دریافتی برای یک ویدئوی MP4 بیش از حد کوتاه است.");
+      const signature = new Uint8Array(await blob.slice(4, 8).arrayBuffer());
+      if (String.fromCharCode(...signature) !== "ftyp") {
+        throw new Error("ساختار فایل دریافتی MP4 معتبر نیست؛ فایل ذخیره نشد.");
+      }
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "lokal-ai-video.mp4";
+      anchor.rel = "noopener";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+      showDownloadProgress({ percent: 100, received, total: total || received, state: "complete" });
+      setStatus("دریافت کامل شد و فایل MP4 برای ذخیره به مرورگر تحویل داده شد.");
+    } catch (error) {
+      console.warn("Video download failed", error);
+      showDownloadProgress({ percent: null, state: "failed" });
+      setStatus("دانلود فایل ویدئو روی دستگاه ناموفق بود؛ از گزینهٔ «بازکردن ویدئو در صفحهٔ جداگانه» کنار پخش‌کننده استفاده کن.", true);
+    } finally {
+      downloadOutputButton.disabled = false;
+    }
+  });
 
   const setStatus = (message, error = false) => {
     if (!status) return;
@@ -304,7 +419,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const uploadDirectToStorage = async (reservation, file) => {
     imageUploadProgress.update("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…", null,
       "انتقال مستقیم؛ بدون عبور فایل از سرور واسط.");
-    setStatus("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…");
+    setStatus("در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی…");
     const { data, error } = await supabase.storage
       .from(reservation.bucket)
       .uploadToSignedUrl(reservation.path, reservation.token, file, {
@@ -344,7 +459,7 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     setStatus("در حال ارسال تصویر به فضای ذخیره‌سازی…");
     await uploadDirectToStorage(reservation, file);
 
-    setStatus("تصویر ارسال شد؛ در حال تأیید نهایی تصویر…");
+    setStatus("تصویر ارسال شد؛ در حال تأیید نهایی…");
     const finalized = await withUploadTimeout(() => callArmexApi(session, "", {
       action: "complete_media_upload",
       attachment_id: reservation.attachment_id,
@@ -353,7 +468,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
       throw new Error(finalized.error || "تأیید نهایی تصویر ناموفق بود.");
     }
     imageUploadProgress.update("تصویر با موفقیت آماده شد", 100, "حجم نهایی: " + formatBytes(file.size));
-    setStatus("تصویر با موفقیت ارسال و تأیید شد.");
     return reservation.attachment_id;
   };
 
@@ -376,14 +490,11 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     uploadInProgress = true;
     const fileBeingUploaded = selectedFile;
     if (imageOpen) imageOpen.disabled = true;
+    setStatus("در حال بررسی ورود به حساب و آماده‌سازی آپلود تصویر…");
     try {
-      if (imageName) imageName.textContent = fileBeingUploaded.name + " · در حال ارسال…";
-      if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
-      setStatus("در حال بررسی ورود به حساب و آماده‌سازی آپلود تصویر…");
       const session = await currentSession();
       if (!sameFile(uploadedReference, fileBeingUploaded) || uploadedReference.user_id !== session.user.id) {
         imageUploadProgress.update("در حال بهینه‌سازی تصویر…", null, "در صورت بزرگ بودن عکس، حجم آن بدون تغییر محسوس در کیفیت کاهش می‌یابد.");
-        setStatus("در حال بهینه‌سازی تصویر برای ارسال…");
         const uploadFile = await withUploadTimeout(() => prepareImageForUpload(fileBeingUploaded), 30000, "بهینه‌سازی تصویر");
         const conversationId = await createConversation(session);
         const attachmentId = await uploadReference(session, conversationId, uploadFile);
@@ -717,7 +828,6 @@ export function initVideoStudio({ supabase, callArmexApi, loadWalletBalance }) {
     setImagePreview(file);
     if (imageName) imageName.textContent = file.name + " · در حال ارسال…";
     if (imageOpen) imageOpen.textContent = "در حال بارگذاری تصویر…";
-    setStatus("تصویر انتخاب شد؛ در حال ارسال…");
     void uploadSelectedImage();
   };
 
