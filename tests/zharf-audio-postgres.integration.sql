@@ -32,7 +32,7 @@ begin
  select count(*) into v_count from public.armex_zharf_audio_jobs where user_id=v_user and status='completed';
  if v_count<>1 then raise exception 'completed audio history missing'; end if;
  if not (select relrowsecurity from pg_class where oid='public.armex_zharf_audio_jobs'::regclass) then raise exception 'audio jobs RLS is disabled'; end if;
- if (select public from storage.buckets where id='lokal-zharf-audio') is distinct from false then raise exception 'audio bucket is not private'; end if;
+ if (select "public" from storage.buckets where id='lokal-zharf-audio') is distinct from false then raise exception 'audio bucket is not private'; end if;
  if has_function_privilege('anon','public.armex_reserve_zharf_audio_job(uuid,uuid,text,text,text,jsonb,bigint)','EXECUTE') then raise exception 'anon has audio billing RPC access'; end if;
  if not has_function_privilege('service_role','public.armex_reserve_zharf_audio_job(uuid,uuid,text,text,text,jsonb,bigint)','EXECUTE') then raise exception 'service_role missing audio billing RPC access'; end if;
 end $audio_test$;
