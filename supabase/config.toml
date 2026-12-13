@@ -26,3 +26,7 @@ verify_jwt = false
 [functions.zharf-video-worker]
 # Auth is enforced by the shared worker secret; this endpoint is not user-facing.
 verify_jwt = false
+
+[functions.prompt-understanding-glm]
+# The endpoint verifies the user's Production session through its explicit auth bridge.
+verify_jwt = false
