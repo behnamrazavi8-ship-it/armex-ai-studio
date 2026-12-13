@@ -37,6 +37,9 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(api, /url\.origin!=="https:\/\/platform\.zharf\.ai"/);
   assert.match(api, /MARKUP=10_000/);
   assert.match(api, /audio_enabled:true/);
+  assert.match(api, /provider_key_missing/);
+  assert.match(api, /audio_schema_missing/);
+  assert.match(api, /audio_storage_missing/);
 });
 
 test("audio UI sends authenticated requests and presents generated files or transcripts", () => {
