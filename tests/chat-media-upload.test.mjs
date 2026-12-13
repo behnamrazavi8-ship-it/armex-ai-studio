@@ -4,38 +4,29 @@ import { readFile } from "node:fs/promises";
 
 const chat = await readFile(new URL("../modules/chat/chat.js", import.meta.url), "utf8");
 const api = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
-const proxy = await readFile(new URL("../functions/api/armex-api.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
-test("chat sends every selected image through one authenticated raw upload request", () => {
-  assert.match(chat, /action:"chat_media_upload"/);
-  assert.match(chat, /callArmexApi\(session,"\?"\+query\.toString\(\),file,\{raw:true\}\)/);
+test("chat uploads selected images directly to private storage using a signed upload URL", () => {
+  assert.match(chat, /action:"create_media_upload"/);
+  assert.match(chat, /supabase\.storage\.from\(init\.bucket\)\.uploadToSignedUrl\(/);
+  assert.match(chat, /action:"complete_media_upload",attachment_id:init\.attachment_id/);
   assert.match(chat, /payload\.attachment_ids=attachments\.map\(item=>item\.id\)/);
-  assert.doesNotMatch(chat, /inline_images|inlineImages|FileReader|data_url/);
+  assert.doesNotMatch(chat, /action:"chat_media_upload"|inline_images|inlineImages|FileReader|data_url/);
 });
 
-test("one-step upload validates owner, conversation, MIME, size and image signature", () => {
-  assert.match(api, /uploadChatMediaInOneRequest/);
+test("signed upload initialization verifies conversation ownership and file limits", () => {
+  assert.match(api, /const createChatMediaUpload/);
   assert.match(api, /eq\("id", conversationId\)\.eq\("user_id", userId\)/);
-  assert.match(api, /sizeBytes > CHAT_MEDIA_MAX_IMAGE_BYTES/);
-  assert.match(api, /hasValidMediaSignature\(bytes, mimeType\)/);
-  assert.match(api, /storage\.from\(CHAT_MEDIA_BUCKET\)\.upload\(/);
-  assert.match(api, /completeChatMediaUpload\(db, userId, \{ attachment_id: attachmentId \}, cors\)/);
+  assert.match(api, /sizeBytes > maxBytes/);
+  assert.match(api, /createSignedUploadUrl\(storagePath, \{ upsert: false \}\)/);
 });
 
-test("the raw upload route is dispatched before generic JSON parsing", () => {
-  const route = api.indexOf('url.searchParams.get("action") === "chat_media_upload"');
-  const genericPostHandler = api.indexOf("const parsed = await request.json()", route);
-  assert.ok(route > 0 && genericPostHandler > route);
-  assert.doesNotMatch(api, /inline_images|inlineImageData|chat_media_relay/);
+test("upload completion validates the stored file signature and returns a private URL", () => {
+  assert.match(api, /const completeChatMediaUpload/);
+  assert.match(api, /hasValidMediaSignature\(bytes, attachment\.mime_type\)/);
+  assert.match(api, /createSignedUrl\(attachment\.storage_path, 300\)/);
 });
 
-test("same-origin Pages proxy streams the raw request body unchanged", () => {
-  assert.match(proxy, /body: request\.method === "POST" \? request\.body : undefined/);
-  assert.match(proxy, /headers\.set\("content-type", contentType\)/);
-  assert.match(app, /body:raw\?body:JSON\.stringify\(body\)/);
-});
-
-test("chat module cache key changes so clients receive the rewritten sender", () => {
-  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-1/);
+test("chat module cache key changes so clients receive the direct-storage sender", () => {
+  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-2/);
 });
