@@ -9,7 +9,7 @@ const api = await readFile(new URL("../supabase/functions/armex-api/image-edit-a
 test("dedicated Image Editor accepts up to three images in one selection", () => {
   assert.match(editor, /id="ie-file"[^>]*multiple/);
   assert.match(editor, /files\.length > 3/);
-  assert.match(editor, /for \\(let index = 0; index < selectedFiles\\.length; index\\+\\+\\)/);
+  assert.match(editor, /for \(let index = 0; index < selectedFiles.length; index\+\+\)/);
 });
 
 test("dedicated Image Editor uses the same secure upload and edit_image request path as Smart Chat", () => {
