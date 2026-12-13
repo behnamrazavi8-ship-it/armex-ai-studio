@@ -41,6 +41,10 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.ok(api.includes("/audio/transcriptions"));
   assert.match(api, /url\.origin\s*!==\s*"https:\/\/platform\.zharf\.ai"/);
   assert.match(api, /MARKUP_TOMAN\s*=\s*10_000/);
+  assert.match(api, /perUnit !== null && \/char\|character\|text\//);
+  assert.match(api, /perThousand \? chars \/ 1000 : chars/);
+  assert.match(api, /price_unit/);
+  assert.match(api, /track\|piece\|job\|generation\|request/);
   assert.match(api, /audio_enabled:\s*true/);
   assert.match(api, /provider_key_missing/);
   assert.match(api, /audio_schema_missing/);

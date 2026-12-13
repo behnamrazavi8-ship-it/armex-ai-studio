@@ -61,28 +61,32 @@ function priceFor(task: Task, model: Row, input: Row): Price | null {
   const p = object(model.pricing) || {};
   const duration = Number(input.duration_seconds || 0);
   const chars = typeof input.text === "string" ? input.text.length : 0;
+  const unit = String(p.media_unit || p.billing_unit || p.unit || p.price_unit || "").toLowerCase();
   const first = (keys: string[]) => {
     for (const key of keys) { const value = numeric(p[key]); if (value !== null) return value; }
     return null;
   };
+  const perUnit = first(["per_unit", "unit_price", "rate"]);
   let unitPrice: number | null = null, quantity = 0, basis = "", label = "";
   if (task === "tts") {
     unitPrice = first(["per_1000_characters", "per_1k_characters", "per_1k_chars", "per_thousand_characters"]);
-    if (unitPrice !== null) { quantity = chars / 1000; basis = "per_1000_characters"; label = "هر ۱۰۰۰ نویسه"; }
-    else {
-      const unit = String(p.media_unit || p.billing_unit || p.unit || "").toLowerCase();
+    if (unitPrice !== null) {
+      quantity = chars / 1000; basis = "per_1000_characters"; label = "هر ۱۰۰۰ نویسه";
+    } else if (perUnit !== null && /char|character|text/.test(unit)) {
+      // Keep server quoting consistent with /api/audio-catalog normalization.
+      const perThousand = /1k|1000|thousand/.test(unit);
+      unitPrice = perUnit;
+      quantity = perThousand ? chars / 1000 : chars;
+      basis = "per_1000_characters"; label = "هر ۱۰۰۰ نویسه";
+    } else {
       unitPrice = first(["per_second", "per_audio_second"]) ??
-        (/second|sec/.test(unit) ? first(["per_unit", "unit_price", "rate"]) : null);
+        (/second|sec/.test(unit) ? perUnit : null);
       if (unitPrice === null || duration <= 0) return null;
       quantity = duration; basis = "per_second"; label = "هر ثانیهٔ خروجی";
     }
   } else if (task === "stt") {
     unitPrice = first(["per_minute", "per_audio_minute"]);
-    if (unitPrice === null) {
-      const unit = String(p.media_unit || p.billing_unit || p.unit || "").toLowerCase();
-      const raw = first(["per_unit", "unit_price", "rate"]);
-      if (raw !== null && /minute|min/.test(unit)) unitPrice = raw;
-    }
+    if (unitPrice === null && perUnit !== null && /minute|min/.test(unit)) unitPrice = perUnit;
     if (unitPrice === null || duration <= 0) return null;
     quantity = duration / 60; basis = "per_minute"; label = "هر دقیقهٔ ورودی";
   } else {
@@ -91,9 +95,11 @@ function priceFor(task: Task, model: Row, input: Row): Price | null {
     if (exact !== null) { unitPrice = exact; quantity = 1; basis = "per_generation"; label = "هر قطعه"; }
     else {
       unitPrice = first(["per_generation", "per_track", "per_job"]);
+      if (unitPrice === null && perUnit !== null && /track|piece|job|generation|request/.test(unit)) unitPrice = perUnit;
       if (unitPrice !== null) { quantity = 1; basis = "per_generation"; label = "هر درخواست"; }
       else {
         unitPrice = first(["per_second", "per_audio_second"]);
+        if (unitPrice === null && perUnit !== null && /second|sec/.test(unit)) unitPrice = perUnit;
         if (unitPrice === null || duration <= 0) return null;
         quantity = duration; basis = "per_second"; label = "هر ثانیهٔ خروجی";
       }
@@ -147,8 +153,7 @@ async function uploadOutput(db: SupabaseClient, userId: string, jobId: string, b
 async function deleteInput(db: SupabaseClient, userId: string, pathValue: unknown) {
   const path = typeof pathValue === "string" ? pathValue : "";
   if (!path || !path.startsWith(userId + "/input/") || path.includes("..")) return;
-  await db.storage.from(BUCKET).remove([path]);
-}
+  await db.storage.from(BUCKET).remove([path]);}
 async function failJob(db: SupabaseClient, jobId: string, code: string) {
   const { data, error } = await db.rpc("armex_fail_zharf_audio_job", {
     p_job_id: jobId, p_terminal_status: "failed", p_error_code: code.slice(0, 80),
@@ -297,8 +302,7 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
     if (voice && !asStrings(modelParams.voice || modelParams.voices || model.voices).includes(voice)) {
       await failJob(db, localId, "unsupported_voice"); return fail("صدای انتخاب‌شده در مشخصات مدل موجود نیست؛ اعتبار آزاد شد.", 400, cors);
     }
-    const useMusicEndpoint = task === "music" || task === "effects" ||
-      (task === "tts" && (price.basis === "per_second" || /seed.?audio/i.test(modelId)));
+    const useMusicEndpoint = task === "music" || task === "effects" ||      (task === "tts" && (price.basis === "per_second" || /seed.?audio/i.test(modelId)));
     if (!useMusicEndpoint) {
       const modelParams = object(model.params) || {};
       const payload: Row = { model: modelId, input: text, ...(voice ? { voice } : {}),
@@ -447,8 +451,7 @@ export async function handleZharfAudioApi(db: SupabaseClient, userId: string, ac
     })));
     return json({ success: true, jobs }, 200, cors);
   }
-  if (action === "zharf_audio_status") {
-    const key = Deno.env.get("ZHARF_API_KEY")?.trim();
+  if (action === "zharf_audio_status") {    const key = Deno.env.get("ZHARF_API_KEY")?.trim();
     if (!key) return fail("کلید امن ژرف در سرور تنظیم نشده است.", 503, cors);
     try { return await status(db, userId, jobId, key, cors); }
     catch (error) { console.error("Zharf audio status failed", { jobId, code: error instanceof Error ? error.message : "unknown" }); return fail("پیگیری یا ذخیرهٔ خروجی صوتی ناموفق بود؛ رزرو اعتبار حفظ شده است.", 503, cors); }
