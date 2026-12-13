@@ -247,6 +247,14 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    xhr.send(file);
   });
  };
+ const relayChatMediaWithApi=async(session,init,file)=>{
+  const result=await callArmexApi(session,
+   "?action=chat_media_relay&attachment_id="+encodeURIComponent(init.attachment_id),
+   file,{raw:true});
+  if(result?.success!==true||!result.attachment?.id)
+   throw new Error(result?.error||"مسیر جایگزین امن نتوانست تصویر را ذخیره کند.");
+  return result.attachment;
+ };
  const uploadSelectedImages=async(session)=>{
   if(!selectedImageFiles.length)return [];
   const conversationId=await ensureConversationForAttachment(session);
@@ -277,10 +285,20 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
      const check=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
      if(check.success===true&&check.attachment?.id)recovered=check.attachment;
     }catch{}
+    // If direct Storage upload did not finish, send the same registered file
+    // through the authenticated armex-api host. The phone never contacts Storage.
+    if(!recovered){
+     try{recovered=await relayChatMediaWithApi(session,init,file)}
+     catch(relayError){
+      throw new Error("آپلود مستقیم قطع شد و مسیر جایگزین سرور هم موفق نشد. انتقال مستقیم: "+
+       String(uploadError?.message||"خطای شبکه")+"؛ مسیر جایگزین: "+
+       String(relayError?.message||"خطای سرور"));
+     }
+    }
     if(recovered){
      completedAttachments[slot]=recovered;uploadedAttachments=completedAttachments.slice();return;
     }
-    throw new Error("آپلود تصویر توسط ارتباط شبکه یا Storage قطع شد؛ برای جلوگیری از شروع دوباره و ارسال تکراری، تلاش خودکار دیگری انجام ندادم. "+String(uploadError?.message||"لطفاً دوباره تلاش کن."));
+    throw new Error("تأیید ذخیره تصویر از مسیر مستقیم و جایگزین دریافت نشد.");
    }
    setChatStatus("انتقال تصویر "+index+" انجام شد؛ در حال تأیید امن…");
    const completed=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
