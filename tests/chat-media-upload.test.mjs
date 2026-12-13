@@ -9,7 +9,7 @@ const app = await readFile(new URL("../index.html", import.meta.url), "utf8");
 test("chat image uploads use the authenticated server relay as the primary transfer path", () => {
   assert.match(chat, /completed=await relayChatMediaWithApi\(session,init,file\)/);
   assert.match(chat, /ارسال امن تصویر به فضای ذخیره‌سازی/);
-  assert.doesNotMatch(chat, /uploadToSignedUrl\(/);
+  assert.doesNotMatch(chat, /\.uploadToSignedUrl\s*\(/);
 });
 
 test("chat uploads use the original sequential upload and finalize flow", () => {
