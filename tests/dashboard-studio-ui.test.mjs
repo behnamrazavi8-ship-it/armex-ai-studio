@@ -211,7 +211,9 @@ test("Video Studio optimizes images and uploads directly to private signed Stora
   assert.match(videoModuleSource, /action: "complete_media_upload"/);
   assert.match(videoModuleSource, /video-image-upload-progress/);
   assert.match(videoModuleSource, /preview\\?\\.insertAdjacentElement\\("afterend", track\\)/);
-  assert.doesNotMatch(videoModuleSource, /در حال بارگذاری تصویر…| · در حال ارسال…/);
+  assert.match(videoModuleSource, /در حال بارگذاری تصویر…/);
+  assert.match(videoModuleSource, / · در حال ارسال…/);
+  assert.match(videoModuleSource, /در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…/);
 });
 
 test("Zharf I2V can be submitted when the provider omits optional aspect ratio or resolution metadata", () => {
