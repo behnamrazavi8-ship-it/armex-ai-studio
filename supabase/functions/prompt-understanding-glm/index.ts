@@ -237,11 +237,11 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + "\\n\\nReturn only a JSON object matching this exact schema; do not add Markdown or commentary:\\n" + JSON.stringify(semanticPromptIrSchema) },
+          { role: "system", content: SYSTEM_PROMPT + "\n\nReturn only a JSON object matching this exact schema; do not add Markdown or commentary:\n" + JSON.stringify(semanticPromptIrSchema) },
           { role: "user", content: userText },
         ],
         temperature: 0,
-        max_tokens: 3500,
+        max_completion_tokens: 3500,
         stream: false,
       }),
     });
