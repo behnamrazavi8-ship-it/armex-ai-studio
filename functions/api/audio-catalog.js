@@ -44,6 +44,7 @@ const decimalProductCeil = (value, multiplier) => {
 const numericPrice = (value) => {
   const row = object(value);
   const raw = row ? row.amount ?? row.value ?? row.price ?? row.rate : value;
+  if (raw === null || raw === undefined || raw === "") return null;
   const number = Number(raw);
   return Number.isFinite(number) && number >= 0 ? number : null;
 };
