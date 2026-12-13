@@ -115,12 +115,12 @@ async function checkApiReady(){
   const result=await callApi(session,"?action=zharf_audio_health");
   if(result?.success===true&&result.audio_enabled===true){
    if(button)button.disabled=false;
-   const status=$("#sound-studio-status");if(status)status.textContent="اتصال امن ژرف فعال است؛ آمادهٔ تولید.";
+   const status=$("#sound-job-status");if(status)status.textContent="اتصال امن ژرف فعال است؛ آمادهٔ تولید.";
   }else{
-   const status=$("#sound-studio-status");if(status)status.textContent="نسخهٔ جدید سرویس تولید صدا هنوز فعال نشده است.";
+   const status=$("#sound-job-status");if(status)status.textContent="نسخهٔ جدید سرویس تولید صدا هنوز فعال نشده است؛ تولید تا فعال شدن اتصال غیرفعال است.";
   }
  }catch{
-  const status=$("#sound-studio-status");if(status)status.textContent="برای فعال‌سازی تولید، ابتدا وارد حساب کاربری شو.";
+  const status=$("#sound-job-status");if(status)status.textContent="برای فعال‌سازی تولید، ابتدا وارد حساب کاربری شو.";
  }
 }
 async function generate(){
@@ -166,6 +166,6 @@ export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}
  const load=async()=>{if(refresh)refresh.disabled=true;if(status)status.textContent="در حال دریافت مدل‌های زنده…";try{const r=await fetch("/api/audio-catalog",{headers:{Accept:"application/json"},cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok||data.success!==true||!data.tasks)throw new Error(data.error||"کاتالوگ صوتی دریافت نشد.");catalogue=data;fillModels();if(status)status.textContent="مدل‌های آماده‌اند.";}catch(e){if(status)status.textContent=e.message||"دریافت مدل‌ها ناموفق بود.";}finally{if(refresh)refresh.disabled=false;}};
  refresh?.addEventListener("click",()=>void load());
  if(generateButton){generateButton.disabled=true;generateButton.textContent="شروع تولید";}
- supabase?.auth?.onAuthStateChange?.(()=>{void checkApiReady();});
+ supabase?.auth?.onAuthStateChange?.(()=>{void checkApiReady();void updatePrice();});
  switchTask("tts");renderLibrary();void refreshHistory();void load();void checkApiReady();
 }
