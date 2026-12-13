@@ -126,25 +126,46 @@ export function initImageEditor({ supabase, callArmexApi }) {
     $("ie-upload").querySelector(".ie-upload-icon").hidden = files.length > 0;
     $("ie-upload").querySelector("b").textContent = files.length ? (files.length + " تصویر انتخاب شد · برای جایگزینی دوباره انتخاب کن") : "ارسال هم‌زمان تا ۳ تصویر";
   };
-  const prepareImage = async (file) => {
-    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("فرمت تصویر باید JPG، PNG یا WebP باشد.");
-    const bitmap = await createImageBitmap(file);
-    if (bitmap.width * bitmap.height > 40000000) {
-      bitmap.close();
-      throw new Error("ابعاد تصویر اصلی بیش از حد بزرگ است؛ یک نسخه کوچک‌تر انتخاب کن.");
+  let editorConversationId = null;
+  const ensureEditorConversation = async (session) => {
+    if (editorConversationId) return editorConversationId;
+    const created = await callArmexApi(session, "", { action: "create_conversation", title: "استودیوی ویرایش تصویر" });
+    if (created.success !== true || !created.conversation?.id) {
+      throw new Error("ساخت فضای امن بارگذاری تصاویر ناموفق بود.");
     }
-    const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext("2d", { alpha: false });
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-    if (!blob || blob.size > 5 * 1024 * 1024) throw new Error("حجم تصویر آماده‌شده باید کمتر از ۵ مگابایت باشد.");
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { image_base64: btoa(binary), mime_type: "image/jpeg" };
+    editorConversationId = created.conversation.id;
+    return editorConversationId;
+  };
+  const uploadEditorImages = async (session) => {
+    const conversationId = await ensureEditorConversation(session);
+    const attachments = [];
+    for (let index = 0; index < selectedFiles.length; index++) {
+      const file = selectedFiles[index];
+      if (file.size <= 0 || file.size > 20 * 1024 * 1024) {
+        throw new Error("حجم تصویر شماره " + (index + 1) + " باید حداکثر ۲۰ مگابایت باشد.");
+      }
+      say("در حال آماده‌سازی بارگذاری امن تصویر " + (index + 1) + " از " + selectedFiles.length + "…");
+      const init = await callArmexApi(session, "", {
+        action: "create_media_upload", conversation_id: conversationId,
+        mime_type: file.type, filename: file.name, size_bytes: file.size,
+      });
+      if (init.success !== true || !init.attachment_id || !init.path || !init.token || !init.bucket) {
+        throw new Error("آماده‌سازی تصویر شماره " + (index + 1) + " ناموفق بود.");
+      }
+      say("در حال انتقال تصویر " + (index + 1) + " از " + selectedFiles.length + "…");
+      const { error: uploadError } = await supabase.storage.from(init.bucket).uploadToSignedUrl(
+        init.path, init.token, file, { contentType: file.type, cacheControl: "3600" },
+      );
+      if (uploadError) throw new Error("آپلود تصویر شماره " + (index + 1) + " ناموفق بود: " + uploadError.message);
+      const completed = await callArmexApi(session, "", {
+        action: "complete_media_upload", attachment_id: init.attachment_id,
+      });
+      if (completed.success !== true || !completed.attachment?.id) {
+        throw new Error("تأیید امن تصویر شماره " + (index + 1) + " ناموفق بود.");
+      }
+      attachments.push(completed.attachment);
+    }
+    return { conversationId, attachments };
   };
   const showComparison = (inputUrls, outputUrl) => {
     comparison.innerHTML = "";
@@ -220,9 +241,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
     activeJob = true; fileInput.disabled = true; promptInput.disabled = true;
     refreshButton(); actions.hidden = true; say("در حال آماده‌سازی امن " + selectedFiles.length + " تصویر…");
     try {
-      const preparedImages = await Promise.all(selectedFiles.map((file) => prepareImage(file)));
+      const { conversationId, attachments } = await uploadEditorImages(session);
       const result = await callArmexApi(session, "", {
-        action: "edit_image", request_id: crypto.randomUUID(), prompt, images: preparedImages,
+        action: "edit_image", request_id: crypto.randomUUID(), prompt,
+        conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
       quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1)); refreshButton();
