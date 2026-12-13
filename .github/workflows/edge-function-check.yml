@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "modules/chat/**"
+      - "tests/chat-media-upload.test.mjs"
       - "modules/image-editor/**"
       - "modules/video/**"
       - "functions/api/video-pricing.js"
@@ -48,6 +49,8 @@ on:
     branches: [main, feat/lokal-popcorn-visual-only, feat/payment-risk-email-alerts]
     paths:
       - "index.html"
+      - "modules/chat/**"
+      - "tests/chat-media-upload.test.mjs"
       - "modules/image-editor/**"
       - "tests/image-editor-shared-engine.test.mjs"
       - "modules/prompt-lab/**"
@@ -117,7 +120,7 @@ jobs:
               "attachment RLS enabled": "enable row level security",
               "video size limit": "CHAT_MEDIA_MAX_VIDEO_BYTES",
               "image attachment to multimodal model": "image_url: { url: imageSignedUrl }",
-              "signed browser upload": "uploadToSignedUrl",
+              "signed browser upload with progress and timeout": "uploadSignedMediaWithProgress",
           }
           sources = {"api": api, "migration": migration, "html": html, "chat module": chat}
           for label, token in checks.items():
