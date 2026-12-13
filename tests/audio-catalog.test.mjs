@@ -60,7 +60,7 @@ test("Sound Studio has four focused workspaces, compact live prices and no artic
   assert.match(html, /id="sound-persian-guide"/);
   assert.match(html, /id="sound-persian-model-list"/);
   assert.match(moduleSource, /elevenlabs-tts-v4-turbo/);
-  assert.match(moduleSource, /sampleCost:11247/);
+  assert.doesNotMatch(moduleSource, /sampleCost|قیمت نهایی درخواست جدید|صدای آزموده‌شده|تست واقعی موفق/);
   assert.match(moduleSource, /renderPersianModels/);
   assert.match(html, /'sound-studio'/);
   assert.match(html, /data-sound-tab="tts"/);
