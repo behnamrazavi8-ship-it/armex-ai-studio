@@ -142,7 +142,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
   }
   if(task==="stt"){
    const path=String(body.input_audio_path),{data:file,error:fileError}=await db.storage.from(BUCKET).download(path);
-   if(fileError||!file)return fail("فایل صوتی بارگذاری‌شده پیدا نشد.",404,cors);
+   if(fileError||!file){await failJob(db,localId,"audio_upload_missing").catch(()=>null);await deleteInput(db,userId,path);return fail("فایل صوتی بارگذاری‌شده پیدا نشد؛ اعتبار رزروشده آزاد شد.",404,cors);}
    const inputMime=(file.type||String(body.mime_type||"")).split(";")[0].toLowerCase();
    if(file.size<=0||file.size>MAX_UPLOAD||!inputMime.startsWith("audio/")||mimeExt(inputMime)==="bin"){await failJob(db,localId,"invalid_audio_upload");await deleteInput(db,userId,path);return fail("فایل صوتی نامعتبر است یا از سقف ۲۵ مگابایت بیشتر است؛ اعتبار آزاد شد.",413,cors);}
    const inputBytes=new Uint8Array(await file.arrayBuffer());if(!hasAudioSignature(inputBytes,inputMime)){await failJob(db,localId,"audio_signature_invalid");await deleteInput(db,userId,path);return fail("ساختار فایل صوتی معتبر نیست؛ اعتبار آزاد شد.",415,cors);}
@@ -151,7 +151,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
    const response=await provider(apiKey,"/audio/transcriptions",{method:"POST",headers:{"Idempotency-Key":localId},body:form});
    if(!response.ok){if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status)){await failJob(db,localId,"provider_rejected_"+response.status);await deleteInput(db,userId,path);return fail("ژرف فایل صوتی را نپذیرفت؛ اعتبار آزاد شد.",502,cors);}await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_http_"+response.status});return json({success:false,error_code:"provider_submission_unknown",job:{id:localId,status:"submission_unknown"},error:"پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد."},503,cors);}
    const payload=await response.json().catch(()=>null),transcript=typeof obj(payload)?.text==="string"?String(obj(payload)?.text):typeof obj(payload)?.transcript==="string"?String(obj(payload)?.transcript):"";
-   if(!transcript)return fail("پاسخ تبدیل گفتار به متن از ژرف قابل‌خواندن نیست.",502,cors);
+   if(!transcript){await db.from("armex_zharf_audio_jobs").update({status:"billing_review",error_code:"provider_transcript_unreadable",updated_at:new Date().toISOString()}).eq("id",localId).eq("user_id",userId).in("status",["submitting","submission_unknown"]);return json({success:false,error_code:"provider_transcript_unreadable",job:{id:localId,status:"billing_review"},error:"ژرف پاسخ داد اما متن قابل‌خواندن نبود؛ رزرو اعتبار برای بررسی حفظ شده است."},202,cors);}
    const usage=obj(obj(payload)?.usage)||{},actualSeconds=Number(usage.duration_seconds??usage.audio_seconds??0);
    const actualPrice=Number.isFinite(actualSeconds)&&actualSeconds>0?pricingFor(task,found.model,{duration_seconds:actualSeconds}):null;
    if(!actualPrice){await db.from("armex_zharf_audio_jobs").update({status:"billing_review",transcript_text:transcript,error_code:"provider_usage_unverified",updated_at:new Date().toISOString()}).eq("id",localId).eq("user_id",userId).in("status",["submitting","submission_unknown"]);return json({success:true,error_code:"provider_usage_unverified",job:{id:localId,status:"billing_review",transcript},transcript,error:"متن آماده است اما مدت واقعی مصرف از پاسخ ژرف تأیید نشد؛ نتیجه ذخیره شد و رزرو برای بررسی حفظ شده است."},202,cors);}
@@ -189,7 +189,7 @@ async function status(db:SupabaseClient,userId:string,jobId:string,apiKey:string
    if(typeof rawUrl!=="string")return json({success:true,job:{id:job.id,status:"processing",progress_percent:null}},202,cors);
    const url=new URL(rawUrl,BASE+"/");
    if(url.origin!=="https://platform.zharf.ai"||!url.pathname.startsWith("/v1/"))throw new Error("PROVIDER_AUDIO_URL_INVALID");
-   const file=await provider(apiKey,url.pathname+url.search,{method:"GET",headers:{Accept:"audio/*"},signal:AbortSignal.timeout(60000)});
+   const file=await fetch(url.toString(),{method:"GET",headers:{Authorization:"Bearer "+apiKey,Accept:"audio/*"},signal:AbortSignal.timeout(60000)});
    if(!file.ok)throw new Error("PROVIDER_AUDIO_DOWNLOAD_FAILED");
    const mime=(file.headers.get("content-type")||String(first?.content_type||"audio/mpeg")).split(";")[0].toLowerCase();
    const bytes=new Uint8Array(await file.arrayBuffer()),path=await uploadOutput(db,userId,String(job.id),bytes,mime);
