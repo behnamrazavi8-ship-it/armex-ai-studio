@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const html = await readFile("index.html", "utf8");
 const moduleSource = await readFile("modules/audio/sound-studio.js", "utf8");
 const pricingModuleSource = await readFile("modules/audio/audio-pricing.js", "utf8");
+const chatModuleSource = await readFile("modules/chat/chat.js", "utf8");
 
 const endpointSource = await readFile(new URL("../functions/api/audio-catalog.js", import.meta.url), "utf8");
 const { onRequestGet } = await import("data:text/javascript;base64," + Buffer.from(endpointSource).toString("base64"));
@@ -59,7 +60,11 @@ test("Sound Studio has four focused workspaces, compact live prices and no artic
   assert.match(html, /id="page-sound-studio"/);
   assert.match(html, /id="sound-persian-guide"/);
   assert.match(html, /id="sound-persian-model-list"/);
-  assert.match(moduleSource, /elevenlabs-tts-v4-turbo/);\n  assert.match(moduleSource, /elevenlabs-tts-v4/);\n  assert.match(moduleSource, /elevenlabs-tts-v3/);\n  assert.match(html, /این مدل‌های پیشنهادی LOKAL برای تولید صدا با لهجه فارسی هستند/);\n  assert.doesNotMatch(html, /بر اساس تست واقعی/);
+  assert.match(moduleSource, /elevenlabs-tts-v4-turbo/);
+  assert.match(moduleSource, /elevenlabs-tts-v4/);
+  assert.match(moduleSource, /elevenlabs-tts-v3/);
+  assert.match(html, /این مدل‌های پیشنهادی LOKAL برای تولید صدا با لهجه فارسی هستند/);
+  assert.doesNotMatch(html, /بر اساس تست واقعی/);
   assert.doesNotMatch(moduleSource, /sampleCost|قیمت نهایی درخواست جدید|صدای آزموده‌شده|تست واقعی موفق/);
   assert.match(moduleSource, /renderPersianModels/);
   assert.match(html, /'sound-studio'/);
@@ -80,4 +85,32 @@ test("Sound Studio has four focused workspaces, compact live prices and no artic
   assert.doesNotMatch(html, /data-audio-tariff=/);
   assert.match(pricingModuleSource, /10000/);
   assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\s*:/);
+});
+
+
+test("public homepage marks implemented studios active and routes image editing to the existing multi-image chat", () => {
+  const publicFeatures = html.slice(html.indexOf('<section class="section" id="features">'), html.indexOf('<section class="section" id="studios">'));
+  const studios = html.slice(html.indexOf('<section class="section" id="studios">'), html.indexOf('<section class="section" id="how">'));
+  const chatPage = html.slice(html.indexOf('<section class="page" id="page-chat">'), html.indexOf('<section class="page" id="page-image">'));
+  assert.match(publicFeatures, /<article class="feature" data-page="chat">[\\s\\S]*?<h3>AI Core<\\/h3>/);
+  assert.match(publicFeatures, /<article class="feature" data-page="chat">[\\s\\S]*?<h3>ویرایش تصویر<\\/h3>/);
+  assert.match(studios, /<span class="tag">فعال<\\/span>[\\s\\S]*?<h3>ویرایش تصویر<\\/h3>/);
+  assert.match(studios, /<span class="tag">فعال<\\/span>[\\s\\S]*?<h3>Video & Audio Studio<\\/h3>/);
+  assert.doesNotMatch(studios, /مرحله بعد|پس از اتصال|در حال تکمیل/);
+  assert.match(chatPage, /چت هوشمند و ویرایش تصویر/);
+  assert.match(chatPage, /تا ۳ تصویر/);
+  assert.match(chatPage, /id="chat-attachment-input"[^>]*multiple/);
+  assert.match(chatModuleSource, /selectedImageFiles\\.length>=3/);
+  assert.match(chatModuleSource, /imageList\\.length<1\\|\\|imageList\\.length>3/);
+  assert.match(chatModuleSource, /attachment_ids:imageList\\.map\\(item=>item\\.id\\)/);
+});
+
+test("audio tariff section uses the same four-card pricing structure as video without changing its title", () => {
+  const section = html.slice(html.indexOf('<section class="section pricing-section audio-pricing-compact"'), html.indexOf('<section class="auth-section"'));
+  assert.match(section, /<h2>تعرفهٔ تولید صدا<\\/h2>/);
+  assert.match(section, /class="pricing-grid pricing-grid-four audio-pricing-grid"/);
+  assert.equal((section.match(/class="pricing-card"/g) || []).length, 4);
+  assert.match(section, /class="pricing-price"/);
+  assert.doesNotMatch(section, /audio-price-tiles/);
+  for (const task of ["tts", "music", "effects", "stt"]) assert.match(section, new RegExp('data-audio-summary="' + task + '"'));
 });
