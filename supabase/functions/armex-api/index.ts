@@ -5,6 +5,7 @@ import { handleImageEditApi } from "./image-edit-api.ts";
 import { handleAlphaVideoApi } from "./alpha-video-api.ts";
 import { handlePaymentApi } from "./payment-api.ts";
 import { handleZharfVideoApi } from "./zharf-video-api.ts";
+import { handleZharfAudioApi } from "./zharf-audio-api.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
@@ -890,6 +891,11 @@ const handle = async (request: Request): Promise<Response> => {
     return await handleZharfVideoApi(db, userId, zharfVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
+  const zharfAudioGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["zharf_audio_status", "zharf_audio_history"].includes(zharfAudioGetAction)) {
+    return await handleZharfAudioApi(db, userId, zharfAudioGetAction, null, url.searchParams.get("job_id") || "", cors);
+  }
+
   const imageEditGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
     return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", openRouterKey, cors);
@@ -926,6 +932,9 @@ const handle = async (request: Request): Promise<Response> => {
   }
   if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
     return await handlePaymentApi(db, userId, String(body.action), body, cors);
+  }
+  if (["zharf_audio_quote", "create_zharf_audio", "zharf_audio_upload", "zharf_audio_delete_upload"].includes(String(body.action || ""))) {
+    return await handleZharfAudioApi(db, userId, String(body.action), body, "", cors);
   }
   if (body.action === "zharf_video_quote") {
     return await handleZharfVideoApi(db, userId, "zharf_video_quote", body, "", cors);
