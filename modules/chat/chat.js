@@ -177,12 +177,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  };
  const renderChatHistory=(messages,attachments=[])=>{
   chatTranscript.replaceChildren();
-  if(!messages?.length){
-   const empty=document.createElement("div");empty.className="chat-empty-state";
-   const heading=document.createElement("b");heading.textContent="سلام! من دستیار هوشمند LOKAL AI هستم.";
-   empty.append(heading,document.createTextNode("سؤال یا ایده‌ات را بنویس تا شروع کنیم."));
-   chatTranscript.append(empty);
-  }else messages.forEach(item=>{
+  if(messages?.length)messages.forEach(item=>{
    const linked=(attachments||[]).filter(file=>file.message_id===item.id);
    addChatMessage(item.role,item.content,linked);
   });
@@ -343,6 +338,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    if(job.status==="failed"){
     const code=String(job.error_code||"");
     if(/429|quota|capacity/i.test(code))throw new Error("ظرفیت رایگان موتور ویرایش تصویر فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن.");
+    if(/CF_3030|OUTPUT_FLAGGED|PROVIDER_FLAGGED/i.test(code))throw new Error("این ترکیب تصویر و متن توسط فیلتر ایمنی مدل پذیرفته نشد. این پیام لزوماً به معنی نامناسب بودن تصویر نیست؛ متن درخواست یا تصویر مرجع را کمی تغییر بده و دوباره تلاش کن.");
     throw new Error("موتور ویرایش نتوانست تصویر را پردازش کند. لطفاً دوباره تلاش کن.");
    }
    setChatStatus(job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
