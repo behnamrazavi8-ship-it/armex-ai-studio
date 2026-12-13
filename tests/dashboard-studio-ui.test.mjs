@@ -100,7 +100,7 @@ test("the dashboard renders only the fixed owner-curated video catalog without u
   assert.match(moduleSource, /if\(!tile\?\.isConnected\|\|!visibleTiles\.has\(tile\)\)continue/);
   assert.match(moduleSource, /if\(!pendingTiles\.includes\(tile\)\)pendingTiles\.push\(tile\)/);
   assert.match(moduleSource, /!visibleTiles\.has\(tile\)\)continue/);
-  assert.match(moduleSource, /controls autoplay playsinline/);
+  assert.doesNotMatch(moduleSource, /controls autoplay playsinline|openViewer|tile\.addEventListener\("click"/);
 
 });
 
@@ -119,7 +119,9 @@ test("dashboard video previews use lightweight static encodes and keep multiple 
   assert.match(moduleSource, /video\.src=tile\.dataset\.previewUrl\|\|tile\.dataset\.videoUrl/);
   assert.match(moduleSource, /staticPreviewUrl=id=>"\/assets\/lokal-curated-videos\/previews\//);
   assert.match(moduleSource, /preview_url:staticPreviewUrl\(id\)/);
-  assert.match(moduleSource, /openViewer\(tile\.dataset\.videoUrl\|\|url\)/);
+  assert.match(moduleSource, /tile=document\.createElement\("div"\)/);
+  assert.match(moduleSource, /tile\.setAttribute\("aria-hidden","true"\)/);
+  assert.doesNotMatch(moduleSource, /openViewer|tile\.addEventListener\("click"|lokal-video-viewer/);
   assert.match(moduleSource, /pendingTiles\.sort\(\(a,b\)=>\(visibleTiles\.get\(b\)\|\|0\)-\(visibleTiles\.get\(a\)\|\|0\)\)/);
 });
 
@@ -306,3 +308,11 @@ test("dashboard active tool count includes only the four video tools", () => {
   assert.match(html, /class="feature" data-page="sound-studio"/);
 });
 
+
+
+test("dashboard showcase clips are non-interactive while Studio Video history remains playable", () => {
+  assert.match(moduleSource, /tile=document\.createElement\("div"\)/);
+  assert.doesNotMatch(moduleSource, /openViewer|lokal-video-viewer|tile\.addEventListener\("click"/);
+  assert.match(videoModuleSource, /video\.controls = true/);
+  assert.match(videoModuleSource, /ویدئوی ساخته‌شده/);
+});
