@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { supabaseAuthHeaders } from "./supabase-auth.mjs";
 import { normalizeImageForFlux } from "./image-normalizer.mjs";
 import { getImageEditInputPaths } from "./image-edit-inputs.mjs";
+import { parseCloudflareErrorBody } from "./cloudflare-error.mjs";
 
 const required = (name) => {
   const value = process.env[name]?.trim();
@@ -93,6 +94,7 @@ async function runImageEditProvider(job) {
   }
 
   const form = new FormData();
+  const inputDiagnostics = [];
   form.append(
     "prompt",
     "Use the provided reference images in their numbered order (image 0, image 1, image 2). Follow the user's edit instructions precisely. Preserve the identity, recognizable features, proportions, and unmentioned details of the referenced subjects. When combining references, use each source only for the element described by the user. Do not add unrelated objects or alter unmentioned details. User edit request: " + job.prompt,
@@ -133,12 +135,27 @@ async function runImageEditProvider(job) {
       error.retryable = false;
       throw error;
     }
+    inputDiagnostics.push({
+      index,
+      width: normalizedInput.width,
+      height: normalizedInput.height,
+      bytes: normalizedInput.bytes.byteLength,
+      mime_type: normalizedInput.mimeType,
+    });
     form.append(
       "input_image_" + index,
       new Blob([normalizedInput.bytes], { type: normalizedInput.mimeType }),
       "input-" + index + "." + normalizedInput.extension,
     );
   }
+
+  log("image_edit_provider_request", {
+    model: "@cf/black-forest-labs/flux-2-klein-4b",
+    content_type: "multipart/form-data (runtime-generated boundary)",
+    input_count: inputDiagnostics.length,
+    input_fields: inputDiagnostics.map((item) => "input_image_" + item.index),
+    inputs: inputDiagnostics,
+  });
 
   const url = "https://api.cloudflare.com/client/v4/accounts/" + CLOUDFLARE_ACCOUNT_ID +
     "/ai/run/@cf/black-forest-labs/flux-2-klein-4b";
@@ -149,9 +166,24 @@ async function runImageEditProvider(job) {
     signal: AbortSignal.timeout(150000),
   });
   if (!response.ok) {
-    const error = new Error("IMAGE_EDIT_PROVIDER_HTTP_" + response.status);
+    const providerBody = await response.text().catch(() => "");
+    const providerError = parseCloudflareErrorBody(providerBody);
+    const errorCode = providerError.code ? "_CF_" + providerError.code : "";
+    const error = new Error("IMAGE_EDIT_PROVIDER_HTTP_" + response.status + errorCode);
     error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
     error.status = response.status;
+    error.providerCode = providerError.code;
+    error.providerMessage = providerError.message;
+    error.providerRay = response.headers.get("cf-ray") || "";
+    error.inputDiagnostics = inputDiagnostics;
+    log("image_edit_provider_rejected", {
+      status: response.status,
+      provider_code: providerError.code || null,
+      provider_message: providerError.message || null,
+      cf_ray: error.providerRay || null,
+      input_count: inputDiagnostics.length,
+      inputs: inputDiagnostics,
+    });
     throw error;
   }
   const payload = await response.json();
@@ -230,7 +262,16 @@ async function processImageEditJob(job) {
         p_job_id: jobId, p_worker_id: workerId, p_error_code: code,
         p_retryable: error?.retryable !== false,
       });
-      log("image_edit_failed", { job_id: jobId, code, outcome: result?.status || result?.code || "unknown" });
+      log("image_edit_failed", {
+        job_id: jobId,
+        code,
+        outcome: result?.status || result?.code || "unknown",
+        provider_status: error?.status || null,
+        provider_code: error?.providerCode || null,
+        provider_message: error?.providerMessage || null,
+        cf_ray: error?.providerRay || null,
+        inputs: error?.inputDiagnostics || null,
+      });
     } catch {
       log("image_edit_failure_deferred_to_lease_recovery", { job_id: jobId, code });
     }
