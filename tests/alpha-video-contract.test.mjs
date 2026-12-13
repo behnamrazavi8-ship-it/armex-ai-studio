@@ -395,3 +395,7 @@ test("video generation progress uses a top-down visual reveal instead of the lin
   assert.match(html, /\.video-output-download-track\{/);
   assert.match(ui, /downloadOutputOverlay\.style\.setProperty\("--download-reveal"/);
 });
+
+  assert.match(module, /video-image-upload-progress/);
+  assert.match(module, /preview\?\.insertAdjacentElement\("afterend", track\)/);
+  assert.doesNotMatch(module, /در حال بارگذاری تصویر…| · در حال ارسال…/);
