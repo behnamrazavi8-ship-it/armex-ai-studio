@@ -175,7 +175,8 @@ async function generate(){
   setProgress(3,true);setStatus("در حال ارسال به ژرف؛ مبلغ "+money(q.price_toman)+" رزرو می‌شود…");
   const result=await callApi(session,"",body);
   if(!result.success)throw new Error(result.error||"ارسال درخواست ناموفق بود.");
-  if(result.job?.status==="completed"){setProgress(100,true);showOutput(result.job);setStatus("خروجی آماده و ذخیره شد. هزینه نهایی: "+money(result.job.final_cost_toman||q.price_toman));await loadWallet?.(session);await refreshHistory();return;}\n  if(result.job?.status==="billing_review"&&result.job?.transcript){showOutput({id:result.job.id,transcript:result.job.transcript});setStatus("متن آماده است؛ تسویه هزینه در حال بررسی است و رزرو اعتبار حفظ شده.");await refreshHistory();return;}
+  if(result.job?.status==="completed"){setProgress(100,true);showOutput(result.job);setStatus("خروجی آماده و ذخیره شد. هزینه نهایی: "+money(result.job.final_cost_toman||q.price_toman));await loadWallet?.(session);await refreshHistory();return;}
+  if(result.job?.status==="billing_review"&&result.job?.transcript){showOutput({id:result.job.id,transcript:result.job.transcript});setStatus("متن آماده است؛ تسویه هزینه در حال بررسی است و رزرو اعتبار حفظ شده.");await refreshHistory();return;}
   if(result.job?.id){setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت تولید…");await poll(result.job.id,session);return;}
   throw new Error("پاسخ ژرف قابل‌تشخیص نیست.");
  }catch(e){setProgress(0,false);setStatus(e?.message||"تولید صدا ناموفق بود.");await refreshHistory();try{const session=await currentSession();await loadWallet?.(session);}catch{}}
