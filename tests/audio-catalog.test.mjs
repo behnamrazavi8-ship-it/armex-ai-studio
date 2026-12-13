@@ -99,7 +99,7 @@ test("public homepage marks implemented studios active and routes image editing 
   assert.doesNotMatch(studios, /مرحله بعد|پس از اتصال|در حال تکمیل/);
   assert.ok(chatPage.includes("چت هوشمند و ویرایش تصویر"));
   assert.ok(chatPage.includes("تا ۳ تصویر"));
-  assert.ok(chatPage.includes('id="chat-attachment-input" accept="image/jpeg,image/png,image/webp" multiple'));
+  assert.ok(chatPage.includes('id="chat-attachment-input" type="file" accept="image/jpeg,image/png,image/webp" multiple'));
   assert.ok(chatModuleSource.includes("selectedImageFiles.length>=3"));
   assert.ok(chatModuleSource.includes("imageList.length<1||imageList.length>3"));
   assert.ok(chatModuleSource.includes("attachment_ids:imageList.map(item=>item.id)"));
