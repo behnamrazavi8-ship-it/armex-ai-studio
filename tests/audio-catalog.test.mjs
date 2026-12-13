@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const html = await readFile("index.html", "utf8");
 const moduleSource = await readFile("modules/audio/sound-studio.js", "utf8");
+const pricingModuleSource = await readFile("modules/audio/audio-pricing.js", "utf8");
 
 const endpointSource = await readFile(new URL("../functions/api/audio-catalog.js", import.meta.url), "utf8");
 const { onRequestGet } = await import("data:text/javascript;base64," + Buffer.from(endpointSource).toString("base64"));
@@ -17,7 +18,7 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
       prices_valid_until: "2099-01-01T00:00:00Z",
       data: [
         { id: "kokoro-tts", name: "Kokoro TTS", operations: ["text-to-speech"], params: { language: { enum: ["fa", "en"] }, voice: { enum: ["female", "male"] } }, pricing: { per_unit: 1, media_unit: "1000_characters" } },
-        { id: "whisper-large-v3", name: "Whisper Large V3", operations: ["speech-to-text"], input_modalities: ["audio"], output_modalities: ["text"] },
+        { id: "whisper-large-v3", name: "Whisper Large V3", operations: ["speech-to-text"], input_modalities: ["audio"], output_modalities: ["text"], pricing: { per_unit: 0.487, media_unit: "minute" } },
         { id: "ace-step-1-5", name: "ACE-Step 1.5", operations: ["music-generation"], pricing: { media_price_by_duration: { "60": 7.7 } } },
         { id: "mmaudio-v2", name: "MMAudio V2", operations: ["text-to-audio", "sound-effects"] },
         { id: "text-only-chat", name: "Text Chat", operations: ["chat-completion"] }
@@ -32,6 +33,7 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
     assert.equal(result.provider, "zharf");
     assert.deepEqual(result.tasks.tts.map((model) => model.id), ["kokoro-tts"]);
     assert.deepEqual(result.tasks.stt.map((model) => model.id), ["whisper-large-v3"]);
+    assert.equal(result.tasks.stt[0].tariffs[0].provider_price_toman, 487);
     assert.deepEqual(result.tasks.music.map((model) => model.id), ["ace-step-1-5"]);
     assert.equal(result.tasks.music[0].tariffs[0].provider_price_toman, 7700);
     assert.equal(result.tasks.music[0].tariffs[0].final_price_toman, 17700);
@@ -62,5 +64,12 @@ test("Sound Studio is a registered homepage destination with all four tools", ()
   assert.match(html, /sound-models-stt/);
   assert.match(html, /modules\/audio\/sound-studio\.js/);
   assert.match(moduleSource, /fetch\("\/api\/audio-catalog"/);
+  assert.match(html, /id="audio-pricing"/);
+  assert.match(html, /data-audio-tariff="tts"/);
+  assert.match(html, /data-audio-tariff="music"/);
+  assert.match(html, /data-audio-tariff="effects"/);
+  assert.match(html, /data-audio-tariff="stt"/);
+  assert.match(html, /audio-pricing\.js/);
+  assert.match(pricingModuleSource, /۱۰٬۰۰۰ تومان/);
   assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\s*:/);
 });
