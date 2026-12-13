@@ -16,7 +16,7 @@ function fillSelect(node,values,empty="گزینه‌ای موجود نیست"){
 }
 function fillModels(){
  for(const [t,c] of Object.entries(tasks)){
-  const models=catalogue?.tasks?.[t]||[];fillSelect($(c.model),models.map(m=>({value:m.id,label:m.name||m.id})));
+  const models=[...(catalogue?.tasks?.[t]||[])];if(t==="tts")models.sort((a,b)=>({confirmed_by_catalog:0,unconfirmed:1,not_listed:2}[a.persian_support]??1)-({confirmed_by_catalog:0,unconfirmed:1,not_listed:2}[b.persian_support]??1));fillSelect($(c.model),models.map(m=>({value:m.id,label:(m.name||m.id)+(t==="tts"?(m.persian_support==="confirmed_by_catalog"?" · فارسی تأییدشده":m.persian_support==="not_listed"?" · فارسی اعلام‌نشده":" · فارسی نامشخص"):"")})));
  }
  fillVoices();for(const task of ["music","effects","stt"])syncTaskControls(task);updatePrice();
 }
