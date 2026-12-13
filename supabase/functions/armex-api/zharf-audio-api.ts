@@ -186,6 +186,7 @@ async function status(db:SupabaseClient,userId:string,jobId:string,apiKey:string
  }catch(e){console.error("Zharf audio status failed",{jobId,code:e instanceof Error?e.message:"unknown"});return fail("پیگیری یا ذخیرهٔ خروجی صوتی ناموفق بود؛ رزرو اعتبار حفظ شده است.",503,cors);}
 }
 export async function handleZharfAudioApi(db:SupabaseClient,userId:string,action:string,body:Row|null,jobId:string,cors:HeadersInit){
+ if(action==="zharf_audio_health")return json({success:true,audio_enabled:true,provider:"zharf",markup_toman:MARKUP},200,cors);
  if(action==="zharf_audio_quote")return body?await quote(String(body.task||""),body,cors):fail("مشخصات تعرفه معتبر نیست.",400,cors);
  if(action==="zharf_audio_upload")return await createUpload(db,userId,body,cors);
  if(action==="zharf_audio_delete_upload"){await deleteInput(db,userId,body?.input_audio_path);return json({success:true},200,cors);}
