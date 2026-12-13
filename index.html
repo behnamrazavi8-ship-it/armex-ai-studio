@@ -515,6 +515,7 @@
   if(target!=='home'&&workspaceRoot?.hidden){window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:target}}));return;}
   // Apply chat viewport mode even when navigation resolves to the already-active page.
   document.body.classList.toggle('lokal-chat-active',target==='chat');
+  document.body.classList.toggle('lokal-prompt-active',target==='prompt');
   // Keep the workspace route and its rendered page in sync even if a stale
   // hidden attribute or display style survived a previous mobile navigation.
   const pageElement=document.getElementById('page-'+target);
@@ -603,7 +604,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderPromptFromIR } from "./prompt-intelligence/render-prompt.mjs";
 const config=window.LOKAL_CONFIG||{},message=document.getElementById("auth-message"),formCard=document.getElementById("auth-form-card"),sessionCard=document.getElementById("auth-session-card"),publicSite=document.getElementById("public-site"),workspace=document.getElementById("workspace-app"),emailInput=document.getElementById("auth-email"),passwordInput=document.getElementById("auth-password");
-let landingView=!location.hash.startsWith('#workspace-');let activeSession=null;let routeInitialized=false;
+let landingView=true;let activeSession=null;let routeInitialized=false;
 const setMessage=(text,isError=false)=>{if(!message)return;message.textContent=text;message.style.borderColor=isError?"#8a3545":"#31574e";message.style.background=isError?"#28131a":"#10251f";message.style.color=isError?"#ffc0ca":"#c8ead8"};
 const translateError=e=>{const raw=String(e?.message||"");if(/Invalid login credentials/i.test(raw))return"ایمیل یا رمز عبور صحیح نیست.";if(/User already registered/i.test(raw))return"این ایمیل قبلاً ثبت‌نام کرده است؛ وارد حساب شو.";if(/Password should be at least/i.test(raw))return"رمز عبور باید حداقل ۸ کاراکتر باشد.";if(/Email not confirmed/i.test(raw))return"ابتدا ایمیل خود را تأیید کن.";if(/rate limit/i.test(raw))return"درخواست‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کن.";return raw||"خطای نامشخص رخ داد."};
 if(!config.supabaseUrl||!config.supabaseAnonKey||config.supabaseAnonKey.includes("PASTE_")){setMessage("اتصال Supabase هنوز در lokal-config.js تنظیم نشده است.",true);["auth-signin","auth-signup","auth-reset","generateAIPrompt"].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=true})}
@@ -725,9 +726,10 @@ else{
   activeSession=session||null;const user=session?.user;
   if(user&&!routeInitialized){
    const hash=location.hash;const publicHash=['#top','#features','#studios','#how'].includes(hash);
-   landingView=publicHash;routeInitialized=true;
-   if(publicHash){history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+hash);}
-   else{history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+'#top');history.pushState({lokalRoute:'workspace',lokalWorkspacePage:'home',lokalWorkspaceRoot:true},'',location.pathname+location.search+'#workspace-home');}
+   // Authentication restores access, not a dashboard route. Always keep the
+   // user on the public homepage; tools open only after an explicit selection.
+   landingView=true;routeInitialized=true;
+   history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+(publicHash?hash:'#top'));
   }
   if(!user){routeInitialized=false;}
   publicSite.hidden=!landingView;workspace.hidden=landingView;formCard.hidden=Boolean(user);sessionCard.hidden=!user;
@@ -1073,7 +1075,7 @@ else{
   finally{button.disabled=false}
  });
  document.getElementById("auth-signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut();if(error)return setMessage(translateError(error),true);renderSession(null);history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+'#top');setMessage("از حساب خارج شدی.")});
- const {data:{session}}=await supabase.auth.getSession();if(!session)history.replaceState(location.hash.startsWith('#workspace-')?{lokalRoute:'workspace',lokalWorkspacePage:'home'}:{lokalRoute:'public'},'',location.pathname+location.search+(location.hash||'#top'));renderSession(session);if(session){window.lokalShowPage?.("home");if(location.hash.startsWith("#access_token")||location.hash.startsWith("#refresh_token"))history.replaceState(null,"",location.pathname+location.search)}supabase.auth.onAuthStateChange((event,next)=>{renderSession(next);if(next&&(event==="SIGNED_IN"||event==="INITIAL_SESSION")){window.lokalShowPage?.("home");if(location.hash.startsWith("#access_token")||location.hash.startsWith("#refresh_token"))history.replaceState(null,"",location.pathname+location.search)}});
+ const {data:{session}}=await supabase.auth.getSession();if(!session)history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+(location.hash||'#top'));renderSession(session);if(session&&(location.hash.startsWith("#access_token")||location.hash.startsWith("#refresh_token")))history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+'#top');supabase.auth.onAuthStateChange((event,next)=>{renderSession(next);if(next&&(event==="SIGNED_IN"||event==="INITIAL_SESSION")&&(location.hash.startsWith("#access_token")||location.hash.startsWith("#refresh_token")))history.replaceState({lokalRoute:'public'},'',location.pathname+location.search+'#top');});
 
  // Start optional feature modules only after auth, routing, and core controls are live.
  // Load them concurrently so one slow module cannot delay the rest of the app.
