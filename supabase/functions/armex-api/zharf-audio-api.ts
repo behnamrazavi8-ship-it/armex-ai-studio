@@ -28,7 +28,7 @@ function pricingFor(task:string,model:Row,input:Row):{providerToman:number;unit:
  const p=obj(model.pricing)||{},duration=Number(input.duration_seconds||0),chars=typeof input.text==="string"?input.text.length:0;
  const priceNumber=(value:unknown)=>{const r=obj(value);const n=Number(r?.amount??r?.value??r?.price??r?.rate??value);return Number.isFinite(n)&&n>=0?n:null;};
  const direct=(keys:string[])=>{for(const k of keys){const n=priceNumber(p[k]);if(n!==null)return n;}return null;};
- if(task==="tts"){
+ if(task==="tts"&&priced.unit!=="per_second"){
   let raw=direct(["per_1000_characters","per_1k_characters","per_1k_chars","per_thousand_characters"]);
   if(raw===null){const unit=String(p.media_unit||p.billing_unit||p.unit||"").toLowerCase();const per=direct(["per_unit","unit_price","rate"]);if(per!==null&&(/char|character/.test(unit)))raw=per*(/1k|1000|thousand/.test(unit)?1:1000);}
   if(raw!==null&&chars){const price=zharfToman(raw*chars/1000);return price===null?null:{providerToman:price,unit:"per_1000_characters"};}
@@ -54,7 +54,8 @@ function pricingFor(task:string,model:Row,input:Row):{providerToman:number;unit:
    const settled=await settle(db,localId,actualPrice.providerToman,null,null,transcript);await deleteInput(db,userId,path);
    return json({success:true,job:{id:localId,status:"completed",transcript,final_cost_toman:settled.final_cost_toman}},200,cors);
   }
-  const payload={model,prompt:text,duration_seconds:duration,...(normalizedVolume!==undefined?{volume:normalizedVolume}:{}),...(typeof body.response_format==="string"&&body.response_format?{format:body.response_format}:{}),...(task==="music"?{instrumental:body.instrumental===true,...(typeof body.lyrics==="string"?{lyrics:body.lyrics.slice(0,5000)}:{})}:{})};
+  const asyncTts=task==="tts"&&priced.unit==="per_second";
+  const payload=asyncTts?{model,text,prompt:text,duration_seconds:duration,...(voice?{voice}:{}),...(normalizedVolume!==undefined?{volume:normalizedVolume}:{})}:{model,prompt:text,duration_seconds:duration,...(normalizedVolume!==undefined?{volume:normalizedVolume}:{}),...(typeof body.response_format==="string"&&body.response_format?{format:body.response_format}:{}),...(task==="music"?{instrumental:body.instrumental===true,...(typeof body.lyrics==="string"?{lyrics:body.lyrics.slice(0,5000)}:{})}:{})};
   const response=await provider(apiKey,"/music/generations",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":localId},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>null),providerId=safeId(obj(result)?.id??obj(obj(result)?.data)?.id);
   if(!response.ok){if(providerId&&[408,409,429].includes(response.status)||providerId&&response.status>=500){const {data:attached,error:attachError}=await db.rpc("armex_attach_zharf_audio_provider_id",{p_job_id:localId,p_provider_job_id:providerId});if(!attachError&&attached===true)return json({success:true,job:{id:localId,status:"processing"},reserved_toman:finalPrice,provider_job_id:providerId},202,cors);}
