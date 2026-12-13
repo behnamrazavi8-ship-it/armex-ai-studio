@@ -215,23 +215,16 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const uploadSignedMediaWithProgress=(session,init,file,index,total)=>{
   const configuredStorageUrl=String(supabase.storage?.url||"").replace(/\/$/,"");
   if(!configuredStorageUrl)throw new Error("اتصال امن فضای ذخیره‌سازی آماده نیست؛ صفحه را تازه‌سازی کن.");
-  // Supabase recommends its dedicated Storage hostname for direct object traffic.
-  // Keep custom/local Supabase hosts unchanged.
-  let storageUrl=configuredStorageUrl;
-  try{
-   const parsed=new URL(configuredStorageUrl);
-   if(parsed.hostname.endsWith(".supabase.co")&&!parsed.hostname.endsWith(".storage.supabase.co")){
-    parsed.hostname=parsed.hostname.replace(/\.supabase\.co$/,".storage.supabase.co");
-    storageUrl=parsed.origin+parsed.pathname.replace(/\/$/,"");
-   }
-  }catch{}
+  // Keep the project's canonical Supabase URL. The dedicated-host rewrite
+  // caused signed uploads from Android Chrome to be aborted by Storage.
+  const storageUrl=configuredStorageUrl;
   const objectPath=String(init.path).split("/").map(encodeURIComponent).join("/");
   const endpoint=storageUrl+"/object/upload/sign/"+encodeURIComponent(init.bucket)+"/"+objectPath+"?token="+encodeURIComponent(init.token);
   return new Promise((resolve,reject)=>{
    const xhr=new XMLHttpRequest();
    let progressPercent=0;
    // Give Storage time to commit the object after the browser has sent the bytes.
-   xhr.timeout=Math.max(90000,Math.min(180000,45000+Math.ceil(file.size/(256*1024))*1000));
+   xhr.timeout=45000;
    xhr.open("PUT",endpoint,true);
    xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
    xhr.setRequestHeader("Cache-Control","max-age=3600");
@@ -287,12 +280,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     if(recovered){
      completedAttachments[slot]=recovered;uploadedAttachments=completedAttachments.slice();return;
     }
-    if(uploadError?.code!=="network"&&uploadError?.code!=="timeout")throw uploadError;
-    if(uploadError?.progressPercent>=100){
-     throw new Error("ارسال بایت‌های تصویر کامل شد، اما پاسخ نهایی Storage نرسید. برای جلوگیری از ارسال تکراری، انتقال خودکار را از ابتدا شروع نکردم؛ دوباره تلاش کن.");
-    }
-    setChatStatus("ارتباط ناپایدار بود؛ یک‌بار دیگر تصویر "+index+" را منتقل می‌کنم…");
-    await uploadSignedMediaWithProgress(session,init,file,index,total);
+    throw new Error("آپلود تصویر توسط ارتباط شبکه یا Storage قطع شد؛ برای جلوگیری از شروع دوباره و ارسال تکراری، تلاش خودکار دیگری انجام ندادم. "+String(uploadError?.message||"لطفاً دوباره تلاش کن."));
    }
    setChatStatus("انتقال تصویر "+index+" انجام شد؛ در حال تأیید امن…");
    const completed=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
