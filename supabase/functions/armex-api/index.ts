@@ -473,6 +473,84 @@ const completeChatMediaUpload = async (
   return json({ success: true, attachment: { ...updated, signed_url: signed.signedUrl } }, 200, cors);
 };
 
+const uploadChatMediaInOneRequest = async (
+  request: Request, db: SupabaseClient, userId: string, url: URL, cors: HeadersInit,
+): Promise<Response> => {
+  const conversationId = url.searchParams.get("conversation_id") || "";
+  const mimeType = (url.searchParams.get("mime_type") || "").toLowerCase();
+  const filename = url.searchParams.get("filename") || "";
+  const sizeBytes = Number(url.searchParams.get("size_bytes") || 0);
+  const mediaType = CHAT_MEDIA_TYPES[mimeType];
+  if (!isUuid(conversationId)) return fail("A valid conversation_id is required", 400, cors);
+  if (!mediaType || mediaType.kind !== "image" || !Number.isSafeInteger(sizeBytes) ||
+      sizeBytes <= 0 || sizeBytes > CHAT_MEDIA_MAX_IMAGE_BYTES) {
+    return fail("Only JPG, PNG or WebP images up to 20 MB are supported", 413, cors);
+  }
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > 0 && declaredLength !== sizeBytes) {
+    return fail("Image size does not match the selected file", 413, cors);
+  }
+  const { data: conversation, error: conversationError } = await db.from("armex_conversations")
+    .select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle();
+  if (conversationError || !conversation) return fail("Conversation not found", 404, cors);
+
+  let bytes: Uint8Array;
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return fail("Image body is missing", 400, cors);
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      received += part.value.byteLength;
+      if (received > sizeBytes || received > CHAT_MEDIA_MAX_IMAGE_BYTES) {
+        await reader.cancel();
+        return fail("Image body exceeds its selected size", 413, cors);
+      }
+      chunks.push(part.value);
+    }
+    if (received !== sizeBytes) return fail("Image upload was incomplete; please retry", 400, cors);
+    bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  } catch {
+    return fail("Could not receive the image; please retry", 400, cors);
+  }
+  if (!hasValidMediaSignature(bytes, mimeType)) {
+    return fail("The selected file is not a valid " + mimeType + " image", 415, cors);
+  }
+
+  const extension = mediaType.extension;
+  const safeFilename = filename.replace(/[\\\\/]/g, "_")
+    .replace(/[^\\p{L}\\p{N}._ -]/gu, "_").trim().slice(0, 180) ||
+    ("image." + extension);
+  const attachmentId = crypto.randomUUID();
+  const storagePath = userId + "/" + attachmentId + "." + extension;
+  const { error: insertError } = await db.from("armex_chat_attachments").insert({
+    id: attachmentId, user_id: userId, conversation_id: conversationId,
+    storage_path: storagePath, original_filename: safeFilename,
+    mime_type: mimeType, size_bytes: sizeBytes, status: "pending",
+  });
+  if (insertError) return fail("Could not prepare image storage", 500, cors);
+
+  const { error: uploadError } = await db.storage.from(CHAT_MEDIA_BUCKET).upload(
+    storagePath, bytes, { contentType: mimeType, cacheControl: "3600", upsert: false },
+  );
+  if (uploadError) {
+    await db.from("armex_chat_attachments").delete().eq("id", attachmentId).eq("user_id", userId);
+    console.error("One-step chat image upload failed", { attachmentId, code: (uploadError as { statusCode?: string }).statusCode || "storage_upload_failed" });
+    return fail("Image could not be saved; please retry", 503, cors);
+  }
+
+  const completed = await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
+  if (!completed.ok) {
+    await db.storage.from(CHAT_MEDIA_BUCKET).remove([storagePath]);
+    await db.from("armex_chat_attachments").delete().eq("id", attachmentId).eq("user_id", userId);
+  }
+  return completed;
+};
+
 const relayChatMediaUpload = async (
   request: Request, db: SupabaseClient, userId: string, attachmentId: string, cors: HeadersInit,
 ): Promise<Response> => {
@@ -815,6 +893,10 @@ const handle = async (request: Request): Promise<Response> => {
   // Authenticated same-origin fallback for Android/network paths that abort
   // direct browser-to-Storage uploads. This route accepts raw image bytes,
   // never a client-supplied Storage path or privileged key.
+  if (request.method === "POST" && url.searchParams.get("action") === "chat_media_upload") {
+    return await uploadChatMediaInOneRequest(request, db, userId, url, cors);
+  }
+
   if (request.method === "POST" && url.searchParams.get("action") === "chat_media_relay") {
     return await relayChatMediaUpload(
       request, db, userId, url.searchParams.get("attachment_id") || "", cors,
