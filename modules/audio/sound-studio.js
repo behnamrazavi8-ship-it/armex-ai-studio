@@ -94,7 +94,7 @@ async function currentSession(){const {data:{session}}=await supabase.auth.getSe
 async function getQuote(task){
  const model=modelFor(task);if(!model)return null;
  const text=task==="tts"?$("#sound-tts-text")?.value||"":task==="music"?$("#sound-music-prompt")?.value||"":task==="effects"?$("#sound-effects-prompt")?.value||"":"";
- const model=modelFor(task),duration=Number(task==="music"?$("#sound-music-duration")?.value:task==="effects"?$("#sound-effects-duration")?.value:task==="stt"?sttDurationSeconds:task==="tts"&&model?.tariffs?.some(t=>t.pricing_basis==="per_second")?$("#sound-tts-duration")?.value:0);
+ const duration=Number(task==="music"?$("#sound-music-duration")?.value:task==="effects"?$("#sound-effects-duration")?.value:task==="stt"?sttDurationSeconds:task==="tts"&&model?.tariffs?.some(t=>t.pricing_basis==="per_second")?$("#sound-tts-duration")?.value:0);
  const result=await callApi(await currentSession(),"",{action:"zharf_audio_quote",task,model:model.id,text,duration_seconds:duration,voice:$("#sound-tts-voice")?.value||""});
  return result;
 }
