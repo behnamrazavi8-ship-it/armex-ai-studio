@@ -10,6 +10,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const chatSend=document.getElementById("chat-send");
  const chatStatus=document.getElementById("chat-status");
  const chatTitle=document.getElementById("chat-title");
+ const setChatTitle=(value)=>{if(chatTitle)setChatTitle(value||""});
  const attachButton=document.getElementById("chat-attach");
  const attachmentInput=document.getElementById("chat-attachment-input");
  const attachmentPreview=document.getElementById("chat-attachment-preview");
@@ -234,7 +235,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   try{
    const result=await callArmexApi(session,"?action=conversation&id="+encodeURIComponent(id));
    if(result.success!==true||!Array.isArray(result.messages))throw new Error("پاسخ تاریخچه معتبر نیست.");
-   activeChatConversationId=id;chatTitle.textContent=result.conversation?.title||"گفتگو";
+   activeChatConversationId=id;setChatTitle(result.conversation?.title||"گفتگو");
    clearSelectedImage();
    const historicalImages=(result.attachments||[]).filter(item=>item?.signed_url&&String(item.mime_type||"").startsWith("image/"));
    const lastImageMessage=[...(result.messages||[])].reverse().find(message=>historicalImages.some(item=>item.message_id===message.id));
@@ -252,7 +253,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   const created=await callArmexApi(session,"",{action:"create_conversation",title:"گفتگو با تصویر"});
   if(created.success!==true||!created.conversation?.id)throw new Error("ساخت گفتگوی امن برای بارگذاری تصویر ناموفق بود.");
   activeChatConversationId=created.conversation.id;
-  chatTitle.textContent=created.conversation.title||"گفتگو با تصویر";
+  setChatTitle(created.conversation.title||"گفتگو با تصویر");
   // History refresh is not required to upload; do it in the background so it
   // cannot add another network round-trip to the critical upload path.
   void loadChatHistoryList(session);
@@ -400,7 +401,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    addChatMessage("user",message,attachments);
    if(attachments.length)lastImageContext=attachments;
    addChatMessage("assistant",result.answer);
-   chatInput.value="";clearSelectedImage();chatTitle.textContent="گفتگو";
+   chatInput.value="";clearSelectedImage();setChatTitle("گفتگو");
    const creditsCharged=Number(result.usage?.credits_charged??0);
    setChatStatus(creditsCharged===0?"پاسخ آماده شد · چت رایگان بود.":"پاسخ آماده شد · "+creditsCharged.toLocaleString("fa-IR")+" اعتبار مصرف شد.");
    await Promise.all([loadWalletBalance(session),loadChatHistoryList(session)]);
@@ -414,7 +415,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  document.getElementById("chat-new")?.addEventListener("click",()=>{
   closeHistoryDrawer();
   if(selectedImageFiles.length||uploadedAttachments.length){setChatStatus("تصاویر پیوست‌شده هنوز ارسال نشده‌اند؛ ابتدا همان پیام را ارسال کن.",true);return}
-  activeChatConversationId=null;lastImageContext=[];window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];window.LOKAL_PROMPT_REFERENCE_CONVERSATION_ID="";chatTitle.textContent="گفتگوی جدید";clearSelectedImage();renderChatHistory([]);
+  activeChatConversationId=null;lastImageContext=[];window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];window.LOKAL_PROMPT_REFERENCE_CONVERSATION_ID="";setChatTitle("گفتگوی جدید");clearSelectedImage();renderChatHistory([]);
   setChatStatus("");chatHistoryList?.querySelectorAll(".chat-history-item").forEach(item=>item.classList.remove("active"));chatInput?.focus();
  });
  chatHistoryList?.addEventListener("click",async event=>{
