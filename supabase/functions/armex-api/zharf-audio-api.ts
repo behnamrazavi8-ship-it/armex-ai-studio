@@ -180,7 +180,7 @@ async function status(db:SupabaseClient,userId:string,jobId:string,apiKey:string
  try{
   const response=await provider(apiKey,"/music/generations/"+encodeURIComponent(String(job.provider_job_id)),{method:"GET",signal:AbortSignal.timeout(20000)});
   const payload=await response.json().catch(()=>null);if(!response.ok)return fail("وضعیت پردازش ژرف دریافت نشد.",502,cors);
-  const root=obj(payload),data=obj(root?.data)||root,statusValue=String(data?.status||"").toLowerCase();
+  const root=obj(payload),data=obj(root?.data)||root,statusValue=String(data?.status||data?.state||data?.job_status||"").toLowerCase();
   if(["failed","error","expired","canceled","cancelled"].includes(statusValue)){await failJob(db,String(job.id),"provider_"+statusValue);return json({success:true,job:{id:job.id,status:"failed",refunded:true}},200,cors);}
   if(["succeeded","completed","ready"].includes(statusValue)){
    const usage=obj(data?.usage)||{},costZharf=Number(usage.cost_zharf??usage.total_cost_zharf);
