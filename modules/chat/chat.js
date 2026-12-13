@@ -114,12 +114,31 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-compose-box{flex-shrink:0}
   .chat-compose-tools #chat-send{display:inline-flex;flex:0 0 auto;visibility:visible}
   .chat-selected-attachment span{font-size:11px;overflow-wrap:anywhere;flex:1}.chat-selected-attachment button{border:1px solid #69434a;background:#29151a;color:#ffc5cc;border-radius:8px;padding:7px 9px;font-size:10px;white-space:nowrap}
+  /* Compact mobile-first composer; history stays accessible below the transcript. */
+  .chat-compose-box textarea{min-height:38px;max-height:58px;font-size:13px;line-height:1.5;padding:2px 0}
+  .chat-compose-box{padding:6px 8px;border-radius:14px}
+  .chat-compose-actions{justify-content:flex-end;align-items:center}
+  .chat-compose-tools{width:auto;margin-top:4px;gap:6px;flex-wrap:nowrap}
+  #chat-attach,#chat-send,#chat-history-toggle{min-height:28px;padding:4px 9px;font-size:11px}
+  #chat-attach{flex:0 1 auto}
+  #chat-send{padding:4px 12px}
+  #chat-history-toggle{border:1px solid rgba(255,190,135,.35);background:rgba(255,163,111,.10);color:#ffd0ad}
+  #chat-attachment-preview{margin-top:4px;padding:3px;max-height:48px}
+  #chat-attachment-preview img,.chat-selected-attachment img{width:34px;height:34px}
+  .chat-conversation-head{display:none!important}
+  @media(max-width:560px){
+   .chat-compose-tools{width:auto}
+   #chat-attach{flex:0 1 auto}
+   .chat-compose-actions{align-items:center}
+  }
   @media(max-width:760px){
    .chat-compose-box textarea{min-height:42px;max-height:68px}
    .chat-history-drawer .chat-history-panel{width:min(340px,88vw);border-radius:0 16px 16px 0}
   }
  `;
- if(!document.getElementById(style.id))document.head.append(style);
+ const previousStyle=document.getElementById(style.id);
+ if(previousStyle)previousStyle.textContent=style.textContent;
+ else document.head.append(style);
 
  let activeObjectUrls=[];
  const setChatStatus=(message,isError=false)=>{if(!chatStatus)return;chatStatus.textContent=message||"";chatStatus.style.color=isError?"#ffb8c2":"#91aaa9"};

@@ -28,13 +28,13 @@ test("upload completion validates the stored file signature and returns a privat
 });
 
 test("chat composer is compact and the chat header has no icon or dashboard-exit control", () => {
-  assert.match(chat, /min-height:44px;max-height:76px;resize:none/);
+  assert.match(chat, /min-height:38px;max-height:58px/);
   assert.match(chat, /max-height:54px/);
   assert.doesNotMatch(chat, /chat-exit/);
-  assert.match(app, /id="chat-history-toggle"[^>]*>تاریخچه</);
+  assert.match(app, /id="chat-history-toggle"[^>]*>تاریخچه</);\n  assert.doesNotMatch(app, /chat-conversation-head chat-fullscreen-head/);
   assert.doesNotMatch(app, /id="chat-exit"|>☰</);
 });
 
-test("chat module cache key changes so clients receive the direct-storage sender", () => {
-  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-4/);
+test("chat module cache key changes so clients receive the latest chat UI and sender", () => {
+  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-5/);
 });
