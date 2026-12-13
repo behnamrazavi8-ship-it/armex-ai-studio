@@ -186,7 +186,7 @@ async function processOne(db: any, apiKey: string) {
       return { worked: true, status: "failed", refunded: true };
     }
     await setProgress(db, job, "saving");
-    const blob = new Blob([bytes], { type: mime });
+    const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: mime });
     const ext = mime === "video/webm" ? "webm" : "mp4";
     const path = String(job.user_id) + "/" + id + "." + ext;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: true });
