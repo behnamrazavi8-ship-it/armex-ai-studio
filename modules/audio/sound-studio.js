@@ -2,7 +2,7 @@ const $=(s)=>document.querySelector(s);
 const tasks={tts:{title:"متن به گفتار",model:"#sound-tts-model"},music:{title:"تولید موسیقی",model:"#sound-music-model"},effects:{title:"افکت صوتی",model:"#sound-effects-model"},stt:{title:"گفتار به متن",model:"#sound-stt-model"}};
 const fmt=n=>Number(n).toLocaleString("fa-IR",{maximumFractionDigits:0});
 const money=n=>fmt(n)+" تومان";
-let catalogue=null,active="tts",supabase=null,callApi=null,loadWallet=null,quote=null,quoteBusy=false;
+let catalogue=null,active="tts",supabase=null,callApi=null,loadWallet=null,quote=null,quoteBusy=false,serverRows=[];
 const libraryKey="lokal_sound_studio_saved_v2";
 const getSaved=()=>{try{const x=JSON.parse(localStorage.getItem(libraryKey)||"[]");return Array.isArray(x)?x:[]}catch{return[]}};
 const saveSaved=x=>{try{localStorage.setItem(libraryKey,JSON.stringify(x.slice(0,40)));return true}catch{return false}};
@@ -29,17 +29,21 @@ function fillVoices(){
 function setStatus(message){const n=$("#sound-job-status");if(n)n.textContent=message;}
 function renderLibrary(){
  const target=$("#sound-library-list");if(!target)return;target.replaceChildren();
- const rows=getSaved().filter(x=>x.task===active);
+ const rows=[...serverRows.filter(x=>x.task===active),...getSaved().filter(x=>x.task===active)];
  if(!rows.length){const e=document.createElement("div");e.className="empty";e.textContent="هنوز خروجی‌ای ذخیره نشده است.";target.append(e);return;}
  rows.forEach(row=>{
   const item=document.createElement("div");item.className="sound-library-item";
-  const title=document.createElement("strong");title.textContent=row.title||tasks[row.task].title;
+  const title=document.createElement("strong");title.textContent=row.title||row.model||tasks[row.task].title;
   const meta=document.createElement("small");meta.textContent=new Date(row.savedAt).toLocaleString("fa-IR");
   item.append(title,meta);
-  if(row.audioUrl){const a=document.createElement("audio");a.controls=true;a.preload="none";a.src=row.audioUrl;a.style.width="100%";item.append(a);}
-  if(row.transcript){const p=document.createElement("p");p.textContent=row.transcript;p.style.whiteSpace="pre-wrap";item.append(p);}
+  if(row.audioUrl||row.audio_url){const a=document.createElement("audio");a.controls=true;a.preload="none";a.src=row.audioUrl||row.audio_url;a.style.width="100%";item.append(a);}
+  if(row.transcript||row.transcript_text){const p=document.createElement("p");p.textContent=row.transcript||row.transcript_text;p.style.whiteSpace="pre-wrap";item.append(p);}
   target.append(item);
  });
+}
+async function refreshHistory(){
+ try{const session=await currentSession();const result=await callApi(session,"?action=zharf_audio_history");if(result.success&&Array.isArray(result.jobs)){serverRows=result.jobs.map(x=>({...x,audioUrl:x.audio_url,title:x.model||tasks[x.task]?.title}));renderLibrary();}}
+ catch(error){console.warn("Sound Studio history refresh failed",error?.message||"unknown");}
 }
 function storeOutput(job){
  const rows=getSaved();rows.unshift({task:active,title:modelFor(active)?.name||tasks[active].title,audioUrl:job.audio_url||"",transcript:job.transcript||"",savedAt:new Date().toISOString(),jobId:job.id});
@@ -95,7 +99,7 @@ async function poll(jobId,session){
   const result=await callApi(session,"?action=zharf_audio_status&job_id="+encodeURIComponent(jobId));
   if(!result.success||!result.job)throw new Error(result.error||"وضعیت تولید دریافت نشد.");
   const job=result.job;
-  if(job.status==="completed"){setStatus("تولید کامل شد؛ فایل در کتابخانه ذخیره شد. هزینه نهایی: "+money(job.final_cost_toman||0));showOutput(job);await loadWallet?.(session);return;}
+  if(job.status==="completed"){setStatus("تولید کامل شد؛ فایل در کتابخانه ذخیره شد. هزینه نهایی: "+money(job.final_cost_toman||0));showOutput(job);await loadWallet?.(session);await refreshHistory();return;}
   if(["failed","canceled"].includes(job.status))throw new Error(job.refunded?"تولید ناموفق بود؛ اعتبار به کیف پول برگشت.":"تولید ناموفق بود؛ وضعیت بازگشت اعتبار در حال بررسی است.");
   if(job.status==="billing_review")throw new Error("فایل تولید شده اما تسویهٔ هزینه نیازمند بررسی است؛ رزرو اعتبار حفظ شده است.");
   if(job.status==="submission_unknown")throw new Error("پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شده است. درخواست را دوباره نفرست.");
@@ -125,7 +129,7 @@ async function generate(){
   setStatus("در حال ارسال به ژرف؛ مبلغ "+money(q.price_toman)+" رزرو می‌شود…");
   const result=await callApi(session,"",body);
   if(!result.success)throw new Error(result.error||"ارسال درخواست ناموفق بود.");
-  if(result.job?.status==="completed"){showOutput(result.job);setStatus("خروجی آماده و ذخیره شد. هزینه نهایی: "+money(result.job.final_cost_toman||q.price_toman));await loadWallet?.(session);return;}
+  if(result.job?.status==="completed"){showOutput(result.job);setStatus("خروجی آماده و ذخیره شد. هزینه نهایی: "+money(result.job.final_cost_toman||q.price_toman));await loadWallet?.(session);await refreshHistory();return;}\n  if(result.job?.status==="billing_review"&&result.job?.transcript){showOutput({id:result.job.id,transcript:result.job.transcript});setStatus("متن آماده است؛ تسویه هزینه در حال بررسی است و رزرو اعتبار حفظ شده.");await refreshHistory();return;}
   if(result.job?.id){setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت تولید…");await poll(result.job.id,session);return;}
   throw new Error("پاسخ ژرف قابل‌تشخیص نیست.");
  }catch(e){setStatus(e?.message||"تولید صدا ناموفق بود.");}
@@ -141,9 +145,9 @@ export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}
  $("#sound-tts-model")?.addEventListener("change",()=>{fillVoices();updatePrice()});
  $("#sound-generate")?.addEventListener("click",generate);
  $("#sound-save-draft")?.addEventListener("click",()=>{const content=active==="tts"?$("#sound-tts-text")?.value:active==="music"?$("#sound-music-prompt")?.value:active==="effects"?$("#sound-effects-prompt")?.value:"";const rows=getSaved();rows.unshift({task:active,title:"پروژهٔ "+tasks[active].title,transcript:String(content||""),savedAt:new Date().toISOString()});setStatus(saveSaved(rows)?"پروژه ذخیره شد.":"ذخیره‌سازی در دسترس نیست.");renderLibrary()});
- $("#sound-library-refresh")?.addEventListener("click",renderLibrary);
+ $("#sound-library-refresh")?.addEventListener("click",()=>void refreshHistory());
  const load=async()=>{if(refresh)refresh.disabled=true;if(status)status.textContent="در حال دریافت مدل‌های زنده…";try{const r=await fetch("/api/audio-catalog",{headers:{Accept:"application/json"},cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok||data.success!==true||!data.tasks)throw new Error(data.error||"کاتالوگ صوتی دریافت نشد.");catalogue=data;fillModels();if(status)status.textContent="مدل‌های آماده‌اند.";}catch(e){if(status)status.textContent=e.message||"دریافت مدل‌ها ناموفق بود.";}finally{if(refresh)refresh.disabled=false;}};
  refresh?.addEventListener("click",()=>void load());
  if(generateButton){generateButton.disabled=false;generateButton.textContent="شروع تولید";}
- switchTask("tts");renderLibrary();void load();
+ switchTask("tts");renderLibrary();void refreshHistory();void load();
 }
