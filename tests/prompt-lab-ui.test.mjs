@@ -37,11 +37,25 @@ test("Semantic Prompt Intelligence prioritizes explicit scene constraints over s
  assert.match(source, /Do not infer a season, weather, location, or background from the subject alone/);
 });
 
-test("Prompt Lab uses only the Production Supabase project at runtime", async () => {
+test("Prompt Lab keeps GPT on Production and isolates the optional GLM route to Staging", async () => {
  const html = await read("index.html");
  const config = await read("lokal-config.js");
  assert.match(html, /config\.supabaseUrl/);
  assert.match(html, /config\.supabaseAnonKey/);
+ assert.match(config, /supabaseUrl:\s*"https:\/\/znendbwkmcldttugvwnr\.supabase\.co"/);
+ assert.match(config, /promptWorkshopSupabaseUrl:\s*"https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
+ assert.match(html, /selectedModel==="cloudflare-glm"[\s\S]*?promptWorkshopSupabaseUrl/);
+ assert.match(html, /slug:"prompt-understanding"/);
+ assert.match(html, /slug:"prompt-understanding-glm"/);
  assert.doesNotMatch(html, /promptIntelligenceUrl|promptIntelligenceAnonKey/);
- assert.doesNotMatch(config, /pismnyrbbdrreugpxjcj|promptIntelligence/);
+});
+
+test("The experimental GLM option exists only inside Prompt Factory, not Image Studio", async () => {
+ const html = await read("index.html");
+ const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
+ const imagePage = html.match(/<section class="page" id="page-image">([\s\S]*?)<\/section>/)?.[1] || "";
+ assert.match(promptPage, /id="promptModel"/);
+ assert.match(promptPage, /value="cloudflare-glm"/);
+ assert.match(promptPage, /مدل تحلیل هوشمند/);
+ assert.doesNotMatch(imagePage, /promptModel|cloudflare-glm/);
 });
