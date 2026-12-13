@@ -150,7 +150,7 @@ jobs:
               "GLM route rejects image references": 'GLM-4.7-Flash is text-only' in glm,
               "GLM route has no paid provider fallback": 'OPENROUTER' not in glm and 'No paid fallback is enabled' in glm,
               "GPT remains default": 'value="openrouter" selected>GPT-4o-mini' in html,
-              "preview origin allowed": '"https://preview.lokal-ai.net"' in glm,
+              "preview origin allowed": 'parsed.hostname === "preview.lokal-ai.net"' in glm,
           }
           for label, valid in checks.items():
               if not valid:
