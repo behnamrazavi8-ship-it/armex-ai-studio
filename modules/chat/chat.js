@@ -10,7 +10,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const chatSend=document.getElementById("chat-send");
  const chatStatus=document.getElementById("chat-status");
  const chatTitle=document.getElementById("chat-title");
- const setChatTitle=(value)=>{if(chatTitle)setChatTitle(value||""});
+ const setChatTitle=(value)=>{if(chatTitle)chatTitle.textContent=value||""};
  const attachButton=document.getElementById("chat-attach");
  const attachmentInput=document.getElementById("chat-attachment-input");
  const attachmentPreview=document.getElementById("chat-attachment-preview");
