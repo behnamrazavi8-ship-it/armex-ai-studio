@@ -102,9 +102,9 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   const text=document.createElement("div");text.textContent=String(content||"");bubble.append(text);
   const attachments=Array.isArray(attachment)?attachment:attachment?[attachment]:[];
   attachments.forEach(item=>{
-   if(!item?.signed_url||!String(item.mime_type||"").startsWith("image/"))return;
+   const imageUrl=item?.signed_url||item?.preview_url;if(!imageUrl||!String(item.mime_type||"").startsWith("image/"))return;
    const image=document.createElement("img");image.className="chat-message-attachment";
-   image.src=item.signed_url;image.alt=item.original_filename||"تصویر پیوست‌شده";
+   image.src=imageUrl;image.alt=item.original_filename||"تصویر پیوست‌شده";
    image.loading="lazy";bubble.append(image);
   });
   chatTranscript.append(bubble);chatTranscript.scrollTop=chatTranscript.scrollHeight;
@@ -315,11 +315,19 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   chatRequestBusy=true;chatSend.disabled=true;chatInput.disabled=true;if(attachButton)attachButton.disabled=true;
   try{
    await ensureSecureApi(session);
-   const attachments=await uploadSelectedImages(session);
-   if(attachments.length)setChatStatus("تصویر با موفقیت بارگذاری شد؛ در حال ارسال پیام به چت…");
-   const imageForEdit=attachments.length?attachments:(Array.isArray(lastImageContext)?lastImageContext:lastImageContext?[lastImageContext]:[]);
    const wantsImageEdit=isImageEditRequest(typedMessage);
-   if(wantsImageEdit&&!imageForEdit.length){
+    const attachments=wantsImageEdit?await uploadSelectedImages(session):[];
+    const inlineImages=wantsImageEdit?[]:await Promise.all(selectedImageFiles.map(async(file)=>{
+     setChatStatus("در حال آماده‌سازی تصویر برای ارسال مستقیم…");
+     const dataUrl=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));
+      reader.onerror=()=>reject(new Error("خواندن تصویر از گوشی ناموفق بود."));reader.readAsDataURL(file);
+     });
+     if(!dataUrl.startsWith("data:"+file.type+";base64,"))throw new Error("فرمت تصویر برای ارسال مستقیم معتبر نیست.");
+     return {mime_type:file.type,filename:file.name,data_url:dataUrl};
+    }));
+    const imageForEdit=attachments.length?attachments:(Array.isArray(lastImageContext)?lastImageContext:lastImageContext?[lastImageContext]:[]);
+    const if(wantsImageEdit&&!imageForEdit.length){
     addChatMessage("assistant","حتماً؛ عکس یا عکس‌ها رو هم بفرست تا ویرایششون کنم.");
     setChatStatus("برای ویرایش تصویر، حداقل یک عکس لازمه. این پیام به چت متنی ارسال نشد و اعتباری مصرف نکرد.");
     return;
@@ -355,13 +363,14 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    const payload={request_id:crypto.randomUUID(),message:safeMessage,model:"openai/gpt-4o-mini",max_tokens:1200};
    if(activeChatConversationId)payload.conversation_id=activeChatConversationId;
    if(attachments.length)payload.attachment_ids=attachments.map(item=>item.id);
+    if(inlineImages.length)payload.inline_images=inlineImages;
    const result=await callArmexApi(session,"",payload);
    if(result.success!==true||!result.answer||!result.conversation_id){
     if(result.pending)throw new Error("درخواستت در حال بررسی است؛ برای جلوگیری از اجرای تکراری، پیام را دوباره ارسال نکن.");
     throw new Error(result.error||"پاسخ معتبر از سرویس چت دریافت نشد.");
    }
    activeChatConversationId=result.conversation_id;
-   addChatMessage("user",message,attachments);
+   addChatMessage("user",message,inlineImages.map((item,index)=>({mime_type:item.mime_type,original_filename:item.filename,preview_url:selectedImageUrls[index]})).concat(attachments));
    addChatMessage("assistant",result.answer);
    chatInput.value="";clearSelectedImage();chatTitle.textContent="گفتگو";
    const creditsCharged=Number(result.usage?.credits_charged??0);
