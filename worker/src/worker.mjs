@@ -4,6 +4,7 @@ import { supabaseAuthHeaders } from "./supabase-auth.mjs";
 import { normalizeImageForFlux } from "./image-normalizer.mjs";
 import { getImageEditInputPaths } from "./image-edit-inputs.mjs";
 import { parseCloudflareErrorBody } from "./cloudflare-error.mjs";
+import { buildImageEditPrompt } from "./image-edit-prompt.mjs";
 
 const required = (name) => {
   const value = process.env[name]?.trim();
@@ -95,10 +96,7 @@ async function runImageEditProvider(job) {
 
   const form = new FormData();
   const inputDiagnostics = [];
-  form.append(
-    "prompt",
-    "Use the provided reference images in their numbered order (image 0, image 1, image 2). Follow the user's edit instructions precisely. Preserve the identity, recognizable features, proportions, and unmentioned details of the referenced subjects. When combining references, use each source only for the element described by the user. Do not add unrelated objects or alter unmentioned details. User edit request: " + job.prompt,
-  );
+  form.append("prompt", buildImageEditPrompt(job.prompt));
 
   for (let index = 0; index < inputPaths.length; index++) {
     const path = String(inputPaths[index] || "");
