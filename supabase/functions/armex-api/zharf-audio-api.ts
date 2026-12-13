@@ -202,7 +202,14 @@ async function status(db:SupabaseClient,userId:string,jobId:string,apiKey:string
  }catch(e){console.error("Zharf audio status failed",{jobId,code:e instanceof Error?e.message:"unknown"});return fail("پیگیری یا ذخیرهٔ خروجی صوتی ناموفق بود؛ رزرو اعتبار حفظ شده است.",503,cors);}
 }
 export async function handleZharfAudioApi(db:SupabaseClient,userId:string,action:string,body:Row|null,jobId:string,cors:HeadersInit){
- if(action==="zharf_audio_health")return json({success:true,audio_enabled:true,provider:"zharf",markup_toman:MARKUP},200,cors);
+ if(action==="zharf_audio_health"){
+  if(!Deno.env.get("ZHARF_API_KEY")?.trim())return json({success:true,audio_enabled:false,code:"provider_key_missing"},200,cors);
+  const {error:tableError}=await db.from("armex_zharf_audio_jobs").select("id").limit(1);
+  if(tableError)return json({success:true,audio_enabled:false,code:"audio_schema_missing"},200,cors);
+  const {data:bucket,error:bucketError}=await db.storage.getBucket(BUCKET);
+  if(bucketError||!bucket)return json({success:true,audio_enabled:false,code:"audio_storage_missing"},200,cors);
+  return json({success:true,audio_enabled:true,provider:"zharf",markup_toman:MARKUP},200,cors);
+ }
  if(action==="zharf_audio_quote")return body?await quote(String(body.task||""),body,cors):fail("مشخصات تعرفه معتبر نیست.",400,cors);
  if(action==="zharf_audio_upload")return await createUpload(db,userId,body,cors);
  if(action==="zharf_audio_delete_upload"){await deleteInput(db,userId,body?.input_audio_path);return json({success:true},200,cors);}
