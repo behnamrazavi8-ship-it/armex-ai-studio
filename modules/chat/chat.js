@@ -327,7 +327,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
      return {mime_type:file.type,filename:file.name,data_url:dataUrl};
     }));
     const imageForEdit=attachments.length?attachments:(Array.isArray(lastImageContext)?lastImageContext:lastImageContext?[lastImageContext]:[]);
-    const if(wantsImageEdit&&!imageForEdit.length){
+   if(wantsImageEdit&&!imageForEdit.length){
     addChatMessage("assistant","حتماً؛ عکس یا عکس‌ها رو هم بفرست تا ویرایششون کنم.");
     setChatStatus("برای ویرایش تصویر، حداقل یک عکس لازمه. این پیام به چت متنی ارسال نشد و اعتباری مصرف نکرد.");
     return;
