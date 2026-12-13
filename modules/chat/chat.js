@@ -46,31 +46,30 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-history-item{width:100%;padding:11px;text-align:right;border:1px solid transparent;border-radius:10px;background:#101a21;color:inherit;cursor:pointer}
   .chat-history-item.active{border-color:#287d91;background:#10232a}
   .chat-conversation{display:flex;flex-direction:column;min-height:620px}
-  .chat-conversation-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid #20343e}
+  .chat-conversation-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid #20343e}
   .chat-transcript{flex:1;min-height:300px;max-height:560px;overflow:auto;padding:16px 4px}
   .chat-message{max-width:min(88%,680px);padding:12px 14px;margin:8px 0;border:1px solid #263b45;border-radius:14px;background:#101b22;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
   .chat-message.user{margin-right:auto;background:#10242a;border-color:#28505b}
   .chat-message.assistant{margin-left:auto}
   .chat-empty-state{display:grid;gap:8px;place-content:center;min-height:260px;text-align:center;color:#9eb4bd}
   .chat-empty-state b{color:#e1f1f4}
-  .chat-compose-box{border:1px solid #29434d;border-radius:14px;padding:12px;background:#0c171d}
-  .chat-compose-box textarea{width:100%;min-height:92px;resize:vertical;border:0;outline:0;background:transparent;color:inherit}
-  .chat-live-status{min-height:24px;padding:7px 3px;color:#9db5bc;font-size:11px}
-  #chat-exit{font-size:11px}
+  .chat-compose-box{border:1px solid #29434d;border-radius:12px;padding:7px 9px;background:#0c171d}
+  .chat-compose-box textarea{display:block;width:100%;min-height:44px;max-height:76px;resize:none;border:0;outline:0;background:transparent;color:inherit;line-height:1.65;font-size:12px}
+  .chat-live-status{min-height:16px;padding:3px;color:#9db5bc;font-size:10px}
   @media(max-width:760px){.chat-workspace{grid-template-columns:1fr;min-height:0}.chat-history-panel{order:2}.chat-conversation{min-height:560px}.chat-transcript{max-height:420px}.chat-history-list{max-height:180px}}
   .chat-compose-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .chat-compose-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
-  #chat-attach{min-height:38px}
-  #chat-attachment-preview{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px;border:1px solid #29404a;border-radius:12px;background:#0b151b}
+  .chat-compose-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}
+  #chat-attach{min-height:32px;padding:7px 11px}
+  #chat-attachment-preview{display:flex;align-items:center;gap:7px;margin-top:5px;padding:5px;border:1px solid #29404a;border-radius:10px;background:#0b151b}
   #chat-attachment-preview[hidden]{display:none}
-  #chat-attachment-preview img{width:58px;height:58px;object-fit:cover;border-radius:8px}
+  #chat-attachment-preview img{width:40px;height:40px;object-fit:cover;border-radius:7px}
   #chat-attachment-preview span{min-width:0;overflow-wrap:anywhere;font-size:10px;color:#c5d7dc}
   .chat-message-attachment{display:block;max-width:min(260px,100%);max-height:260px;object-fit:contain;border-radius:12px;margin-top:9px;border:1px solid #29404a}
   .chat-attachment-history{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0;padding:10px;border:1px solid #233b44;border-radius:12px}
   .chat-attachment-history a{display:flex;align-items:center;gap:7px;color:#a8e7eb;font-size:10px;text-decoration:none;max-width:100%}
   .chat-attachment-history img{width:54px;height:54px;object-fit:cover;border-radius:8px}
   @media(max-width:560px){.chat-compose-actions{align-items:stretch}.chat-compose-actions .muted-copy{width:100%}.chat-compose-tools{width:100%}#chat-attach{flex:1}}
-  .chat-workspace{display:block;height:calc(100dvh - 220px);min-height:0}
+  .chat-workspace{display:block;height:calc(100dvh - 176px);min-height:0}
   .chat-conversation{height:100%;min-height:0;overflow:hidden}
   .chat-transcript{flex:1;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
   .chat-compose-box{flex:0 0 auto}
@@ -81,14 +80,14 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-history-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
   .chat-selected-images{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .chat-selected-attachment{display:flex;align-items:center;gap:8px;max-width:100%;padding:6px;border:1px solid #29434d;border-radius:10px}
-  .chat-selected-attachment img{width:56px;height:56px;object-fit:cover;border-radius:8px}
-  #chat-attachment-preview.chat-selected-images{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:82px;overscroll-behavior-x:contain}
-  .chat-selected-attachment{flex:0 0 auto}
+  .chat-selected-attachment img{width:40px;height:40px;object-fit:cover;border-radius:7px}
+  #chat-attachment-preview.chat-selected-images{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:54px;overscroll-behavior-x:contain}
+  .chat-selected-attachment{flex:0 0 auto;padding:3px}
   .chat-compose-box{flex-shrink:0}
   .chat-compose-tools #chat-send{display:inline-flex;flex:0 0 auto;visibility:visible}
   .chat-selected-attachment span{font-size:11px;overflow-wrap:anywhere;flex:1}.chat-selected-attachment button{border:1px solid #69434a;background:#29151a;color:#ffc5cc;border-radius:8px;padding:7px 9px;font-size:10px;white-space:nowrap}
   @media(max-width:760px){
-   .chat-compose-box textarea{min-height:58px;max-height:112px}
+   .chat-compose-box textarea{min-height:42px;max-height:68px}
    .chat-history-drawer .chat-history-panel{width:min(340px,88vw);border-radius:0 16px 16px 0}
   }
  `;
@@ -365,7 +364,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    chatRequestBusy=false;chatSend.disabled=false;chatInput.disabled=false;if(attachButton)attachButton.disabled=false;chatInput.focus();
   }
  };
- document.getElementById("chat-exit")?.addEventListener("click",()=>document.querySelector('[data-page="home"]')?.click());
  document.getElementById("chat-new")?.addEventListener("click",()=>{
   closeHistoryDrawer();
   if(selectedImageFiles.length||uploadedAttachments.length){setChatStatus("تصاویر پیوست‌شده هنوز ارسال نشده‌اند؛ ابتدا همان پیام را ارسال کن.",true);return}
