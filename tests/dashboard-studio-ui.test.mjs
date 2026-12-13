@@ -239,7 +239,8 @@ test("video studio pages are siblings of the home dashboard, not nested inside i
   const v2vStart = html.indexOf('<section class="page" id="page-video-to-video"');
   assert.ok(homeStart >= 0 && v2vStart > homeStart);
   const homeFragment = html.slice(homeStart, v2vStart).trimEnd();
-  assert.ok(homeFragment.endsWith('</div></div></section>'), "the home dashboard must close before the V2V page starts");
+  assert.ok(homeFragment.endsWith('</div></section>'), "the home dashboard must close before the V2V page starts");
+  assert.equal((homeFragment.match(/<div\b/g) || []).length, (homeFragment.match(/<\/div>/g) || []).length, "the home dashboard div containers must remain balanced");
   for (const id of ["page-video-to-video", "page-image-to-video", "page-text-to-video", "page-prompt", "page-chat", "page-image"]) {
     const pageStart = html.indexOf('id="' + id + '"');
     assert.ok(pageStart > v2vStart || id === "page-image", id + " must be outside the home dashboard");
