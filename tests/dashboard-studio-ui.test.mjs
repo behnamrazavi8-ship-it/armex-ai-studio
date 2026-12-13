@@ -279,9 +279,10 @@ test("dashboard navigation binds every data-page control without calling forEach
   assert.doesNotMatch(html, /document\.querySelector\('\[data-page\]:not\(\.feature\)'\)\.forEach/);
 });
 
-test("dashboard active tool count is derived from the four rendered video tool destinations", () => {
+test("dashboard active tool count includes the four video tools and Sound Studio", () => {
   assert.match(html, /id="activeToolCount"/);
-  assert.ok(html.includes('activeToolCount.textContent=document.querySelectorAll("#page-home .video-tool[data-page]").length.toLocaleString("fa-IR")'));
+  assert.ok(html.includes('activeToolCount.textContent=document.querySelectorAll("#page-home .video-tool[data-page], #page-home .app-tool[data-page]:not(.video-tool)").length.toLocaleString("fa-IR")'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.match(html, new RegExp('data-video-tool="' + tool + '"'));
+  assert.match(html, /data-page="sound-studio"/);
 });
 
