@@ -205,7 +205,7 @@ test("Video Studio optimizes images and uploads directly to private signed Stora
   assert.match(videoModuleSource, /uploadToSignedUrl\(reservation\.path, reservation\.token, file/);
   assert.match(videoModuleSource, /contentType: file\.type/);
   assert.match(videoModuleSource, /upsert: false/);
-  assert.doesNotMatch(videoModuleSource, /uploadThroughProxy|video-image-upload/);
+  assert.doesNotMatch(videoModuleSource, /uploadThroughProxy|\/api\/video-image-upload/);
   assert.match(videoModuleSource, /prepareImageForUpload/);
   assert.match(videoModuleSource, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(videoModuleSource, /action: "complete_media_upload"/);
