@@ -58,6 +58,7 @@ declare
   v_job public.armex_image_edit_jobs%rowtype;
   v_failed public.armex_image_edit_jobs%rowtype;
   v_refund_marked boolean;
+  v_rows integer;
 begin
   if p_worker_id is null then raise exception 'Worker ID required' using errcode='22023'; end if;
 
@@ -73,7 +74,8 @@ begin
     if not v_failed.quota_refunded then
       update public.armex_image_edit_jobs set quota_refunded=true
         where id=v_failed.id and quota_refunded=false;
-      get diagnostics v_refund_marked = row_count;
+      get diagnostics v_rows = row_count;
+      v_refund_marked := v_rows=1;
       if v_refund_marked then
         update public.armex_image_edit_daily_usage
           set edits_used=greatest(0,edits_used-1),updated_at=now()
