@@ -23,10 +23,11 @@ test("one-step upload validates owner, conversation, MIME, size and image signat
   assert.match(api, /completeChatMediaUpload\(db, userId, \{ attachment_id: attachmentId \}, cors\)/);
 });
 
-test("the API route handles raw image bytes before JSON request parsing", () => {
+test("the raw upload route is dispatched before generic JSON parsing", () => {
   const route = api.indexOf('url.searchParams.get("action") === "chat_media_upload"');
-  const bodyParse = api.indexOf("await request.json()");
-  assert.ok(route > 0 && bodyParse > route);
+  const genericPostHandler = api.indexOf("const body = await request.json()", route);
+  assert.ok(route > 0 && genericPostHandler > route);
+  assert.doesNotMatch(api, /inline_images|inlineImageData|chat_media_relay/);
 });
 
 test("same-origin Pages proxy streams the raw request body unchanged", () => {
