@@ -497,7 +497,8 @@ const relayChatMediaUpload = async (
   try {
     const reader = request.body?.getReader();
     if (!reader) return fail("Image body is missing", 400, cors);
-    const chunks: Uint8Array[] = [];    let received = 0;
+    const chunks: Uint8Array[] = [];
+    let received = 0;
     while (true) {
       const part = await reader.read();
       if (part.done) break;
@@ -559,6 +560,482 @@ const saveChatMessage = async (
   const requestId = body.request_id;
   const role = body.role === "assistant" ? "assistant" : body.role === "user" ? "user" : "";
   const content = typeof body.content === "string" ? body.content.trim() : "";
+  const rawAttachmentIds = Array.isArray(body.attachment_ids)
+    ? body.attachment_ids
+    : body.attachment_id == null ? [] : [body.attachment_id];
+  const attachmentIds = rawAttachmentIds as unknown[];
+  const model = typeof body.model === "string" && body.model.trim() ? body.model.trim() : DEFAULT_MODEL;
+  if (!isUuid(conversationId) || !isUuid(requestId) || !role || !content || content.length > MAX_MESSAGE_CHARS) {
+    return fail("Invalid conversation message", 400, cors);
+  }
+  if (attachmentIds.length > 3 || attachmentIds.some((id) => !isUuid(id))) {
+    return fail("One to three valid attachment IDs are supported", 400, cors);
+  }
+  if (attachmentIds.length) {
+    const { data: attachments, error } = await db.from("armex_chat_attachments")
+      .select("id").in("id", attachmentIds as string[]).eq("user_id", userId)
+      .eq("conversation_id", conversationId).eq("status", "ready");
+    if (error || !attachments || attachments.length !== attachmentIds.length) {
+      return fail("One or more attachments were not found or are not ready", 404, cors);
+    }
+  }
+  const { data: messageId, error: saveError } = await db.rpc("armex_save_chat_message", {
+    p_user_id: userId,
+    p_conversation_id: conversationId,
+    p_request_id: requestId,
+    p_role: role,
+    p_content: content,
+    p_model: model,
+  });
+  if (saveError || !messageId) {
+    console.error("Chat message persistence failed", { requestId, code: saveError?.code });
+    return fail("Could not save conversation message", 500, cors);
+  }
+  if (attachmentIds.length) {
+    const { error: attachmentUpdateError } = await db.from("armex_chat_attachments")
+      .update({ message_id: messageId })
+      .in("id", attachmentIds as string[]).eq("user_id", userId).eq("conversation_id", conversationId);
+    if (attachmentUpdateError) {
+      console.error("Chat attachment message link failed", { requestId, code: attachmentUpdateError.code });
+    }
+  }
+  return json({ success: true, message_id: messageId, request_id: requestId }, 200, cors);
+};
+
+const applyReferralCode = async (
+  db: SupabaseClient, userId: string, body: Json, cors: HeadersInit,
+): Promise<Response> => {
+  const code = typeof body.code === "string"
+    ? body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)
+    : "";
+  if (!code) return fail("کد دعوت معتبر نیست.", 400, cors);
+
+  const { data: codeRow, error: codeError } = await db.from("armex_referral_codes")
+    .select("user_id,code").eq("code", code).maybeSingle();
+  if (codeError) return fail("بررسی کد دعوت انجام نشد.", 500, cors);
+  if (!codeRow) return fail("کد دعوت پیدا نشد.", 404, cors);
+  if (codeRow.user_id === userId) return fail("نمی‌توانی از کد دعوت خودت استفاده کنی.", 400, cors);
+
+  const { data: existing, error: existingError } = await db.from("armex_referrals")
+    .select("id,referrer_user_id,referral_code,status")
+    .eq("referred_user_id", userId).maybeSingle();
+  if (existingError) return fail("وضعیت دعوت قبلی قابل بررسی نیست.", 500, cors);
+  if (existing && existing.referral_code !== code) {
+    return fail("برای این حساب قبلاً یک کد دعوت ثبت شده است.", 409, cors);
+  }
+
+  if (!existing) {
+    const { data: authResult, error: authError } = await db.auth.admin.getUserById(userId);
+    const createdAt = authResult?.user?.created_at ? Date.parse(authResult.user.created_at) : NaN;
+    if (authError || !Number.isFinite(createdAt) || Date.now() - createdAt > 48 * 60 * 60 * 1000) {
+      return fail("ثبت کد دعوت فقط تا ۴۸ ساعت پس از ساخت حساب امکان‌پذیر است.", 403, cors);
+    }
+    const { error: insertError } = await db.from("armex_referrals").insert({
+      referrer_user_id: codeRow.user_id,
+      referred_user_id: userId,
+      referral_code: code,
+      status: "pending",
+    });
+    if (insertError) return fail("ثبت کد دعوت انجام نشد.", 500, cors);
+  }
+
+  // Idempotent: the activation RPC grants the signup gift once and rewards each
+  // qualified referral once, using stable transaction keys.
+  const { error: activationError } = await db.rpc("armex_activate_user", { p_user_id: userId });
+  if (activationError) return fail("کد دعوت ثبت شد اما فعال‌سازی پاداش کامل نشد؛ دوباره تلاش کن.", 503, cors);
+  return json({ success: true, referral_code_applied: true }, 200, cors);
+};
+
+const handleSupportChat = async (
+  userId: string, body: Json, openRouterKey: string, cors: HeadersInit,
+): Promise<Response> => {
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!message || message.length > 4000) {
+    return fail("پیام پشتیبانی باید بین ۱ تا ۴۰۰۰ نویسه باشد.", 400, cors);
+  }
+  const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
+  const history: Array<{ role: "user" | "assistant"; content: string }> = [];
+  for (const item of rawHistory) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    if ((row.role !== "user" && row.role !== "assistant") ||
+        typeof row.content !== "string" || !row.content.trim()) continue;    history.push({ role: row.role, content: row.content.trim().slice(0, 4000) });
+  }
+
+  const requestId = crypto.randomUUID();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45000);
+  try {
+    const response = await fetch(OPENROUTER_URL + "/chat/completions", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: "Bearer " + openRouterKey,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://lokal-ai.net",
+        "X-Title": "LOKAL AI Support",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        temperature: 0.35,
+        max_tokens: 900,
+        messages: [
+          {
+            role: "system",
+            content: "تو دستیار رسمی و اختصاصی پشتیبانی LOKAL AI هستی. همیشه به زبان کاربر پاسخ بده؛ برای فارسی از فارسی روان، ساده، محترمانه و مستقیم استفاده کن. پاسخ‌ها باید روشن، کاربردی و متناسب با امکانات واقعی محصول باشند، نه پاسخ‌های عمومی و حدسی.\n\nدانش قطعی محصول: ۱) هدیه ثبت‌نام فقط برای تولید تصویر قابل استفاده است؛ برای شارژ کیف پول، تولید ویدئو یا سایر خدمات قابل استفاده نیست. هرگز نگو هدیه پس از شارژ به موجودی پولی اضافه می‌شود یا به‌صورت خودکار برای همه خدمات قابل استفاده است. ۲) روش شارژ حساب در حال حاضر پرداخت کارت‌به‌کارت است؛ روش‌های دیگر را فعال یا در دسترس معرفی نکن. اگر کاربر مراحل دقیق کارت‌به‌کارت، شماره کارت، مبلغ یا وضعیت پرداخت را می‌خواهد و اطلاعات معتبر آن در همین گفتگو یا داده مطمئن برنامه ارائه نشده، حدس نزن و برای دریافت راهنمایی دقیق یا بررسی رسید به support@lokal-ai.net ارجاع بده. ۳) پشتیبانی هوشمند اعتبار کیف پول کاربر را مصرف نمی‌کند. ۴) این دستیار به موجودی واقعی کیف پول، سوابق پرداخت، رسیدها، وضعیت حساب، سفارش‌ها و لاگ‌ها دسترسی ندارد؛ هرگز ادعا نکن آن‌ها را بررسی کرده‌ای یا تغییری انجام داده‌ای. ۵) درباره قابلیت‌ها، مدل‌ها، تعرفه‌ها، سهمیه‌ها و زمان پردازش فقط وقتی پاسخ قطعی بده که اطلاعات معتبر و به‌روز در متن یا داده‌های مورد اعتماد در اختیار تو باشد؛ در غیر این صورت شفاف بگو نیاز به بررسی دارد.\n\nبرای راهنمایی ابزارهای LOKAL AI، ابتدا منظور کاربر را مشخص کن و مراحل کوتاه و عملی بده. اگر کاربر درباره هدیه ثبت‌نام پرسید، محدودیت فقط تولید تصویر را صریح بیان کن. اگر درباره شارژ پرسید، صریح بگو فعلاً کارت‌به‌کارت روش موجود است و روش‌های دیگر را وعده نده. اگر درباره مشکل پرداخت، اختلاف مالی، بازپرداخت، دسترسی حساب یا مورد حساس پرسید، از او رمز، کد یک‌بارمصرف، کلید API یا اطلاعات کامل کارت بانکی نخواه و برای بررسی انسانی به support@lokal-ai.net ارجاع بده. هرگز وضعیت پرداخت یا بازپرداخت را تأیید یا رد نکن.\n\nخودت را «دستیار پشتیبانی LOKAL AI» معرفی کن و نگو ChatGPT هستی. درباره جزئیات داخلی، کلیدها، اسرار، زیرساخت یا داده کاربران دیگر اطلاعات نده. اگر پاسخ را نمی‌دانی، صادقانه بگو و حدس نزن. اگر سؤال خارج از حوزه پشتیبانی است، شفاف توضیح بده که این بخش برای پشتیبانی LOKAL AI است."
+          },
+          ...history,
+          { role: "user", content: message },
+        ],
+      }),
+    });
+    if (!response.ok) {
+      console.error("LOKAL support provider failed", { requestId, status: response.status, userId });
+      return fail("پاسخ‌گویی پشتیبانی موقتاً در دسترس نیست. لطفاً بعداً دوباره تلاش کن.", 502, cors);
+    }
+    const result = await response.json();
+    const answer = result.choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) {
+      return fail("پاسخ معتبری از دستیار پشتیبانی دریافت نشد.", 502, cors);
+    }
+    console.log("LOKAL support request completed", {
+      requestId,
+      userId,
+      model: result.model || "openai/gpt-4o-mini",
+      inputTokens: Number(result.usage?.prompt_tokens || 0),
+      outputTokens: Number(result.usage?.completion_tokens || 0),
+      providerCostUsd: Number.isFinite(Number(result.usage?.cost)) ? Number(result.usage.cost) : null,
+    });
+    return json({
+      success: true,
+      answer: answer.trim().slice(0, 12000),
+      model: result.model || "openai/gpt-4o-mini",
+      request_id: requestId,
+      credits_charged: 0,
+    }, 200, cors);
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "AbortError";
+    console.error("LOKAL support request error", {
+      requestId,
+      userId,
+      error: timedOut ? "timeout" : "provider_error",
+    });
+    return fail(
+      timedOut ? "زمان پاسخ‌گویی پشتیبانی به پایان رسید؛ دوباره تلاش کن." : "ارتباط با دستیار پشتیبانی برقرار نشد.",
+      timedOut ? 504 : 502,
+      cors,
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+const handle = async (request: Request): Promise<Response> => {
+  const origin = request.headers.get("Origin");
+  const cors = corsFor(origin);
+
+  if (request.method === "OPTIONS") {
+    if (origin && !allowedOrigins().includes(origin)) {
+      return new Response(null, { status: 403, headers: cors });
+    }
+    return new Response(null, { status: 204, headers: cors });
+  }
+
+  if (origin && !allowedOrigins().includes(origin)) {
+    return fail("Origin not allowed", 403, cors);
+  }
+
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.searchParams.get("action") === "health") {
+    return json({
+      success: true,
+      service: "LOKAL AI",
+      status: "online",
+      api_version: "5.0",
+      secure_api: true,
+      features: ["supabase_auth", "wallet_billing", "conversation_history", "usage_ledger", "image_generation", "private_image_storage", "private_chat_media", "lokal_ai_support"],
+    }, 200, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "public_lokal_hero_video") {
+    // Public playback is deliberately allow-listed to one completed LOKAL AI hero asset.
+    // The bucket remains private; only a short-lived signed URL for this exact object is returned.
+    const heroJobId = "37c29f56-463e-4ec9-a6b4-731693b0a698";
+    const heroUserId = "9ed2a00a-6929-4440-b35f-f8c186d5f116";
+    const heroPath = heroUserId + "/video/" + heroJobId + ".mp4";
+    try {
+      const publicDb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: job, error } = await publicDb.from("armex_video_generations")
+        .select("id,status,output_storage_path")
+        .eq("id", heroJobId)
+        .eq("user_id", heroUserId)
+        .maybeSingle();
+      if (error || !job || job.status !== "completed" || job.output_storage_path !== heroPath) {
+        console.error("Public hero asset is not ready", { code: error?.code || null });
+        return fail("Hero video is temporarily unavailable", 404, cors);
+      }
+      const { data: signed, error: signingError } = await publicDb.storage
+        .from("lokal-chat-media")
+        .createSignedUrl(heroPath, 3600, { download: false });
+      if (signingError || !signed?.signedUrl) {
+        console.error("Public hero signing failed", { code: signingError?.name || "signing_error" });
+        return fail("Hero video is temporarily unavailable", 503, cors);
+      }
+      return json({ success: true, video_url: signed.signedUrl, expires_in_seconds: 3600 }, 200, cors);
+    } catch (error) {
+      console.error("Public hero endpoint failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return fail("Hero video is temporarily unavailable", 503, cors);
+    }
+  }
+
+  if (request.method !== "GET" && request.method !== "POST") {
+    return fail("Method not allowed", 405, cors);
+  }
+
+  // Validate the user's JWT and obtain a privileged database client using
+  // Supabase's current publishable/secret-key environment variables.
+  const { data: supabaseContext, error: authError } =
+    await createSupabaseContext(request, { auth: "user" });
+  const userId = supabaseContext?.userClaims?.id;
+  if (authError || !userId || !supabaseContext?.supabaseAdmin) {
+    return fail(
+      authError?.message || "Invalid or expired session",
+      authError?.status || 401,
+      cors,
+    );
+  }
+
+  const db: SupabaseClient = supabaseContext.supabaseAdmin;
+  const modelsAllowed = allowedModels();
+
+  // Authenticated same-origin fallback for Android/network paths that abort
+  // direct browser-to-Storage uploads. This route accepts raw image bytes,
+  // never a client-supplied Storage path or privileged key.
+  if (request.method === "POST" && url.searchParams.get("action") === "chat_media_relay") {
+    return await relayChatMediaUpload(
+      request, db, userId, url.searchParams.get("attachment_id") || "", cors,
+    );
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "balance") {
+    const { data: wallet, error: walletError } = await db.from("armex_wallets")
+      .select("balance,image_gift_balance_toman")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (walletError) return fail("Could not load wallet balance", 500, cors);
+
+    const { data: ledger, error: ledgerError } = await db
+      .from("armex_credit_transactions")
+      .select("*")
+      .eq("user_id", userId)
+      .limit(100);
+    if (ledgerError) {
+      console.error("Wallet ledger diagnostic failed", { userId, code: ledgerError.code });
+    }
+    const signupBonusRecorded = (ledger ?? []).some((entry: Record<string, unknown>) => {
+      const text = Object.values(entry).filter((value) => typeof value === "string")
+        .join(" ").toLowerCase();
+      const amount = Number(entry.amount ?? entry.credits ?? entry.delta ?? entry.credit_amount ?? 0);
+      return Number.isFinite(amount) && amount > 0 &&
+        /(signup|sign.?up|welcome|initial|activation|ثبت.?نام|خوش.?آمد)/i.test(text);
+    });
+    if (!wallet) {
+      return json({
+        success: true,
+        wallet_initialized: false,
+        balance: null,
+        paid_balance_toman: null,
+        image_gift_balance_toman: null,
+        signup_bonus_recorded: signupBonusRecorded,
+      }, 200, cors);
+    }
+    return json({
+      success: true,
+      wallet_initialized: true,
+      balance: safeNumber(wallet.balance, 0),
+      paid_balance_toman: safeNumber(wallet.balance, 0),
+      image_gift_balance_toman: safeNumber(wallet.image_gift_balance_toman, 0),
+      signup_bonus_recorded: signupBonusRecorded,
+    }, 200, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "referral_info") {
+    const { data: codeRow, error: codeError } = await db.from("armex_referral_codes")
+      .select("code")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (codeError) return fail("Could not load referral code", 500, cors);
+    const { data: referrals, error: referralsError } = await db.from("armex_referrals")
+      .select("id,status")
+      .eq("referrer_user_id", userId);
+    if (referralsError) return fail("Could not load referral rewards", 500, cors);
+    const rows = referrals || [];
+    const rewarded = rows.filter((row: Record<string, unknown>) => row.status === "rewarded").length;
+    return json({
+      success: true,
+      referral_code: codeRow?.code || null,
+      referral_count: rows.length,
+      rewarded_count: rewarded,
+      pending_count: rows.filter((row: Record<string, unknown>) => row.status === "pending").length,
+      reward_total_toman: rewarded * 20000,
+      reward_per_invite_toman: 20000,
+    }, 200, cors);
+  }
+
+  const openRouterKey = env("OPENROUTER_API_KEY");
+  if (request.method === "GET" && url.searchParams.get("action") === "models") {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(OPENROUTER_URL + "/models", {
+          headers: { Authorization: "Bearer " + openRouterKey },
+          signal: controller.signal,
+        });
+        if (!response.ok) return fail("Model list is temporarily unavailable", 502, cors);
+        const data = await response.json();
+        const all = Array.isArray(data.data) ? data.data as ModelInfo[] : [];
+        return json({
+          success: true,
+          models: all.filter((item) => modelsAllowed.includes(item.id)).map((item) => ({
+            id: item.id,            name: item.name || item.id,
+          })),
+        }, 200, cors);
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch {
+      return fail("Model list is temporarily unavailable", 502, cors);
+    }
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "conversations") {
+    const { data, error } = await db.from("armex_conversations")
+      .select("id,title,model,created_at,updated_at")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (error) return fail("Could not load conversations", 500, cors);
+    return json({ success: true, conversations: data ?? [] }, 200, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "conversation") {
+    const conversationId = url.searchParams.get("id") ?? "";
+    if (!isUuid(conversationId)) return fail("Invalid conversation id", 400, cors);
+    const { data: conversation, error: conversationError } = await db.from("armex_conversations")
+      .select("id,title,model,created_at,updated_at")
+      .eq("id", conversationId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (conversationError) return fail("Could not load conversation", 500, cors);
+    if (!conversation) return fail("Conversation not found", 404, cors);
+    const { data: rows, error: messagesError } = await db.from("armex_messages")
+      .select("id,role,content,model,created_at")
+      .eq("conversation_id", conversationId)
+      .eq("user_id", userId)
+      .in("role", ["user", "assistant"])
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (messagesError) return fail("Could not load conversation messages", 500, cors);
+    let attachments: Json[] = [];
+    try { attachments = await listChatAttachments(db, userId, conversationId); }
+    catch { return fail("Could not load conversation attachments", 500, cors); }
+    return json({ success: true, conversation, messages: (rows ?? []).reverse(), attachments }, 200, cors);
+  }
+
+  const paymentGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["payment_config", "payment_history", "payment_admin_queue"].includes(paymentGetAction)) {
+    return await handlePaymentApi(db, userId, paymentGetAction, null, cors);
+  }
+
+  const alphaVideoGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["alpha_video_status", "alpha_video_history", "alpha_video_reconcile", "alpha_video_recover"].includes(alphaVideoGetAction)) {
+    return await handleAlphaVideoApi(db, userId, alphaVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
+  }
+
+  const zharfVideoGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["zharf_video_status", "zharf_video_active", "zharf_video_recent"].includes(zharfVideoGetAction)) {
+    return await handleZharfVideoApi(db, userId, zharfVideoGetAction, null, url.searchParams.get("job_id") || "", cors);
+  }
+
+  const zharfAudioGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["zharf_audio_health", "zharf_audio_status", "zharf_audio_history"].includes(zharfAudioGetAction)) {
+    return await handleZharfAudioApi(db, userId, zharfAudioGetAction, null, url.searchParams.get("job_id") || "", cors);
+  }
+
+  const imageEditGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
+    return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", openRouterKey, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "images") {
+    return await listGeneratedImages(db, userId, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "image_status") {
+    return await getImageJobStatus(db, userId, url.searchParams.get("job_id") || "", cors);
+  }
+
+  if (request.method === "GET") {
+    return json({ success: true, service: "LOKAL AI", status: "online" }, 200, cors);
+  }
+
+  let body: Json;
+  try {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return fail("Invalid request body", 400, cors);
+    }
+    body = parsed as Json;
+  } catch {
+    return fail("Invalid JSON", 400, cors);
+  }
+
+  if (body.action === "apply_referral_code") {
+    return await applyReferralCode(db, userId, body, cors);
+  }
+  if (body.action === "support_chat") {
+    return await handleSupportChat(userId, body, openRouterKey, cors);
+  }
+  if (["create_bank_payment", "create_receipt_upload", "submit_bank_receipt", "submit_crypto_payment", "review_payment"].includes(String(body.action || ""))) {
+    return await handlePaymentApi(db, userId, String(body.action), body, cors);
+  }
+  if (["zharf_audio_quote", "create_zharf_audio", "zharf_audio_upload", "zharf_audio_delete_upload"].includes(String(body.action || ""))) {
+    return await handleZharfAudioApi(db, userId, String(body.action), body, "", cors);
+  }
+  if (body.action === "zharf_video_quote") {
+    return await handleZharfVideoApi(db, userId, "zharf_video_quote", body, "", cors);
+  }
+  if (["create_zharf_video", "zharf_video_cancel", "zharf_video_upload", "zharf_video_delete_upload"].includes(String(body.action || ""))) {
+    return await handleZharfVideoApi(db, userId, String(body.action), body, "", cors);
+  }
+  if (body.action === "create_alpha_video") {
+    return await handleAlphaVideoApi(db, userId, "create_alpha_video", body, "", cors);
+  }
+  if (body.action === "generate_image") {
+    return await generateImage(db, userId, body, openRouterKey, cors);
+  }
+  if (body.action === "create_conversation") {
+    return await createChatConversation(db, userId, body, cors);
+  }
+  if (body.action === "create_media_upload") {
+    return await createChatMediaUpload(db, userId, body, cors);
+  }
+  if (body.action === "complete_media_upload") {
+    return await completeChatMediaUpload(db, userId, body, cors);
+  }
+  if (body.action === "save_chat_message") {
+    return await saveChatMessage(db, userId, body, cors);
+  }
+  if (body.action === "edit_image") {
+    return await handleImageEditApi(db, userId, "edit_image", body, "", openRouterKey, cors);
+  }
+
+  const submittedMessage = typeof body.message === "string" ? body.message.trim() : "";
   const rawAttachmentIds = Array.isArray(body.attachment_ids)
     ? body.attachment_ids
     : body.attachment_id == null ? [] : [body.attachment_id];
