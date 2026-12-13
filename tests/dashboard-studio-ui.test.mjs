@@ -210,7 +210,7 @@ test("Video Studio optimizes images and uploads directly to private signed Stora
   assert.match(videoModuleSource, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(videoModuleSource, /action: "complete_media_upload"/);
   assert.match(videoModuleSource, /video-image-upload-progress/);
-  assert.match(videoModuleSource, /preview\\?\\.insertAdjacentElement\\("afterend", track\\)/);
+  assert.match(videoModuleSource, /preview\?\.insertAdjacentElement\("afterend", track\)/);
   assert.match(videoModuleSource, /در حال بارگذاری تصویر…/);
   assert.match(videoModuleSource, / · در حال ارسال…/);
   assert.match(videoModuleSource, /در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…/);
