@@ -220,11 +220,13 @@ export function initImageEditor({ supabase, callArmexApi }) {
   fileInput.addEventListener("change", () => {
     const files = Array.from(fileInput.files || []);
     if (files.length > 3) {
-      fileInput.value = ""; say("حداکثر سه تصویر را می‌توانی هم‌زمان انتخاب کنی.", true); return;
+      fileInput.value = ""; selectedFiles = []; makePreview(selectedFiles);
+      say("حداکثر سه تصویر را می‌توانی هم‌زمان انتخاب کنی.", true); refreshButton(); return;
     }
     const invalid = files.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type));
     if (invalid) {
-      fileInput.value = ""; say("فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند.", true); return;
+      fileInput.value = ""; selectedFiles = []; makePreview(selectedFiles);
+      say("فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند.", true); refreshButton(); return;
     }
     selectedFiles = files; actions.hidden = true; currentOutputUrl = "";
     makePreview(selectedFiles);
@@ -283,7 +285,8 @@ export function initImageEditor({ supabase, callArmexApi }) {
   $("ie-refresh-history").addEventListener("click", loadHistory);
   window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); });
   window.addEventListener("lokal:clear-private-data", () => {
-    selectedFiles = []; fileInput.value = ""; currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
+    selectedFiles = []; editorConversationId = null; fileInput.value = "";
+    currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
     $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; refreshButton();
