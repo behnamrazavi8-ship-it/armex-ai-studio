@@ -213,7 +213,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   return activeChatConversationId;
  };
  const uploadSignedMediaWithProgress=(session,init,file,index,total)=>{
-  const storageUrl=String(supabase.storage?.url||"").replace(/\\/$/,"");
+  const storageUrl=String(supabase.storage?.url||"").replace(/\/$/,"");
   const apiKey=supabase.supabaseKey||supabase.storage?.headers?.apikey||"";
   if(!storageUrl||!apiKey)throw new Error("اتصال امن فضای ذخیره‌سازی آماده نیست؛ صفحه را تازه‌سازی کن.");
   const objectPath=String(init.path).split("/").map(encodeURIComponent).join("/");
