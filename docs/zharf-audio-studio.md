@@ -1,0 +1,42 @@
+# LOKAL AI Sound Studio · Zharf integration
+
+## Scope in this PR
+- Four authenticated tasks: TTS, STT, music generation, and sound effects.
+- Zharf API key is read only from the Edge Function environment; it is never accepted from the browser.
+- Live model metadata is re-read on the server before quoting and submitting a paid request.
+- Final quote = provider catalogue cost in toman + 10,000 toman per request.
+- A per-user request UUID makes reservation idempotent.
+- Audio job records and output objects are private. The storage bucket is `lokal-zharf-audio`; paths are scoped under the authenticated user ID.
+- The UI displays only model-supported voice, language, duration, format, speed, and volume controls. Persian support and voice gender/accent labels are shown only when the catalogue supplies those fields.
+- TTS and STT are synchronous provider calls. Music/effects create an asynchronous provider job and poll for a result.
+- If STT does not return billable audio duration, the transcript is retained in `billing_review` and the reservation is not silently finalized.
+- Ambiguous submissions retain the reservation and block another paid request for that user until explicit reconciliation.
+
+## Provider routes
+- TTS submit: `POST /v1/audio/speech`
+- STT submit: `POST /v1/audio/transcriptions`
+- Music/effects submit: `POST /v1/music/generations`
+
+The adapter currently expects the asynchronous music/effects status resource at `GET /v1/music/generations/{id}` and reads the returned artifact URL from `results[0].url`, `results[0].audio_url`, `audio_url`, or `url`. This status/artifact response contract must be confirmed against current Zharf documentation or a permitted test response before production activation. Artifact downloads are restricted to `https://platform.zharf.ai` and the `/v1/` path.
+
+## Billing and recovery
+- Reserve the quoted provider amount plus the fixed 10,000 toman margin before calling Zharf.
+- On a confirmed provider rejection or local pre-submit validation failure, refund the reservation.
+- On ambiguous provider submission, do not retry automatically and do not refund until the provider outcome is reconciled.
+- On completion, settle the provider cost plus the stored margin. If the wallet cannot cover an actual-cost adjustment, preserve the result and set `billing_review`.
+- On provider failure, refund using a stable idempotency key.
+- Video billing RPCs and video tables are not reused or modified.
+
+## Activation checklist
+1. Apply `20261213100000_lokal_zharf_audio_studio.sql` to the intended Supabase project.
+2. Deploy the updated `armex-api` containing `zharf-audio-api.ts`.
+3. Confirm the existing server-side `ZHARF_API_KEY` is configured; do not expose or paste it into the browser.
+4. Open Sound Studio and confirm `zharf_audio_health` reports the private table, bucket, and provider key ready.
+5. Confirm the current Zharf music status/artifact response contract.
+6. Only with explicit paid-test approval, test one request per task and verify MP3/WAV, transcript, provider cost, 10,000 toman margin, reservation, refund, and private storage.
+
+## Current release boundary
+- This PR contains code and a draft migration only.
+- Production `armex-api` and Production database have not been changed by this audio work.
+- No paid Zharf generation has been submitted.
+- The current Production audio health check is intentionally absent until the Edge Function update is deployed, so the UI keeps Generate disabled.
