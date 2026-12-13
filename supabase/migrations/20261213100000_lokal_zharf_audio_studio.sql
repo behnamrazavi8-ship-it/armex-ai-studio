@@ -57,6 +57,14 @@ begin
   end if;
   return jsonb_build_object('success',true,'duplicate',true,'job_id',v_existing.id,'status',v_existing.status,'reserved_toman',v_existing.reserved_toman);
  end if;
+ if exists(
+   select 1 from public.armex_zharf_audio_jobs
+   where user_id=p_user_id and provider_job_id is null
+     and status in ('submitting','submission_unknown')
+     and updated_at>now()-interval '10 minutes'
+ ) then
+  return jsonb_build_object('success',false,'code','submission_reconciliation_required');
+ end if;
  v_debited:=public.armex_debit_credits(p_user_id,p_reserved_toman,'zharf_audio_reserve:'||p_request_id::text,
   'رزرو اعتبار استودیوی صدا',jsonb_build_object('request_id',p_request_id,'provider','zharf','task',p_task,'model',p_model));
  if not v_debited then return jsonb_build_object('success',false,'code','insufficient_credits'); end if;
