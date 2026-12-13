@@ -15,7 +15,7 @@ test("Zharf audio API exposes the four authenticated tasks and keeps provider cr
   for (const endpoint of ["/audio/speech","/audio/transcriptions","/music/generations"]) assert.ok(api.includes(endpoint));
   assert.match(api, /Deno\.env\.get\("ZHARF_API_KEY"\)/);
   assert.match(api, /createSupabaseContext|userId/);
-  assert.match(api, /\.eq\("user_id",userId\)/);
+  assert.match(api, /\.eq\("user_id",\s*userId\)/);
   assert.match(api, /Idempotency-Key/);
   assert.doesNotMatch(ui, /ZHARF_API_KEY|Authorization\s*:/);
   assert.match(ui, /action:"create_zharf_audio"/);
@@ -33,10 +33,10 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(migration, /armex_settle_zharf_audio_job/);
   assert.match(migration, /'lokal-zharf-audio','lokal-zharf-audio',false/i);
   assert.match(api, /lokal-zharf-audio/);
-  assert.match(api, /provider_usage_unverified/);
-  assert.match(api, /url\.origin!=="https:\/\/platform\.zharf\.ai"/);
-  assert.match(api, /MARKUP=10_000/);
-  assert.match(api, /audio_enabled:true/);
+  assert.match(api, /provider_usage_unverified/);\n  assert.doesNotMatch(api, /priced\\.unit/);\n  assert.match(api, /armex_reserve_zharf_audio_job/);\n  assert.match(api, /armex_settle_zharf_audio_job/);\n  assert.match(api, /audio\\/speech/);\n  assert.match(api, /audio\\/transcriptions/);
+  assert.match(api, /url\.origin\s*!==\s*"https:\/\/platform\.zharf\.ai"/);
+  assert.match(api, /MARKUP_TOMAN\s*=\s*10_000/);
+  assert.match(api, /audio_enabled:\s*true/);
   assert.match(api, /provider_key_missing/);
   assert.match(api, /audio_schema_missing/);
   assert.match(api, /audio_storage_missing/);
