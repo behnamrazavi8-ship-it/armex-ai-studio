@@ -1075,7 +1075,7 @@ else{
    import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-whole-toman-2").then(({initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-v2v-studio.js?v=zharf-v2v-whole-toman-2").then(({initZharfV2VStudio})=>initZharfV2VStudio({supabase,callArmexApi,loadWalletBalance})),
-   import("./modules/audio/sound-studio.js?v=zharf-audio-studio-ui-2").then(({initSoundStudio})=>initSoundStudio()),
+   import("./modules/audio/sound-studio.js?v=zharf-audio-api-connected-1").then(({initSoundStudio})=>initSoundStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/wallet/wallet.js?v=wallet-receipt-submit-2").then(({initWalletPayments})=>initWalletPayments({supabase,callArmexApi,loadWalletBalance}))
   ]);
   results.forEach((result,index)=>{
