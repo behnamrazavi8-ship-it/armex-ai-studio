@@ -174,7 +174,7 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(module, /action: "complete_media_upload"/);
   assert.match(module, /video-image-upload-progress/);
-  assert.match(module, /preview\\?\\.insertAdjacentElement\\("afterend", track\\)/);
+  assert.match(module, /preview\?\.insertAdjacentElement\("afterend", track\)/);
   assert.match(module, /در حال بارگذاری تصویر…/);
   assert.match(module, / · در حال ارسال…/);
   assert.match(module, /در حال ارسال مستقیم تصویر به فضای ذخیره‌سازی امن…/);
