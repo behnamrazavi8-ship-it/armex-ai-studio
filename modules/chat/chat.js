@@ -81,6 +81,34 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-selected-images{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .chat-selected-attachment{display:flex;align-items:center;gap:8px;max-width:100%;padding:6px;border:1px solid #29434d;border-radius:10px}
   .chat-selected-attachment img{width:40px;height:40px;object-fit:cover;border-radius:7px}
+
+  /* LOKAL champagne glass treatment, shared with the existing pricing cards. */
+  .chat-workspace{gap:14px}
+  .chat-history-panel,.chat-conversation{
+    position:relative;isolation:isolate;overflow:hidden;
+    border:1px solid rgba(255,190,135,.25);
+    background:radial-gradient(ellipse at 10% 0%,rgba(255,163,111,.20),transparent 54%),radial-gradient(ellipse at 100% 100%,rgba(77,184,216,.11),transparent 48%),linear-gradient(135deg,rgba(255,255,255,.075),rgba(8,13,19,.58) 58%);
+    -webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%);
+    box-shadow:inset 0 1px rgba(255,255,255,.12),0 18px 44px rgba(0,0,0,.24)
+  }
+  .chat-conversation-head{border-bottom-color:rgba(255,190,135,.22)}
+  .chat-conversation-head #chat-title,.chat-history-panel h3{color:#f4d0b1}
+  #chat-history-toggle{border-color:rgba(255,174,128,.34);background:rgba(255,163,111,.10);color:#ffd0ad;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .chat-history-item{border-color:rgba(255,255,255,.07);background:rgba(9,17,24,.42);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .chat-history-item.active{border-color:rgba(255,190,135,.48);background:rgba(255,163,111,.12);color:#ffe0c5}
+  .chat-message{border-color:rgba(255,190,135,.16);background:rgba(10,18,25,.52);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .chat-message.user{border-color:rgba(255,163,111,.32);background:linear-gradient(125deg,rgba(255,163,111,.17),rgba(77,184,216,.08));}
+  .chat-message.assistant{border-color:rgba(255,255,255,.10);background:rgba(10,18,25,.48)}
+  .chat-compose-box{border-color:rgba(255,190,135,.38);background:linear-gradient(125deg,rgba(255,163,111,.12),rgba(77,184,216,.07)),rgba(7,13,19,.56);-webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%);box-shadow:inset 0 1px rgba(255,255,255,.12),0 8px 26px rgba(0,0,0,.18)}
+  .chat-compose-box:focus-within{border-color:rgba(255,190,135,.68);box-shadow:0 0 0 2px rgba(255,163,111,.10),inset 0 1px rgba(255,255,255,.14)}
+  .chat-compose-box textarea{color:#f5eee7}
+  .chat-compose-box textarea::placeholder{color:#b9a99e}
+  #chat-attach{border-color:rgba(255,190,135,.35);background:rgba(255,163,111,.10);color:#ffd0ad}
+  #chat-send{border:1px solid rgba(255,190,135,.48);background:linear-gradient(120deg,#f3bd91,#d99469);color:#21150f;box-shadow:0 7px 22px rgba(255,145,89,.16)}
+  #chat-attachment-preview{border-color:rgba(255,190,135,.28);background:rgba(9,16,23,.54);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+  .chat-attachment-history{border-color:rgba(255,190,135,.22);background:rgba(10,18,25,.34);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .chat-history-drawer{background:rgba(7,12,18,.84);-webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%)}
+
   #chat-attachment-preview.chat-selected-images{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:54px;overscroll-behavior-x:contain}
   .chat-selected-attachment{flex:0 0 auto;padding:3px}
   .chat-compose-box{flex-shrink:0}
