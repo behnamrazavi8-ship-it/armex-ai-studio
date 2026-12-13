@@ -54,23 +54,25 @@ test("catalog endpoint rejects unknown paths and hides stale or guessed prices",
   assert.equal(response.status, 404);
 });
 
-test("Sound Studio is a registered homepage destination with all four tools", () => {
+test("Sound Studio has four focused workspaces, compact live prices and no article-style catalogue wall", () => {
   assert.match(html, /data-page="sound-studio"/);
   assert.match(html, /id="page-sound-studio"/);
   assert.match(html, /'sound-studio'/);
-  assert.match(html, /sound-models-tts/);
-  assert.match(html, /sound-models-music/);
-  assert.match(html, /sound-models-effects/);
-  assert.match(html, /sound-models-stt/);
-  assert.match(html, /modules\/audio\/sound-studio\.js/);
+  assert.match(html, /data-sound-tab="tts"/);
+  assert.match(html, /data-sound-tab="music"/);
+  assert.match(html, /data-sound-tab="effects"/);
+  assert.match(html, /data-sound-tab="stt"/);
+  assert.match(html, /id="sound-tts-voice"/);
+  assert.match(html, /id="sound-music-duration"/);
+  assert.match(html, /id="sound-effects-duration"/);
+  assert.match(html, /id="sound-stt-file"/);
+  assert.match(html, /id="sound-library-list"/);
+  assert.match(html, /modules\\/audio\\/sound-studio\\.js/);
   assert.match(moduleSource, /fetch\("\/api\/audio-catalog"/);
+  assert.match(moduleSource, /localStorage/);
   assert.match(html, /id="audio-pricing"/);
-  assert.match(html, /pricing-grid pricing-grid-four" id="audio-tariff-grid"/);
-  assert.match(html, /data-audio-tariff="tts"/);
-  assert.match(html, /data-audio-tariff="music"/);
-  assert.match(html, /data-audio-tariff="effects"/);
-  assert.match(html, /data-audio-tariff="stt"/);
-  assert.match(html, /audio-pricing\.js/);
-  assert.match(pricingModuleSource, /۱۰٬۰۰۰ تومان/);
-  assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\s*:/);
+  for (const task of ["tts","music","effects","stt"]) assert.match(html, new RegExp('data-audio-summary="' + task + '"'));
+  assert.doesNotMatch(html, /data-audio-tariff=/);
+  assert.match(pricingModuleSource, /10000/);
+  assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\\s*:/);
 });
