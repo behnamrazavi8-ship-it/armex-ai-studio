@@ -121,7 +121,7 @@ const safeModel = (row) => {
     accent: String(item.accent || item.dialect || ""),
     language: String(item.language || ""),
     description: String(item.description || ""),
-  })).filter((item) => item.name) : [];
+  })).filter((item) => item.name);
   const operations = strings(row.operations);
   const tasks = classify(row).filter((task) => TASKS.includes(task));
   const persianKnown = languages.some((value) => /^(fa(?:[-_].*)?|fas|per|persian(?:\s*\(.*\))?|farsi)$/i.test(value));
