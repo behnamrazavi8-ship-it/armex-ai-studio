@@ -128,6 +128,11 @@ jobs:
                   raise SystemExit("Missing media security contract: " + label)
           PY
 
+      - name: Test chat media upload performance and failure recovery
+        run: |
+          node --test tests/chat-media-upload.test.mjs
+          node --input-type=module --check < modules/chat/chat.js
+
       - name: Verify Prompt Intelligence provider isolation and auth bridge
         run: |
           python - <<'PY'
