@@ -22,7 +22,11 @@ function fillModels(){
 }
 function fillVoices(){
  const model=modelFor("tts"),params=model?.params||{},voices=optionsOf(params.voice||params.voices||model?.voices);
- fillSelect($("#sound-tts-voice"),voices);
+ const voiceDetails=Array.isArray(model?.voice_details)?model.voice_details:[];
+ const voiceOptions=voiceDetails.length?voiceDetails.map(v=>({value:v.name,label:[v.name,v.gender==="female"?"زن":v.gender==="male"?"مرد":v.gender,v.accent].filter(Boolean).join(" · ")})):voices;
+ fillSelect($("#sound-tts-voice"),voiceOptions);
+ const note=$("#sound-tts-language-note");
+ if(note)note.textContent=model?.persian_support==="confirmed_by_catalog"?"پشتیبانی فارسی در کاتالوگ این مدل تأیید شده است.":model?.persian_support==="not_listed"?"پشتیبانی فارسی در مشخصات کاتالوگ اعلام نشده است.":"پشتیبانی فارسی برای این مدل هنوز تأیید نشده است.";
  const formats=optionsOf(params.response_format||params.format||params.output_format);
  if(formats.length)fillSelect($("#sound-tts-format"),formats);
  const languageSelect=$("#sound-tts-language"),languages=optionsOf(params.language||model?.languages);
