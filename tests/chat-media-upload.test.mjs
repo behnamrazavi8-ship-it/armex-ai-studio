@@ -31,7 +31,8 @@ test("chat composer is compact and the chat header has no icon or dashboard-exit
   assert.match(chat, /min-height:38px;max-height:58px/);
   assert.match(chat, /max-height:54px/);
   assert.doesNotMatch(chat, /chat-exit/);
-  assert.match(app, /id="chat-history-toggle"[^>]*>تاریخچه</);\n  assert.doesNotMatch(app, /chat-conversation-head chat-fullscreen-head/);
+  assert.match(app, /id="chat-history-toggle"[^>]*>تاریخچه</);
+  assert.doesNotMatch(app, /chat-conversation-head chat-fullscreen-head/);
   assert.doesNotMatch(app, /id="chat-exit"|>☰</);
 });
 
