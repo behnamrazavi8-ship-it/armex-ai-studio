@@ -184,12 +184,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
     };
     const progressLabels = {
-      provider_check:"مرحله ۱ از ۵ · بررسی وضعیت موتور سامانه",
-      provider_processing:"مرحله ۲ از ۵ · موتور سامانه در حال تولید فریم‌های ویدئو",
-      provider_ready:"مرحله ۳ از ۵ · تولید تمام شده؛ دریافت فایل MP4 آغاز می‌شود",
-      downloading:"مرحله ۴ از ۵ · در حال دریافت فایل ویدئو از ژرف",
-      saving:"مرحله ۵ از ۵ · در حال ذخیره و اعتبارسنجی فایل در فضای خصوصی LOKAL",
-      finalizing:"مرحله نهایی · ثبت نتیجه و نهایی‌سازی هزینه",
+      provider_check:"در حال بررسی درخواست و آماده‌سازی موتور تولید ویدئو…",
+      provider_processing:"موتور ژرف در حال تولید فریم‌های ویدئو است؛ این فرایند ممکن است چند دقیقه طول بکشد.",
+      provider_ready:"تولید ویدئو تمام شد؛ دریافت فایل MP4 آغاز می‌شود.",
+      downloading:"در حال دانلود فایل ویدئو از ژرف…",
+      saving:"در حال ذخیره و اعتبارسنجی فایل در فضای خصوصی LOKAL…",
+      finalizing:"در حال ثبت نتیجه و نهایی‌سازی هزینه…",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
     };
     let completedWithoutUrlAttempts = 0;
