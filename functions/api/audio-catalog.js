@@ -10,6 +10,10 @@ const rowsFrom = (payload) => {
 const strings = (value) => {
   if (Array.isArray(value)) return value.map((item) => typeof item === "string" ? item : String(item?.value ?? item?.name ?? "")).filter(Boolean);
   if (typeof value === "string") return [value];
+  const row = object(value);
+  for (const key of ["enum", "options", "values", "allowed_values"]) {
+    if (Array.isArray(row?.[key])) return strings(row[key]);
+  }
   return [];
 };
 const classify = (row) => {
