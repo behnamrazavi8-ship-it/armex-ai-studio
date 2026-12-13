@@ -133,7 +133,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
    if(!transcript)return fail("پاسخ تبدیل گفتار به متن از ژرف قابل‌خواندن نیست.",502,cors);
    const usage=obj(obj(payload)?.usage)||{},actualSeconds=Number(usage.duration_seconds??usage.audio_seconds??0);
    const actualPrice=Number.isFinite(actualSeconds)&&actualSeconds>0?pricingFor(task,found.model,{duration_seconds:actualSeconds}):null;
-   if(!actualPrice){await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_usage_unverified"});return json({success:false,error_code:"provider_usage_unverified",job:{id:localId,status:"submission_unknown"},transcript,error:"متن آماده است اما مدت واقعی مصرف از پاسخ ژرف تأیید نشد؛ رزرو برای بررسی حفظ شده است."},202,cors);}
+   if(!actualPrice){await db.from("armex_zharf_audio_jobs").update({status:"billing_review",transcript_text:transcript,error_code:"provider_usage_unverified",updated_at:new Date().toISOString()}).eq("id",localId).eq("user_id",userId).in("status",["submitting","submission_unknown"]);return json({success:true,error_code:"provider_usage_unverified",job:{id:localId,status:"billing_review",transcript},transcript,error:"متن آماده است اما مدت واقعی مصرف از پاسخ ژرف تأیید نشد؛ نتیجه ذخیره شد و رزرو برای بررسی حفظ شده است."},202,cors);}
    const settled=await settle(db,localId,actualPrice.providerToman,null,null,transcript);await deleteInput(db,userId,path);
    return json({success:true,job:{id:localId,status:"completed",transcript,final_cost_toman:settled.final_cost_toman}},200,cors);
   }
