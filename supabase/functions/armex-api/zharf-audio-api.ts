@@ -26,7 +26,8 @@ const taskFor=(r:Row):string[]=>{const id=String(r.id||"").toLowerCase(),name=St
 async function catalog(){const res=await fetch(BASE+"/models",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});if(!res.ok)throw new Error("CATALOG_UNAVAILABLE");const payload=await res.json();return {root:obj(payload),models:rows(payload)};}
 function pricingFor(task:string,model:Row,input:Row):{providerToman:number;unit:string}|null{
  const p=obj(model.pricing)||{},duration=Number(input.duration_seconds||0),chars=typeof input.text==="string"?input.text.length:0;
- const direct=(keys:string[])=>{for(const k of keys){const n=Number(p[k]);if(Number.isFinite(n)&&n>=0)return n;}return null;};
+ const priceNumber=(value:unknown)=>{const r=obj(value);const n=Number(r?.amount??r?.value??r?.price??r?.rate??value);return Number.isFinite(n)&&n>=0?n:null;};
+ const direct=(keys:string[])=>{for(const k of keys){const n=priceNumber(p[k]);if(n!==null)return n;}return null;};
  if(task==="tts"){
   let raw=direct(["per_1000_characters","per_1k_characters","per_1k_chars","per_thousand_characters"]);
   if(raw===null){const unit=String(p.media_unit||p.billing_unit||p.unit||"").toLowerCase();const per=direct(["per_unit","unit_price","rate"]);if(per!==null&&(/char|character/.test(unit)))raw=per*(/1k|1000|thousand/.test(unit)?1:1000);}
@@ -40,7 +41,7 @@ function pricingFor(task:string,model:Row,input:Row):{providerToman:number;unit:
   const price=zharfToman(raw*duration/60);return price===null?null:{providerToman:price,unit:"per_minute"};
  }
  const byDuration=obj(p.media_price_by_duration);
- if(byDuration&&duration>0){const raw=byDuration[String(duration)]??byDuration[duration+"s"];if(raw!==undefined){const price=zharfToman(raw);return price===null?null:{providerToman:price,unit:"per_generation"};}}
+ if(byDuration&&duration>0){const raw=byDuration[String(duration)]??byDuration[duration+"s"];if(raw!==undefined){const amount=priceNumber(raw);const price=amount===null?null:zharfToman(amount);return price===null?null:{providerToman:price,unit:"per_generation"};}}
  const raw=direct(["per_second","per_audio_second","per_unit","unit_price","rate","per_track","per_job","per_generation"]);
  if(raw===null)return null;
  const unit=String(p.media_unit||p.billing_unit||p.unit||"").toLowerCase();
