@@ -29,7 +29,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
           <div class="ie-label">۳. نتیجه و مقایسه</div>
           <div class="ie-comparison" id="ie-comparison"><div class="ie-empty"><span>✧</span><b>نتیجه ویرایش اینجا نمایش داده می‌شود</b><small>تصویر اصلی و خروجی را کنار هم مقایسه کن.</small></div></div>
           <div class="ie-result-actions" id="ie-result-actions" hidden>
-            <button class="btn btn-ghost btn-small" id="ie-download" type="button">دانلود خروجی</button>
+            <button class="btn btn-ghost btn-small" id="ie-download" type="button">دانلود تصویر نهایی</button>
             <button class="btn btn-ghost btn-small" id="ie-next-stage" type="button">ویرایش مرحله بعد با همین خروجی</button>
           </div>
         </div>
@@ -60,7 +60,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
       #page-image-editor .ie-upload b{font-size:12px}
       #page-image-editor .ie-upload small{font-size:9px;color:#829ba4}
       #page-image-editor .ie-source-previews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%;max-width:100%}
-      #page-image-editor .ie-source-previews img{display:block;width:100%;height:105px;object-fit:contain;border-radius:9px;background:#071015}
+      #page-image-editor .ie-source-thumb{position:relative;min-width:0;border:1px solid #28434d;border-radius:10px;padding:4px;background:#071015}
+      #page-image-editor .ie-source-thumb img{display:block;width:100%;height:105px;object-fit:contain;border-radius:7px}
+      #page-image-editor .ie-remove-source{position:absolute;top:7px;left:7px;display:grid;place-items:center;width:25px;height:25px;border:1px solid #f08a8a;border-radius:50%;background:#351b20;color:#fff;font-size:16px;line-height:1;cursor:pointer;box-shadow:0 2px 8px #0008}
+      #page-image-editor .ie-remove-source:focus-visible{outline:2px solid #fff;outline-offset:2px}
       #page-image-editor .ie-prompt{min-height:125px;resize:vertical;background:#101d23;border-color:#29434b;color:#e7f3f4}
       #page-image-editor .ie-preserve{font-size:9px;line-height:1.9;color:#88a6af;margin:7px 0 13px}
       #page-image-editor .ie-submit{width:100%;background:linear-gradient(100deg,#087f91,#116c73);border:1px solid #2b9aa5;color:#fff}
@@ -117,10 +120,28 @@ export function initImageEditor({ supabase, callArmexApi }) {
     currentInputUrls = files.map((file) => URL.createObjectURL(file));
     sourcePreview.innerHTML = "";
     files.forEach((file, index) => {
+      const thumb = document.createElement("div"); thumb.className = "ie-source-thumb";
       const img = document.createElement("img");
       img.src = currentInputUrls[index]; img.alt = "تصویر مرجع " + (index + 1);
       img.title = file.name || ("تصویر " + (index + 1));
-      sourcePreview.append(img);
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.className = "ie-remove-source";
+      remove.textContent = "×"; remove.title = "حذف این تصویر";
+      remove.setAttribute("aria-label", "حذف تصویر شماره " + (index + 1));
+      remove.addEventListener("click", (event) => {
+        event.preventDefault(); event.stopPropagation();
+        if (activeJob) return;
+        const [removedUrl] = currentInputUrls.splice(index, 1);
+        if (removedUrl) URL.revokeObjectURL(removedUrl);
+        selectedFiles.splice(index, 1);
+        fileInput.value = "";
+        makePreview(selectedFiles);
+        say(selectedFiles.length
+          ? "تصویر انتخاب‌شده حذف شد؛ " + selectedFiles.length + " تصویر باقی مانده است."
+          : "همه تصاویر حذف شدند. می‌توانی تصاویر دیگری انتخاب کنی.");
+        refreshButton();
+      });
+      thumb.append(img, remove); sourcePreview.append(thumb);
     });
     sourcePreview.hidden = !files.length;
     $("ie-upload").querySelector(".ie-upload-icon").hidden = files.length > 0;
@@ -263,14 +284,23 @@ export function initImageEditor({ supabase, callArmexApi }) {
     finally { activeJob = false; fileInput.disabled = false; promptInput.disabled = false; refreshButton(); }
   });
   $("ie-download").addEventListener("click", async () => {
-    if (!currentOutputUrl) return;
+    if (!currentOutputUrl) { say("ابتدا باید خروجی ویرایش آماده شود.", true); return; }
+    let localUrl = "";
     try {
       const response = await fetch(currentOutputUrl);
       if (!response.ok) throw new Error("خروجی برای دانلود در دسترس نیست.");
-      const blob = await response.blob(), localUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = localUrl; a.download = "lokal-ai-edited-image.jpg";
-      document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(localUrl);
-    } catch (error) { say(error.message || "دانلود تصویر ناموفق بود.", true); }
+      const blob = await response.blob();
+      localUrl = URL.createObjectURL(blob);
+      const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+      const a = document.createElement("a");
+      a.href = localUrl; a.download = "lokal-ai-edited-image." + extension;
+      a.style.display = "none"; document.body.append(a); a.click(); a.remove();
+      say("دانلود تصویر نهایی آغاز شد.");
+    } catch (error) {
+      say(error.message || "دانلود تصویر ناموفق بود.", true);
+    } finally {
+      if (localUrl) window.setTimeout(() => URL.revokeObjectURL(localUrl), 60000);
+    }
   });
   $("ie-next-stage").addEventListener("click", async () => {
     if (!currentOutputUrl) return;
