@@ -1,9 +1,4 @@
 const MODEL_LABEL = "FLUX.2 Klein 4B";
-// The existing Medium Worker already serves image generation. Its newer image-edit
-// queue consumer is present on feat/lokal-medium-image-worker, but the live service
-// was last verified on the older runtime and the queue migrations remain unapplied.
-// Keep this capability fail-closed until BOTH are rolled out and verified.
-const IMAGE_EDIT_QUEUE_ROLLED_OUT = false;
 const STYLE_ID = "lokal-image-editor-styles";
 
 export function initImageEditor({ supabase, callArmexApi }) {
@@ -16,14 +11,14 @@ export function initImageEditor({ supabase, callArmexApi }) {
     <div class="welcome"><div class="eyebrow">LOKAL AI · IMAGE EDITOR</div><h1>ویرایش هوشمند تصویر</h1>
       <p class="muted-copy">عکس را وارد کن، تغییر دلخواهت را توضیح بده و نسخه ویرایش‌شده را دریافت کن. موتور تا حد ممکن سوژه و جزئیات ناخواسته را حفظ می‌کند.</p></div>
     <div class="ie-shell">
-      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>بدون مصرف اعتبار کیف پول · اتصال به ورکر Medium موجود · صف ویرایش تصویر در انتظار انتشار نسخه جدید</small></div>
+      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>بدون مصرف اعتبار کیف پول · همان موتور و صف ویرایش فعال در چت هوشمند</small></div>
         <div class="ie-quota"><span id="ie-quota-label">در حال بررسی سهمیه…</span><div class="ie-meter"><i id="ie-quota-meter"></i></div></div></div>
       <div class="ie-grid">
         <div class="ie-input-panel">
-          <label class="ie-label" for="ie-file">۱. تصویر اصلی</label>
-          <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp">
-            <span class="ie-upload-icon">＋</span><b>انتخاب تصویر</b><small>JPG، PNG یا WebP · حداکثر ۵ مگابایت پس از آماده‌سازی</small>
-            <img id="ie-source-preview" alt="پیش‌نمایش تصویر اصلی" hidden></label>
+          <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
+          <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+            <span class="ie-upload-icon">＋</span><b>ارسال هم‌زمان تا ۳ تصویر</b><small>JPG، PNG یا WebP · انتخاب چند عکس در یک مرحله</small>
+            <div id="ie-source-preview" class="ie-source-previews" hidden></div></label>
           <label class="ie-label" for="ie-prompt">۲. دقیقاً چه تغییری می‌خواهی؟</label>
           <textarea id="ie-prompt" class="textarea ie-prompt" maxlength="1600" placeholder="مثلاً: پس‌زمینه را کاملاً سفید کن، نور و سایه طبیعی بماند و تمام جزئیات سوژه بدون تغییر حفظ شود."></textarea>
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
@@ -64,7 +59,8 @@ export function initImageEditor({ supabase, callArmexApi }) {
       #page-image-editor .ie-upload-icon{font-size:28px;color:#62d9d0}
       #page-image-editor .ie-upload b{font-size:12px}
       #page-image-editor .ie-upload small{font-size:9px;color:#829ba4}
-      #page-image-editor #ie-source-preview{display:block;max-width:100%;max-height:250px;object-fit:contain;border-radius:10px}
+      #page-image-editor .ie-source-previews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%;max-width:100%}
+      #page-image-editor .ie-source-previews img{display:block;width:100%;height:105px;object-fit:contain;border-radius:9px;background:#071015}
       #page-image-editor .ie-prompt{min-height:125px;resize:vertical;background:#101d23;border-color:#29434b;color:#e7f3f4}
       #page-image-editor .ie-preserve{font-size:9px;line-height:1.9;color:#88a6af;margin:7px 0 13px}
       #page-image-editor .ie-submit{width:100%;background:linear-gradient(100deg,#087f91,#116c73);border:1px solid #2b9aa5;color:#fff}
@@ -95,7 +91,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt");
   const submit = $("ie-submit"), status = $("ie-status"), quotaLabel = $("ie-quota-label");
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
-  let selectedFile = null, currentOutputUrl = "", currentInputUrl = "", activeJob = false;
+  let selectedFiles = [], currentOutputUrl = "", currentInputUrls = [], activeJob = false;
   let quotaRemaining = 0;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
@@ -115,13 +111,20 @@ export function initImageEditor({ supabase, callArmexApi }) {
       say(error.message || "خواندن سهمیه ناموفق بود.", true);
     }
   };
-  const refreshButton = () => { submit.disabled = !IMAGE_EDIT_QUEUE_ROLLED_OUT || activeJob || !selectedFile || !promptInput.value.trim() || quotaRemaining <= 0; };
-  const makePreview = (file) => {
-    if (currentInputUrl) URL.revokeObjectURL(currentInputUrl);
-    currentInputUrl = URL.createObjectURL(file);
-    sourcePreview.src = currentInputUrl; sourcePreview.hidden = false;
-    $("ie-upload").querySelector(".ie-upload-icon").hidden = true;
-    $("ie-upload").querySelector("b").textContent = file.name || "تصویر انتخاب‌شده";
+  const refreshButton = () => { submit.disabled = activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaRemaining <= 0; };
+  const makePreview = (files) => {
+    currentInputUrls.forEach((url) => URL.revokeObjectURL(url));
+    currentInputUrls = files.map((file) => URL.createObjectURL(file));
+    sourcePreview.innerHTML = "";
+    files.forEach((file, index) => {
+      const img = document.createElement("img");
+      img.src = currentInputUrls[index]; img.alt = "تصویر مرجع " + (index + 1);
+      img.title = file.name || ("تصویر " + (index + 1));
+      sourcePreview.append(img);
+    });
+    sourcePreview.hidden = !files.length;
+    $("ie-upload").querySelector(".ie-upload-icon").hidden = files.length > 0;
+    $("ie-upload").querySelector("b").textContent = files.length ? (files.length + " تصویر انتخاب شد · برای جایگزینی دوباره انتخاب کن") : "ارسال هم‌زمان تا ۳ تصویر";
   };
   const prepareImage = async (file) => {
     if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("فرمت تصویر باید JPG، PNG یا WebP باشد.");
@@ -143,12 +146,15 @@ export function initImageEditor({ supabase, callArmexApi }) {
     let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return { image_base64: btoa(binary), mime_type: "image/jpeg" };
   };
-  const showComparison = (inputUrl, outputUrl) => {
+  const showComparison = (inputUrls, outputUrl) => {
     comparison.innerHTML = "";
-    for (const [label, url] of [["تصویر اصلی", inputUrl], ["خروجی ویرایش‌شده", outputUrl]]) {
+    (Array.isArray(inputUrls) ? inputUrls : [inputUrls]).filter(Boolean).forEach((url, index) => {
+      const label = "تصویر مرجع " + (index + 1);
       const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
       img.src = url; img.alt = label; caption.textContent = label; figure.append(img, caption); comparison.append(figure);
-    }
+    });
+    const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
+    img.src = outputUrl; img.alt = "خروجی ویرایش‌شده"; caption.textContent = "خروجی ویرایش‌شده"; figure.append(img, caption); comparison.append(figure);
   };
   const loadHistory = async () => {
     const session = await getSession(); if (!session) return;
@@ -164,8 +170,8 @@ export function initImageEditor({ supabase, callArmexApi }) {
         const text = document.createElement("small"); text.textContent = item.prompt;
         card.append(img, text); card.addEventListener("click", async () => {
           const response = await fetch(item.image_url); const blob = await response.blob();
-          selectedFile = new File([blob], "lokal-edit-stage.jpg", { type: blob.type || "image/jpeg" });
-          makePreview(selectedFile); showComparison(item.input_url || item.image_url, item.image_url);
+          selectedFiles = [new File([blob], "lokal-edit-stage.jpg", { type: blob.type || "image/jpeg" })];
+          makePreview(selectedFiles); showComparison(item.input_urls?.length ? item.input_urls : [item.input_url || item.image_url], item.image_url);
           currentOutputUrl = item.image_url; actions.hidden = false; promptInput.focus(); refreshButton();
           say("خروجی تاریخچه به‌عنوان ورودی مرحله بعد انتخاب شد.");
         });
@@ -173,14 +179,14 @@ export function initImageEditor({ supabase, callArmexApi }) {
       }
     } catch (error) { host.textContent = error.message || "تاریخچه در دسترس نیست."; }
   };
-  const pollJob = async (session, jobId, inputUrl) => {
+  const pollJob = async (session, jobId, inputUrls) => {
     const started = Date.now();
     while (Date.now() - started < 240000) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
       const result = await callArmexApi(session, "?action=image_edit_status&job_id=" + encodeURIComponent(jobId));
       const job = result.job;
       if (job.status === "completed" && job.image_url) {
-        currentOutputUrl = job.image_url; showComparison(inputUrl, job.image_url); actions.hidden = false;
+        currentOutputUrl = job.image_url; showComparison(inputUrls, job.image_url); actions.hidden = false;
         say("ویرایش با موفقیت انجام شد. خروجی در تاریخچه خصوصی ذخیره شد.");
         await loadHistory(); await updateQuota(); return;
       }
@@ -191,8 +197,17 @@ export function initImageEditor({ supabase, callArmexApi }) {
   };
 
   fileInput.addEventListener("change", () => {
-    selectedFile = fileInput.files?.[0] || null; actions.hidden = true; currentOutputUrl = "";
-    if (selectedFile) { makePreview(selectedFile); say("تصویر آماده است. دستور ویرایش را بنویس."); }
+    const files = Array.from(fileInput.files || []);
+    if (files.length > 3) {
+      fileInput.value = ""; say("حداکثر سه تصویر را می‌توانی هم‌زمان انتخاب کنی.", true); return;
+    }
+    const invalid = files.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type));
+    if (invalid) {
+      fileInput.value = ""; say("فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند.", true); return;
+    }
+    selectedFiles = files; actions.hidden = true; currentOutputUrl = "";
+    makePreview(selectedFiles);
+    say(files.length ? (files.length + " تصویر آماده است. دستور ویرایش را بنویس.") : "برای شروع تا سه تصویر انتخاب کن.");
     refreshButton();
   });
   promptInput.addEventListener("input", refreshButton);
@@ -201,15 +216,17 @@ export function initImageEditor({ supabase, callArmexApi }) {
     const session = await getSession();
     if (!session) { say("برای استفاده از ویرایشگر ابتدا وارد حساب شو.", true); return; }
     const prompt = promptInput.value.trim();
-    if (!selectedFile || !prompt) return;
+    if (!selectedFiles.length || !prompt) return;
     activeJob = true; fileInput.disabled = true; promptInput.disabled = true;
-    refreshButton(); actions.hidden = true; say("در حال آماده‌سازی امن تصویر…");
+    refreshButton(); actions.hidden = true; say("در حال آماده‌سازی امن " + selectedFiles.length + " تصویر…");
     try {
-      const prepared = await prepareImage(selectedFile);
-      const result = await callArmexApi(session, "", { action: "edit_image", request_id: crypto.randomUUID(), prompt, ...prepared });
+      const preparedImages = await Promise.all(selectedFiles.map((file) => prepareImage(file)));
+      const result = await callArmexApi(session, "", {
+        action: "edit_image", request_id: crypto.randomUUID(), prompt, images: preparedImages,
+      });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
       quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1)); refreshButton();
-      await pollJob(session, result.job.id, currentInputUrl);
+      await pollJob(session, result.job.id, currentInputUrls.slice());
     } catch (error) {
       const raw = String(error?.message || "");
       const friendly = raw.includes("IMAGE_EDIT_PROVIDER_HTTP_429")
@@ -235,8 +252,8 @@ export function initImageEditor({ supabase, callArmexApi }) {
     if (!currentOutputUrl) return;
     try {
       const response = await fetch(currentOutputUrl); const blob = await response.blob();
-      selectedFile = new File([blob], "lokal-ai-edit-stage.jpg", { type: blob.type || "image/jpeg" });
-      makePreview(selectedFile); actions.hidden = true; promptInput.value = "";
+      selectedFiles = [new File([blob], "lokal-ai-edit-stage.jpg", { type: blob.type || "image/jpeg" })];
+      makePreview(selectedFiles); actions.hidden = true; promptInput.value = "";
       say("خروجی مرحله قبل برای ویرایش بعدی انتخاب شد. دستور جدید را بنویس.");
       await updateQuota(); refreshButton();
     } catch { say("بارگذاری خروجی برای مرحله بعد انجام نشد.", true); }
@@ -244,10 +261,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
   $("ie-refresh-history").addEventListener("click", loadHistory);
   window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); });
   window.addEventListener("lokal:clear-private-data", () => {
-    selectedFile = null; fileInput.value = ""; sourcePreview.hidden = true; promptInput.value = "";
+    selectedFiles = []; fileInput.value = ""; currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
+    sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
     $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; refreshButton();
   });
-  if (!IMAGE_EDIT_WORKER_READY) say("موتور اجرایی ویرایش تصویر هنوز متصل نشده است؛ تا فعال‌سازی Worker هیچ درخواستی ثبت نمی‌شود.");
   void updateQuota(); void loadHistory();
 }
