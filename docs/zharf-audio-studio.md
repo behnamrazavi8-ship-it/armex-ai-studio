@@ -40,3 +40,10 @@ The adapter currently expects the asynchronous music/effects status resource at 
 - Production `armex-api` and Production database have not been changed by this audio work.
 - No paid Zharf generation has been submitted.
 - The current Production audio health check is intentionally absent until the Edge Function update is deployed, so the UI keeps Generate disabled.
+
+
+## Adapter verification status
+
+The authenticated health action will probe GET /v1/models with the server-side Zharf key before reporting provider availability. This check is non-billable and does not create a generation or debit credits. It also checks the audio jobs table and verifies that the output bucket is private.
+
+The adapter routes standard TTS through POST /v1/audio/speech, STT through POST /v1/audio/transcriptions, and music/effects through the asynchronous POST /v1/music/generations workflow. STT jobs without provider-reported usage are held for billing review rather than silently guessing a final charge. Music/effect job status and artifact response shape still require a non-production validation using an authorized Zharf key. CI must never run paid generations. Production migration and Edge Function deployment are excluded from this review build.
