@@ -106,6 +106,11 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  if(task==="stt"&&!validAudioPath(userId,body.input_audio_path))return fail("ابتدا فایل صوتی را به‌صورت امن بارگذاری کن.",400,cors);
  if((task==="music"||task==="effects")&&(!text||text.length>3000||duration<1||duration>600))return fail("شرح و مدت تولید معتبر نیست.",400,cors);
  const found=await liveModel(task,model).catch(()=>null);if(!found)return fail("مدل در کاتالوگ زندهٔ ژرف موجود نیست.",404,cors);
+ const modelParams=obj(found.model.params)||{};
+ const voiceValues=allowed(modelParams.voice||modelParams.voices||found.model.voices);
+ if(task==="tts"&&voice&&voiceValues.length&&!voiceValues.includes(voice))return fail("صدای انتخاب‌شده برای این مدل معتبر نیست.",400,cors);
+ const durationValues=allowed(modelParams.duration_seconds||modelParams.duration);
+ if((task==="music"||task==="effects")&&durationValues.length&&!durationValues.includes(String(duration)))return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const priced=pricingFor(task,found.model,{text,duration_seconds:duration});if(!priced)return fail("تعرفهٔ معتبر برای این درخواست دریافت نشد؛ هیچ مبلغی رزرو نشد.",503,cors);
  const finalPrice=priced.providerToman+MARKUP;
  const reserved=await reserve(db,userId,requestId,task,model,task==="stt"?null:text,params,finalPrice).catch(e=>null);
