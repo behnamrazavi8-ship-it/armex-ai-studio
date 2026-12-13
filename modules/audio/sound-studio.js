@@ -25,6 +25,8 @@ function fillVoices(){
  fillSelect($("#sound-tts-voice"),voices);
  const formats=optionsOf(params.response_format||params.format||params.output_format);
  if(formats.length)fillSelect($("#sound-tts-format"),formats);
+ const languageSelect=$("#sound-tts-language"),languages=optionsOf(params.language||model?.languages);
+ if(languageSelect){fillSelect(languageSelect,[{value:"",label:"خودکار"},...languages.map(v=>({value:v,label:v==="fa"||v==="fa-IR"?"فارسی":v}))]);if(languageSelect.parentElement)languageSelect.parentElement.hidden=!languages.length;}
  const speedOptions=optionsOf(params.speed),speedSelect=$("#sound-tts-speed");
  if(speedOptions.length)fillSelect(speedSelect,speedOptions);
  else if(params.speed&&Number.isFinite(Number(params.speed.min))&&Number.isFinite(Number(params.speed.max))){
@@ -153,7 +155,7 @@ async function generate(){
   const session=await currentSession(),model=modelFor(active);if(!model)throw new Error("مدل معتبری انتخاب نشده است.");
   const text=active==="tts"?$("#sound-tts-text")?.value.trim():active==="music"?$("#sound-music-prompt")?.value.trim():active==="effects"?$("#sound-effects-prompt")?.value.trim():"";
   let body={action:"create_zharf_audio",task:active,model:model.id,request_id:crypto.randomUUID()};
-  if(active==="tts"){if(!text)throw new Error("متن را وارد کن.");body={...body,text,voice:$("#sound-tts-voice")?.value||"",response_format:$("#sound-tts-format")?.value||"mp3",speed:Number($("#sound-tts-speed")?.value||1),volume:Number($("#sound-tts-volume")?.value??100)};}
+  if(active==="tts"){if(!text)throw new Error("متن را وارد کن.");body={...body,text,voice:$("#sound-tts-voice")?.value||"",response_format:$("#sound-tts-format")?.value||"mp3",language:$("#sound-tts-language")?.value||"",speed:Number($("#sound-tts-speed")?.value||1),volume:Number($("#sound-tts-volume")?.value??100)};}
   if(active==="music"||active==="effects"){if(!text)throw new Error("شرح تولید را وارد کن.");body={...body,text:active==="music"?($("#sound-music-style")?.value||"")+" · "+text:text,duration_seconds:Number(active==="music"?$("#sound-music-duration")?.value:$("#sound-effects-duration")?.value),response_format:$("#sound-"+active+"-format")?.value||"mp3",volume:Number($("#sound-"+active+"-volume")?.value??100),instrumental:$("#sound-music-instrumental")?.checked===true};}
   if(active==="stt"){
    const file=$("#sound-stt-file")?.files?.[0];if(!file)throw new Error("فایل صوتی را انتخاب کن.");
@@ -181,7 +183,7 @@ export function initSoundStudio({supabase:client,callArmexApi,loadWalletBalance}
  const status=$("#sound-studio-status"),refresh=$("#sound-studio-refresh"),generateButton=$("#sound-generate");
  document.querySelectorAll("[data-sound-tab]").forEach(b=>b.addEventListener("click",()=>switchTask(b.dataset.soundTab)));
  Object.values(tasks).forEach(c=>$(c.model)?.addEventListener("change",()=>{if(active==="tts")fillVoices();syncTaskControls(active);updatePrice();}));
- ["#sound-tts-text","#sound-music-prompt","#sound-effects-prompt","#sound-music-duration","#sound-effects-duration","#sound-stt-duration","#sound-tts-voice","#sound-tts-format","#sound-tts-speed","#sound-tts-volume","#sound-music-volume","#sound-effects-volume","#sound-music-format","#sound-effects-format"].forEach(sel=>$(sel)?.addEventListener("input",()=>updatePrice()));
+ ["#sound-tts-text","#sound-music-prompt","#sound-effects-prompt","#sound-music-duration","#sound-effects-duration","#sound-stt-duration","#sound-tts-voice","#sound-tts-format","#sound-tts-language","#sound-tts-speed","#sound-tts-volume","#sound-music-volume","#sound-effects-volume","#sound-music-format","#sound-effects-format"].forEach(sel=>$(sel)?.addEventListener("input",()=>updatePrice()));
  $("#sound-tts-model")?.addEventListener("change",()=>{fillVoices();updatePrice()});
  $("#sound-stt-file")?.addEventListener("change",async()=>{const file=$("#sound-stt-file")?.files?.[0];sttDurationSeconds=0;if(!file){updatePrice();return;}try{sttDurationSeconds=await audioDuration(file);updatePrice();}catch(e){setStatus(e.message||"مدت فایل خوانده نشد.");}});
  $("#sound-generate")?.addEventListener("click",generate);
