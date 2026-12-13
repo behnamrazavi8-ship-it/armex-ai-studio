@@ -444,8 +444,10 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
   assert.ok(generate >= 0 && progress > generate && output > progress);
   assert.match(html, /zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(studios, /const renderGenerationProgress =/);
-  assert.match(studios, /مراحل تولید ویدئو/);
-  assert.match(studios, /provider_processing/);
+  assert.match(html, /data-zharf-progress-track/);
+  assert.doesNotMatch(html, /zharf-progress-steps/);
+  assert.match(studios, /در حال تولید ویدئو/);
+  assert.match(studios, /job\.progress_percent/);
   assert.match(studios, /renderGenerationProgress\(config, job\.progress_stage, job\.status/);
   assert.match(reveal, /zharf-video-output-player/);
 });
