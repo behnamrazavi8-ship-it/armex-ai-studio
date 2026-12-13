@@ -497,8 +497,7 @@ const relayChatMediaUpload = async (
   try {
     const reader = request.body?.getReader();
     if (!reader) return fail("Image body is missing", 400, cors);
-    const chunks: Uint8Array[] = [];
-    let received = 0;
+    const chunks: Uint8Array[] = [];    let received = 0;
     while (true) {
       const part = await reader.read();
       if (part.done) break;
