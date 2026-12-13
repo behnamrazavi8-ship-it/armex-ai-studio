@@ -79,3 +79,13 @@ test("successful login and restored sessions stay on the public homepage until a
  assert.doesNotMatch(html, /if\(session\)\{window\.lokalShowPage\?\.\("home"\)/);
  assert.doesNotMatch(html, /if\(next&&\(event==="SIGNED_IN"\|\|event==="INITIAL_SESSION"\)\)\{window\.lokalShowPage\?\.\("home"\)/);
 });
+
+
+test("Android hardware Back never signs out and is guarded at the authenticated homepage", async () => {
+ const html = await read("index.html");
+ assert.match(html, /window\.addEventListener\('popstate',event=>\{[\s\S]*?const signedIn=Boolean\(activeSession\?\.user\)/);
+ assert.match(html, /lokalBackGuard:true/);
+ assert.match(html, /if\(signedIn&&landingView\)\{[\s\S]*?history\.pushState\(\{lokalRoute:'public',lokalBackGuard:true\}/);
+ assert.match(html, /if\(signedIn\)history\.pushState\(\{lokalRoute:'public',lokalBackGuard:true\}/);
+ assert.match(html, /document\.getElementById\("auth-signout"\)\.addEventListener\("click",async\(\)=>\{const \{error\}=await supabase\.auth\.signOut\(\)/);
+});
