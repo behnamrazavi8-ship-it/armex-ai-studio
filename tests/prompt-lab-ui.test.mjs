@@ -67,8 +67,9 @@ test("Prompt Factory hides dashboard entry controls while the prompt editor is a
  assert.match(html, /lokal-prompt-active',target==='prompt'/);
  assert.match(css, /lokal-prompt-active #workspace-app \.sidebar \[data-page="home"\]/);
  assert.match(css, /lokal-prompt-active \.mobile-nav \[data-open-workspace\]/);
- assert.match(module = await read("modules/prompt-lab/prompt-lab.js"), /factory-send-image/);
- assert.match(module, /lokalShowPage\?\.\("image"\)/);
+ const promptModule = await read("modules/prompt-lab/prompt-lab.js");
+ assert.match(promptModule, /factory-send-image/);
+ assert.match(promptModule, /lokalShowPage\?\.\("image"\)/);
 });
 
 test("successful login and restored sessions stay on the public homepage until a tool is selected", async () => {
