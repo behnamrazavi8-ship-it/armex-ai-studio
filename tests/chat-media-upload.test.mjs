@@ -25,7 +25,7 @@ test("one-step upload validates owner, conversation, MIME, size and image signat
 
 test("the raw upload route is dispatched before generic JSON parsing", () => {
   const route = api.indexOf('url.searchParams.get("action") === "chat_media_upload"');
-  const genericPostHandler = api.indexOf("const body = await request.json()", route);
+  const genericPostHandler = api.indexOf("const parsed = await request.json()", route);
   assert.ok(route > 0 && genericPostHandler > route);
   assert.doesNotMatch(api, /inline_images|inlineImageData|chat_media_relay/);
 });
