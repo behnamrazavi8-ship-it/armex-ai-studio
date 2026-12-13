@@ -215,8 +215,9 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const uploadSelectedImages=async(session)=>{
   if(!selectedImageFiles.length)return [];
   const conversationId=await ensureConversationForAttachment(session);
-  const completedAttachments=[];
+  const completedAttachments=selectedImageFiles.map((_,index)=>uploadedAttachments[index]||null);
   for(let index=0;index<selectedImageFiles.length;index++){
+   if(completedAttachments[index])continue;
    const file=selectedImageFiles[index];
    setChatStatus("در حال ارسال تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
    const query=new URLSearchParams({
@@ -230,7 +231,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    if(result?.success!==true||!result?.attachment?.id||!result?.attachment?.signed_url){
     throw new Error(result?.error||"ارسال تصویر "+(index+1)+" ناموفق بود.");
    }
-   completedAttachments.push(result.attachment);
+   completedAttachments[index]=result.attachment;
    uploadedAttachments=completedAttachments.slice();
   }
   window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=completedAttachments.map(item=>item.signed_url);
