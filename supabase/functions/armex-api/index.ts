@@ -892,7 +892,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const zharfAudioGetAction = url.searchParams.get("action") || "";
-  if (request.method === "GET" && ["zharf_audio_status", "zharf_audio_history"].includes(zharfAudioGetAction)) {
+  if (request.method === "GET" && ["zharf_audio_health", "zharf_audio_status", "zharf_audio_history"].includes(zharfAudioGetAction)) {
     return await handleZharfAudioApi(db, userId, zharfAudioGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
