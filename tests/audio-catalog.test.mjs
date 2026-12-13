@@ -57,6 +57,11 @@ test("catalog endpoint rejects unknown paths and hides stale or guessed prices",
 test("Sound Studio has four focused workspaces, compact live prices and no article-style catalogue wall", () => {
   assert.match(html, /data-page="sound-studio"/);
   assert.match(html, /id="page-sound-studio"/);
+  assert.match(html, /id="sound-persian-guide"/);
+  assert.match(html, /id="sound-persian-model-list"/);
+  assert.match(moduleSource, /elevenlabs-tts-v4-turbo/);
+  assert.match(moduleSource, /sampleCost:11247/);
+  assert.match(moduleSource, /renderPersianModels/);
   assert.match(html, /'sound-studio'/);
   assert.match(html, /data-sound-tab="tts"/);
   assert.match(html, /data-sound-tab="music"/);
