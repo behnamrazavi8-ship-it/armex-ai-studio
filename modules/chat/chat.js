@@ -213,34 +213,44 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   return activeChatConversationId;
  };
  const uploadSignedMediaWithProgress=(session,init,file,index,total)=>{
-  const storageUrl=String(supabase.storage?.url||"").replace(/\/$/,"");
-  const apiKey=supabase.supabaseKey||supabase.storage?.headers?.apikey||"";
-  if(!storageUrl||!apiKey)throw new Error("اتصال امن فضای ذخیره‌سازی آماده نیست؛ صفحه را تازه‌سازی کن.");
+  const configuredStorageUrl=String(supabase.storage?.url||"").replace(/\/$/,"");
+  if(!configuredStorageUrl)throw new Error("اتصال امن فضای ذخیره‌سازی آماده نیست؛ صفحه را تازه‌سازی کن.");
+  // Supabase recommends its dedicated Storage hostname for direct object traffic.
+  // Keep custom/local Supabase hosts unchanged.
+  let storageUrl=configuredStorageUrl;
+  try{
+   const parsed=new URL(configuredStorageUrl);
+   if(parsed.hostname.endsWith(".supabase.co")&&!parsed.hostname.endsWith(".storage.supabase.co")){
+    parsed.hostname=parsed.hostname.replace(/\.supabase\.co$/,".storage.supabase.co");
+    storageUrl=parsed.origin+parsed.pathname.replace(/\/$/,"");
+   }
+  }catch{}
   const objectPath=String(init.path).split("/").map(encodeURIComponent).join("/");
   const endpoint=storageUrl+"/object/upload/sign/"+encodeURIComponent(init.bucket)+"/"+objectPath+"?token="+encodeURIComponent(init.token);
   return new Promise((resolve,reject)=>{
    const xhr=new XMLHttpRequest();
+   let progressPercent=0;
+   // Give Storage time to commit the object after the browser has sent the bytes.
+   xhr.timeout=Math.max(90000,Math.min(180000,45000+Math.ceil(file.size/(256*1024))*1000));
    xhr.open("PUT",endpoint,true);
-   xhr.timeout=Math.max(30000,Math.min(120000,15000+Math.ceil(file.size/(512*1024))*1000));
-   xhr.setRequestHeader("apikey",apiKey);
-   xhr.setRequestHeader("Authorization","Bearer "+session.access_token);
-   xhr.setRequestHeader("Content-Type",file.type);
+   xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
    xhr.setRequestHeader("Cache-Control","max-age=3600");
-   xhr.setRequestHeader("x-upsert","false");
    xhr.upload.onprogress=event=>{
     if(!event.lengthComputable||!event.total)return;
-    const percent=Math.min(100,Math.round(event.loaded/event.total*100));
-    setChatStatus("در حال انتقال تصویر "+index+" از "+total+" · "+percent+"٪");
+    progressPercent=Math.min(100,Math.round(event.loaded/event.total*100));
+    setChatStatus(progressPercent>=100
+     ?"تصویر منتقل شد؛ منتظر تأیید ذخیره‌سازی…"
+     :"در حال انتقال تصویر "+index+" از "+total+" · "+progressPercent+"٪");
    };
    xhr.onload=()=>{
-    if(xhr.status>=200&&xhr.status<300){resolve();return}
+    if(xhr.status>=200&&xhr.status<300){resolve({progressPercent});return}
     let detail="";
     try{const body=JSON.parse(xhr.responseText||"{}");detail=body.message||body.error||""}catch{}
-    reject(Object.assign(new Error(detail||"پاسخ فضای ذخیره‌سازی ناموفق بود (HTTP "+xhr.status+")."),{status:xhr.status}));
+    reject(Object.assign(new Error(detail||"پاسخ فضای ذخیره‌سازی ناموفق بود (HTTP "+xhr.status+")."),{status:xhr.status,progressPercent}));
    };
-   xhr.onerror=()=>reject(Object.assign(new Error("ارتباط با فضای ذخیره‌سازی قطع شد؛ در حال بررسی امکان بازیابی آپلود…"),{code:"network"}));
-   xhr.ontimeout=()=>reject(Object.assign(new Error("انتقال تصویر بیش از زمان مجاز طول کشید؛ در حال بررسی امکان بازیابی آپلود…"),{code:"timeout"}));
-   xhr.onabort=()=>reject(Object.assign(new Error("انتقال تصویر متوقف شد."),{code:"aborted"}));
+   xhr.onerror=()=>reject(Object.assign(new Error("ارتباط با فضای ذخیره‌سازی قطع شد."),{code:"network",progressPercent}));
+   xhr.ontimeout=()=>reject(Object.assign(new Error("پاسخ فضای ذخیره‌سازی در مهلت مجاز دریافت نشد."),{code:"timeout",progressPercent}));
+   xhr.onabort=()=>reject(Object.assign(new Error("انتقال تصویر متوقف شد."),{code:"aborted",progressPercent}));
    xhr.send(file);
   });
  };
@@ -278,6 +288,9 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
      completedAttachments[slot]=recovered;uploadedAttachments=completedAttachments.slice();return;
     }
     if(uploadError?.code!=="network"&&uploadError?.code!=="timeout")throw uploadError;
+    if(uploadError?.progressPercent>=100){
+     throw new Error("ارسال بایت‌های تصویر کامل شد، اما پاسخ نهایی Storage نرسید. برای جلوگیری از ارسال تکراری، انتقال خودکار را از ابتدا شروع نکردم؛ دوباره تلاش کن.");
+    }
     setChatStatus("ارتباط ناپایدار بود؛ یک‌بار دیگر تصویر "+index+" را منتقل می‌کنم…");
     await uploadSignedMediaWithProgress(session,init,file,index,total);
    }
