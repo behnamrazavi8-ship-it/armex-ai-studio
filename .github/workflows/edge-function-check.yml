@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "modules/chat/**"
+      - "modules/image-editor/**"
       - "modules/video/**"
       - "functions/api/video-pricing.js"
       - "functions/api/audio-catalog.js"
@@ -44,6 +45,8 @@ on:
     branches: [main, feat/lokal-popcorn-visual-only, feat/payment-risk-email-alerts]
     paths:
       - "index.html"
+      - "modules/image-editor/**"
+      - "tests/image-editor-shared-engine.test.mjs"
       - "modules/prompt-lab/**"
       - "modules/video/**"
       - "functions/api/audio-catalog.js"
@@ -198,8 +201,8 @@ jobs:
         run: node --test tests/dashboard-studio-ui.test.mjs
       - name: Test Prompt Factory integration contracts
         run: node --test tests/prompt-lab-ui.test.mjs
-      - name: Test Smart Chat image-edit intent
-        run: node --test tests/chat-image-edit-intent.test.mjs
+      - name: Test Smart Chat and dedicated Image Editor shared engine
+        run: node --test tests/chat-image-edit-intent.test.mjs tests/image-editor-shared-engine.test.mjs
       - name: Test payment account Unicode environment decoding
         run: node --test tests/payment-unicode-env.test.mjs
       - name: Syntax-check Smart Chat modules
