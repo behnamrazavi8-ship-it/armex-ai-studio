@@ -219,17 +219,26 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   for(let index=0;index<selectedImageFiles.length;index++){
    if(completedAttachments[index])continue;
    const file=selectedImageFiles[index];
-   setChatStatus("در حال ارسال تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
-   const query=new URLSearchParams({
-    action:"chat_media_upload",
+   setChatStatus("در حال آماده‌سازی امن تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
+   const init=await callArmexApi(session,"",{
+    action:"create_media_upload",
     conversation_id:conversationId,
     mime_type:file.type,
     filename:file.name,
-    size_bytes:String(file.size)
+    size_bytes:file.size
    });
-   const result=await callArmexApi(session,"?"+query.toString(),file,{raw:true});
+   if(init?.success!==true||!init.attachment_id||!init.path||!init.token||!init.bucket){
+    throw new Error(init?.error||"آماده‌سازی امن تصویر "+(index+1)+" ناموفق بود.");
+   }
+   setChatStatus("در حال انتقال مستقیم تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
+   const {error:uploadError}=await supabase.storage.from(init.bucket).uploadToSignedUrl(
+    init.path,init.token,file,{contentType:file.type,cacheControl:"3600"}
+   );
+   if(uploadError)throw new Error("ارسال تصویر "+(index+1)+" ناموفق بود: "+uploadError.message);
+   setChatStatus("در حال تأیید تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
+   const result=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
    if(result?.success!==true||!result?.attachment?.id||!result?.attachment?.signed_url){
-    throw new Error(result?.error||"ارسال تصویر "+(index+1)+" ناموفق بود.");
+    throw new Error(result?.error||"ثبت نهایی تصویر "+(index+1)+" ناموفق بود.");
    }
    completedAttachments[index]=result.attachment;
    uploadedAttachments=completedAttachments.slice();
