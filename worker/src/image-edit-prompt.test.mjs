@@ -11,7 +11,11 @@ test("trims surrounding whitespace but preserves the user's wording", () => {
   assert.equal(buildImageEditPrompt("  make the background black  "), "make the background black");
 });
 
-test("rejects empty or oversized prompts", () => {
+test("does not truncate long valid user instructions", () => {
+  const prompt = "x".repeat(2000);
+  assert.equal(buildImageEditPrompt(prompt), prompt);
+});
+
+test("rejects empty prompts", () => {
   assert.throws(() => buildImageEditPrompt("  "), /IMAGE_EDIT_PROMPT_INVALID/);
-  assert.throws(() => buildImageEditPrompt("x".repeat(1601)), /IMAGE_EDIT_PROMPT_INVALID/);
 });
