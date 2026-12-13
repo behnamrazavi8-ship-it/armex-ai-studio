@@ -551,68 +551,6 @@ const uploadChatMediaInOneRequest = async (
   return completed;
 };
 
-const relayChatMediaUpload = async (
-  request: Request, db: SupabaseClient, userId: string, attachmentId: string, cors: HeadersInit,
-): Promise<Response> => {
-  if (!isUuid(attachmentId)) return fail("Invalid attachment_id", 400, cors);
-  const { data: attachment, error } = await db.from("armex_chat_attachments")
-    .select("id,user_id,storage_path,mime_type,size_bytes,status")
-    .eq("id", attachmentId).eq("user_id", userId).maybeSingle();
-  if (error || !attachment) return fail("Attachment not found", 404, cors);
-  if (attachment.status === "ready") {
-    return await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
-  }
-  if (attachment.status !== "pending") return fail("Attachment is not awaiting upload", 409, cors);
-  const mediaType = CHAT_MEDIA_TYPES[String(attachment.mime_type || "").toLowerCase()];
-  if (!mediaType || mediaType.kind !== "image") return fail("The server relay accepts image attachments only", 415, cors);
-  const expectedSize = Number(attachment.size_bytes);
-  const declaredLength = Number(request.headers.get("content-length") || 0);
-  if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0 || expectedSize > CHAT_MEDIA_MAX_IMAGE_BYTES ||
-      (declaredLength > 0 && declaredLength !== expectedSize)) {
-    return fail("Image size does not match the registered attachment", 413, cors);
-  }
-  let bytes: Uint8Array;
-  try {
-    const reader = request.body?.getReader();
-    if (!reader) return fail("Image body is missing", 400, cors);
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      received += part.value.byteLength;
-      if (received > expectedSize || received > CHAT_MEDIA_MAX_IMAGE_BYTES) {
-        await reader.cancel();
-        return fail("Image body exceeds its registered size", 413, cors);
-      }
-      chunks.push(part.value);
-    }
-    bytes = new Uint8Array(received);
-    let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  } catch {
-    return fail("Could not receive the image through the secure API relay", 400, cors);
-  }
-  if (bytes.byteLength !== expectedSize || !hasValidMediaSignature(bytes, String(attachment.mime_type))) {
-    return fail("Image bytes or file signature do not match the registered attachment", 415, cors);
-  }
-  const { error: uploadError } = await db.storage.from(CHAT_MEDIA_BUCKET).upload(
-    String(attachment.storage_path), bytes,
-    { contentType: String(attachment.mime_type), cacheControl: "3600", upsert: false },
-  );
-  if (uploadError) {
-    // A direct upload may have completed while its browser response was lost.
-    // Reconcile the already-stored object rather than overwriting or duplicating it.
-    const recovered = await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
-    if (recovered.ok) return recovered;
-    console.error("Chat media relay Storage upload failed", {
-      attachmentId, code: (uploadError as { statusCode?: string }).statusCode || "storage_upload_failed",
-    });
-    return fail("Server relay could not save the image; the attachment remains available for a safe retry", 503, cors);
-  }
-  return await completeChatMediaUpload(db, userId, { attachment_id: attachmentId }, cors);
-};
-
 const listChatAttachments = async (
   db: SupabaseClient, userId: string, conversationId: string,
 ): Promise<Json[]> => {
@@ -897,12 +835,6 @@ const handle = async (request: Request): Promise<Response> => {
     return await uploadChatMediaInOneRequest(request, db, userId, url, cors);
   }
 
-  if (request.method === "POST" && url.searchParams.get("action") === "chat_media_relay") {
-    return await relayChatMediaUpload(
-      request, db, userId, url.searchParams.get("attachment_id") || "", cors,
-    );
-  }
-
   if (request.method === "GET" && url.searchParams.get("action") === "balance") {
     const { data: wallet, error: walletError } = await db.from("armex_wallets")
       .select("balance,image_gift_balance_toman")
@@ -1122,44 +1054,15 @@ const handle = async (request: Request): Promise<Response> => {
     ? body.attachment_ids
     : body.attachment_id == null ? [] : [body.attachment_id];
   const attachmentIds = rawAttachmentIds as unknown[];
-  const inlineImages = Array.isArray(body.inline_images) ? body.inline_images : [];
-  const attachmentOnlyRequest = (attachmentIds.length > 0 || inlineImages.length > 0) && isUuid(body.conversation_id);
-  const message = submittedMessage || (attachmentOnlyRequest || inlineImages.length
+  const attachmentOnlyRequest = attachmentIds.length > 0 && isUuid(body.conversation_id);
+  const message = submittedMessage || (attachmentOnlyRequest
     ? "Please inspect the attached images and describe what is visible."
     : "");
   if (!message || message.length > MAX_MESSAGE_CHARS) {
     return fail("A message between 1 and " + MAX_MESSAGE_CHARS + " characters is required", 400, cors);
   }
-  if (attachmentIds.length > 3 || attachmentIds.some((id) => !isUuid(id)) || inlineImages.length > 3) {
+  if (attachmentIds.length > 3 || attachmentIds.some((id) => !isUuid(id))) {
     return fail("One to three valid image attachments are supported", 400, cors);
-  }
-  const inlineImageData: Array<{ mime_type: string; data_url: string }> = [];
-  for (const item of inlineImages) {
-    if (!item || typeof item !== "object") return fail("Invalid inline image", 400, cors);
-    const mime = String((item as Record<string, unknown>).mime_type || "").toLowerCase();
-    const dataUrl = String((item as Record<string, unknown>).data_url || "");
-    if (!["image/jpeg", "image/png", "image/webp"].includes(mime) ||
-        dataUrl.length > 28000000 || !dataUrl.startsWith("data:" + mime + ";base64,")) {
-      return fail("Inline image type or size is not supported", 400, cors);
-    }
-    const encoded = dataUrl.slice(dataUrl.indexOf(",") + 1);
-    if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return fail("Invalid inline image data", 400, cors);
-    let bytes: Uint8Array;
-    try {
-      const binary = atob(encoded);
-      if (!binary.length || binary.length > CHAT_MEDIA_MAX_IMAGE_BYTES) return fail("Image exceeds the 20 MB limit", 413, cors);
-      bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    } catch {
-      return fail("Invalid inline image encoding", 400, cors);
-    }
-    const validSignature = mime === "image/jpeg"
-      ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-      : mime === "image/png"
-      ? bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
-      : bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
-    if (!validSignature) return fail("Image content does not match its declared format", 400, cors);
-    inlineImageData.push({ mime_type: mime, data_url: dataUrl });
   }
 
   const model = typeof body.model === "string" && body.model.trim()
@@ -1263,7 +1166,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const verifiedAttachments: Array<Record<string, unknown>> = [];
-  const imageSignedUrls: string[] = inlineImageData.map((item) => item.data_url);
+  const imageSignedUrls: string[] = [];
   let videoAttachment: Record<string, unknown> | null = null;
   if (attachmentIds.length) {
     const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
