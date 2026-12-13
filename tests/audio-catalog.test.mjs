@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequestGet } from "../functions/api/audio-catalog.js";
+import { readFile } from "node:fs/promises";
+
+const endpointSource = await readFile(new URL("../functions/api/audio-catalog.js", import.meta.url), "utf8");
+const { onRequestGet } = await import("data:text/javascript;base64," + Buffer.from(endpointSource).toString("base64"));
 
 test("audio catalog groups live Zharf models into the four Sound Studio tools", async () => {
   const originalFetch = globalThis.fetch;
