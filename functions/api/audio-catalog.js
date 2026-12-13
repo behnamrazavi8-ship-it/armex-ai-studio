@@ -35,7 +35,7 @@ const safeModel = (row) => {
   const voices = strings(params.voice || params.voices || row.voices);
   const operations = strings(row.operations);
   const tasks = classify(row).filter((task) => TASKS.includes(task));
-  const persianKnown = languages.some((value) => /^(fa(?:[-_].*)?|fas|per|persian(?:\\s*\\(.*\\))?|farsi)$/i.test(value));
+  const persianKnown = languages.some((value) => /^(fa(?:[-_].*)?|fas|per|persian(?:\s*\(.*\))?|farsi)$/i.test(value));
   const persianExcluded = languages.length > 0 && !persianKnown;
   return {
     id: String(row.id || ""),
