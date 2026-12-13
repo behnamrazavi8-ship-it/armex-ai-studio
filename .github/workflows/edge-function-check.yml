@@ -133,6 +133,7 @@ jobs:
           glm = Path("supabase/functions/prompt-understanding-glm/index.ts").read_text(encoding="utf-8")
           html = Path("index.html").read_text(encoding="utf-8")
           config = Path("lokal-config.js").read_text(encoding="utf-8")
+          supabase_config = Path("supabase/config.toml").read_text(encoding="utf-8")
           prompt_ui = html[html.find('window.addEventListener("lokal:generate-ai-prompt"'):]
           checks = {
               "Production token verification": 'createSupabaseContext(request, { auth: "user" })' in fn,
@@ -144,6 +145,7 @@ jobs:
               "no Cloudflare secret in browser config": 'PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN' not in config and 'CLOUDFLARE_API_TOKEN' not in config,
               "GLM model uses dedicated secret": 'PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN' in glm,
               "GLM route has production auth bridge": 'verifyProductionUser(request)' in glm,
+              "Staging gateway delegates auth to Production bridge": '[functions.prompt-understanding-glm]' in supabase_config and 'verify_jwt = false' in supabase_config[supabase_config.find('[functions.prompt-understanding-glm]'):],
               "GLM route consumes Staging quota": 'consume_prompt_intelligence_quota' in glm,
               "GLM route rejects image references": 'GLM-4.7-Flash is text-only' in glm,
               "GLM route has no paid provider fallback": 'OPENROUTER' not in glm and 'No paid fallback is enabled' in glm,
