@@ -362,6 +362,7 @@ jobs:
           mkdir -p /tmp/lokal-ai-storage-ci/supabase/functions
           cp -R supabase/functions/armex-api /tmp/lokal-ai-storage-ci/supabase/functions/armex-api
           cp -R supabase/functions/zharf-video-worker /tmp/lokal-ai-storage-ci/supabase/functions/zharf-video-worker
+          cp -R supabase/functions/prompt-understanding-glm /tmp/lokal-ai-storage-ci/supabase/functions/prompt-understanding-glm
           # Email delivery is not part of this Storage integration test. Disable Inbucket
           # so its default 54324 port cannot collide with runner-level services.
           printf '\n[local_smtp]\nenabled = false\n' >> /tmp/lokal-ai-storage-ci/supabase/config.toml
