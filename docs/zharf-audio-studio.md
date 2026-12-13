@@ -44,6 +44,6 @@ The adapter currently expects the asynchronous music/effects status resource at 
 
 ## Adapter verification status
 
-The authenticated health action will probe GET /v1/models with the server-side Zharf key before reporting provider availability. This check is non-billable and does not create a generation or debit credits. It also checks the audio jobs table and verifies that the output bucket is private.
+The authenticated health action currently checks that the server-side Zharf key is configured, the audio jobs table exists, and the output bucket is private. It does not yet verify the key against Zharf. A non-billable GET /v1/models credential probe is a remaining hardening step; no generation is created and no credits are debited by the current health action.
 
 The adapter routes standard TTS through POST /v1/audio/speech, STT through POST /v1/audio/transcriptions, and music/effects through the asynchronous POST /v1/music/generations workflow. STT jobs without provider-reported usage are held for billing review rather than silently guessing a final charge. Music/effect job status and artifact response shape still require a non-production validation using an authorized Zharf key. CI must never run paid generations. Production migration and Edge Function deployment are excluded from this review build.
