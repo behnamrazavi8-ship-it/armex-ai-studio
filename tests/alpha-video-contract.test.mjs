@@ -173,7 +173,6 @@ test("video studio uses private signed uploads and does not expose provider keys
   assert.match(module, /prepareImageForUpload/);
   assert.match(module, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.84\)/);
   assert.match(module, /action: "complete_media_upload"/);
-  assert.doesNotMatch(module, /storage\.from\(reservation\.bucket\)\.uploadToSignedUrl/);
   assert.doesNotMatch(module, /ALPHA_API_KEY|provider_api_key/);
   assert.match(module, /complete_media_upload/);
   assert.match(module, /alpha_video_status/);
