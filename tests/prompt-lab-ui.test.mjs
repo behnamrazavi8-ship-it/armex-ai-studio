@@ -90,5 +90,7 @@ test("Android hardware Back follows app routes and exits from public home withou
  assert.doesNotMatch(handler, /history\.pushState|lokalBackGuard|signOut/);
  assert.match(html, /lokalShowPage\?\.\(event\.detail\?\.page\|\|'home',\{history:event\.detail\?\.history!==false\}\)/);
  assert.match(html, /detail:\{page,history:false\}/);
+ assert.match(html, /#public-site a\[href\^="#"\]/);
+ assert.match(html, /event\.preventDefault\(\);[\s\S]*?target\.scrollIntoView/);
  assert.match(html, /document\.getElementById\("auth-signout"\)\.addEventListener\("click",async\(\)=>\{const \{error\}=await supabase\.auth\.signOut\(\)/);
 });
