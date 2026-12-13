@@ -9,7 +9,7 @@ const ui = await readFile("modules/audio/sound-studio.js", "utf8");
 const html = await readFile("index.html", "utf8");
 
 test("Zharf audio API exposes the four authenticated tasks and keeps provider credentials server-side", () => {
-  for (const action of ["zharf_audio_quote","create_zharf_audio","zharf_audio_upload","zharf_audio_status","zharf_audio_history"]) {
+  for (const action of ["zharf_audio_health","zharf_audio_quote","create_zharf_audio","zharf_audio_upload","zharf_audio_status","zharf_audio_history"]) {
     assert.ok(dispatcher.includes(action), "missing route " + action);
   }
   for (const endpoint of ["/audio/speech","/audio/transcriptions","/music/generations"]) assert.ok(api.includes(endpoint));
@@ -36,6 +36,7 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(api, /provider_usage_unverified/);
   assert.match(api, /url\.origin!=="https:\/\/platform\.zharf\.ai"/);
   assert.match(api, /MARKUP=10_000/);
+  assert.match(api, /audio_enabled:true/);
 });
 
 test("audio UI sends authenticated requests and presents generated files or transcripts", () => {
@@ -45,4 +46,6 @@ test("audio UI sends authenticated requests and presents generated files or tran
   assert.match(ui, /navigator\.clipboard/);
   assert.match(ui, /zharf_audio_history/);
   assert.match(ui, /zharf_audio_status/);
+  assert.match(ui, /zharf_audio_health/);
+  assert.match(ui, /نسخهٔ جدید سرویس تولید صدا هنوز فعال نشده است/);
 });
