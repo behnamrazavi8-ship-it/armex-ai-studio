@@ -22,7 +22,7 @@ function pricingFor(task:string,model:Row,input:Row):{providerToman:number;unit:
  const direct=(keys:string[])=>{for(const k of keys){const n=Number(p[k]);if(Number.isFinite(n)&&n>=0)return n;}return null;};
  if(task==="tts"){
   let raw=direct(["per_1000_characters","per_1k_characters","per_1k_chars","per_thousand_characters"]);
-  if(raw===null){const unit=String(p.media_unit||p.billing_unit||p.unit||"").toLowerCase();const per=direct(["per_unit","unit_price","rate"]);if(per!==null&&(/char|character/.test(unit)))raw=per*1000;}
+  if(raw===null){const unit=String(p.media_unit||p.billing_unit||p.unit||"").toLowerCase();const per=direct(["per_unit","unit_price","rate"]);if(per!==null&&(/char|character/.test(unit)))raw=per*(/1k|1000|thousand/.test(unit)?1:1000);}
   if(raw===null||!chars)return null;
   const unit=direct(["per_1000_characters","per_1k_characters","per_1k_chars","per_thousand_characters"])!==null?"per_1000_characters":"per_1000_characters";
   const price=zharfToman(raw*chars/1000);return price===null?null:{providerToman:price,unit};
@@ -131,7 +131,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
    if(!response.ok){if(response.status>=400&&response.status<500&&![408,409,429].includes(response.status)){await failJob(db,localId,"provider_rejected_"+response.status);await deleteInput(db,userId,path);return fail("ژرف فایل صوتی را نپذیرفت؛ اعتبار آزاد شد.",502,cors);}await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_http_"+response.status});return json({success:false,error_code:"provider_submission_unknown",job:{id:localId,status:"submission_unknown"},error:"پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد."},503,cors);}
    const payload=await response.json().catch(()=>null),transcript=typeof obj(payload)?.text==="string"?String(obj(payload)?.text):typeof obj(payload)?.transcript==="string"?String(obj(payload)?.transcript):"";
    if(!transcript)return fail("پاسخ تبدیل گفتار به متن از ژرف قابل‌خواندن نیست.",502,cors);
-   const usage=obj(obj(payload)?.usage)||{},actualSeconds=Number(usage.duration_seconds??usage.audio_seconds??duration);
+   const usage=obj(obj(payload)?.usage)||{},actualSeconds=Number(usage.duration_seconds??usage.audio_seconds??0);
    const actualPrice=Number.isFinite(actualSeconds)&&actualSeconds>0?pricingFor(task,found.model,{duration_seconds:actualSeconds}):null;
    if(!actualPrice){await db.rpc("armex_mark_zharf_audio_submission",{p_job_id:localId,p_status:"submission_unknown",p_error_code:"provider_usage_unverified"});return json({success:false,error_code:"provider_usage_unverified",job:{id:localId,status:"submission_unknown"},transcript,error:"متن آماده است اما مدت واقعی مصرف از پاسخ ژرف تأیید نشد؛ رزرو برای بررسی حفظ شده است."},202,cors);}
    const settled=await settle(db,localId,actualPrice.providerToman,null,null,transcript);await deleteInput(db,userId,path);
