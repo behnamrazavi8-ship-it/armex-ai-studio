@@ -234,38 +234,21 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     throw new Error("آماده‌سازی بارگذاری تصویر "+(index+1)+" ناموفق بود.");
    setChatStatus("در حال انتقال تصویر "+(index+1)+" از "+selectedImageFiles.length+"…");
    let completed=null;
-   const {error:uploadError}=await supabase.storage.from(init.bucket).uploadToSignedUrl(
-    init.path,init.token,file,{contentType:file.type,cacheControl:"3600"}
-   );
-   if(uploadError){
-    // Reconcile first in case Storage committed the bytes but its response was lost.
+   // Browser Storage PUTs are not reliable in this client: the latest request
+   // completed URL signing and CORS preflight, but no PUT reached Storage.
+   // Send the original File once to the authenticated API relay; the server
+   // validates ownership, MIME, size and image signature before private Storage.
+   setChatStatus("در حال ارسال امن تصویر به فضای ذخیره‌سازی…");
+   try{
+    completed=await relayChatMediaWithApi(session,init,file);
+   }catch(relayError){
+    // Reconcile in case the server stored the object but its response was lost.
     try{
      const check=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
      if(check.success===true&&check.attachment?.id)completed=check.attachment;
     }catch{}
-    // Preserve the previously working Supabase SDK upload as the primary path.
-    // Use the authenticated server relay only when that original path fails.
-    if(!completed){
-     try{completed=await relayChatMediaWithApi(session,init,file)}
-     catch(relayError){
-      throw new Error("آپلود تصویر از روش اصلی و مسیر جایگزین انجام نشد. روش اصلی: "+
-       String(uploadError.message||"خطای Storage")+"؛ مسیر جایگزین: "+
-       String(relayError?.message||"خطای سرور"));
-     }
-    }
-   }else{
-    setChatStatus("انتقال تصویر انجام شد؛ در حال تأیید امن فایل "+(index+1)+"…");
-    const result=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
-    if(result.success===true&&result.attachment?.id)completed=result.attachment;
-    else{
-     // If finalization failed after a successful transfer, reconcile through
-     // the server relay; it verifies the same registered object before reuse.
-     try{
-      const check=await callArmexApi(session,"",{action:"complete_media_upload",attachment_id:init.attachment_id});
-      if(check.success===true&&check.attachment?.id)completed=check.attachment;
-     }catch{}
-     if(!completed)throw new Error("تأیید امن تصویر "+(index+1)+" ناموفق بود.");
-    }
+    if(!completed)throw new Error("ارسال امن تصویر انجام نشد: "+
+     String(relayError?.message||"خطای سرور ذخیره‌سازی"));
    }
    completedAttachments[index]=completed;
    uploadedAttachments=completedAttachments.slice();
