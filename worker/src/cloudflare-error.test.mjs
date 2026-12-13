@@ -14,9 +14,9 @@ test("redacts bearer tokens, URLs, and long encoded values", () => {
     errors: [{ code: "bad-request", message: "Bearer secret https://example.test/a?token=x " + "A".repeat(120) }],
   }));
   assert.equal(result.code, "bad-request");
-  assert.doesNotMatch(result.message, /secret|example\\.test|A{80}/);
-  assert.match(result.message, /\\[redacted\\]/);
-  assert.match(result.message, /\\[url\\]/);
+  assert.doesNotMatch(result.message, /secret|example\.test|A{80}/);
+  assert.match(result.message, /\[redacted\]/);
+  assert.match(result.message, /\[url\]/);
 });
 
 test("handles non-JSON and empty provider responses without throwing", () => {
