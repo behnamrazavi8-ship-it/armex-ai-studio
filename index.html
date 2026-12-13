@@ -331,9 +331,9 @@
  <div class="welcome"><div class="eyebrow">LOKAL AI · SMART CHAT & IMAGE EDIT</div><h1>چت هوشمند و ویرایش تصویر</h1><p class="muted-copy">برای گفتگو پیام بنویس یا تا ۳ تصویر JPG، PNG یا WebP را هم‌زمان اضافه کن و دستور ویرایش بده؛ تاریخچه و خروجی‌ها در حساب تو حفظ می‌شوند.</p></div>
  <div class="chat-workspace">
   <section class="panel chat-conversation">
-   <div class="chat-conversation-head chat-fullscreen-head"><button class="btn btn-ghost btn-small" id="chat-exit" type="button">← بازگشت به داشبورد</button><b id="chat-title">گفتگوی جدید</b><button class="btn btn-ghost btn-small" id="chat-history-toggle" type="button" aria-label="گفتگوهای ذخیره‌شده" aria-expanded="false" title="گفتگوهای ذخیره‌شده">☰</button></div>
+   <div class="chat-conversation-head chat-fullscreen-head"><b id="chat-title">گفتگوی جدید</b><button class="btn btn-ghost btn-small" id="chat-history-toggle" type="button" aria-label="گفتگوهای ذخیره‌شده" aria-expanded="false" title="گفتگوهای ذخیره‌شده">تاریخچه</button></div>
    <div class="chat-transcript" id="chat-transcript" aria-live="polite"></div>
-   <div class="chat-compose-box"><textarea id="chat-input" maxlength="12000" placeholder="پیامت را اینجا بنویس… (Enter برای ارسال، Shift + Enter برای خط جدید)"></textarea><input id="chat-attachment-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="chat-attachment-preview" hidden></div><div class="chat-compose-actions"><span class="muted-copy">پاسخ‌ها و تاریخچه به‌صورت امن در حساب تو ذخیره می‌شوند.</span><div class="chat-compose-tools"><button class="btn btn-ghost btn-small" id="chat-attach" type="button">＋ افزودن تصویر · حداکثر ۳</button><button class="btn" id="chat-send" type="button">ارسال ←</button></div></div></div>
+   <div class="chat-compose-box"><textarea id="chat-input" maxlength="12000" placeholder="پیامت را اینجا بنویس… (Enter برای ارسال، Shift + Enter برای خط جدید)"></textarea><input id="chat-attachment-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="chat-attachment-preview" hidden></div><div class="chat-compose-actions"><div class="chat-compose-tools"><button class="btn btn-ghost btn-small" id="chat-attach" type="button">＋ افزودن تصویر · حداکثر ۳</button><button class="btn" id="chat-send" type="button">ارسال ←</button></div></div></div>
    <div class="chat-live-status" id="chat-status" role="status" aria-live="polite"></div>
   </section>
  </div>
@@ -1103,7 +1103,7 @@ else{
  // Load them concurrently so one slow module cannot delay the rest of the app.
  const initializeOptionalModules=async()=>{
   const results=await Promise.allSettled([
-   import("./modules/chat/chat.js?v=lokal-smart-chat-image-rewrite-2").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
+   import("./modules/chat/chat.js?v=lokal-smart-chat-image-rewrite-3").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
    import("./modules/support/support.js?v=lokal-support-1").then(({initLokalSupport})=>initLokalSupport({supabase,callArmexApi})),
    import("./modules/image-editor/image-editor.js?v=lokal-image-editor-3").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi})),
    import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
