@@ -1067,6 +1067,17 @@ else{
    if(event.key==='Enter'||event.key===' '){event.preventDefault();openTool();}
   });
  });
+ document.addEventListener('click',event=>{
+  const anchor=event.target.closest('#public-site a[href^="#"]');
+  if(!anchor)return;
+  const targetId=anchor.getAttribute('href').slice(1);
+  const target=document.getElementById(targetId);
+  if(!target)return;
+  // Public-page section links scroll in place; they must not create extra
+  // browser-history entries that delay the app's Back-to-exit behavior.
+  event.preventDefault();
+  target.scrollIntoView({behavior:'smooth',block:'start'});
+ });
  document.querySelectorAll('.menu-toggle').forEach(button=>button.addEventListener('click',()=>{const menu=document.getElementById('account-menu');if(!menu)return;const open=menu.hidden;menu.hidden=!open;document.querySelectorAll('.menu-toggle').forEach(x=>x.setAttribute('aria-expanded',String(open)));}));
  document.querySelectorAll('[data-menu-action]').forEach(button=>button.addEventListener('click',()=>{const menu=document.getElementById('account-menu');if(menu)menu.hidden=true;const action=button.dataset.menuAction;if(action==='home')window.dispatchEvent(new CustomEvent('lokal:open-workspace'));if(action==='account')window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:'account'}}));if(action==='support')window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:'support'}}));if(action==='help'){location.hash='how';document.getElementById('how')?.scrollIntoView({behavior:'smooth'});}if(action==='signout')document.getElementById('auth-signout')?.click();}));
  document.addEventListener('click',event=>{if(!event.target.closest('.menu-toggle,.account-menu')){const menu=document.getElementById('account-menu');if(menu)menu.hidden=true;document.querySelectorAll('.menu-toggle').forEach(x=>x.setAttribute('aria-expanded','false'));}});
