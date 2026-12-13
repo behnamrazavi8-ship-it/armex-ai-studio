@@ -147,7 +147,8 @@ async function checkApiReady(){
    if(button)button.disabled=false;
    const status=$("#sound-job-status");if(status)status.textContent="اتصال امن ژرف فعال است؛ آمادهٔ تولید.";
   }else{
-   const status=$("#sound-job-status");if(status)status.textContent="نسخهٔ جدید سرویس تولید صدا هنوز فعال نشده است؛ تولید تا فعال شدن اتصال غیرفعال است.";
+   const messages={provider_key_missing:"کلید امن ژرف در سرور تنظیم نشده است.",audio_schema_missing:"ساختار امن ذخیره و کیف پول صدا هنوز در دیتابیس فعال نشده است.",audio_storage_missing:"فضای ذخیره‌سازی خصوصی صدا هنوز آماده نیست."};
+   const status=$("#sound-job-status");if(status)status.textContent=messages[result?.code]||"نسخهٔ جدید سرویس تولید صدا هنوز فعال نشده است؛ تولید تا فعال شدن اتصال غیرفعال است.";
   }
  }catch{
   const status=$("#sound-job-status");if(status)status.textContent="برای فعال‌سازی تولید، ابتدا وارد حساب کاربری شو.";
