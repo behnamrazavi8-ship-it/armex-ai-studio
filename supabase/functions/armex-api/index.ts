@@ -522,8 +522,8 @@ const uploadChatMediaInOneRequest = async (
   }
 
   const extension = mediaType.extension;
-  const safeFilename = filename.replace(/[\\\\/]/g, "_")
-    .replace(/[^\\p{L}\\p{N}._ -]/gu, "_").trim().slice(0, 180) ||
+  const safeFilename = filename.replaceAll("/", "_").replaceAll(String.fromCharCode(92), "_")
+    .replace(/[^A-Za-z0-9._ -]/g, "_").trim().slice(0, 180) ||
     ("image." + extension);
   const attachmentId = crypto.randomUUID();
   const storagePath = userId + "/" + attachmentId + "." + extension;
