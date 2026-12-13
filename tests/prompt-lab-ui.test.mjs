@@ -88,5 +88,7 @@ test("Android hardware Back follows app routes and exits from public home withou
  assert.match(handler, /event\.state\?\.lokalRoute==='workspace'[\s\S]*?lokal:show-workspace/);
  assert.match(handler, /if\(workspaceRoot&&!workspaceRoot\.hidden\)[\s\S]*?lokal:show-public-home/);
  assert.doesNotMatch(handler, /history\.pushState|lokalBackGuard|signOut/);
+ assert.match(html, /lokalShowPage\?\.\(event\.detail\?\.page\|\|'home',\{history:event\.detail\?\.history!==false\}\)/);
+ assert.match(html, /detail:\{page,history:false\}/);
  assert.match(html, /document\.getElementById\("auth-signout"\)\.addEventListener\("click",async\(\)=>\{const \{error\}=await supabase\.auth\.signOut\(\)/);
 });
