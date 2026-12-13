@@ -16,7 +16,7 @@ const zharfToman=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)&&n>=0
 const rows=(payload:unknown):Row[]=>{const root=obj(payload);const a=Array.isArray(payload)?payload:Array.isArray(root?.data)?root.data:Array.isArray(root?.models)?root.models:[];return a.map(obj).filter((x):x is Row=>!!x);};
 const allowed=(value:unknown):string[]=>{if(Array.isArray(value))return value.map(x=>String(obj(x)?.value??obj(x)?.name??x));const r=obj(value);for(const k of ["enum","options","values","allowed_values"])if(Array.isArray(r?.[k]))return allowed(r[k]);return [];};
 function volumeValue(param:unknown,slider:number):number|undefined{
- const p=obj(param);if(!p)return undefined;
+ const p=obj(param)||{};
  const min=Number(p.min),max=Number(p.max);
  if(Number.isFinite(min)&&Number.isFinite(max)&&max>=min)return min+(max-min)*Math.max(0,Math.min(100,slider))/100;
  const values=allowed(param);if(values.length){const picked=values[Math.round((values.length-1)*Math.max(0,Math.min(100,slider))/100)];const n=Number(picked);return Number.isFinite(n)?n:undefined;}
@@ -120,6 +120,7 @@ async function create(db:SupabaseClient,userId:string,body:Row,cors:HeadersInit)
  if((task==="music"||task==="effects")&&durationValues.length&&!durationValues.includes(String(duration)))return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const speedValues=allowed(modelParams.speed);if(task==="tts"&&modelParams.speed&&speedValues.length&&!speedValues.includes(String(speed)))return fail("سرعت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const volumeParam=modelParams.volume;const normalizedVolume=volumeValue(volumeParam,volume);
+ const formats=allowed(modelParams.response_format||modelParams.format||modelParams.output_format);if(formats.length&&!formats.includes(format))return fail("فرمت خروجی برای این مدل پشتیبانی نمی‌شود.",400,cors);
  const priced=pricingFor(task,found.model,{text,duration_seconds:duration});if(!priced)return fail("تعرفهٔ معتبر برای این درخواست دریافت نشد؛ هیچ مبلغی رزرو نشد.",503,cors);
  const finalPrice=priced.providerToman+MARKUP;
  let reserved:Row;try{reserved=await reserve(db,userId,requestId,task,model,task==="stt"?null:text,params,finalPrice);}catch(error){const message=error instanceof Error?error.message:"رزرو امن اعتبار انجام نشد.";return fail(message,message.includes("موجودی")?402:message.includes("قبلی")?409:503,cors);}
