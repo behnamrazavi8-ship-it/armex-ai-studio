@@ -1,9 +1,9 @@
 const clean = (value, limit) => String(value ?? "")
-  .replace(/Bearer\\s+\\S+/gi, "[redacted]")
-  .replace(/https?:\\/\\/\\S+/gi, "[url]")
+  .replace(/Bearer\s+\S+/gi, "[redacted]")
+  .replace(/https?:\/\/\S+/gi, "[url]")
   .replace(/[A-Za-z0-9+/]{80,}={0,2}/g, "[redacted]")
-  .replace(/[\\r\\n\\t]+/g, " ")
-  .replace(/\\s{2,}/g, " ")
+  .replace(/[\r\n\t]+/g, " ")
+  .replace(/\s{2,}/g, " ")
   .trim()
   .slice(0, limit);
 
