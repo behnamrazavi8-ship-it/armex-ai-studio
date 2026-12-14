@@ -111,7 +111,7 @@ export async function handleImageEditApi(
     try {
       const response = await fetch(
         "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(cloudflareAccountId) +
-          "/ai/run/@cf/zai-org/glm-4.7-flash",
+          "/ai/v1/chat/completions",
         {
           method: "POST",
           signal: controller.signal,
@@ -120,6 +120,7 @@ export async function handleImageEditApi(
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
+            model: "@cf/zai-org/glm-4.7-flash",
             messages: [
               {
                 role: "system",
@@ -128,18 +129,19 @@ export async function handleImageEditApi(
               { role: "user", content: "Compile this exact image-edit request without changing its meaning:\n\n" + prompt }
             ],
             temperature: 0.1,
-            max_tokens: 500,
+            max_completion_tokens: 500,
+            stream: false,
           }),
         },
       );
       if (!response.ok) throw new Error("GLM_PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
-      const content = result?.result?.response ?? result?.response;
+      const content = result?.choices?.[0]?.message?.content;
       compiledPrompt = typeof content === "string" ? content.trim() : "";
       console.log("Image edit prompt compiled with GLM", {
         requestId,
-        inputTokens: Number(result?.result?.usage?.prompt_tokens || result?.usage?.prompt_tokens || 0),
-        outputTokens: Number(result?.result?.usage?.completion_tokens || result?.usage?.completion_tokens || 0),
+        inputTokens: Number(result?.usage?.prompt_tokens || 0),
+        outputTokens: Number(result?.usage?.completion_tokens || 0),
       });
     } finally {
       clearTimeout(timeout);
