@@ -23,9 +23,11 @@ const readChatCompletionStream = async (response: Response, startedAt: number, o
       const event = JSON.parse(data);
       if (event.usage && typeof event.usage === 'object') usage = event.usage;
       const part = event.choices?.[0]?.delta?.content;
-      if (typeof part === 'string' && part) {
+      // Workers AI has been observed emitting numeric-looking token chunks as JSON numbers.
+      // Preserve those chunks as text instead of silently dropping characters from the JSON.
+      if ((typeof part === 'string' || typeof part === 'number') && String(part).length) {
         if (firstTokenMs === null) firstTokenMs = Date.now() - startedAt;
-        content += part;
+        content += String(part);
         onProgress?.({ firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount });
       }
     } catch { /* Ignore incomplete or non-JSON SSE records. */ }
@@ -298,7 +300,7 @@ Deno.serve(async (request: Request) => {
           { role: "user", content: userText },
         ],
         temperature: 0,
-        max_completion_tokens: 1500,
+        max_completion_tokens: 900,
         stream: true,
       }),
     });
@@ -353,8 +355,30 @@ Deno.serve(async (request: Request) => {
     try {
       ir = JSON.parse(content);
     } catch {
-      outcome = "invalid_output";
-      return reply({ success: false, error: "The understanding model returned malformed JSON", request_id: requestId }, 502, cors);
+      // Permit harmless Markdown fences or leading/trailing prose, but never relax schema validation.
+      const objectStart = content.indexOf("{");
+      const objectEnd = content.lastIndexOf("}");
+      const candidate = objectStart >= 0 && objectEnd > objectStart
+        ? content.slice(objectStart, objectEnd + 1)
+        : "";
+      try {
+        if (!candidate) throw new Error("JSON object not found");
+        ir = JSON.parse(candidate);
+      } catch {
+        outcome = "invalid_output";
+        console.error("GLM returned malformed JSON", {
+          requestId,
+          contentLength: content.length,
+          startsWithObject: content.trimStart().startsWith("{"),
+          endsWithObject: content.trimEnd().endsWith("}"),
+          firstByteMs: streamMetrics?.firstByteMs ?? null,
+          firstTokenMs: streamMetrics?.firstTokenMs ?? null,
+          streamMs: streamMetrics?.streamMs ?? null,
+          chunkCount: streamMetrics?.chunkCount ?? 0,
+          byteCount: streamMetrics?.byteCount ?? 0,
+        });
+        return reply({ success: false, error: "The understanding model returned malformed JSON", request_id: requestId }, 502, cors);
+      }
     }
 
     const validation = validateSemanticPromptIR(ir);
