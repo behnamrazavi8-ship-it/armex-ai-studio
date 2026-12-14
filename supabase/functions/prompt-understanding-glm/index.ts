@@ -344,6 +344,20 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    // GLM occasionally omits the camera container even though every camera
+    // attribute is explicitly nullable in Semantic Prompt IR v1. Represent
+    // unknown camera details as nulls; do not infer or fabricate settings.
+    if (ir && typeof ir === "object" && !Array.isArray(ir) && !("camera" in ir)) {
+      (ir as Record<string, unknown>).camera = {
+        shot: null,
+        angle: null,
+        lens: null,
+        movement: null,
+        focus: null,
+      };
+      console.warn("GLM omitted camera container; normalized unknown camera fields to null", { requestId });
+    }
+
     const validation = validateSemanticPromptIR(ir);
     if (!validation.ok) {
       outcome = "invalid_output";
