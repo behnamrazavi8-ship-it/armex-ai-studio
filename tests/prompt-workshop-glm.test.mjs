@@ -45,3 +45,11 @@ test("browser config contains only the Staging public key, never the Cloudflare 
   assert.doesNotMatch(config, /PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN|CLOUDFLARE_API_TOKEN/);
   assert.match(config, /supabaseUrl: "https:\/\/znendbwkmcldttugvwnr\.supabase\.co"/);
 });
+
+test("GLM preserves input-language Semantic IR and returns a separate requested-language generation prompt", () => {
+  assert.match(endpoint, /exactly two top-level keys: "semantic_ir" and "generation_prompt"/);
+  assert.match(endpoint, /Requested output language for generation_prompt/);
+  assert.match(endpoint, /const wrapped = Boolean\(responseRecord && "semantic_ir" in responseRecord\)/);
+  assert.match(endpoint, /generation_prompt: generationPrompt \|\| null/);
+  assert.match(endpoint, /LANGUAGE CONSISTENCY IS REQUIRED/);
+});
