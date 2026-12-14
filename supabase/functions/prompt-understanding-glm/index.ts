@@ -493,6 +493,6 @@ Deno.serve(async (request: Request) => {
     }).catch((error) => {
       console.error("Prompt usage record could not be saved", { requestId, reason: error instanceof Error ? error.message : "unknown" });
     });
-    EdgeRuntime.waitUntil(usageWrite);
+    (globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil: (task: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(usageWrite);
   }
 });
