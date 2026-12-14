@@ -94,3 +94,8 @@ test("Android hardware Back follows app routes and exits from public home withou
  assert.match(html, /event\.preventDefault\(\);[\s\S]*?target\.scrollIntoView/);
  assert.match(html, /document\.getElementById\("auth-signout"\)\.addEventListener\("click",async\(\)=>\{const \{error\}=await supabase\.auth\.signOut\(\)/);
 });
+
+test("Prompt Lab prefers the model-generated final prompt while retaining the validated Semantic IR", async () => {
+ const html = await read("index.html");
+ assert.match(html, /result\.generation_prompt==="string"[\s\S]*?renderPromptFromIR\(result\.ir/);
+});
