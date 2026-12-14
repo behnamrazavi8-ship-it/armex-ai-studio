@@ -1002,7 +1002,7 @@ else{
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.success!==true||!result.ir)throw new Error(result.error||("Prompt analysis HTTP "+response.status));
-   const answer=renderPromptFromIR(result.ir,idea,d.language==="fa"?"fa":"en");
+   const answer=typeof result.generation_prompt==="string"&&result.generation_prompt.trim()?result.generation_prompt.trim():renderPromptFromIR(result.ir,idea,d.language==="fa"?"fa":"en");
    pendingPromptRequest=null;
    window.LOKAL_PROMPT_REFERENCE_IMAGE=null;
    window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";
