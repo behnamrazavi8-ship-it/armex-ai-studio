@@ -1117,7 +1117,7 @@ else{
   const results=await Promise.allSettled([
    import("./modules/chat/chat.js?v=lokal-smart-chat-image-rewrite-6").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
    import("./modules/support/support.js?v=lokal-support-1").then(({initLokalSupport})=>initLokalSupport({supabase,callArmexApi})),
-   import("./modules/image-editor/image-editor.js?v=lokal-image-editor-3").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi})),
+   import("./modules/image-editor/image-editor.js?v=lokal-image-editor-4").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi})),
    import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-whole-toman-2").then(({initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-v2v-studio.js?v=zharf-v2v-whole-toman-2").then(({initZharfV2VStudio})=>initZharfV2VStudio({supabase,callArmexApi,loadWalletBalance})),
