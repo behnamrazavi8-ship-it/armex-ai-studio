@@ -165,26 +165,30 @@ export function initImageEditor({ supabase, callArmexApi }) {
       if (file.size <= 0 || file.size > 20 * 1024 * 1024) {
         throw new Error("حجم تصویر شماره " + (index + 1) + " باید حداکثر ۲۰ مگابایت باشد.");
       }
-      say("در حال آماده‌سازی بارگذاری امن تصویر " + (index + 1) + " از " + selectedFiles.length + "…");
-      const init = await callArmexApi(session, "", {
-        action: "create_media_upload", conversation_id: conversationId,
-        mime_type: file.type, filename: file.name, size_bytes: file.size,
-      });
-      if (init.success !== true || !init.attachment_id || !init.path || !init.token || !init.bucket) {
-        throw new Error("آماده‌سازی تصویر شماره " + (index + 1) + " ناموفق بود.");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("فرمت تصویر شماره " + (index + 1) + " پشتیبانی نمی‌شود.");
       }
-      say("در حال انتقال تصویر " + (index + 1) + " از " + selectedFiles.length + "…");
-      const { error: uploadError } = await supabase.storage.from(init.bucket).uploadToSignedUrl(
-        init.path, init.token, file, { contentType: file.type, cacheControl: "3600" },
+
+      say("در حال انتقال امن تصویر " + (index + 1) + " از " + selectedFiles.length + "…");
+      const params = new URLSearchParams({
+        action: "chat_media_upload",
+        conversation_id: conversationId,
+        mime_type: file.type,
+        filename: file.name || ("image-" + (index + 1)),
+        size_bytes: String(file.size),
+      });
+
+      // Use the authenticated same-origin upload route. It was designed as the
+      // Android/network-safe path and avoids browser-to-Storage signed PUT stalls.
+      // The API validates the image bytes and stores the original file privately.
+      const uploaded = await callArmexApi(
+        session, "?" + params.toString(), file, { raw: true },
       );
-      if (uploadError) throw new Error("آپلود تصویر شماره " + (index + 1) + " ناموفق بود: " + uploadError.message);
-      const completed = await callArmexApi(session, "", {
-        action: "complete_media_upload", attachment_id: init.attachment_id,
-      });
-      if (completed.success !== true || !completed.attachment?.id) {
-        throw new Error("تأیید امن تصویر شماره " + (index + 1) + " ناموفق بود.");
+      if (uploaded.success !== true || !uploaded.attachment?.id ||
+          uploaded.attachment.status !== "ready") {
+        throw new Error("انتقال یا تأیید تصویر شماره " + (index + 1) + " کامل نشد.");
       }
-      attachments.push(completed.attachment);
+      attachments.push(uploaded.attachment);
     }
     return { conversationId, attachments };
   };
