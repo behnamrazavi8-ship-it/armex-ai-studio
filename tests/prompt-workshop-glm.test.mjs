@@ -90,3 +90,22 @@ test("GLM preserves the user's lexical object identity and does not invent an en
   assert.match(endpoint, /must not become a glass display case\/showcase unless the user explicitly asks for a display case/);
   assert.match(endpoint, /Do not use a more specific English noun in generation_prompt than the source wording supports/);
 });
+
+
+test("GLM uses native reasoning with a bounded JSON completion budget", () => {
+  assert.match(endpoint, /GENERAL REASONING PROTOCOL/);
+  assert.match(endpoint, /Use your native reasoning capability internally/);
+  assert.match(endpoint, /Do not expose chain-of-thought or private analysis/);
+  assert.match(endpoint, /max_completion_tokens: 4096/);
+  assert.match(endpoint, /chat_template_kwargs: \{ enable_thinking: true, clear_thinking: true \}/);
+  assert.match(endpoint, /response_format: \{ type: "json_object" \}/);
+  assert.match(endpoint, /stream: false/);
+  assert.doesNotMatch(endpoint, /enable_thinking: false/);
+});
+
+test("GLM preserves scene-level palette colors without leaking them onto individual objects", () => {
+  assert.match(endpoint, /every explicitly requested scene-level or subject-level color/);
+  assert.match(endpoint, /overall color theme\/palette belongs in color_palette/);
+  assert.match(endpoint, /a global black theme does not recolor every object/);
+  assert.match(endpoint, /Never leave color_palette empty when the user explicitly specifies the overall palette\/theme colors/);
+});
