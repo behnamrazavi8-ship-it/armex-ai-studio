@@ -5,54 +5,6 @@ const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
 const MAX_PROMPT_CHARS = 8000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 55000;
-// Parse OpenAI-compatible SSE while measuring provider time-to-first-byte/token.
-const readChatCompletionStream = async (response: Response, startedAt: number, onProgress?: (metrics: { firstByteMs: number | null; firstTokenMs: number | null; streamMs: number; chunkCount: number; byteCount: number }) => void) => {
-  if (!response.body) throw new Error('GLM_STREAM_BODY_MISSING');
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '', content = '', usage: Record<string, unknown> = {};
-  let firstByteMs: number | null = null, firstTokenMs: number | null = null;
-  let chunkCount = 0, byteCount = 0;
-  const streamStartedAt = Date.now();
-  const consume = (line: string) => {
-    if (!line.startsWith('data:')) return false;
-    const data = line.slice(5).trim();
-    if (!data) return false;
-    if (data === '[DONE]') return true;
-    try {
-      const event = JSON.parse(data);
-      if (event.usage && typeof event.usage === 'object') usage = event.usage;
-      const part = event.choices?.[0]?.delta?.content;
-      // Workers AI has been observed emitting numeric-looking token chunks as JSON numbers.
-      // Preserve those chunks as text instead of silently dropping characters from the JSON.
-      if ((typeof part === 'string' || typeof part === 'number') && String(part).length) {
-        if (firstTokenMs === null) firstTokenMs = Date.now() - startedAt;
-        content += String(part);
-        onProgress?.({ firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount });
-      }
-    } catch { /* Ignore incomplete or non-JSON SSE records. */ }
-    return false;
-  };
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    chunkCount++; byteCount += value.byteLength;
-    if (firstByteMs === null) firstByteMs = Date.now() - startedAt;
-    onProgress?.({ firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount });
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? '';
-    for (const line of lines) if (consume(line)) {
-      await reader.cancel().catch(() => undefined);
-      return { content, usage, firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount };
-    }
-  }
-  buffer += decoder.decode();
-  if (buffer.trim()) consume(buffer.trim());
-  return { content, usage, firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount };
-};
-
 const SYSTEM_PROMPT = `You are LOKAL AI's multilingual semantic prompt understanding engine.
 Interpret unrestricted creative requests in Persian, English, mixed language, and other languages. Never use topic dictionaries, keyword maps, or phrase-specific rules.
 Extract meaning into Semantic Prompt IR v1. Preserve intent, negation, exact names, numbers, counts, relationships, and all positive and negative constraints. Explicit user constraints always override stereotypical defaults associated with a subject: for example, a snowman explicitly requested in summer must be represented in a summer environment, never silently moved to winter. Do not infer a season, weather, location, or background from the subject alone. Never invent scene details, people, actions, camera settings, style, text, brands, output parameters, or provider capabilities.
@@ -274,7 +226,6 @@ Deno.serve(async (request: Request) => {
   let totalTokens: number | null = null;
   let providerCost: number | null = null;
   let providerHeadersMs: number | null = null;
-  let streamMetrics: { firstByteMs: number | null; firstTokenMs: number | null; streamMs: number; chunkCount: number; byteCount: number } | null = null;
 
   try {
     const userText = [
@@ -300,8 +251,13 @@ Deno.serve(async (request: Request) => {
           { role: "user", content: userText },
         ],
         temperature: 0,
-        max_completion_tokens: 900,
-        stream: true,
+        max_completion_tokens: 1800,
+        // GLM-4.7-Flash enables reasoning by default. Disable it for this
+        // constrained extraction task so reasoning tokens cannot replace or
+        // precede the required Semantic IR JSON response.
+        chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
+        response_format: { type: "json_object" },
+        stream: false,
       }),
     });
 
@@ -337,19 +293,29 @@ Deno.serve(async (request: Request) => {
       }, 502, cors);
     }
 
-    const streamed = await readChatCompletionStream(response, providerStartedAt, (metrics) => { streamMetrics = metrics; });
-    streamMetrics = { firstByteMs: streamed.firstByteMs, firstTokenMs: streamed.firstTokenMs, streamMs: streamed.streamMs, chunkCount: streamed.chunkCount, byteCount: streamed.byteCount };
-    const usage = streamed.usage ?? {};
+    providerHeadersMs = Date.now() - providerStartedAt;
+    const completion = await response.json().catch(() => null);
+    if (!completion || typeof completion !== "object" || Array.isArray(completion)) {
+      outcome = "invalid_output";
+      console.error("GLM returned a non-JSON completion envelope", { requestId, responseContentType: response.headers.get("content-type") });
+      return reply({ success: false, error: "The understanding model returned an invalid response", request_id: requestId }, 502, cors);
+    }
+    const usage = (completion as Record<string, any>).usage ?? {};
     promptTokens = Number.isInteger(usage.prompt_tokens) ? usage.prompt_tokens : null;
     completionTokens = Number.isInteger(usage.completion_tokens) ? usage.completion_tokens : null;
     totalTokens = Number.isInteger(usage.total_tokens) ? usage.total_tokens : null;
     providerCost = typeof usage.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : null;
 
-    const content = streamed.content;
-    if (typeof content !== "string") {
-      outcome = "invalid_output";
-      return reply({ success: false, error: "The understanding model returned an invalid response", request_id: requestId }, 502, cors);
-    }
+    const choice = Array.isArray((completion as Record<string, any>).choices)
+      ? (completion as Record<string, any>).choices[0]
+      : null;
+    const message = choice && typeof choice === "object" ? choice.message : null;
+    const rawContent = message && typeof message === "object" ? message.content : null;
+    const content = typeof rawContent === "string"
+      ? rawContent
+      : Array.isArray(rawContent)
+        ? rawContent.filter((part: any) => part && typeof part.text === "string").map((part: any) => part.text).join("")
+        : "";
 
     let ir: unknown;
     try {
@@ -371,11 +337,8 @@ Deno.serve(async (request: Request) => {
           contentLength: content.length,
           startsWithObject: content.trimStart().startsWith("{"),
           endsWithObject: content.trimEnd().endsWith("}"),
-          firstByteMs: streamMetrics?.firstByteMs ?? null,
-          firstTokenMs: streamMetrics?.firstTokenMs ?? null,
-          streamMs: streamMetrics?.streamMs ?? null,
-          chunkCount: streamMetrics?.chunkCount ?? 0,
-          byteCount: streamMetrics?.byteCount ?? 0,
+          finishReason: choice?.finish_reason ?? null,
+          messageKeys: message && typeof message === "object" ? Object.keys(message) : [],
         });
         return reply({ success: false, error: "The understanding model returned malformed JSON", request_id: requestId }, 502, cors);
       }
@@ -410,14 +373,11 @@ Deno.serve(async (request: Request) => {
         provider_cost_usd: providerCost,
         latency_ms: Date.now() - startedAt,
       provider_headers_ms: providerHeadersMs,
-      first_byte_ms: streamMetrics?.firstByteMs ?? null,
-      first_token_ms: streamMetrics?.firstTokenMs ?? null,
-      stream_ms: streamMetrics?.streamMs ?? null,
       },
     }, 200, cors);
   } catch (error) {
     outcome = error instanceof Error && error.name === "AbortError" ? "timeout" : "provider_error";
-    console.error("Prompt understanding request failed", { requestId, model, outcome, elapsedMs: Date.now() - startedAt, providerHeadersMs, streamMetrics });
+    console.error("Prompt understanding request failed", { requestId, model, outcome, elapsedMs: Date.now() - startedAt, providerHeadersMs });
     return reply({
       success: false,
       error: outcome === "timeout" ? "Prompt understanding timed out" : "Prompt understanding failed",
