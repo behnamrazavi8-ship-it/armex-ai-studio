@@ -125,7 +125,7 @@ export async function handleImageEditApi(
                 role: "system",
                 content: "You compile image-edit instructions for FLUX.2 Klein. Translate Persian or mixed-language instructions into precise English. Preserve exactly what must change and what must remain unchanged, including object identity, count, shape, color, materials, placement, background, perspective, and all negative constraints. Do not add unrequested objects or redesign untouched parts. For multiple reference images, keep their roles distinct and refer to their order only when the user specifies which image supplies which element. Return only the final editing prompt, with no explanation or Markdown."
               },
-              { role: "user", content: "Compile this exact image-edit request without changing its meaning:\\n\\n" + prompt }
+              { role: "user", content: "Compile this exact image-edit request without changing its meaning:\n\n" + prompt }
             ],
             temperature: 0.1,
             max_tokens: 500,
@@ -136,7 +136,7 @@ export async function handleImageEditApi(
       const result = await response.json();
       const content = result?.result?.response ?? result?.response;
       compiledPrompt = typeof content === "string"
-        ? content.replace(/^\\s*\`\`\`(?:text)?\\s*/i, "").replace(/\\s*\`\`\`\\s*$/, "").trim()
+        ? content.replace(/^\s*\`\`\`(?:text)?\s*/i, "").replace(/\s*\`\`\`\s*$/, "").trim()
         : "";
       console.log("Image edit prompt compiled with GLM", {
         requestId,
