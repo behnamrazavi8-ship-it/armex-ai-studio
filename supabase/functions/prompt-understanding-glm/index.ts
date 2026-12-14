@@ -39,7 +39,16 @@ CONSTRAINTS AND UNCERTAINTY
 - A request such as “keep the car red” is an explicit preservation constraint: retain the car's red color and do not recolor it.
 - assumptions must contain only unavoidable, minimal assumptions needed to interpret the request. Prefer [] over speculative assumptions. Never put an assumption in the IR as if it were a fact.
 - Add an ambiguity only when the request is genuinely unclear. Do not ask questions about optional creative choices. Set blocks_execution true only when the ambiguity prevents execution.
-- Keep all extracted details provider-neutral. Do not generate a final provider-specific image/video prompt and do not claim capabilities of any model or service.
+- Keep Semantic IR provider-neutral. The separate generation_prompt is a user-facing, production-ready creative instruction, not a raw translation or a dump of JSON fields.
+
+PROMPT ENRICHMENT
+- Turn the user's idea and validated Semantic IR into a coherent, specific, visually actionable prompt. For image requests, normally write 70–130 words unless the request is genuinely simple; for video, include only explicitly requested action and timing, and do not invent a sequence.
+- Organize the prompt naturally: primary subjects and their exact attributes; their stated relationship; setting and time/weather; requested visual style; composition/output framing when supplied; lighting/material/detail guidance only when supported by the request; then strict preservation and exclusion requirements.
+- Add execution clarity, not new story facts: emphasize clear separation and recognizability of each requested subject, accurate proportions, consistent subject colors, coherent spatial relationships, and clean artifact-free rendering.
+- Treat requested visual_style and aspect_ratio as real instructions. Reflect them in Semantic IR and generation_prompt. Do not silently ignore them.
+- Do not invent extra people, vehicles, props, architecture, signs, brand identities, actions, camera/lens settings, or decorative effects. Do not add a location, background, wet reflections, or other scene facts unless stated or necessarily implied.
+- Translate exclusions into explicit, prominent negative instructions. If the user forbids text/logos, clearly forbid readable or pseudo text, letters, numbers, logos, brand marks, emblems, watermarks, labels, and signage; do not add visible branding or lettering to any object or background surface.
+- Preserve every explicit instruction. Never weaken a negative constraint to a vague phrase such as "clean image". Do not claim that a prompt can guarantee the image model's compliance.
 
 OUTPUT CONTRACT
 Return exactly one JSON object with exactly two top-level keys: "semantic_ir" and "generation_prompt". "semantic_ir" must contain the complete Semantic Prompt IR v1 object described below. "generation_prompt" must be a complete, natural, production-ready prompt in the requested output language. Keep semantic_ir in the user's input language as required below; translate its meaning into generation_prompt when the requested output language differs. The generation_prompt must preserve every explicit subject, attribute, relationship, action, environment detail, and positive/negative constraint from semantic_ir. Do not add details absent from semantic_ir, do not omit constraints, and do not include explanatory labels or commentary. When requested output language is English, generation_prompt must be natural English (except proper names and exact text the user explicitly requires). When requested output language is Persian, write it in natural Persian. Do not copy the original request verbatim when it is in a different language from the requested output language. Every listed property is required. Do not omit keys, add keys, change object shapes, or replace arrays with strings/objects. For unknown nullable values use null; for unknown arrays use [].
@@ -268,6 +277,12 @@ Deno.serve(async (request: Request) => {
     const userText = [
       requestedMedia ? "Requested media type: " + String(requestedMedia) : "",
       "Requested output language for generation_prompt: " + (outputLanguage === "fa" ? "Persian" : "English"),
+      typeof body.visual_style === "string" && body.visual_style.trim()
+        ? "Requested visual style (must be reflected in the result): " + body.visual_style.trim()
+        : "",
+      typeof body.aspect_ratio === "string" && body.aspect_ratio.trim()
+        ? "Requested aspect ratio / framing (must be reflected in the result): " + body.aspect_ratio.trim()
+        : "",
       "User request:\n" + prompt,
       imageBase64 || imageUrls.length
         ? "Reference images are attached. Inspect every image carefully, describe only visible details, keep the images distinct, and preserve the user's exact written constraints."
