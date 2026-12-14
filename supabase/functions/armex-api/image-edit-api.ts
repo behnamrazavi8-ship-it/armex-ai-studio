@@ -2,7 +2,6 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const BUCKET = "lokal-ai-images";
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...cors } });
@@ -34,7 +33,7 @@ async function signedUrl(db: SupabaseClient, path: string): Promise<string> {
 
 export async function handleImageEditApi(
   db: SupabaseClient, userId: string, action: string, body: Record<string, unknown> | null,
-  jobId: string, openRouterKey: string, cors: HeadersInit,
+  jobId: string, cloudflareAccountId: string, cloudflareApiToken: string, cors: HeadersInit,
 ): Promise<Response> {
   if (action === "image_edit_quota") {
     const today = new Date().toISOString().slice(0, 10);
@@ -102,52 +101,57 @@ export async function handleImageEditApi(
   if (Number(quotaRow?.edits_used || 0) >= 5) {
     return json({ success: false, code: "daily_quota_exceeded", error: "سهمیه رایگان امروزت تمام شده است.", used: 5, limit: 5 }, 429, cors);
   }
-  if (!openRouterKey) return fail("هوش معنایی ویرایش تصویر موقتاً در دسترس نیست.", 503, cors);
+  if (!cloudflareAccountId || !cloudflareApiToken) {
+    return fail("مترجم رایگان GLM هنوز روی سرور تنظیم نشده است؛ سهمیه‌ای مصرف نشده است.", 503, cors);
+  }
   let compiledPrompt = "";
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      const response = await fetch(OPENROUTER_URL + "/chat/completions", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: "Bearer " + openRouterKey,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://lokal-ai.net",
-          "X-Title": "LOKAL AI Image Edit Prompt Compiler",
+      const response = await fetch(
+        "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(cloudflareAccountId) +
+          "/ai/run/@cf/zai-org/glm-4.7-flash",
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: "Bearer " + cloudflareApiToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messages: [
+              {
+                role: "system",
+                content: "You compile image-edit instructions for FLUX.2 Klein. Translate Persian or mixed-language instructions into precise English. Preserve exactly what must change and what must remain unchanged, including object identity, count, shape, color, materials, placement, background, perspective, and all negative constraints. Do not add unrequested objects or redesign untouched parts. For multiple reference images, keep their roles distinct and refer to their order only when the user specifies which image supplies which element. Return only the final editing prompt, with no explanation or Markdown."
+              },
+              { role: "user", content: "Compile this exact image-edit request without changing its meaning:\\n\\n" + prompt }
+            ],
+            temperature: 0.1,
+            max_tokens: 500,
+          }),
         },
-        body: JSON.stringify({
-          model: "openai/gpt-4o-mini",
-          temperature: 0.1,
-          max_tokens: 500,
-          messages: [
-            {
-              role: "system",
-              content: "You compile image-edit instructions for FLUX.2 Klein. Translate Persian or mixed-language instructions into precise English. Preserve exactly what must change and what must remain unchanged, including object identity, count, shape, color, materials, placement, background, perspective, and all negative constraints. Do not add unrequested objects or redesign untouched parts. For multiple reference images, keep their roles distinct and refer to their order only when the user specifies which image supplies which element. Return only the final editing prompt, with no explanation or Markdown."
-            },
-            { role: "user", content: "Compile this exact image-edit request without changing its meaning:\n\n" + prompt }
-          ]
-        }),
-      });
-      if (!response.ok) throw new Error("EDIT_PROMPT_COMPILER_HTTP_" + response.status);
+      );
+      if (!response.ok) throw new Error("GLM_PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
-      const content = result.choices?.[0]?.message?.content;
+      const content = result?.result?.response ?? result?.response;
       compiledPrompt = typeof content === "string"
-        ? content.replace(/^\s*```(?:text)?\s*/i, "").replace(/\s*```\s*$/, "").trim()
+        ? content.replace(/^\\s*\`\`\`(?:text)?\\s*/i, "").replace(/\\s*\`\`\`\\s*$/, "").trim()
         : "";
-      console.log("Image edit prompt compiled", {
+      console.log("Image edit prompt compiled with GLM", {
         requestId,
-        inputTokens: Number(result.usage?.prompt_tokens || 0),
-        outputTokens: Number(result.usage?.completion_tokens || 0),
-        providerCostUsd: Number.isFinite(Number(result.usage?.cost)) ? Number(result.usage.cost) : null,
+        inputTokens: Number(result?.result?.usage?.prompt_tokens || result?.usage?.prompt_tokens || 0),
+        outputTokens: Number(result?.result?.usage?.completion_tokens || result?.usage?.completion_tokens || 0),
       });
     } finally {
       clearTimeout(timeout);
     }
   } catch (error) {
-    console.error("Image edit prompt compilation failed", { requestId, code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80) });
-    return fail("دستور ویرایش برای موتور تصویر به‌درستی آماده نشد؛ سهمیه‌ای مصرف نشده است. دوباره تلاش کن.", 502, cors);
+    console.error("GLM image edit prompt compilation failed", {
+      requestId,
+      code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80),
+    });
+    return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه‌ای مصرف نشده است. دوباره تلاش کن.", 502, cors);
   }
   if (!compiledPrompt || compiledPrompt.length > 1600) {
     return fail("دستور نهایی ویرایش معتبر نیست؛ سهمیه‌ای مصرف نشده است.", 502, cors);
