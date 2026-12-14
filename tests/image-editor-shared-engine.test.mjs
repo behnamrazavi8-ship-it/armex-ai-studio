@@ -22,7 +22,7 @@ test("selected source images can be removed individually and final output downlo
 
 test("dedicated Image Editor uses the authenticated same-origin raw upload route and shared edit_image path", () => {
   assert.match(editor, /action: "chat_media_upload"/);
-  assert.match(editor, /callArmexApi\([\s\S]*?file, \{ raw: true \}\)/);
+  assert.match(editor, /callArmexApi\\([\\s\\S]*?file,\\s*\\{\\s*raw:\\s*true\\s*\\},?\\s*\\)/);
   assert.match(editor, /uploaded\.attachment\.status !== "ready"/);
   assert.doesNotMatch(editor, /uploadToSignedUrl|create_media_upload|complete_media_upload/);
   assert.match(editor, /action: "edit_image"/);
