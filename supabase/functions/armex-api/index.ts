@@ -901,8 +901,9 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const openRouterKey = env("OPENROUTER_API_KEY");
-  const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
-  const cloudflareApiToken = Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim() || "";
+  const configuredCloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
+  const cloudflareAccountId = configuredCloudflareAccountId.replace(/^ID(?=[0-9a-f]{32}$)/i, "");
+  const cloudflareApiToken = Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN")?.trim() || "";
   if (request.method === "GET" && url.searchParams.get("action") === "models") {
     try {
       const controller = new AbortController();
