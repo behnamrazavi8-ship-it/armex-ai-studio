@@ -261,7 +261,10 @@ Deno.serve(async (request: Request) => {
     return reply({ success: false, error: "Rate limit reached. Please try again later." }, 429, cors);
   }
 
-  const requestId = crypto.randomUUID();
+  const suppliedRequestId = typeof body.request_id === "string" ? body.request_id.trim() : "";
+  const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedRequestId)
+    ? suppliedRequestId
+    : crypto.randomUUID();
   const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -472,7 +475,7 @@ Deno.serve(async (request: Request) => {
   } finally {
     clearTimeout(timeout);
     const latency = Date.now() - startedAt;
-    const usageResult = await stagingRestRequest(
+    const usageWrite = stagingRestRequest(
       "/rest/v1/prompt_intelligence_usage",
       "POST",
       {
@@ -485,7 +488,11 @@ Deno.serve(async (request: Request) => {
         latency_ms: latency,
         outcome,
       },
-    ).catch((error) => ({ ok: false, status: 0, data: null }));
-    if (!usageResult.ok) console.error("Prompt usage record could not be saved", { requestId, status: usageResult.status });
+    ).then((usageResult) => {
+      if (!usageResult.ok) console.error("Prompt usage record could not be saved", { requestId, status: usageResult.status });
+    }).catch((error) => {
+      console.error("Prompt usage record could not be saved", { requestId, reason: error instanceof Error ? error.message : "unknown" });
+    });
+    EdgeRuntime.waitUntil(usageWrite);
   }
 });
