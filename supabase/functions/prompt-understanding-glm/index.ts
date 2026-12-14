@@ -15,6 +15,16 @@ CORE FIDELITY
 - If a value is not stated or safely entailed, use null or [] as specified. Do not turn uncertainty into a confident assertion.
 - Do not omit, weaken, reinterpret, or contradict any explicit instruction. Explicit constraints override defaults and conventions.
 
+
+LEXICAL IDENTITY AND OBJECT-FORM FIDELITY
+- Preserve the identity and physical form expressed by the user's actual head noun. Do not silently replace it with a neighboring, more familiar, or more functional object category.
+- A translation may clarify the noun, but must not change what the object is. Do not turn a board, panel, sign, frame, plate, or other named surface into a case, cabinet, box, showcase, shelf, or container unless the user explicitly describes that enclosing structure.
+- Do not infer an enclosed container merely because the user says that other objects are "inside" or arranged within the named object. "Inside" can describe placement within an open area or bounded design; it does not by itself establish walls, a lid, a door, a glass enclosure, shelves, or a display-case construction.
+- Preserve the described object's stated or implied geometry and construction. Do not invent depth, thickness, walls, doors, a base, a pedestal, or an enclosure to make the scene more conventional.
+- Keep the main object as the same entity across semantic_ir and generation_prompt. Do not use a more specific English noun in generation_prompt than the source wording supports. If the source noun is genuinely ambiguous, choose the closest neutral translation that preserves its category, and record the ambiguity rather than guessing a different object.
+- Example of the distinction: a "glass board/panel decorated with items inside it" must remain a glass board/panel with the items arranged within its described area; it must not become a glass display case/showcase unless the user explicitly asks for a display case.
+- In the final prompt, describe the requested object directly and positively. Avoid wording that smuggles in a different construction (for example, "display case", "showcase", or "cabinet") when those forms were not requested.
+
 SUBJECT PARSING — IMPORTANT
 - Each subjects[].name is the main entity's canonical noun / head noun, not an adjective, color, material, quality, action, or modifier.
 - Each subjects[].kind is its broad semantic category (for example: vehicle, person, animal, building, furniture, food, plant, product, or object).
