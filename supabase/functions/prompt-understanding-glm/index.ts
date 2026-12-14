@@ -42,8 +42,8 @@ CONSTRAINTS AND UNCERTAINTY
 - Keep all extracted details provider-neutral. Do not generate a final provider-specific image/video prompt and do not claim capabilities of any model or service.
 
 OUTPUT CONTRACT
-Return exactly one JSON object conforming to Semantic Prompt IR v1. Every listed property is required. Do not omit keys, add keys, change object shapes, or replace arrays with strings/objects. For unknown nullable values use null; for unknown arrays use [].
-Top-level required keys: version, input_language, media_type, user_intent, subjects, actions, environment, composition, style, camera, lighting, color_palette, materials, mood, text_elements, constraints, output, ambiguities, assumptions.
+Return exactly one JSON object with exactly two top-level keys: "semantic_ir" and "generation_prompt". "semantic_ir" must contain the complete Semantic Prompt IR v1 object described below. "generation_prompt" must be a complete, natural, production-ready prompt in the requested output language. Keep semantic_ir in the user's input language as required below; translate its meaning into generation_prompt when the requested output language differs. The generation_prompt must preserve every explicit subject, attribute, relationship, action, environment detail, and positive/negative constraint from semantic_ir. Do not add details absent from semantic_ir, do not omit constraints, and do not include explanatory labels or commentary. When requested output language is English, generation_prompt must be natural English (except proper names and exact text the user explicitly requires). When requested output language is Persian, write it in natural Persian. Do not copy the original request verbatim when it is in a different language from the requested output language. Every listed property is required. Do not omit keys, add keys, change object shapes, or replace arrays with strings/objects. For unknown nullable values use null; for unknown arrays use [].
+semantic_ir required keys: version, input_language, media_type, user_intent, subjects, actions, environment, composition, style, camera, lighting, color_palette, materials, mood, text_elements, constraints, output, ambiguities, assumptions. The response wrapper must contain exactly semantic_ir and generation_prompt.
 Schema shape:
 - subjects: array of {name:string, kind:string, attributes:string[], position:string|null, relations:string[]}
 - actions: array of {actor:string|null, action:string, target:string|null, timing:string|null}
@@ -186,6 +186,7 @@ Deno.serve(async (request: Request) => {
     return reply({ success: false, error: "Prompt must contain 1 to 8000 characters" }, 400, cors);
   }
   const requestedMedia = body.media_type;
+  const outputLanguage = body.output_language === "fa" ? "fa" : "en";
   if (requestedMedia !== undefined && !["image", "video", "audio", "design"].includes(String(requestedMedia))) {
     return reply({ success: false, error: "Unsupported media_type" }, 400, cors);
   }
@@ -266,6 +267,7 @@ Deno.serve(async (request: Request) => {
   try {
     const userText = [
       requestedMedia ? "Requested media type: " + String(requestedMedia) : "",
+      "Requested output language for generation_prompt: " + (outputLanguage === "fa" ? "Persian" : "English"),
       "User request:\n" + prompt,
       imageBase64 || imageUrls.length
         ? "Reference images are attached. Inspect every image carefully, describe only visible details, keep the images distinct, and preserve the user's exact written constraints."
@@ -353,9 +355,9 @@ Deno.serve(async (request: Request) => {
         ? rawContent.filter((part: any) => part && typeof part.text === "string").map((part: any) => part.text).join("")
         : "";
 
-    let ir: unknown;
+    let responseObject: unknown;
     try {
-      ir = JSON.parse(content);
+      responseObject = JSON.parse(content);
     } catch {
       // Permit harmless Markdown fences or leading/trailing prose, but never relax schema validation.
       const objectStart = content.indexOf("{");
@@ -365,7 +367,7 @@ Deno.serve(async (request: Request) => {
         : "";
       try {
         if (!candidate) throw new Error("JSON object not found");
-        ir = JSON.parse(candidate);
+        responseObject = JSON.parse(candidate);
       } catch {
         outcome = "invalid_output";
         console.error("GLM returned malformed JSON", {
@@ -378,6 +380,20 @@ Deno.serve(async (request: Request) => {
         });
         return reply({ success: false, error: "The understanding model returned malformed JSON", request_id: requestId }, 502, cors);
       }
+    }
+
+    const responseRecord = responseObject && typeof responseObject === "object" && !Array.isArray(responseObject)
+      ? responseObject as Record<string, unknown>
+      : null;
+    const wrapped = Boolean(responseRecord && "semantic_ir" in responseRecord);
+    let ir: unknown = wrapped ? responseRecord?.semantic_ir : responseObject;
+    const generationPrompt = wrapped && typeof responseRecord?.generation_prompt === "string"
+      ? responseRecord.generation_prompt.trim()
+      : "";
+    if (wrapped && (!generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000))) {
+      outcome = "invalid_output";
+      console.error("GLM omitted or returned an invalid generation prompt", { requestId, generationPromptLength: generationPrompt.length });
+      return reply({ success: false, error: "The final generation prompt was missing or invalid", request_id: requestId }, 502, cors);
     }
 
     // GLM occasionally omits the camera container even though every camera
@@ -415,6 +431,7 @@ Deno.serve(async (request: Request) => {
       success: true,
       request_id: requestId,
       ir,
+      generation_prompt: generationPrompt || null,
       usage: {
         model,
         prompt_tokens: promptTokens,
