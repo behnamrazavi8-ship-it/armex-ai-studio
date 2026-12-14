@@ -390,9 +390,13 @@ Deno.serve(async (request: Request) => {
     const generationPrompt = wrapped && typeof responseRecord?.generation_prompt === "string"
       ? responseRecord.generation_prompt.trim()
       : "";
-    if (wrapped && (!generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000))) {
+    if (!wrapped || !generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000)) {
       outcome = "invalid_output";
-      console.error("GLM omitted or returned an invalid generation prompt", { requestId, generationPromptLength: generationPrompt.length });
+      console.error("GLM omitted or returned an invalid generation prompt wrapper", {
+        requestId,
+        wrapped,
+        generationPromptLength: generationPrompt.length,
+      });
       return reply({ success: false, error: "The final generation prompt was missing or invalid", request_id: requestId }, 502, cors);
     }
 
