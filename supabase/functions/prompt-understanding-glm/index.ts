@@ -6,7 +6,7 @@ const MAX_PROMPT_CHARS = 8000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 55000;
 // Parse OpenAI-compatible SSE while measuring provider time-to-first-byte/token.
-const readChatCompletionStream = async (response: Response, startedAt: number) => {
+const readChatCompletionStream = async (response: Response, startedAt: number, onProgress?: (metrics: { firstByteMs: number | null; firstTokenMs: number | null; streamMs: number; chunkCount: number; byteCount: number }) => void) => {
   if (!response.body) throw new Error('GLM_STREAM_BODY_MISSING');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -26,6 +26,7 @@ const readChatCompletionStream = async (response: Response, startedAt: number) =
       if (typeof part === 'string' && part) {
         if (firstTokenMs === null) firstTokenMs = Date.now() - startedAt;
         content += part;
+        onProgress?.({ firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount });
       }
     } catch { /* Ignore incomplete or non-JSON SSE records. */ }
     return false;
@@ -36,6 +37,7 @@ const readChatCompletionStream = async (response: Response, startedAt: number) =
     if (!value) continue;
     chunkCount++; byteCount += value.byteLength;
     if (firstByteMs === null) firstByteMs = Date.now() - startedAt;
+    onProgress?.({ firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount });
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() ?? '';
@@ -333,7 +335,7 @@ Deno.serve(async (request: Request) => {
       }, 502, cors);
     }
 
-    const streamed = await readChatCompletionStream(response, providerStartedAt);
+    const streamed = await readChatCompletionStream(response, providerStartedAt, (metrics) => { streamMetrics = metrics; });
     streamMetrics = { firstByteMs: streamed.firstByteMs, firstTokenMs: streamed.firstTokenMs, streamMs: streamed.streamMs, chunkCount: streamed.chunkCount, byteCount: streamed.byteCount };
     const usage = streamed.usage ?? {};
     promptTokens = Number.isInteger(usage.prompt_tokens) ? usage.prompt_tokens : null;
