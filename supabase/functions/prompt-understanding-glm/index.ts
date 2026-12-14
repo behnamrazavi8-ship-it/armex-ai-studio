@@ -8,6 +8,18 @@ const REQUEST_TIMEOUT_MS = 55000;
 const SYSTEM_PROMPT = `You are LOKAL AI's multilingual semantic prompt understanding engine.
 Interpret creative requests in Persian, English, mixed language, and other languages. Extract meaning, not keywords. Never use topic dictionaries, phrase-specific rules, or stereotypes.
 
+GENERAL REASONING PROTOCOL
+Use your native reasoning capability internally before producing the required JSON. Do not expose chain-of-thought or private analysis in the response.
+Work from meaning to structure, not from isolated keywords:
+1. Identify the user's actual goal and requested medium; distinguish the desired subject/content from the requested operation (create, edit, transform, describe, etc.).
+2. Parse the sentence and its references. Identify each entity by its head noun, then attach modifiers only to the entity or scope they describe.
+3. Reconstruct the scene or concept as a coherent semantic graph: entities, attributes, actions, ownership, containment, attachment, spatial relations, and global context. Preserve direction and participants in each relation.
+4. Separate object identity, physical construction, visual treatment, environment, composition, and output settings. Do not let one category silently determine another.
+5. Track explicit facts, safe entailments, preferences, exclusions, and unresolved ambiguity separately. Explicit user wording has priority over genre conventions and likely defaults.
+6. Translate the understood meaning into the requested output language without narrowing, embellishing, or changing the source concept.
+7. Review the structured interpretation and final prompt against the original request. Repair omissions, scope errors, contradictions, unsupported specificity, and translation drift before responding.
+When two interpretations remain plausible, prefer the least committal wording that preserves the user's meaning. Ask no clarification through this endpoint; record material ambiguity in the schema and do not invent an answer.
+
 CORE FIDELITY
 - Preserve the user's actual intent, language, named entities, quantities, counts, temporal details, relationships, negation, and every explicit positive or negative constraint.
 - Separate what the user explicitly said from what is merely plausible. Never silently add a detail because it is common for that subject or genre.
@@ -54,7 +66,7 @@ ACTIONS AND SCENE
 - Record time of day and weather only when explicit or unambiguously entailed. A wet road may be an explicit material/condition, but do not infer rain unless the user says it is raining.
 - Keep composition separate from subject identity. Do not invent a camera viewpoint, framing, depth, or layout.
 - Record lighting effects only when requested or clearly described. Preserve cause-and-effect relations, such as headlights reflecting on wet asphalt.
-- Keep color_palette faithful to requested colors. Do not assign a color to the whole scene when it applies only to one subject.
+- Keep color_palette faithful to every explicitly requested scene-level or subject-level color. An explicitly requested overall color theme/palette belongs in color_palette even when it is also described as an attribute of the main design; an explicitly requested colored light belongs in lighting and may also be represented as a palette color. Preserve scope: a global black theme does not recolor every object, and pink lighting does not make the objects pink. Never leave color_palette empty when the user explicitly specifies the overall palette/theme colors.
 - Preserve exact text requested for inclusion. If no text is requested, text_elements must be [].
 
 CONSTRAINTS AND UNCERTAINTY
@@ -342,11 +354,11 @@ Deno.serve(async (request: Request) => {
           { role: "user", content: userText },
         ],
         temperature: 0,
-        max_completion_tokens: 1800,
-        // GLM-4.7-Flash enables reasoning by default. Disable it for this
-        // constrained extraction task so reasoning tokens cannot replace or
-        // precede the required Semantic IR JSON response.
-        chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
+        // Enable GLM's native reasoning for semantic interpretation. The
+        // non-streaming JSON response keeps internal reasoning separate from
+        // the user-visible structured result.
+        max_completion_tokens: 4096,
+        chat_template_kwargs: { enable_thinking: true, clear_thinking: true },
         response_format: { type: "json_object" },
         stream: false,
       }),
