@@ -80,3 +80,13 @@ test("GLM performs a general semantic fidelity review before returning the final
   assert.match(endpoint, /Cross-output consistency/);
   assert.match(endpoint, /Media suitability/);
 });
+
+
+test("GLM preserves the user's lexical object identity and does not invent an enclosing container", () => {
+  assert.match(endpoint, /LEXICAL IDENTITY AND OBJECT-FORM FIDELITY/);
+  assert.match(endpoint, /Preserve the identity and physical form expressed by the user's actual head noun/);
+  assert.match(endpoint, /Do not infer an enclosed container merely because the user says that other objects are "inside"/);
+  assert.match(endpoint, /must remain a glass board\/panel with the items arranged within its described area/);
+  assert.match(endpoint, /must not become a glass display case\/showcase unless the user explicitly asks for a display case/);
+  assert.match(endpoint, /Do not use a more specific English noun in generation_prompt than the source wording supports/);
+});
