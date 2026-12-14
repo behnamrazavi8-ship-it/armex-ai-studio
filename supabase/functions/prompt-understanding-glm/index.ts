@@ -1,5 +1,4 @@
 import { validateSemanticPromptIR } from "./validate-ir.mjs";
-import semanticPromptIrSchema from "./semantic-prompt-ir.schema.json" with { type: "json" };
 
 const CLOUDFLARE_CHAT_URL = "https://api.cloudflare.com/client/v4/accounts";
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
