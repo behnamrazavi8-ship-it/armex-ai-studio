@@ -53,3 +53,11 @@ test("GLM preserves input-language Semantic IR and returns a separate requested-
   assert.match(endpoint, /generation_prompt: generationPrompt \|\| null/);
   assert.match(endpoint, /LANGUAGE CONSISTENCY IS REQUIRED/);
 });
+
+test("GLM receives selected visual style and aspect ratio and is instructed to produce a detailed, constraint-faithful prompt", () => {
+  assert.match(endpoint, /Requested visual style \(must be reflected in the result\)/);
+  assert.match(endpoint, /Requested aspect ratio \/ framing \(must be reflected in the result\)/);
+  assert.match(endpoint, /PROMPT ENRICHMENT/);
+  assert.match(endpoint, /readable or pseudo text/);
+  assert.match(endpoint, /Do not invent extra people, vehicles, props/);
+});
