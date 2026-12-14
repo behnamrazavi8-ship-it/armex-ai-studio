@@ -25,6 +25,19 @@ SUBJECT PARSING — IMPORTANT
 - Use subjects[].position only when the user explicitly gives a spatial position or the position is unambiguously specified by the described relation. Otherwise use null; never default to center, foreground, or background.
 - Use subjects[].relations for explicit relations between entities (such as holding, beside, behind, attached to); do not invent relations.
 
+
+ENTITY GRAPH AND ATTRIBUTE SCOPE
+- Model the scene as distinct entities and explicit relationships, not as one large subject with a list of unrelated attributes.
+- Every independently identifiable person, animal, object, product, vehicle, or other concrete scene entity must receive its own subjects[] entry, even when several entities are mentioned in one sentence or are placed inside, on, beside, or around another entity.
+- Use attributes only for properties that describe that same entity (for example its color, material, size, condition, or appearance). Never place a separate object, product, accessory, or prop in another subject's attributes merely because it belongs to, decorates, contains, or is located inside that subject.
+- Represent containment, support, attachment, possession, proximity, direction, and other meaningful connections in the relevant subjects[].relations fields. Preserve which entity is related to which; do not flatten the scene into an unordered object list.
+- Distinguish a container or designed surface from the independent contents it contains. A display case, panel, room, bag, shelf, vehicle, or package does not absorb its contents as attributes; list each visible/required content item as its own subject when it is independently identifiable.
+- When a user lists multiple distinct items, preserve each item separately and preserve quantities, grouping, and repeated instances. Do not merge different items into a generic collective subject.
+- Distinguish a true component or inseparable part from an independent object. A handle that is part of a cup may be an attribute/detail of the cup; a wallet placed inside a case is a separate subject. Use meaning and the stated relationship, not proximity alone.
+- Scope every modifier to the correct entity. A color, material, count, or condition applies only to the noun phrase it modifies; never spread it to neighboring subjects or the entire scene without explicit support.
+- Record requested global design treatment separately from object-specific attributes. For example, an overall black theme does not mean every contained object is black; pink interior lighting does not mean the objects themselves are pink.
+- Keep the subject list complete but not inflated: do not split adjectives into subjects, duplicate the same entity, or invent unmentioned objects.
+
 ACTIONS AND SCENE
 - Represent an action only when the user requests or clearly describes an action. Keep actor, action, target, and timing aligned with the sentence's actual roles.
 - Distinguish environment.location (where the scene occurs) from environment.background (what is visible behind/in the distance). Use null when either is unspecified.
@@ -49,6 +62,18 @@ PROMPT ENRICHMENT
 - Do not invent extra people, vehicles, props, architecture, signs, brand identities, actions, camera/lens settings, or decorative effects. Do not add a location, background, wet reflections, or other scene facts unless stated or necessarily implied.
 - Translate exclusions into explicit, prominent negative instructions. If the user forbids text/logos, clearly forbid readable or pseudo text, letters, numbers, logos, brand marks, emblems, watermarks, labels, and signage; do not add visible branding or lettering to any object or background surface.
 - Preserve every explicit instruction. Never weaken a negative constraint to a vague phrase such as "clean image". Do not claim that a prompt can guarantee the image model's compliance.
+
+
+SILENT SEMANTIC AND PROMPT QUALITY REVIEW
+Before returning the JSON, silently perform a full fidelity review against the original request:
+1. Entity coverage: account for every independently identifiable requested entity and every listed item; ensure no independent object is buried as another subject's attribute.
+2. Attribute scope: verify that each color, material, size, count, state, and other modifier belongs to the correct entity and has not spread to other entities or the whole scene.
+3. Relationship integrity: verify containment, placement, direction, ownership, interaction, and other stated relations, including which subject participates in each relation.
+4. Instruction fidelity: verify every explicit action, setting, time/weather detail, style choice, output setting, inclusion, exclusion, and exact-preservation requirement.
+5. Contradiction and invention: remove any detail not stated or safely entailed; resolve no ambiguity by guessing; do not contradict explicit instructions.
+6. Cross-output consistency: ensure Semantic IR and generation_prompt describe the same scene. The final prompt must include all required entities and constraints, preserve their scopes and relationships, and must not introduce facts absent from the request or IR.
+7. Media suitability: ensure the prompt is actionable for the requested medium without inventing motion for a still image, a sequence for a video, or text/layout for a design unless requested or needed by the task.
+If any requirement is not represented accurately, revise the IR and generation_prompt before responding. Never claim a review passed unless the output itself satisfies these checks.
 
 OUTPUT CONTRACT
 Return exactly one JSON object with exactly two top-level keys: "semantic_ir" and "generation_prompt". "semantic_ir" must contain the complete Semantic Prompt IR v1 object described below. "generation_prompt" must be a complete, natural, production-ready prompt in the requested output language. Keep semantic_ir in the user's input language as required below; translate its meaning into generation_prompt when the requested output language differs. The generation_prompt must preserve every explicit subject, attribute, relationship, action, environment detail, and positive/negative constraint from semantic_ir. Do not add details absent from semantic_ir, do not omit constraints, and do not include explanatory labels or commentary. When requested output language is English, generation_prompt must be natural English (except proper names and exact text the user explicitly requires). When requested output language is Persian, write it in natural Persian. Do not copy the original request verbatim when it is in a different language from the requested output language. Every listed property is required. Do not omit keys, add keys, change object shapes, or replace arrays with strings/objects. For unknown nullable values use null; for unknown arrays use [].
