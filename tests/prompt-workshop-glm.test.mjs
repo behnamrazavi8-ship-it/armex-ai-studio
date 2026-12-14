@@ -61,3 +61,22 @@ test("GLM receives selected visual style and aspect ratio and is instructed to p
   assert.match(endpoint, /readable or pseudo text/);
   assert.match(endpoint, /Do not invent extra people, vehicles, props/);
 });
+
+
+test("GLM models independent scene entities separately and scopes attributes and relationships correctly", () => {
+  assert.match(endpoint, /ENTITY GRAPH AND ATTRIBUTE SCOPE/);
+  assert.match(endpoint, /Every independently identifiable person, animal, object, product, vehicle, or other concrete scene entity must receive its own subjects\[\] entry/);
+  assert.match(endpoint, /Never place a separate object, product, accessory, or prop in another subject's attributes/);
+  assert.match(endpoint, /Distinguish a container or designed surface from the independent contents it contains/);
+  assert.match(endpoint, /Scope every modifier to the correct entity/);
+  assert.match(endpoint, /Record requested global design treatment separately from object-specific attributes/);
+});
+
+test("GLM performs a general semantic fidelity review before returning the final prompt", () => {
+  assert.match(endpoint, /SILENT SEMANTIC AND PROMPT QUALITY REVIEW/);
+  assert.match(endpoint, /Entity coverage/);
+  assert.match(endpoint, /Attribute scope/);
+  assert.match(endpoint, /Relationship integrity/);
+  assert.match(endpoint, /Cross-output consistency/);
+  assert.match(endpoint, /Media suitability/);
+});
