@@ -20,15 +20,22 @@ test("selected source images can be removed individually and final output downlo
   assert.match(editor, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(localUrl\), 60000\)/);
 });
 
-test("dedicated Image Editor uses the same secure upload and edit_image request path as Smart Chat", () => {
-  assert.match(editor, /action: "create_media_upload"/);
-  assert.match(editor, /uploadToSignedUrl/);
-  assert.match(editor, /action: "complete_media_upload"/);
+test("dedicated Image Editor uses the authenticated same-origin raw upload route and shared edit_image path", () => {
+  assert.match(editor, /action: "chat_media_upload"/);
+  assert.match(editor, /callArmexApi\([\s\S]*?file, \{ raw: true \}\)/);
+  assert.match(editor, /uploaded\.attachment\.status !== "ready"/);
+  assert.doesNotMatch(editor, /uploadToSignedUrl|create_media_upload|complete_media_upload/);
   assert.match(editor, /action: "edit_image"/);
   assert.match(editor, /conversation_id: conversationId, attachment_ids:/);
   assert.match(chat, /action:"edit_image"/);
   assert.match(chat, /conversation_id:conversationId,attachment_ids:/);
   assert.doesNotMatch(editor, /IMAGE_EDIT_QUEUE_ROLLED_OUT|IMAGE_EDIT_WORKER_READY/);
+});
+
+test("Image Editor preserves original image bytes and enforces the server's 20 MB image limit", () => {
+  assert.match(editor, /file\.size > 20 \* 1024 \* 1024/);
+  assert.match(editor, /file, \{ raw: true \}/);
+  assert.doesNotMatch(editor, /prepareImage|canvas\.toBlob|toDataURL|base64/);
 });
 
 test("the shared image edit API accepts one to three secure attachments and enqueues the existing multi-image worker job", () => {
