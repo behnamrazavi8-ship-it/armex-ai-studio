@@ -135,9 +135,7 @@ export async function handleImageEditApi(
       if (!response.ok) throw new Error("GLM_PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
       const content = result?.result?.response ?? result?.response;
-      compiledPrompt = typeof content === "string"
-        ? content.replace(/^\s*\`\`\`(?:text)?\s*/i, "").replace(/\s*\`\`\`\s*$/, "").trim()
-        : "";
+      compiledPrompt = typeof content === "string" ? content.trim() : "";
       console.log("Image edit prompt compiled with GLM", {
         requestId,
         inputTokens: Number(result?.result?.usage?.prompt_tokens || result?.usage?.prompt_tokens || 0),
