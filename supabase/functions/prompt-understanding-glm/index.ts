@@ -5,6 +5,49 @@ const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
 const MAX_PROMPT_CHARS = 8000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 55000;
+// Parse OpenAI-compatible SSE while measuring provider time-to-first-byte/token.
+const readChatCompletionStream = async (response: Response, startedAt: number) => {
+  if (!response.body) throw new Error('GLM_STREAM_BODY_MISSING');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', content = '', usage: Record<string, unknown> = {};
+  let firstByteMs: number | null = null, firstTokenMs: number | null = null;
+  let chunkCount = 0, byteCount = 0;
+  const streamStartedAt = Date.now();
+  const consume = (line: string) => {
+    if (!line.startsWith('data:')) return false;
+    const data = line.slice(5).trim();
+    if (!data) return false;
+    if (data === '[DONE]') return true;
+    try {
+      const event = JSON.parse(data);
+      if (event.usage && typeof event.usage === 'object') usage = event.usage;
+      const part = event.choices?.[0]?.delta?.content;
+      if (typeof part === 'string' && part) {
+        if (firstTokenMs === null) firstTokenMs = Date.now() - startedAt;
+        content += part;
+      }
+    } catch { /* Ignore incomplete or non-JSON SSE records. */ }
+    return false;
+  };
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    chunkCount++; byteCount += value.byteLength;
+    if (firstByteMs === null) firstByteMs = Date.now() - startedAt;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? '';
+    for (const line of lines) if (consume(line)) {
+      await reader.cancel().catch(() => undefined);
+      return { content, usage, firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount };
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) consume(buffer.trim());
+  return { content, usage, firstByteMs, firstTokenMs, streamMs: Date.now() - streamStartedAt, chunkCount, byteCount };
+};
 
 const SYSTEM_PROMPT = `You are LOKAL AI's multilingual semantic prompt understanding engine.
 Interpret unrestricted creative requests in Persian, English, mixed language, and other languages. Never use topic dictionaries, keyword maps, or phrase-specific rules.
@@ -226,6 +269,8 @@ Deno.serve(async (request: Request) => {
   let completionTokens: number | null = null;
   let totalTokens: number | null = null;
   let providerCost: number | null = null;
+  let providerHeadersMs: number | null = null;
+  let streamMetrics: { firstByteMs: number | null; firstTokenMs: number | null; streamMs: number; chunkCount: number; byteCount: number } | null = null;
 
   try {
     const userText = [
@@ -236,6 +281,7 @@ Deno.serve(async (request: Request) => {
         : "",
     ].filter(Boolean).join("\n\n");
     const cloudflareUrl = CLOUDFLARE_CHAT_URL + "/" + accountId + "/ai/v1/chat/completions";
+    const providerStartedAt = Date.now();
     const response = await fetch(cloudflareUrl, {
       method: "POST",
       signal: controller.signal,
@@ -250,11 +296,12 @@ Deno.serve(async (request: Request) => {
           { role: "user", content: userText },
         ],
         temperature: 0,
-        max_completion_tokens: 1800,
-        stream: false,
+        max_completion_tokens: 1500,
+        stream: true,
       }),
     });
 
+    providerHeadersMs = Date.now() - providerStartedAt;
     if (!response.ok) {
       const providerStatus = response.status;
       const providerBody = await response.text();
@@ -286,14 +333,15 @@ Deno.serve(async (request: Request) => {
       }, 502, cors);
     }
 
-    const payload = await response.json();
-    const usage = payload?.usage ?? {};
+    const streamed = await readChatCompletionStream(response, providerStartedAt);
+    streamMetrics = { firstByteMs: streamed.firstByteMs, firstTokenMs: streamed.firstTokenMs, streamMs: streamed.streamMs, chunkCount: streamed.chunkCount, byteCount: streamed.byteCount };
+    const usage = streamed.usage ?? {};
     promptTokens = Number.isInteger(usage.prompt_tokens) ? usage.prompt_tokens : null;
     completionTokens = Number.isInteger(usage.completion_tokens) ? usage.completion_tokens : null;
     totalTokens = Number.isInteger(usage.total_tokens) ? usage.total_tokens : null;
     providerCost = typeof usage.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : null;
 
-    const content = payload?.choices?.[0]?.message?.content;
+    const content = streamed.content;
     if (typeof content !== "string") {
       outcome = "invalid_output";
       return reply({ success: false, error: "The understanding model returned an invalid response", request_id: requestId }, 502, cors);
@@ -335,11 +383,15 @@ Deno.serve(async (request: Request) => {
         total_tokens: totalTokens,
         provider_cost_usd: providerCost,
         latency_ms: Date.now() - startedAt,
+      provider_headers_ms: providerHeadersMs,
+      first_byte_ms: streamMetrics?.firstByteMs ?? null,
+      first_token_ms: streamMetrics?.firstTokenMs ?? null,
+      stream_ms: streamMetrics?.streamMs ?? null,
       },
     }, 200, cors);
   } catch (error) {
     outcome = error instanceof Error && error.name === "AbortError" ? "timeout" : "provider_error";
-    console.error("Prompt understanding request failed", { requestId, model, outcome });
+    console.error("Prompt understanding request failed", { requestId, model, outcome, elapsedMs: Date.now() - startedAt, providerHeadersMs, streamMetrics });
     return reply({
       success: false,
       error: outcome === "timeout" ? "Prompt understanding timed out" : "Prompt understanding failed",
