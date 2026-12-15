@@ -392,18 +392,29 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             // One expired signed URL or unavailable historical item must not hide the remaining videos.
           }
         }
-        const activeJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown", "processing"].includes(job.status));
+        // Only provider-confirmed processing jobs are eligible for automatic browser polling.
+        // Ambiguous "submitting"/"submission_unknown" rows have no verified provider ID;
+        // reopening the studio must never keep retrying their status forever.
+        const ambiguousJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status));
+        const activeJobs = recent.jobs.filter((job) => job.status === "processing");
         const latestActive = activeJobs[0];
         if (latestActive?.id) {
           const button = $(config.button);
           if (button) button.disabled = true;
-          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست فعال قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، همان درخواست در حال پیگیری است.");
-          setStatus(config, restoredCount ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی بازیابی شد؛ درخواست فعال هم در حال پیگیری است." : "");
+          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست تأییدشدهٔ قبلی در حال پردازش است.");
+          setStatus(config, restoredCount ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی بازیابی شد؛ یک درخواست تأییدشده در حال پردازش است." : "");
           void poll(config, latestActive.id, session, "t2v");
         } else {
-          setStatus(config, restoredCount
+          const button = $(config.button);
+          if (button) button.disabled = false;
+          const historyMessage = restoredCount
             ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
-            : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.");
+            : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
+          setStatus(config, ambiguousJobs.length
+            ? "یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ پیگیری خودکار آن متوقف است و با باز کردن استودیو دوباره بررسی نمی‌شود. " + historyMessage
+            : historyMessage);
+          const progress = $(config.progress);
+          if (progress) progress.hidden = true;
         }
       } else {
         setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
