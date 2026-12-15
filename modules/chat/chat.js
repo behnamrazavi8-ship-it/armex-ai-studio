@@ -56,8 +56,8 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-conversation-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid #20343e}
   .chat-transcript{flex:1;min-height:300px;max-height:560px;overflow:auto;padding:16px 4px}
   .chat-message{max-width:min(88%,680px);padding:12px 14px;margin:8px 0;border:1px solid #263b45;border-radius:14px;background:#101b22;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
-  .chat-message.user{margin-right:auto;background:#10242a;border-color:#28505b}
-  .chat-message.assistant{margin-left:auto}
+  .chat-message.user{align-self:flex-end;margin-left:auto;margin-right:0;background:#10242a;border-color:#28505b;text-align:right}
+  .chat-message.assistant{align-self:flex-start;margin-left:0;margin-right:auto;text-align:right}
   .chat-empty-state{display:grid;gap:8px;place-content:center;min-height:260px;text-align:center;color:#9eb4bd}
   .chat-empty-state b{color:#e1f1f4}
   .chat-compose-box{border:1px solid #29434d;border-radius:12px;padding:7px 9px;background:#0c171d}
@@ -76,11 +76,20 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-attachment-history a{display:flex;align-items:center;gap:7px;color:#a8e7eb;font-size:10px;text-decoration:none;max-width:100%}
   .chat-attachment-history img{width:54px;height:54px;object-fit:cover;border-radius:8px}
   @media(max-width:560px){.chat-compose-actions{align-items:stretch}.chat-compose-actions .muted-copy{width:100%}.chat-compose-tools{width:100%}#chat-attach{flex:1}}
-  .chat-workspace{display:block;height:auto;min-height:0}
-  .chat-conversation{height:auto;min-height:calc(100dvh - 260px);overflow:visible}
-  .chat-transcript{flex:1;min-height:220px;max-height:calc(100dvh - 430px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+  .chat-workspace{display:flex;flex-direction:column;height:100%;min-height:0;flex:1 1 auto}
+  .chat-conversation{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}
+  .chat-transcript{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
   .chat-compose-box{flex:0 0 auto}
-  @media(max-width:760px){.chat-conversation{min-height:calc(100dvh - 230px)}.chat-transcript{min-height:180px;max-height:42dvh}}
+  /* Keep the chat canvas anchored while Android/iOS keyboards appear. Only the transcript scrolls. */
+  @media(max-width:760px){
+   html.lokal-chat-active,body.lokal-chat-active{height:100%;overflow:hidden!important;overscroll-behavior:none}
+   body.lokal-chat-active #page-chat{position:fixed!important;inset:0!important;height:100svh!important;min-height:0!important;max-height:100svh!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:env(safe-area-inset-bottom,0px)}
+   body.lokal-chat-active #page-chat>.welcome,body.lokal-chat-active #page-chat>.notice{display:none!important}
+   body.lokal-chat-active #page-chat .chat-workspace{flex:1 1 auto;min-height:0;height:100%;overflow:hidden}
+   body.lokal-chat-active #page-chat .chat-conversation{flex:1 1 auto;min-height:0;height:100%;overflow:hidden}
+   body.lokal-chat-active #page-chat .chat-transcript{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+   body.lokal-chat-active #page-chat .chat-compose-box{flex:0 0 auto}
+  }
   .chat-history-drawer{position:fixed;inset:0;z-index:70;display:flex;align-items:stretch;justify-content:flex-start}
   .chat-history-drawer[hidden]{display:none}
   .chat-history-backdrop{position:absolute;inset:0;background:#02070bd9}
