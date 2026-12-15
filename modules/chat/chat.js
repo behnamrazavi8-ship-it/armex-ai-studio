@@ -149,6 +149,19 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  else document.head.append(style);
 
  let activeObjectUrls=[];
+ const chatImageProgress=document.createElement("div");
+ chatImageProgress.hidden=true;chatImageProgress.setAttribute("role","status");chatImageProgress.setAttribute("aria-live","polite");
+ chatImageProgress.style.cssText="display:none;margin:10px 0;padding:12px;border:1px solid #28536a;border-radius:13px;background:linear-gradient(135deg,#10242e,#0b1720);color:#e5f7f5;font-size:10px;line-height:1.8";
+ chatImageProgress.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px"><b>روند ویرایش تصویر</b><small data-chat-progress-stage></small></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px"><span data-chat-step="1" style="padding:6px 3px;text-align:center;border:1px solid #29414b;border-radius:8px;color:#829ba1">۱ · آماده‌سازی</span><span data-chat-step="2" style="padding:6px 3px;text-align:center;border:1px solid #29414b;border-radius:8px;color:#829ba1">۲ · پردازش</span><span data-chat-step="3" style="padding:6px 3px;text-align:center;border:1px solid #29414b;border-radius:8px;color:#829ba1">۳ · ذخیره خروجی</span></div><div style="height:5px;margin-top:9px;border-radius:9px;background:#1b3039;overflow:hidden"><i data-chat-progress-fill style="display:block;height:100%;width:0;background:linear-gradient(90deg,#29d9ad,#48b7f2);transition:width .3s"></i></div><small data-chat-progress-note style="display:block;margin-top:8px;color:#a7c7cb"></small>';
+ chatStatus?.insertAdjacentElement("afterend",chatImageProgress);
+ const setChatImageProgress=(stage,note)=>{
+  const current=Math.max(1,Math.min(3,Number(stage)||1));chatImageProgress.hidden=false;chatImageProgress.style.display="block";
+  chatImageProgress.querySelector("[data-chat-progress-stage]").textContent="مرحله "+current.toLocaleString("fa-IR")+" از ۳";
+  chatImageProgress.querySelector("[data-chat-progress-note]").textContent=note||"در حال انجام…";
+  chatImageProgress.querySelector("[data-chat-progress-fill]").style.width=(current*33.333)+"%";
+  chatImageProgress.querySelectorAll("[data-chat-step]").forEach(node=>{const step=Number(node.dataset.chatStep||0);node.style.borderColor=step<current?"#267e69":step===current?"#3aabd0":"#29414b";node.style.background=step<current?"#102a25":step===current?"#12303b":"#08141b";node.style.color=step<=current?"#e9fbff":"#829ba1"});
+ };
+ const hideChatImageProgress=()=>{chatImageProgress.hidden=true;chatImageProgress.style.display="none"};
  const setChatStatus=(message,isError=false)=>{if(!chatStatus)return;chatStatus.textContent=message||"";chatStatus.style.color=isError?"#ffb8c2":"#91aaa9"};
  const addChatMessage=(role,content,attachment=null)=>{
   const bubble=document.createElement("div");
@@ -320,6 +333,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const runChatImageEdit=async(session,prompt,attachments)=>{
   const imageList=Array.isArray(attachments)?attachments:attachments?[attachments]:[];
   if(imageList.length<1||imageList.length>3)throw new Error("برای ویرایش هم‌زمان باید ۱ تا ۳ تصویر انتخاب شود.");
+  setChatImageProgress(1,"در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع…");
   setChatStatus("در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع برای موتور ویرایش…");
   const conversationId=await ensureConversationForAttachment(session);
   const queued=await callArmexApi(session,"",{action:"edit_image",request_id:crypto.randomUUID(),
@@ -328,19 +342,21 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    if(queued?.code==="daily_quota_exceeded"||queued?.status===429)throw new Error("سهمیه رایگان ویرایش تصویر امروز تمام شده است.");
    throw new Error(queued?.error||"ثبت درخواست ویرایش تصویر ناموفق بود.");
   }
+  setChatImageProgress(2,"درخواست ثبت شد؛ موتور FLUX.2 Klein در حال ویرایش تصویر است…");
   const started=Date.now();
   while(Date.now()-started<240000){
    await new Promise(resolve=>setTimeout(resolve,3000));
    const status=await callArmexApi(session,"?action=image_edit_status&job_id="+encodeURIComponent(queued.job.id));
    const job=status?.job;
    if(status?.success!==true||!job)throw new Error("وضعیت پردازش تصویر دریافت نشد.");
-   if(job.status==="completed"&&job.image_url)return job.image_url;
+   if(job.status==="completed"&&job.image_url){setChatImageProgress(3,"ویرایش تمام شد؛ خروجی در حال انتقال به تاریخچه گفتگو است…");return job.image_url;}
    if(job.status==="failed"){
     const code=String(job.error_code||"");
     if(/429|quota|capacity/i.test(code))throw new Error("ظرفیت رایگان موتور ویرایش تصویر فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن.");
     if(/CF_3030|OUTPUT_FLAGGED|PROVIDER_FLAGGED/i.test(code))throw new Error("این ترکیب تصویر و متن توسط فیلتر ایمنی مدل پذیرفته نشد. این پیام لزوماً به معنی نامناسب بودن تصویر نیست؛ متن درخواست یا تصویر مرجع را کمی تغییر بده و دوباره تلاش کن.");
     throw new Error("موتور ویرایش نتوانست تصویر را پردازش کند. لطفاً دوباره تلاش کن.");
    }
+   setChatImageProgress(2,job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
    setChatStatus(job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
   }
   throw new Error("پردازش تصویر طول کشید؛ نتیجه را از تاریخچه ویرایش تصویر پیگیری کن.");
@@ -374,6 +390,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     const outputUrl=await runChatImageEdit(session,typedMessage,imageForEdit);
     setChatStatus("در حال ذخیره نتیجه در تاریخچه گفتگو…");
     const savedOutput=await persistEditedImageInConversation(session,outputUrl);
+    hideChatImageProgress();
     const completionNote="انجام شد؛ این نسخه هم به تاریخچه گفتگوت اضافه شد.";
     const savedNote=await callArmexApi(session,"",{action:"save_chat_message",conversation_id:conversationId,
      request_id:crypto.randomUUID(),role:"assistant",content:completionNote,model:"openai/gpt-4o-mini",attachment_id:savedOutput.id});
