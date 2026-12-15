@@ -137,30 +137,58 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
     if (paths.length < 1 || paths.length > 3 || paths.some((path) => !path.startsWith(String(job.user_id) + "/edit/"))) {
       throw new Error("image_edit_input_paths_invalid");
     }
-    // One queued job represents one user action and one daily quota slot, but
-    // every reference is sent to FLUX independently. Never give the model the
-    // other selected images as context for this image's edit.
+    // One queued job always consumes one daily quota slot. By default, each
+    // source is edited in isolation. Only an explicit user request for a
+    // collage/merge sends the selected references together in one model call.
+    const storedPrompt = String(job.prompt || "");
+    const modeMatch = storedPrompt.match(/^\[\[LOKAL_IMAGE_MODE:(COMPOSITE|INDEPENDENT)\]\]\s*/);
+    const processingMode = modeMatch?.[1] || "INDEPENDENT";
+    const prompt = storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, "");
     const outputs: Array<{ path: string; bytes: number; mime: string }> = [];
-    for (let i = 0; i < paths.length; i++) {
-      const { data: file, error: downloadError } = await db.storage.from(BUCKET).download(paths[i]);
-      if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
-        throw new Error("image_edit_input_download_" + (i + 1));
+    if (processingMode === "COMPOSITE" && paths.length > 1) {
+      const references: Uint8Array[] = [];
+      for (let i = 0; i < paths.length; i++) {
+        const { data: file, error: downloadError } = await db.storage.from(BUCKET).download(paths[i]);
+        if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
+          throw new Error("image_edit_input_download_" + (i + 1));
+        }
+        references.push(await prepareReference(new Uint8Array(await file.arrayBuffer()), true));
       }
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const reference = await prepareReference(bytes, false);
       const { error: heartbeatError } = await db.rpc("armex_heartbeat_image_edit_job", {
         p_job_id: id, p_worker_id: workerId,
       });
       if (heartbeatError) throw new Error("image_edit_lease_heartbeat_" + heartbeatError.code);
-      const output = await callFlux(accountId, apiToken, String(job.prompt), [reference]);
+      const output = await callFlux(accountId, apiToken, prompt, references);
       const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) +
-        "-output-" + (i + 1) + "." + output.extension;
+        "-output-1." + output.extension;
       const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
         contentType: output.mime, upsert: true, cacheControl: "3600",
       });
-      if (uploadError) throw new Error("image_edit_output_storage_" + (i + 1) + "_" + uploadError.name);
+      if (uploadError) throw new Error("image_edit_output_storage_1_" + uploadError.name);
       outputs.push({ path: outputPath, bytes: output.bytes.length, mime: output.mime });
       uploadedOutputPaths.push(outputPath);
+    } else {
+      for (let i = 0; i < paths.length; i++) {
+        const { data: file, error: downloadError } = await db.storage.from(BUCKET).download(paths[i]);
+        if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
+          throw new Error("image_edit_input_download_" + (i + 1));
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const reference = await prepareReference(bytes, false);
+        const { error: heartbeatError } = await db.rpc("armex_heartbeat_image_edit_job", {
+          p_job_id: id, p_worker_id: workerId,
+        });
+        if (heartbeatError) throw new Error("image_edit_lease_heartbeat_" + heartbeatError.code);
+        const output = await callFlux(accountId, apiToken, prompt, [reference]);
+        const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) +
+          "-output-" + (i + 1) + "." + output.extension;
+        const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
+          contentType: output.mime, upsert: true, cacheControl: "3600",
+        });
+        if (uploadError) throw new Error("image_edit_output_storage_" + (i + 1) + "_" + uploadError.name);
+        outputs.push({ path: outputPath, bytes: output.bytes.length, mime: output.mime });
+        uploadedOutputPaths.push(outputPath);
+      }
     }
     const outputPaths = outputs.map((item) => item.path);
     const { data: completed, error: completeError } = await db.rpc("armex_complete_image_edit_job_multi", {
