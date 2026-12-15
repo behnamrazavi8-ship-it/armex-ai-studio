@@ -134,7 +134,7 @@ test("GLM protects compound-noun translation and rejects speculative scene stagi
 test("GLM allows sensible inference and low-impact creative completion without changing core intent", () => {
   assert.match(endpoint, /Distinguish three levels when filling gaps/);
   assert.match(endpoint, /low-impact creative completion/);
-  assert.match(endpoint, /unqualified \\"dollar\\" as US dollars/);
+  assert.match(endpoint, /unqualified "dollar" as US dollars/);
   assert.match(endpoint, /open or closed/);
   assert.match(endpoint, /without changing the subject's identity, core concept, relationships, or explicit constraints/);
   assert.match(endpoint, /Detail-impact audit/);
