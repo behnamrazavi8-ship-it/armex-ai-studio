@@ -216,9 +216,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const refundConfirmed = job.refunded === true;
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
           const costDetails = [
-            Number.isFinite(Number(job.provider_estimated_cost_toman)) ? "برآورد ژرف: " + format(job.provider_estimated_cost_toman) + " تومان" : "",
-            Number.isFinite(Number(job.provider_max_cost_toman)) ? "سقف اعلامی ژرف: " + format(job.provider_max_cost_toman) + " تومان" : "",
-            Number.isFinite(Number(job.reserved_toman)) ? "رزرو LOKAL: " + format(job.reserved_toman) + " تومان" : "",
+            job.provider_estimated_cost_toman !== null && job.provider_estimated_cost_toman !== undefined && Number.isFinite(Number(job.provider_estimated_cost_toman)) ? "برآورد ژرف: " + format(job.provider_estimated_cost_toman) + " تومان" : "",
+            job.provider_max_cost_toman !== null && job.provider_max_cost_toman !== undefined && Number.isFinite(Number(job.provider_max_cost_toman)) ? "سقف اعلامی ژرف: " + format(job.provider_max_cost_toman) + " تومان" : "",
+            job.reserved_toman !== null && job.reserved_toman !== undefined && Number.isFinite(Number(job.reserved_toman)) ? "رزرو LOKAL: " + format(job.reserved_toman) + " تومان" : "",
           ].filter(Boolean).join(" · ");
           const statusMessage = refundTerminal
             ? refundConfirmed
