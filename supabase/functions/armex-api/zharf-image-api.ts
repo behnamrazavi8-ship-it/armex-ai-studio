@@ -23,7 +23,8 @@ const GPT_PRICES: Record<string, Record<string, number>> = {
 const FLUX_PRICES: Record<string, number> = {
   "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
 };
-const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5","2:1","7:5","4:3","5:4","5:7"]);\nconst GPT_ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
+const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5","2:1","7:5","4:3","5:4","5:7"]);
+const GPT_ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
 function quote(model: string, resolution: string, quality: string) {
   let providerZharf: number | undefined;
   if (model === "gpt-image-2") providerZharf = GPT_PRICES[resolution]?.[quality];
