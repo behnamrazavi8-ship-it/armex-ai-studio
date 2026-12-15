@@ -23,7 +23,7 @@ const GPT_PRICES: Record<string, Record<string, number>> = {
 const FLUX_PRICES: Record<string, number> = {
   "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
 };
-const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
+const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5","2:1","7:5","4:3","5:4","5:7"]);\nconst GPT_ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
 function quote(model: string, resolution: string, quality: string) {
   let providerZharf: number | undefined;
   if (model === "gpt-image-2") providerZharf = GPT_PRICES[resolution]?.[quality];
@@ -128,13 +128,13 @@ export async function handleZharfImageApi(
   const aspect = String(body?.aspect_ratio || "1:1");
   const price = quote(model,resolution,quality);
   if (action === "zharf_image_quote") {
-    if (!price || !ASPECTS.has(aspect)) return fail("مدل یا تنظیمات تصویر معتبر نیست.",400,cors);
+    if (!price || !ASPECTS.has(aspect) || (model === "gpt-image-2" && !GPT_ASPECTS.has(aspect))) return fail("مدل یا تنظیمات تصویر معتبر نیست.",400,cors);
     return json({success:true,model,resolution,quality: model === "gpt-image-2" ? quality : null,
       price_toman:price.finalToman,currency:"TOMAN"},200,cors);
   }
   if (action !== "create_zharf_image") return fail("عملیات تصویر ژرف معتبر نیست.",400,cors);
   const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
-  if (!isUuid(body?.request_id) || !prompt || prompt.length > 2048 || !price || !ASPECTS.has(aspect)) {
+  if (!isUuid(body?.request_id) || !prompt || prompt.length > 2048 || !price || !ASPECTS.has(aspect) || (model === "gpt-image-2" && !GPT_ASPECTS.has(aspect))) {
     return fail("متن یا تنظیمات درخواست تصویر معتبر نیست.",400,cors);
   }
   if (model === "gpt-image-2" && !["low","medium","high"].includes(quality)) return fail("کیفیت انتخاب‌شده معتبر نیست.",400,cors);
