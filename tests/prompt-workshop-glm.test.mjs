@@ -136,7 +136,7 @@ test("GLM allows sensible inference and low-impact creative completion without c
   assert.match(endpoint, /low-impact creative completion/);
   assert.match(endpoint, /unqualified "dollar" as US dollars/);
   assert.match(endpoint, /open or closed/);
-  assert.match(endpoint, /without changing the subject's identity, core concept, relationships, or explicit constraints/);
+  assert.match(endpoint, /without changing the requested subject's identity, core concept, relationships, or explicit constraints/);
   assert.match(endpoint, /Detail-impact audit/);
   assert.match(endpoint, /do not treat every unspecified attribute as forbidden/);
 });
