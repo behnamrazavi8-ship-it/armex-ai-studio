@@ -1,0 +1,182 @@
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { Image } from "npm:imagescript@3.20.3";
+
+const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+const BUCKET = "lokal-ai-images";
+const MAX_INPUT_BYTES = 20 * 1024 * 1024;
+const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
+const workerId = crypto.randomUUID();
+type Db = SupabaseClient<any, "public", "public", any, any>;
+
+function required(name: string): string {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new Error("missing_" + name.toLowerCase());
+  return value;
+}
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+function toHex(bytes: ArrayBuffer): string {
+  return Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, "0")).join("");
+}
+async function sha256(value: string): Promise<string> {
+  return toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+}
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function authorized(db: Db, supplied: string): Promise<boolean> {
+  if (!supplied || supplied.length < 40 || supplied.length > 256) return false;
+  const digest = await sha256(supplied);
+  const { data, error } = await db.from("armex_image_edit_worker_auth").select("secret_hash").limit(5);
+  if (error || !Array.isArray(data)) return false;
+  return data.some((row) => safeEqual(String(row.secret_hash || ""), digest));
+}
+function bytesFromBase64(value: string): Uint8Array {
+  const clean = value.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
+  const binary = atob(clean);
+  if (!binary.length || binary.length > MAX_OUTPUT_BYTES) throw new Error("provider_output_size_invalid");
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  if (bytes.length < 8 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
+    throw new Error("provider_output_not_png");
+  }
+  return bytes;
+}
+async function prepareReference(bytes: Uint8Array, multi: boolean): Promise<Uint8Array> {
+  if (!multi) return bytes;
+  const image = await Image.decode(bytes);
+  const maxSide = Math.max(image.width, image.height);
+  if (maxSide > 512) {
+    const scale = 512 / maxSide;
+    image.resize({
+      width: Math.max(1, Math.floor(image.width * scale)),
+      height: Math.max(1, Math.floor(image.height * scale)),
+    });
+  }
+  return await image.encodePNG();
+}
+function outputDimensions(bytes: Uint8Array): { width: number; height: number } {
+  // A bounded 4:3 canvas is the model's fast default and keeps output sizes predictable.
+  // The model preserves composition from the references; dimensions are independent of input metadata.
+  const width = 1024;
+  const height = 768;
+  return { width, height };
+}
+async function callFlux(accountId: string, token: string, prompt: string, images: Uint8Array[]) {
+  const form = new FormData();
+  form.set("prompt", prompt);
+  const dimensions = outputDimensions(images[0]);
+  form.set("width", String(dimensions.width));
+  form.set("height", String(dimensions.height));
+  for (let i = 0; i < images.length; i++) {
+    form.set("input_image_" + i, new Blob([images[i]], { type: "image/png" }), "reference-" + i + ".png");
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 110_000);
+  try {
+    const response = await fetch(
+      "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/ai/run/" + encodeURIComponent(MODEL),
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+        body: form,
+        signal: controller.signal,
+      },
+    );
+    const raw = await response.text();
+    if (!response.ok) {
+      const code = "cloudflare_http_" + response.status;
+      console.error("Image edit model request failed", { status: response.status, detail: raw.slice(0, 300) });
+      const error = new Error(code);
+      (error as Error & { retryable?: boolean }).retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+      throw error;
+    }
+    let payload: any;
+    try { payload = JSON.parse(raw); } catch { throw new Error("provider_response_invalid_json"); }
+    const image = payload?.result?.image || payload?.image;
+    if (typeof image !== "string" || !image) throw new Error("provider_output_missing");
+    return bytesFromBase64(image);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function failJob(db: Db, jobId: string, code: string, retryable: boolean) {
+  const { data, error } = await db.rpc("armex_fail_image_edit_job", {
+    p_job_id: jobId,
+    p_worker_id: workerId,
+    p_error_code: code.slice(0, 80),
+    p_retryable: retryable,
+  });
+  if (error) throw new Error("image_edit_fail_rpc_" + error.code);
+  return data;
+}
+async function processOne(db: Db, accountId: string, apiToken: string) {
+  const { data: job, error } = await db.rpc("armex_claim_image_edit_job", { p_worker_id: workerId });
+  if (error) throw new Error("image_edit_claim_" + error.code);
+  if (!job) return { worked: false };
+  const id = String(job.job_id);
+  try {
+    const paths = Array.isArray(job.input_storage_paths) && job.input_storage_paths.length
+      ? job.input_storage_paths.map(String)
+      : [String(job.input_storage_path || "")];
+    if (paths.length < 1 || paths.length > 3 || paths.some((path) => !path.startsWith(String(job.user_id) + "/edit/"))) {
+      throw new Error("image_edit_input_paths_invalid");
+    }
+    const references: Uint8Array[] = [];
+    for (let i = 0; i < paths.length; i++) {
+      const { data: file, error: downloadError } = await db.storage.from(BUCKET).download(paths[i]);
+      if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
+        throw new Error("image_edit_input_download_" + (i + 1));
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      references.push(await prepareReference(bytes, paths.length > 1));
+    }
+    const output = await callFlux(accountId, apiToken, String(job.prompt), references);
+    const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) + "-output.png";
+    const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output, {
+      contentType: "image/png", upsert: true, cacheControl: "3600",
+    });
+    if (uploadError) throw new Error("image_edit_output_storage_" + uploadError.name);
+    const { data: completed, error: completeError } = await db.rpc("armex_complete_image_edit_job", {
+      p_job_id: id, p_worker_id: workerId, p_output_storage_path: outputPath,
+    });
+    if (completeError || completed !== true) {
+      const { data: observed } = await db.from("armex_image_edit_jobs")
+        .select("status,output_storage_path").eq("id", id).maybeSingle();
+      if (observed?.status !== "completed" || observed.output_storage_path !== outputPath) {
+        await db.storage.from(BUCKET).remove([outputPath]);
+        throw new Error("image_edit_finalize_" + (completeError?.code || "lease_lost"));
+      }
+    }
+    return { worked: true, status: "completed", job_id: id, output_bytes: output.length };
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "image_edit_worker_error";
+    const retryable = (error as Error & { retryable?: boolean })?.retryable === true ||
+      code.includes("timeout") || code.includes("storage") || code.includes("download") ||
+      code.includes("429") || code.includes("500") || code.includes("502") || code.includes("503");
+    await failJob(db, id, code, retryable);
+    console.error("Image edit job failed", { job_id: id, code: code.slice(0, 80), retryable });
+    return { worked: true, status: retryable ? "retry_scheduled" : "failed", job_id: id, error: code.slice(0, 80) };
+  }
+}
+
+Deno.serve(async (request) => {
+  if (request.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
+  try {
+    const db = createClient(required("SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"), {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    if (!await authorized(db, request.headers.get("x-worker-secret") || "")) {
+      return json({ success: false, error: "unauthorized" }, 401);
+    }
+    const result = await processOne(db, required("CLOUDFLARE_ACCOUNT_ID"), required("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN"));
+    return result.worked ? json({ success: true, ...result }) : new Response(null, { status: 204 });
+  } catch (error) {
+    console.error("Image edit worker invocation failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    return json({ success: false, error: "worker_failed" }, 500);
+  }
+});
