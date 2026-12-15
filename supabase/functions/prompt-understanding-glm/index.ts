@@ -1,4 +1,4 @@
-import { validateSemanticPromptIR } from "./validate-ir.mjs";
+import { normalizeSemanticPromptIR, validateSemanticPromptIR } from "./validate-ir.mjs";
 
 const CLOUDFLARE_CHAT_URL = "https://api.cloudflare.com/client/v4/accounts";
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -72,7 +72,7 @@ ACTIONS AND SCENE
 CONSTRAINTS AND UNCERTAINTY
 - Put explicit required elements in constraints.must_include; explicit exclusions in must_avoid / negative_constraints; exact invariants in preserve_exactly. Do not manufacture constraints from ordinary descriptive wording.
 - A request such as “keep the car red” is an explicit preservation constraint: retain the car's red color and do not recolor it.
-- assumptions must contain only unavoidable, minimal assumptions needed to interpret the request. Prefer [] over speculative assumptions. Never put an assumption in the IR as if it were a fact.
+- assumptions must contain only unavoidable, minimal assumptions needed to interpret the request. Prefer [] over speculative assumptions. Never put an assumption in the IR as if it were a fact. Each item must be an object with exactly two string properties: {"value": "the uncertain assumption", "basis": "why it is minimally necessary"}. Never return assumptions as plain strings or use alternate property names.
 - Add an ambiguity only when the request is genuinely unclear. Do not ask questions about optional creative choices. Set blocks_execution true only when the ambiguity prevents execution.
 - Keep Semantic IR provider-neutral. The separate generation_prompt is a user-facing, production-ready creative instruction, not a raw translation or a dump of JSON fields.
 
@@ -479,6 +479,9 @@ Deno.serve(async (request: Request) => {
       console.warn("GLM omitted camera container; normalized unknown camera fields to null", { requestId });
     }
 
+    // Normalize only the assumptions field's common model-format variants.
+    // Unknown or content-less entries remain untouched and still fail validation.
+    ir = normalizeSemanticPromptIR(ir);
     const validation = validateSemanticPromptIR(ir);
     if (!validation.ok) {
       outcome = "invalid_output";
