@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { Image } from "npm:imagescript@3.20.3";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const BUCKET = "lokal-ai-images";
@@ -54,20 +53,18 @@ function bytesFromBase64(value: string): { bytes: Uint8Array; mime: string; exte
   const signature = Array.from(bytes.slice(0, 8), (v) => v.toString(16).padStart(2, "0")).join("");
   throw new Error("provider_output_signature_" + signature);
 }
-async function prepareReference(bytes: Uint8Array, multi: boolean): Promise<Uint8Array> {
-  // Always normalize to PNG because the multipart fields are explicitly image/png.
-  const image = await Image.decode(bytes);
-  if (multi) {
-    const maxSide = Math.max(image.width, image.height);
-    if (maxSide > 512) {
-      const scale = 512 / maxSide;
-      image.resize({
-        width: Math.max(1, Math.floor(image.width * scale)),
-        height: Math.max(1, Math.floor(image.height * scale)),
-      });
-    }
-  }
-  return await image.encodePNG();
+function referenceImage(bytes: Uint8Array, path: string, contentType: string): { bytes: Uint8Array; mime: string; extension: string } {
+  const cleanType = contentType.toLowerCase().split(";")[0].trim();
+  const ext = path.toLowerCase().split(".").pop() || "";
+  const mime = cleanType === "image/png" || ext === "png"
+    ? "image/png"
+    : cleanType === "image/webp" || ext === "webp"
+    ? "image/webp"
+    : cleanType === "image/jpeg" || cleanType === "image/jpg" || ext === "jpg" || ext === "jpeg"
+    ? "image/jpeg"
+    : "";
+  if (!mime) throw new Error("image_edit_input_type_unsupported");
+  return { bytes, mime, extension: mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg" };
 }
 function outputDimensions(bytes: Uint8Array): { width: number; height: number } {
   // A bounded 4:3 canvas is the model's fast default and keeps output sizes predictable.
@@ -76,14 +73,14 @@ function outputDimensions(bytes: Uint8Array): { width: number; height: number } 
   const height = 768;
   return { width, height };
 }
-async function callFlux(accountId: string, token: string, prompt: string, images: Uint8Array[]) {
+async function callFlux(accountId: string, token: string, prompt: string, images: Array<{ bytes: Uint8Array; mime: string; extension: string }>) {
   const form = new FormData();
   form.set("prompt", prompt);
   const dimensions = outputDimensions(images[0]);
   form.set("width", String(dimensions.width));
   form.set("height", String(dimensions.height));
   for (let i = 0; i < images.length; i++) {
-    form.set("input_image_" + i, new Blob([images[i]], { type: "image/png" }), "reference-" + i + ".png");
+    form.set("input_image_" + i, new Blob([images[i].bytes], { type: images[i].mime }), "reference-" + i + "." + images[i].extension);
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 110_000);
@@ -146,13 +143,13 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
     const prompt = storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, "");
     const outputs: Array<{ path: string; bytes: number; mime: string }> = [];
     if (processingMode === "COMPOSITE" && paths.length > 1) {
-      const references: Uint8Array[] = [];
+      const references: Array<{ bytes: Uint8Array; mime: string; extension: string }> = [];
       for (let i = 0; i < paths.length; i++) {
         const { data: file, error: downloadError } = await db.storage.from(BUCKET).download(paths[i]);
         if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
           throw new Error("image_edit_input_download_" + (i + 1));
         }
-        references.push(await prepareReference(new Uint8Array(await file.arrayBuffer()), true));
+        references.push(referenceImage(new Uint8Array(await file.arrayBuffer()), paths[i], file.type));
       }
       const { error: heartbeatError } = await db.rpc("armex_heartbeat_image_edit_job", {
         p_job_id: id, p_worker_id: workerId,
@@ -174,7 +171,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
           throw new Error("image_edit_input_download_" + (i + 1));
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const reference = await prepareReference(bytes, false);
+        const reference = referenceImage(bytes, paths[i], file.type);
         const { error: heartbeatError } = await db.rpc("armex_heartbeat_image_edit_job", {
           p_job_id: id, p_worker_id: workerId,
         });
