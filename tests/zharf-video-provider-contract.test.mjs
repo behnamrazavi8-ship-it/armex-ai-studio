@@ -178,7 +178,7 @@ test("Zharf never silently increases a user's accepted reservation after provide
 });
 
 
-test("Zharf T2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
+test("Zharf T2V studio restores every recent completed video and tracks the latest active job without resubmitting", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
@@ -186,12 +186,19 @@ test("Zharf T2V studio restores the latest user-owned job after reopening withou
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
   assert.match(studios, /\?action=zharf_video_recent/);
-  assert.match(studios, /void poll\(config, previous\.id, session, "t2v"\)/);
+  assert.match(studios, /const completedJobs = recent\.jobs\.filter/);
+  assert.match(studios, /for \(const previous of completedJobs\)/);
+  assert.match(studios, /zharf_video_status&job_id=/);
+  assert.match(studios, /showOutput\(config, restored\.job, previous\)/);
+  assert.match(studios, /const activeJobs = recent\.jobs\.filter/);
+  assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
+  assert.match(studios, /data\.zharfJobId === jobId/);
+  assert.match(studios, /zharf-video-history-item/);
+  assert.match(studios, /zharf-video-history-player/);
   assert.doesNotMatch(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
   assert.match(v2v, /zharf_video_active/);
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
 });
-
 test("Zharf I2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_active"/);
