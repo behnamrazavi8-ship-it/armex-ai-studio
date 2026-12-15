@@ -836,7 +836,7 @@ else{
  const imageAspectWrap=document.getElementById("imageAspectWrap");
  const imageStatus=document.getElementById("imageStatus");
  const imageBasePrices={
-  "gpt-image-2":{"1K":{low:5155,medium:18042,high:67013},"2K":{low:7732,medium:33507,high:128872},"4K":{low:12887,medium:54126,high:213927}},
+  "gpt-image-2":{"1K":{low:5020,medium:17570,high:65250},"2K":{low:7530,medium:32630,high:125490},"4K":{low:12550,medium:52700,high:208310}},
   "flux-3-klein":{"768":2008,"1K":2259,"1.5K":2761,"2K":3514,"4K":9035}
  };
  const formatImageToman=value=>Number(value).toLocaleString("fa-IR");
@@ -868,7 +868,7 @@ else{
    :"مدل: "+label+" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):"")+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان (شامل ۵٬۰۰۰ تومان سود ثابت LOKAL AI)";
   if(imageButton){
    imageButton.disabled=!ready;
-   imageButton.textContent=legacy?"ساخت تصویر · ۵٬۰۰۰ تومان":"اتصال تولید این مدل در حال تکمیل است";
+   imageButton.textContent=legacy?"ساخت تصویر · ۵٬۰۰۰ تومان":"اتصال ژرف آمادهٔ فعال‌سازی پس از انتشار امن";
   }
   if(imageModelNotice)imageModelNotice.textContent=legacy
    ?"FLUX.1 Schnell با تنظیمات پیش‌فرض و هزینه ثابت اجرا می‌شود."
