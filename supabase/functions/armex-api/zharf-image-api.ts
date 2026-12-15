@@ -35,27 +35,41 @@ function quote(model: string, resolution: string, quality: string) {
 }
 
 async function getSpendableBalance(apiKey: string) {
-  const response = await fetch(BASE + "/balance", {
-    headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
-    signal: AbortSignal.timeout(8000),
-  });
-  const raw = await response.text();
-  let parsed: unknown = null;
-  try { parsed = JSON.parse(raw); } catch { parsed = null; }
-  if (!response.ok) throw new Error("ZHARF_BALANCE_HTTP_" + response.status);
-  const data = object(parsed) || {};
-  const rawAvailable = data.available ?? data.balance;
-  if (rawAvailable === null || rawAvailable === undefined || rawAvailable === "") {
-    throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
+  let lastError: unknown = null;
+  // This is a read-only balance check. Retry only transport/timeouts; never
+  // retry an HTTP response or proceed to generation when spendability is unknown.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(BASE + "/balance", {
+        headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      });
+      const raw = await response.text();
+      let parsed: unknown = null;
+      try { parsed = JSON.parse(raw); } catch { parsed = null; }
+      if (!response.ok) throw new Error("ZHARF_BALANCE_HTTP_" + response.status);
+      const data = object(parsed) || {};
+      const rawAvailable = data.available ?? data.balance;
+      if (rawAvailable === null || rawAvailable === undefined || rawAvailable === "") {
+        throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
+      }
+      const available = Number(rawAvailable);
+      if (!Number.isFinite(available) || available < 0) throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
+      const key = object(data.key) || {};
+      return {
+        availableZharf: available,
+        keySpendLimit: key.spend_limit ?? null,
+        keySpent: key.spent ?? null,
+      };
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : "";
+      const retryable = error instanceof TypeError || /timed out|timeout|network|fetch failed/i.test(message);
+      if (!retryable || attempt === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
-  const available = Number(rawAvailable);
-  if (!Number.isFinite(available) || available < 0) throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
-  const key = object(data.key) || {};
-  return {
-    availableZharf: available,
-    keySpendLimit: key.spend_limit ?? null,
-    keySpent: key.spent ?? null,
-  };
+  throw lastError instanceof Error ? lastError : new Error("ZHARF_BALANCE_CHECK_FAILED");
 }
 async function sign(db: SupabaseClient, path: string) {
   const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
