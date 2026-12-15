@@ -69,7 +69,7 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /resolution_rates/);
   assert.match(ui, /appendResolutionRates/);
   assert.match(ui, /validUntil\.getTime\(\) <= Date\.now\(\)/);
-  assert.match(ui, /تعرفهٔ دریافتی منقضی شده است/);
+  assert.match(ui, /قیمت معتبر در دسترس نیست/);
   assert.match(endpoint, /source_duration_min_seconds/);
   assert.match(ui, /data-video-tariff/);
 });
@@ -105,8 +105,9 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
   assert.match(backend, /providerCost = price/);
   assert.match(backend, /price_toman: providerCost \+ MARKUP_TOMAN/);
   assert.match(studio, /prices_by_duration\?\.find/);
-  assert.match(ui, /prices\[0\]/);
-  assert.match(ui, /prices\[prices\.length - 1\]/);
+  assert.match(ui, /heading\.textContent = rate\.resolution/);
+  assert.match(ui, /appendDurationRows\(rows, prices\)/);
+  assert.doesNotMatch(ui, /prices\[0\]\.price_toman|prices\[prices\.length - 1\]\.price_toman/);
   assert.doesNotMatch(ui, /provider_cost_toman|provider_cost_per_second_toman|کارمزد ثابت/);
   assert.doesNotMatch(studio, /provider_cost_toman|provider_cost_per_second_toman|هزینهٔ ژرف|سهم LOKAL/);
   assert.doesNotMatch(ui, /Math\.ceil\(perSecond \*/);
