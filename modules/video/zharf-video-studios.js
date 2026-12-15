@@ -57,6 +57,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const hasPercent = percent !== null && percent !== undefined && Number.isFinite(numericPercent) && numericPercent >= 0 && numericPercent <= 100;
     if (caption) caption.textContent = complete ? "ویدئو آماده است"
       : failed ? "تولید ویدئو ناموفق بود"
+      : status === "submission_unknown" ? "در حال بررسی درخواست قبلی؛ تولید جدیدی آغاز نشده است"
+      : status === "submitting" ? "در حال بررسی ثبت درخواست قبلی…"
       : stageName === "provider_ready" ? "تولید تمام شد؛ دریافت فایل آغاز می‌شود"
       : stageName === "downloading" ? "در حال دانلود ویدئو…"
       : stageName === "saving" ? "در حال ذخیره ویدئو…"
@@ -311,7 +313,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (!quote || (supportedRatios.length && !supportedRatios.includes(ratio)) || (supportedResolutions.length && !supportedResolutions.includes(resolution))) {
         throw new Error("مدت یا مشخصات انتخاب‌شده با کاتالوگ زندهٔ این مدل سازگار نیست.");
       }
-      setStatus(config, "قیمت زنده: "+format(quote.price_toman)+" تومان · در حال بررسی و رزرو اعتبار کیف پول…");
+      setStatus(config, "در حال ثبت درخواست و رزرو اعتبار…");
       let attachmentId = "";
       if (type === "i2v") {
         const file = $(config.image)?.files?.[0];
@@ -422,8 +424,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست فعال یا بازیابی‌نشده‌ای برای تصویر‌به‌ویدئو پیدا نشد.");
         }
       }
-      const price = $(config.price);
-      if (price) price.textContent += catalog.prices_valid_until ? " اعتبار کاتالوگ تا "+new Date(catalog.prices_valid_until).toLocaleString("fa-IR")+"." : " اعتبار زمانی قیمت از سامانه اعلام نشده است.";
     } catch (error) {
       const price = $(config.price); if (price) price.textContent = String(error?.message || "دریافت تعرفه ناموفق بود.");
       const button = $(config.button); if (button) button.disabled = true;
