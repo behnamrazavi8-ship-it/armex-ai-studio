@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { normalizeSemanticPromptIR } from "../supabase/functions/prompt-understanding-glm/validate-ir.mjs";
 
 const endpoint = await readFile(new URL("../supabase/functions/prompt-understanding-glm/index.ts", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -108,4 +109,35 @@ test("GLM preserves scene-level palette colors without leaking them onto individ
   assert.match(endpoint, /overall color theme\/palette belongs in color_palette/);
   assert.match(endpoint, /a global black theme does not recolor every object/);
   assert.match(endpoint, /Never leave color_palette empty when the user explicitly specifies the overall palette\/theme colors/);
+});
+
+
+test("GLM assumptions are normalized across common model output shapes without inventing facts", () => {
+  const source = {
+    version: "1.0",
+    assumptions: [
+      "A minimal assumption stated as a string",
+      { assumption: "An alternate field name", reason: "A model-provided reason", confidence: 0.7 },
+      { value: "Extra metadata is not part of the v1 contract", basis: "Explicit basis", confidence: 0.9 },
+      { unexpected: "No usable assumption text" },
+    ],
+  };
+  const normalized = normalizeSemanticPromptIR(source);
+  assert.deepEqual(normalized.assumptions, [
+    {
+      value: "A minimal assumption stated as a string",
+      basis: "The model did not provide a basis; retain this only as an uncertain assumption.",
+    },
+    { value: "An alternate field name", basis: "A model-provided reason" },
+    { value: "Extra metadata is not part of the v1 contract", basis: "Explicit basis" },
+    { unexpected: "No usable assumption text" },
+  ]);
+  assert.equal(source.assumptions[0], "A minimal assumption stated as a string");
+});
+
+test("GLM assumptions normalization leaves unrelated IR fields unchanged", () => {
+  const source = { version: "1.0", subjects: [{ name: "car" }], assumptions: [] };
+  const normalized = normalizeSemanticPromptIR(source);
+  assert.deepEqual(normalized.subjects, source.subjects);
+  assert.deepEqual(normalized.assumptions, []);
 });
