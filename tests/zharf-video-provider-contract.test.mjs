@@ -178,7 +178,7 @@ test("Zharf never silently increases a user's accepted reservation after provide
 });
 
 
-test("Zharf T2V studio restores every recent completed video and tracks the latest active job without resubmitting", async () => {
+test("Zharf T2V restores history but never auto-polls ambiguous submissions on studio open", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -191,10 +191,11 @@ test("Zharf T2V studio restores every recent completed video and tracks the late
   assert.match(studios, /for \(const previous of completedJobs\)/);
   assert.match(studios, /zharf_video_status&job_id=/);
   assert.match(studios, /showOutput\(config, restored\.job, previous\)/);
-  assert.match(studios, /const activeJobs = recent\.jobs\.filter/);
+  assert.match(studios, /const ambiguousJobs = recent\.jobs\.filter\(\(job\) => \["submitting", "submission_unknown"\]\.includes\(job\.status\)\)/);
+  assert.match(studios, /const activeJobs = recent\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
-  assert.match(studios, /status === "submission_unknown" \? "در حال بررسی درخواست قبلی؛ تولید جدیدی آغاز نشده است"/);
-  assert.match(studios, /بدون ارسال مجدد، همان درخواست در حال پیگیری است/);
+  assert.match(studios, /پیگیری خودکار آن متوقف است/);
+  assert.doesNotMatch(studios.slice(studios.indexOf("const openStudio = async"), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"')), /poll\(config, .*submission_unknown/);
   assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
   assert.doesNotMatch(studios, /قیمت زنده:.*در حال بررسی و رزرو اعتبار کیف پول/);
   assert.match(studios, /item\.dataset\.zharfJobId === jobId/);
