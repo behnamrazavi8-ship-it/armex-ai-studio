@@ -319,7 +319,7 @@ test("Zharf terminal failure states expose refund confirmation separately from p
   assert.match(terminal, /gt\("amount", 0\)/);
   assert.match(terminal, /refunded: !refundLedger\.error && Boolean\(refundLedger\.data\?\.id\)/);
   assert.doesNotMatch(terminal, /refunded: \["failed", "canceled", "expired"\]/);
-  assert.match(api, /job: \{ id: jobId, status: terminal, refunded: true \}/);
+  assert.match(api, /id: jobId, status: terminal, refunded: true, error_code: local\.error_code/);
 });
 
 test("Zharf ambiguous provider submissions return explicit error codes and never permit a client retry", async () => {
