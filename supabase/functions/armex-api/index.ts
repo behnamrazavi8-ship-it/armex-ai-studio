@@ -6,6 +6,7 @@ import { handleAlphaVideoApi } from "./alpha-video-api.ts";
 import { handlePaymentApi } from "./payment-api.ts";
 import { handleZharfVideoApi } from "./zharf-video-api.ts";
 import { handleZharfAudioApi } from "./zharf-audio-api.ts";
+import { handleZharfImageApi } from "./zharf-image-api.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
@@ -1056,6 +1057,11 @@ const handle = async (request: Request): Promise<Response> => {
     return await handleZharfAudioApi(db, userId, zharfAudioGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
+  const zharfImageGetAction = url.searchParams.get("action") || "";
+  if (request.method === "GET" && ["zharf_image_status", "zharf_image_history"].includes(zharfImageGetAction)) {
+    return await handleZharfImageApi(db, userId, zharfImageGetAction, null, url.searchParams.get("job_id") || "", cors);
+  }
+
   const imageEditGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
     return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", cloudflareAccountId, cloudflareApiToken, cors);
@@ -1095,6 +1101,9 @@ const handle = async (request: Request): Promise<Response> => {
   }
   if (["zharf_audio_quote", "create_zharf_audio", "zharf_audio_upload", "zharf_audio_delete_upload"].includes(String(body.action || ""))) {
     return await handleZharfAudioApi(db, userId, String(body.action), body, "", cors);
+  }
+  if (["zharf_image_quote", "create_zharf_image"].includes(String(body.action || ""))) {
+    return await handleZharfImageApi(db, userId, String(body.action), body, "", cors);
   }
   if (body.action === "zharf_video_quote") {
     return await handleZharfVideoApi(db, userId, "zharf_video_quote", body, "", cors);
