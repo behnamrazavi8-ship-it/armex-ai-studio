@@ -108,7 +108,10 @@ const handle = async ({ request }) => {
       });
       await Promise.race([readBody, timeout]);
     } catch (error) {
-      if (timedOut) return json({ success: false, error: "انتقال تصویر بیش از حد طول کشید؛ اتصال را بررسی و دوباره تلاش کن." }, 408);
+      if (timedOut) {
+        await reader.cancel().catch(() => {});
+        return json({ success: false, error: "انتقال تصویر بیش از حد طول کشید؛ اتصال را بررسی و دوباره تلاش کن." }, 408);
+      }
       if (error instanceof Error && error.message === "IMAGE_UPLOAD_TOO_LARGE") {
         return json({ success: false, error: "حجم داده ارسالی از حد مجاز بیشتر است." }, 413);
       }
