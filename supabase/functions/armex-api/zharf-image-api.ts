@@ -28,7 +28,20 @@ const FLUX_PRICES: Record<string, number> = {
   "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
 };
 const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5","2:1","7:5","4:3","5:4","5:7"]);
-const GPT_ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
+const GPT_ASPECTS = new Set(["1:1","3:2","16:9","1:9","9:16","2:3","3:4","4:3","4:5"]);
+// Exact size presets exposed by Zharf for gpt-image-2.
+// Resolution and quality remain separate, explicit request parameters.
+const GPT_SIZE_BY_ASPECT: Record<string, string> = {
+  "1:1": "1024x1024",
+  "3:2": "1536x1024",
+  "16:9": "1536x1024",
+  "1:9": "768x1024",
+  "9:16": "1024x1536",
+  "2:3": "1024x1536",
+  "3:4": "768x1024",
+  "4:3": "1024x768",
+  "4:5": "768x1024",
+};
 function quote(model: string, resolution: string, quality: string) {
   let providerZharf: number | undefined;
   if (model === "gpt-image-2") providerZharf = GPT_PRICES[resolution]?.[quality];
@@ -185,7 +198,9 @@ export async function handleZharfImageApi(
   if (model === "gpt-image-2" && !["low","medium","high"].includes(quality)) return fail("کیفیت انتخاب‌شده معتبر نیست.",400,cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("کلید امن ژرف در سرور تنظیم نشده است.",503,cors);
-  const params = { resolution, aspect_ratio:aspect, ...(model === "gpt-image-2" ? { quality } : {}) };
+  const gptSize = model === "gpt-image-2" ? GPT_SIZE_BY_ASPECT[aspect] : undefined;
+  if (model === "gpt-image-2" && !gptSize) return fail("اندازهٔ تصویر برای نسبت انتخاب‌شده معتبر نیست.",400,cors);
+  const params = { resolution, aspect_ratio:aspect, ...(model === "gpt-image-2" ? { quality, size:gptSize } : {}) };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_image_job", {
     p_user_id:userId,p_request_id:body.request_id,p_model:model,p_prompt:prompt,
     p_parameters:params,p_reserved_toman:price.finalToman,
@@ -243,7 +258,10 @@ export async function handleZharfImageApi(
   }
   try {
     const payload: Row = { model,prompt,aspect_ratio:aspect,resolution,n:1 };
-    if (model === "gpt-image-2") payload.quality = quality;
+    if (model === "gpt-image-2") {
+      payload.quality = quality;
+      payload.size = gptSize;
+    }
     const response = await fetch(BASE + "/images/generations", {
       method:"POST",headers:{Authorization:"Bearer "+apiKey,Accept:"application/json",
         "Content-Type":"application/json","Idempotency-Key":id},
