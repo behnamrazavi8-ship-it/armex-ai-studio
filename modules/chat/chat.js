@@ -426,6 +426,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    setChatStatus(creditsCharged===0?"پاسخ آماده شد · چت رایگان بود.":"پاسخ آماده شد · "+creditsCharged.toLocaleString("fa-IR")+" اعتبار مصرف شد.");
    await Promise.all([loadWalletBalance(session),loadChatHistoryList(session)]);
   }catch(error){
+   hideChatImageProgress();
    setChatStatus(String(error?.message||"ارسال پیام ناموفق بود."),true);
    await loadWalletBalance(session);
   }finally{
