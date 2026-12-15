@@ -166,17 +166,39 @@ const listGeneratedImages = async (db: SupabaseClient, userId: string, cors: Hea
     console.error("Image history query failed", { userId, code: error.code });
     return fail("Could not load image history", 500, cors);
   }
-  const images = await Promise.all((data ?? []).map(async (item: Record<string, unknown>) => {
-    try {
-      return {
-        id: item.id, prompt: item.prompt, model: item.model, aspect_ratio: item.aspect_ratio,
-        resolution: item.resolution, credits_charged: item.credits_charged,
-        actual_cost_usd: item.actual_cost_usd, created_at: item.created_at,
-        image_url: await signedImageUrl(db, String(item.storage_path)),
-      };
-    } catch { return null; }
-  }));
-  return json({ success: true, images: images.filter(Boolean) as Json[] }, 200, cors);
+  const { data: zharfRows, error: zharfError } = await db.from("armex_zharf_image_jobs")
+    .select("id,prompt,model,parameters,reserved_toman,storage_path,created_at")
+    .eq("user_id", userId).eq("status", "completed").not("storage_path", "is", null)
+    .order("created_at", { ascending: false }).limit(24);
+  if (zharfError) {
+    console.error("Zharf image history query failed", { userId, code: zharfError.code });
+    return fail("Could not load image history", 500, cors);
+  }
+  const [legacyImages, zharfImages] = await Promise.all([
+    Promise.all((data ?? []).map(async (item: Record<string, unknown>) => {
+      try {
+        return {
+          id: item.id, prompt: item.prompt, model: item.model, aspect_ratio: item.aspect_ratio,
+          resolution: item.resolution, credits_charged: item.credits_charged,
+          actual_cost_usd: item.actual_cost_usd, created_at: item.created_at,
+          image_url: await signedImageUrl(db, String(item.storage_path)),
+        };
+      } catch { return null; }
+    })),
+    Promise.all((zharfRows ?? []).map(async (item: Record<string, unknown>) => {
+      try {
+        const params = item.parameters && typeof item.parameters === "object" ? item.parameters as Record<string, unknown> : {};
+        return {
+          id: item.id, prompt: item.prompt, model: item.model, aspect_ratio: params.aspect_ratio || "1:1",
+          resolution: params.resolution || "1K", credits_charged: item.reserved_toman,
+          created_at: item.created_at, image_url: await signedImageUrl(db, String(item.storage_path)),
+        };
+      } catch { return null; }
+    })),
+  ]);
+  const images = [...legacyImages, ...zharfImages].filter(Boolean) as Json[];
+  images.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  return json({ success: true, images: images.slice(0, 24) }, 200, cors);
 };
 
 const generateImage = async (
