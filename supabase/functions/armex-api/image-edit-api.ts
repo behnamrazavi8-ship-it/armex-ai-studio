@@ -48,7 +48,7 @@ export async function handleImageEditApi(
 
   if (action === "image_edit_status" || action === "image_edits") {
     let query = db.from("armex_image_edit_jobs")
-      .select("id,request_id,prompt,status,error_code,created_at,completed_at,input_storage_path,input_storage_paths,output_storage_path")
+      .select("id,request_id,prompt,status,error_code,created_at,completed_at,input_storage_path,input_storage_paths,output_storage_path,output_storage_paths")
       .eq("user_id", userId);
     if (action === "image_edit_status") {
       if (!validUuid(jobId)) return fail("شناسه درخواست معتبر نیست.", 400, cors);
@@ -63,11 +63,16 @@ export async function handleImageEditApi(
         ? row.input_storage_paths
         : [row.input_storage_path];
       const inputUrls = await Promise.all(paths.map((path: string) => signedUrl(db, path).catch(() => null)));
+      const outputPaths = Array.isArray(row.output_storage_paths) && row.output_storage_paths.length
+        ? row.output_storage_paths
+        : row.output_storage_path ? [row.output_storage_path] : [];
+      const outputUrls = await Promise.all(outputPaths.map((path: string) => signedUrl(db, path).catch(() => null)));
+      const validOutputUrls = outputUrls.filter(Boolean);
       return {
         id: row.id, request_id: row.request_id, prompt: row.prompt, status: row.status,
         error_code: row.error_code, created_at: row.created_at, completed_at: row.completed_at,
         input_url: inputUrls[0] || null, input_urls: inputUrls.filter(Boolean),
-        image_url: row.output_storage_path ? await signedUrl(db, row.output_storage_path).catch(() => null) : null,
+        image_url: validOutputUrls[0] || null, image_urls: validOutputUrls,
       };
     }));
     return json(action === "image_edit_status" ? { success: true, job: items[0] } : { success: true, edits: items }, 200, cors);
