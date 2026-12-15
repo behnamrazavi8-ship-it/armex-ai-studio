@@ -192,7 +192,7 @@ test("Zharf T2V studio restores every recent completed video and tracks the late
   assert.match(studios, /showOutput\(config, restored\.job, previous\)/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
-  assert.match(studios, /data\.zharfJobId === jobId/);
+  assert.match(studios, /item\.dataset\.zharfJobId === jobId/);
   assert.match(studios, /zharf-video-history-item/);
   assert.match(studios, /zharf-video-history-player/);
   assert.doesNotMatch(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
