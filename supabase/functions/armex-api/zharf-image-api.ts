@@ -15,10 +15,14 @@ const fail = (error: string, status: number, cors: HeadersInit) => json({ succes
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
+// Zharf published GPT Image 2 tariffs (ZHARF per image).
+// Keep quality-specific provider prices aligned with the catalog values
+// established during the tariff review; the same values drive quotes,
+// reservations, and the spendability preflight.
 const GPT_PRICES: Record<string, Record<string, number>> = {
-  "1K": { low: 5.02, medium: 17.57, high: 65.25 },
-  "2K": { low: 7.53, medium: 32.63, high: 125.49 },
-  "4K": { low: 12.55, medium: 52.70, high: 208.31 },
+  "1K": { low: 5.1549, medium: 18.0421, high: 67.0133 },
+  "2K": { low: 7.7323, medium: 33.5067, high: 128.8716 },
+  "4K": { low: 12.8872, medium: 54.1261, high: 213.9269 },
 };
 const FLUX_PRICES: Record<string, number> = {
   "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
