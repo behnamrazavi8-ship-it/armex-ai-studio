@@ -13,10 +13,12 @@ const explicitlyRequestsComposition = (prompt: string): boolean => {
   const value = prompt.normalize("NFKC").toLowerCase();
   const negated =
     /\b(?:do not|don't|dont|without|never|not)\b.{0,60}\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
-    /(?:ادغام|ترکیب|کلاژ|مونتاژ).{0,24}(?:نکن|نمی‌خواهم|نمیخوام|نشود|نشوند|بدون)/i.test(value);
+    /\b(?:without|no)\b.{0,24}\b(?:merging|combining|collage|montage)\b/i.test(value) ||
+    /(?:بدون.{0,16}(?:ادغام|ترکیب|کلاژ|مونتاژ)|(?:ادغام|ترکیب|کلاژ|مونتاژ).{0,24}(?:نکن|نمی‌خواهم|نمیخوام|نشود|نشوند))/i.test(value);
   if (negated) return false;
   return /\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
-    /\b(?:side by side|next to each other|in one image|same frame|together)\b/i.test(value) ||
+    /\b(?:side by side|next to each other|in one image|same frame)\b/i.test(value) ||
+    /\b(?:put|place|arrange|position|show|display)\b.{0,60}\b(?:together|side by side|next to each other|in one image|same frame)\b/i.test(value) ||
     /(?:ادغام|ترکیب|کلاژ|مونتاژ|کنار\s*هم|در\s*یک\s*(?:تصویر|قاب))/i.test(value);
 };
 
