@@ -17,7 +17,7 @@ test("selected source images can be removed individually and final output downlo
   assert.match(editor, /selectedFiles\.splice\(index, 1\)/);
   assert.match(editor, /aria-label", "حذف تصویر شماره "/);
   assert.match(editor, /id="ie-download"[^>]*>دانلود تصویر نهایی/);
-  assert.match(editor, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(localUrl\), 60000\)/);
+  assert.match(editor, /localUrls\\.forEach\\(\\(url\\) => window\\.setTimeout\\(\\(\\) => URL\\.revokeObjectURL\\(url\\), 60000\\)\\)/);
 });
 
 test("dedicated Image Editor uses the authenticated same-origin raw upload route and shared edit_image path", () => {
