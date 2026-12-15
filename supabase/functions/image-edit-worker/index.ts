@@ -35,16 +35,24 @@ async function authorized(db: Db, supplied: string): Promise<boolean> {
   if (error || !Array.isArray(data)) return false;
   return data.some((row) => safeEqual(String(row.secret_hash || ""), digest));
 }
-function bytesFromBase64(value: string): Uint8Array {
+function bytesFromBase64(value: string): { bytes: Uint8Array; mime: string; extension: string } {
   const clean = value.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
   const binary = atob(clean);
   if (!binary.length || binary.length > MAX_OUTPUT_BYTES) throw new Error("provider_output_size_invalid");
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  if (bytes.length < 8 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
-    throw new Error("provider_output_not_png");
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return { bytes, mime: "image/png", extension: "png" };
   }
-  return bytes;
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { bytes, mime: "image/jpeg", extension: "jpg" };
+  }
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") {
+    return { bytes, mime: "image/webp", extension: "webp" };
+  }
+  const signature = Array.from(bytes.slice(0, 8), (v) => v.toString(16).padStart(2, "0")).join("");
+  throw new Error("provider_output_signature_" + signature);
 }
 async function prepareReference(bytes: Uint8Array, multi: boolean): Promise<Uint8Array> {
   // Always normalize to PNG because the multipart fields are explicitly image/png.
@@ -138,9 +146,9 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
       references.push(await prepareReference(bytes, paths.length > 1));
     }
     const output = await callFlux(accountId, apiToken, String(job.prompt), references);
-    const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) + "-output.png";
-    const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output, {
-      contentType: "image/png", upsert: true, cacheControl: "3600",
+    const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) + "-output." + output.extension;
+    const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
+      contentType: output.mime, upsert: true, cacheControl: "3600",
     });
     if (uploadError) throw new Error("image_edit_output_storage_" + uploadError.name);
     const { data: completed, error: completeError } = await db.rpc("armex_complete_image_edit_job", {
@@ -154,7 +162,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
         throw new Error("image_edit_finalize_" + (completeError?.code || "lease_lost"));
       }
     }
-    return { worked: true, status: "completed", job_id: id, output_bytes: output.length };
+    return { worked: true, status: "completed", job_id: id, output_bytes: output.bytes.length, output_mime: output.mime };
   } catch (error) {
     const code = error instanceof Error ? error.message : "image_edit_worker_error";
     const retryable = (error as Error & { retryable?: boolean })?.retryable === true ||
