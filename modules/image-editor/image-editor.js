@@ -196,23 +196,36 @@ export function initImageEditor({ supabase, callArmexApi }) {
     comparison.innerHTML = "";
     const inputs = (Array.isArray(inputUrls) ? inputUrls : [inputUrls]).filter(Boolean);
     const outputs = (Array.isArray(outputUrls) ? outputUrls : [outputUrls]).filter(Boolean);
-    outputs.forEach((outputUrl, index) => {
+    const addFigure = (host, url, label) => {
+      const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
+      img.src = url; img.alt = label; caption.textContent = label;
+      figure.append(img, caption); host.append(figure);
+    };
+    if (outputs.length === 1 && inputs.length > 1) {
       const pair = document.createElement("div");
-      pair.className = "ie-output-pair";
-      pair.style.display = "grid"; pair.style.gridTemplateColumns = "1fr 1fr"; pair.style.gap = "8px";
-      pair.style.gridColumn = "1 / -1";
-      const addFigure = (url, label) => {
-        const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
-        img.src = url; img.alt = label; caption.textContent = label;
-        figure.append(img, caption); pair.append(figure);
-      };
-      addFigure(inputs[index] || inputs[0] || outputUrl, "تصویر مرجع " + (index + 1));
-      addFigure(outputUrl, "خروجی مستقل " + (index + 1));
+      pair.className = "ie-output-pair ie-composite-pair";
+      pair.style.display = "grid"; pair.style.gridTemplateColumns = "minmax(0,1fr) minmax(0,1fr)";
+      pair.style.gap = "8px"; pair.style.gridColumn = "1 / -1";
+      const sources = document.createElement("div");
+      sources.style.display = "grid";
+      sources.style.gridTemplateColumns = "repeat(" + Math.min(inputs.length, 3) + ",minmax(0,1fr))";
+      sources.style.gap = "6px";
+      inputs.forEach((url, index) => addFigure(sources, url, "تصویر مرجع " + (index + 1)));
+      pair.append(sources);
+      addFigure(pair, outputs[0], "خروجی ترکیبی");
       comparison.append(pair);
-    });
-    if (!outputs.length) {
-      comparison.innerHTML = '<div class="ie-empty"><b>خروجی هنوز آماده نیست.</b></div>';
+    } else {
+      outputs.forEach((outputUrl, index) => {
+        const pair = document.createElement("div");
+        pair.className = "ie-output-pair";
+        pair.style.display = "grid"; pair.style.gridTemplateColumns = "1fr 1fr"; pair.style.gap = "8px";
+        pair.style.gridColumn = "1 / -1";
+        addFigure(pair, inputs[index] || inputs[0] || outputUrl, "تصویر مرجع " + (index + 1));
+        addFigure(pair, outputUrl, "خروجی مستقل " + (index + 1));
+        comparison.append(pair);
+      });
     }
+    if (!outputs.length) comparison.innerHTML = '<div class="ie-empty"><b>خروجی هنوز آماده نیست.</b></div>';
   };
   const loadHistory = async () => {
     const session = await getSession(); if (!session) return;
@@ -227,11 +240,18 @@ export function initImageEditor({ supabase, callArmexApi }) {
         const img = document.createElement("img"); img.src = item.image_urls?.[0] || item.image_url; img.alt = "خروجی ویرایش";
         const text = document.createElement("small"); text.textContent = item.prompt;
         card.append(img, text); card.addEventListener("click", async () => {
-          const response = await fetch(item.image_url); const blob = await response.blob();
-          selectedFiles = [new File([blob], "lokal-edit-stage.jpg", { type: blob.type || "image/jpeg" })];
-          makePreview(selectedFiles); showComparison(item.input_urls?.length ? item.input_urls : [item.input_url || item.image_url], item.image_url);
-          currentOutputUrl = item.image_url; actions.hidden = false; promptInput.focus(); refreshButton();
-          say("خروجی تاریخچه به‌عنوان ورودی مرحله بعد انتخاب شد.");
+          const outputUrls = (Array.isArray(item.image_urls) ? item.image_urls : [item.image_url]).filter(Boolean);
+          const blobs = await Promise.all(outputUrls.map(async (url) => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("دریافت خروجی تاریخچه ناموفق بود.");
+            return response.blob();
+          }));
+          selectedFiles = blobs.map((blob, index) => new File([blob], "lokal-edit-stage-" + (index + 1) + ".jpg", { type: blob.type || "image/jpeg" }));
+          makePreview(selectedFiles);
+          showComparison(item.input_urls?.length ? item.input_urls : [item.input_url || outputUrls[0]], outputUrls);
+          currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0] || "";
+          actions.hidden = false; promptInput.focus(); refreshButton();
+          say(outputUrls.length > 1 ? outputUrls.length + " خروجی مستقل تاریخچه برای مرحله بعد انتخاب شد." : "خروجی تاریخچه برای مرحله بعد انتخاب شد.");
         });
         host.append(card);
       }
@@ -243,9 +263,17 @@ export function initImageEditor({ supabase, callArmexApi }) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
       const result = await callArmexApi(session, "?action=image_edit_status&job_id=" + encodeURIComponent(jobId));
       const job = result.job;
-      if (job.status === "completed" && job.image_url) {
-        currentOutputUrl = job.image_url; showComparison(inputUrls, job.image_url); actions.hidden = false;
-        say("ویرایش با موفقیت انجام شد. خروجی در تاریخچه خصوصی ذخیره شد.");
+      const outputUrls = (Array.isArray(job.image_urls) ? job.image_urls : [job.image_url]).filter(Boolean);
+      if (job.status === "completed" && outputUrls.length) {
+        currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0];
+        showComparison(inputUrls, outputUrls); actions.hidden = false;
+        const expected = job.processing_mode === "composite" ? 1 : inputUrls.length;
+        const countNote = outputUrls.length === 1 && inputUrls.length > 1
+          ? "هر سه تصویر در یک خروجی ترکیبی نمایش داده شدند."
+          : outputUrls.length + " خروجی مستقل برای " + inputUrls.length + " تصویر ذخیره شد.";
+        say(outputUrls.length === expected
+          ? "ویرایش با موفقیت انجام شد؛ " + countNote
+          : "سرور " + outputUrls.length + " خروجی از " + expected + " خروجی مورد انتظار برگرداند؛ موارد موجود نمایش داده شدند و این درخواست را دوباره ارسال نکن.");
         await loadHistory(); await updateQuota(); return;
       }
       if (job.status === "failed") throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن."));
@@ -325,17 +353,22 @@ export function initImageEditor({ supabase, callArmexApi }) {
   $("ie-next-stage").addEventListener("click", async () => {
     if (!currentOutputUrl) return;
     try {
-      const response = await fetch(currentOutputUrl); const blob = await response.blob();
-      selectedFiles = [new File([blob], "lokal-ai-edit-stage.jpg", { type: blob.type || "image/jpeg" })];
+      const urls = currentOutputUrls.length ? currentOutputUrls : [currentOutputUrl];
+      const blobs = await Promise.all(urls.map(async (url) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("دریافت خروجی برای مرحله بعد ناموفق بود.");
+        return response.blob();
+      }));
+      selectedFiles = blobs.map((blob, index) => new File([blob], "lokal-ai-edit-stage-" + (index + 1) + ".jpg", { type: blob.type || "image/jpeg" }));
       makePreview(selectedFiles); actions.hidden = true; promptInput.value = "";
-      say("خروجی مرحله قبل برای ویرایش بعدی انتخاب شد. دستور جدید را بنویس.");
+      say(urls.length > 1 ? urls.length + " خروجی مستقل برای ویرایش مرحله بعد انتخاب شد." : "خروجی مرحله قبل برای ویرایش بعدی انتخاب شد.");
       await updateQuota(); refreshButton();
     } catch { say("بارگذاری خروجی برای مرحله بعد انجام نشد.", true); }
   });
   $("ie-refresh-history").addEventListener("click", loadHistory);
   window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); });
   window.addEventListener("lokal:clear-private-data", () => {
-    selectedFiles = []; currentOutputUrls = []; editorConversationId = null; fileInput.value = "";
+    selectedFiles = []; currentOutputUrl = ""; currentOutputUrls = []; editorConversationId = null; fileInput.value = "";
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
