@@ -195,7 +195,11 @@ export async function handleZharfImageApi(
       jobId:id, model, resolution, quality,
       code: error instanceof Error ? error.message.slice(0, 80) : "balance_check_failed",
     });
-    await failJob(db,id,"provider_balance_preflight_failed").catch(()=>null);
+    try {
+      await failJob(db,id,"provider_balance_preflight_failed");
+    } catch {
+      return fail("وضعیت اعتبار ژرف بررسی نشد و بازگشت اعتبار رزروشده در LOKAL AI تأیید نشد؛ درخواست جدیدی ارسال نکن و وضعیت کیف پول را بررسی کن.",500,cors);
+    }
     return fail("وضعیت اعتبار قابل‌مصرف کلید API ژرف بررسی نشد؛ اعتبار رزروشده در LOKAL AI برگشت داده شد و درخواست به ژرف ارسال نشد.",503,cors);
   }
   console.info("Zharf image spendability preflight", {
@@ -206,7 +210,11 @@ export async function handleZharfImageApi(
     keySpent: spendability.keySpent,
   });
   if (spendability.availableZharf + 1e-9 < price.providerZharf) {
-    await failJob(db,id,"provider_insufficient_balance_preflight");
+    try {
+      await failJob(db,id,"provider_insufficient_balance_preflight");
+    } catch {
+      return fail("اعتبار قابل‌مصرف کلید ژرف کافی نیست و بازگشت اعتبار رزروشده در LOKAL AI تأیید نشد؛ درخواست جدیدی ارسال نکن و وضعیت کیف پول را بررسی کن.",500,cors);
+    }
     return fail("اعتبار قابل‌مصرف این کلید API ژرف برای هزینهٔ مدل کافی نیست؛ موجودی کیف پول و محدودیت هزینهٔ خود کلید را در ژرف بررسی کن. اعتبار رزروشده در LOKAL AI برگشت داده شد و درخواست به ژرف ارسال نشد.",402,cors);
   }
   try {
