@@ -129,6 +129,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
   if (error) throw new Error("image_edit_claim_" + error.code);
   if (!job) return { worked: false };
   const id = String(job.job_id);
+  const uploadedOutputPaths: string[] = [];
   try {
     const paths = Array.isArray(job.input_storage_paths) && job.input_storage_paths.length
       ? job.input_storage_paths.map(String)
@@ -159,6 +160,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
       });
       if (uploadError) throw new Error("image_edit_output_storage_" + (i + 1) + "_" + uploadError.name);
       outputs.push({ path: outputPath, bytes: output.bytes.length, mime: output.mime });
+      uploadedOutputPaths.push(outputPath);
     }
     const outputPaths = outputs.map((item) => item.path);
     const { data: completed, error: completeError } = await db.rpc("armex_complete_image_edit_job_multi", {
@@ -178,6 +180,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
       output_count: outputs.length, output_bytes: outputs.reduce((sum, item) => sum + item.bytes, 0),
     };
   } catch (error) {
+    if (uploadedOutputPaths.length) await db.storage.from(BUCKET).remove(uploadedOutputPaths);
     const code = error instanceof Error ? error.message : "image_edit_worker_error";
     const retryable = (error as Error & { retryable?: boolean })?.retryable === true ||
       code.includes("timeout") || code.includes("storage") || code.includes("download") ||
