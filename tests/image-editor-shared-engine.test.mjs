@@ -43,18 +43,22 @@ test("the shared image edit API accepts one to three secure attachments and enqu
   assert.match(api, /p_input_storage_paths: paths/);
 });
 
-test("multi-image edit worker submits each reference independently and persists multiple outputs", async () => {
+test("multi-image edits are independent by default and combine only after explicit user intent", async () => {
   const worker = await readFile(new URL("../supabase/functions/image-edit-worker/index.ts", import.meta.url), "utf8");
-  assert.match(worker, /for \(let i = 0; i < paths\.length; i\+\+\)/);
-  assert.match(worker, /callFlux\(accountId, apiToken, String\(job\.prompt\), \[reference\]\)/);
+  assert.match(worker, /processingMode === "COMPOSITE"/);
+  assert.match(worker, /callFlux\(accountId, apiToken, prompt, \[reference\]\)/);
+  assert.match(worker, /callFlux\(accountId, apiToken, prompt, references\)/);
   assert.match(worker, /armex_complete_image_edit_job_multi/);
   assert.match(worker, /p_output_storage_paths: outputPaths/);
-  assert.doesNotMatch(worker, /callFlux\(accountId, apiToken, String\(job\.prompt\), references\)/);
+  assert.match(api, /explicitlyRequestsComposition/);
+  assert.match(api, /LOKAL_IMAGE_MODE/);
 });
 
-test("Image Editor renders and downloads one result per selected image", () => {
+test("Image Editor renders and downloads all returned results for a multi-image request", () => {
   assert.match(editor, /currentOutputUrls/);
+  assert.match(editor, /Array\.isArray\(job\.image_urls\)/);
   assert.match(editor, /outputs\.forEach\(\(outputUrl, index\)/);
   assert.match(editor, /lokal-ai-edited-image-" \+ \(index \+ 1\)/);
   assert.match(api, /image_urls: validOutputUrls/);
+  assert.match(api, /processing_mode: modeMatch/);
 });
