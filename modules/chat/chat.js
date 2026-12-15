@@ -129,6 +129,13 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-message{border-color:rgba(255,190,135,.16);background:rgba(10,18,25,.52);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
   .chat-message.user{border-color:rgba(255,163,111,.32);background:linear-gradient(125deg,rgba(255,163,111,.17),rgba(77,184,216,.08));}
   .chat-message.assistant{border-color:rgba(255,255,255,.10);background:rgba(10,18,25,.48)}
+  .chat-message-actions{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08)}
+  .chat-message-action{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px;border:1px solid rgba(255,190,135,.22);border-radius:8px;background:rgba(255,255,255,.035);color:#c8d7dc;font:inherit;font-size:11px;cursor:pointer}
+  .chat-message-action:active{background:rgba(255,163,111,.14)}
+  .chat-message-action:disabled{opacity:.55;cursor:default}
+  .chat-message-action .chat-action-icon{font-size:14px;line-height:1}
+  .chat-message-action[data-speaking="true"]{border-color:rgba(77,184,216,.5);color:#a8e7eb;background:rgba(77,184,216,.10)}
+
   .chat-compose-box{border-color:rgba(255,190,135,.38);background:linear-gradient(125deg,rgba(255,163,111,.12),rgba(77,184,216,.07)),rgba(7,13,19,.56);-webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%);box-shadow:inset 0 1px rgba(255,255,255,.12),0 8px 26px rgba(0,0,0,.18)}
   .chat-compose-box:focus-within{border-color:rgba(255,190,135,.68);box-shadow:0 0 0 2px rgba(255,163,111,.10),inset 0 1px rgba(255,255,255,.14)}
   .chat-compose-box textarea{color:#f5eee7}
@@ -185,10 +192,54 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  };
  const hideChatImageProgress=()=>{chatImageProgress.hidden=true;chatImageProgress.style.display="none"};
  const setChatStatus=(message,isError=false)=>{if(!chatStatus)return;chatStatus.textContent=message||"";chatStatus.style.color=isError?"#ffb8c2":"#91aaa9"};
+ let activeSpeechButton=null;
+ const stopChatSpeech=()=>{
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
+  if(activeSpeechButton){activeSpeechButton.dataset.speaking="false";activeSpeechButton.innerHTML='<span class="chat-action-icon" aria-hidden="true">🔊</span><span>بلندخوانی</span>';activeSpeechButton=null}
+ };
+ const copyChatText=async(value)=>{
+  const text=String(value||"");
+  try{
+   if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);
+   else{
+    const field=document.createElement("textarea");field.value=text;field.setAttribute("readonly","");
+    field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();
+    const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("copy_failed");
+   }
+   return true;
+  }catch{return false}
+ };
  const addChatMessage=(role,content,attachment=null)=>{
   const bubble=document.createElement("div");
   bubble.className="chat-message "+(role==="user"?"user":"assistant");
-  const text=document.createElement("div");text.textContent=String(content||"");bubble.append(text);
+  const messageText=String(content||"");
+  const text=document.createElement("div");text.textContent=messageText;bubble.append(text);
+  if(role!=="user"){
+   const actions=document.createElement("div");actions.className="chat-message-actions";
+   const copy=document.createElement("button");copy.type="button";copy.className="chat-message-action";
+   copy.innerHTML='<span class="chat-action-icon" aria-hidden="true">⧉</span><span>کپی</span>';
+   copy.setAttribute("aria-label","کپی پاسخ بات");
+   copy.addEventListener("click",async()=>{
+    copy.disabled=true;const ok=await copyChatText(messageText);copy.disabled=false;
+    copy.innerHTML=ok?'<span class="chat-action-icon" aria-hidden="true">✓</span><span>کپی شد</span>':'<span class="chat-action-icon" aria-hidden="true">⧉</span><span>کپی نشد</span>';
+    window.setTimeout(()=>{copy.innerHTML='<span class="chat-action-icon" aria-hidden="true">⧉</span><span>کپی</span>'},1600);
+   });
+   const speak=document.createElement("button");speak.type="button";speak.className="chat-message-action";
+   speak.innerHTML='<span class="chat-action-icon" aria-hidden="true">🔊</span><span>بلندخوانی</span>';
+   speak.setAttribute("aria-label","خواندن پاسخ بات با صدا");
+   if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){speak.disabled=true;speak.title="بلندخوانی در این مرورگر پشتیبانی نمی‌شود"}
+   else speak.addEventListener("click",()=>{
+    if(speak.dataset.speaking==="true"){stopChatSpeech();return}
+    stopChatSpeech();
+    const utterance=new SpeechSynthesisUtterance(messageText);
+    utterance.lang="fa-IR";utterance.rate=0.95;
+    activeSpeechButton=speak;speak.dataset.speaking="true";
+    speak.innerHTML='<span class="chat-action-icon" aria-hidden="true">■</span><span>توقف</span>';
+    utterance.onend=utterance.onerror=()=>{if(activeSpeechButton===speak){speak.dataset.speaking="false";speak.innerHTML='<span class="chat-action-icon" aria-hidden="true">🔊</span><span>بلندخوانی</span>';activeSpeechButton=null}};
+    window.speechSynthesis.speak(utterance);
+   });
+   actions.append(copy,speak);bubble.append(actions);
+  }
   const attachments=Array.isArray(attachment)?attachment:attachment?[attachment]:[];
   attachments.forEach(item=>{
    const imageUrl=item?.signed_url||item?.preview_url;if(!imageUrl||!String(item.mime_type||"").startsWith("image/"))return;
