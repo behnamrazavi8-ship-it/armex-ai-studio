@@ -94,7 +94,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt");
   const submit = $("ie-submit"), status = $("ie-status"), quotaLabel = $("ie-quota-label");
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
-  let selectedFiles = [], currentOutputUrl = "", currentInputUrls = [], activeJob = false;
+  let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
   let quotaRemaining = 0;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
@@ -192,15 +192,27 @@ export function initImageEditor({ supabase, callArmexApi }) {
     }
     return { conversationId, attachments };
   };
-  const showComparison = (inputUrls, outputUrl) => {
+  const showComparison = (inputUrls, outputUrls) => {
     comparison.innerHTML = "";
-    (Array.isArray(inputUrls) ? inputUrls : [inputUrls]).filter(Boolean).forEach((url, index) => {
-      const label = "تصویر مرجع " + (index + 1);
-      const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
-      img.src = url; img.alt = label; caption.textContent = label; figure.append(img, caption); comparison.append(figure);
+    const inputs = (Array.isArray(inputUrls) ? inputUrls : [inputUrls]).filter(Boolean);
+    const outputs = (Array.isArray(outputUrls) ? outputUrls : [outputUrls]).filter(Boolean);
+    outputs.forEach((outputUrl, index) => {
+      const pair = document.createElement("div");
+      pair.className = "ie-output-pair";
+      pair.style.display = "grid"; pair.style.gridTemplateColumns = "1fr 1fr"; pair.style.gap = "8px";
+      pair.style.gridColumn = "1 / -1";
+      const addFigure = (url, label) => {
+        const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
+        img.src = url; img.alt = label; caption.textContent = label;
+        figure.append(img, caption); pair.append(figure);
+      };
+      addFigure(inputs[index] || inputs[0] || outputUrl, "تصویر مرجع " + (index + 1));
+      addFigure(outputUrl, "خروجی مستقل " + (index + 1));
+      comparison.append(pair);
     });
-    const figure = document.createElement("figure"), img = document.createElement("img"), caption = document.createElement("figcaption");
-    img.src = outputUrl; img.alt = "خروجی ویرایش‌شده"; caption.textContent = "خروجی ویرایش‌شده"; figure.append(img, caption); comparison.append(figure);
+    if (!outputs.length) {
+      comparison.innerHTML = '<div class="ie-empty"><b>خروجی هنوز آماده نیست.</b></div>';
+    }
   };
   const loadHistory = async () => {
     const session = await getSession(); if (!session) return;
@@ -208,11 +220,11 @@ export function initImageEditor({ supabase, callArmexApi }) {
     try {
       const result = await callArmexApi(session, "?action=image_edits");
       host.innerHTML = "";
-      const completed = (result.edits || []).filter((item) => item.status === "completed" && item.image_url);
+      const completed = (result.edits || []).filter((item) => item.status === "completed" && (item.image_urls?.length || item.image_url));
       if (!completed.length) { host.innerHTML = "<small>هنوز ویرایشی ثبت نشده است.</small>"; return; }
       for (const item of completed) {
         const card = document.createElement("button"); card.type = "button"; card.className = "ie-history-card";
-        const img = document.createElement("img"); img.src = item.image_url; img.alt = "خروجی ویرایش";
+        const img = document.createElement("img"); img.src = item.image_urls?.[0] || item.image_url; img.alt = "خروجی ویرایش";
         const text = document.createElement("small"); text.textContent = item.prompt;
         card.append(img, text); card.addEventListener("click", async () => {
           const response = await fetch(item.image_url); const blob = await response.blob();
@@ -253,7 +265,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
       fileInput.value = ""; selectedFiles = []; makePreview(selectedFiles);
       say("فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند.", true); refreshButton(); return;
     }
-    selectedFiles = files; actions.hidden = true; currentOutputUrl = "";
+    selectedFiles = files; actions.hidden = true; currentOutputUrl = ""; currentOutputUrls = [];
     makePreview(selectedFiles);
     say(files.length ? (files.length + " تصویر آماده است. دستور ویرایش را بنویس.") : "برای شروع تا سه تصویر انتخاب کن.");
     refreshButton();
@@ -289,21 +301,25 @@ export function initImageEditor({ supabase, callArmexApi }) {
   });
   $("ie-download").addEventListener("click", async () => {
     if (!currentOutputUrl) { say("ابتدا باید خروجی ویرایش آماده شود.", true); return; }
-    let localUrl = "";
+    const urls = currentOutputUrls.length ? currentOutputUrls : [currentOutputUrl];
+    const localUrls = [];
     try {
-      const response = await fetch(currentOutputUrl);
-      if (!response.ok) throw new Error("خروجی برای دانلود در دسترس نیست.");
-      const blob = await response.blob();
-      localUrl = URL.createObjectURL(blob);
-      const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
-      const a = document.createElement("a");
-      a.href = localUrl; a.download = "lokal-ai-edited-image." + extension;
-      a.style.display = "none"; document.body.append(a); a.click(); a.remove();
-      say("دانلود تصویر نهایی آغاز شد.");
+      for (let index = 0; index < urls.length; index++) {
+        const response = await fetch(urls[index]);
+        if (!response.ok) throw new Error("دریافت خروجی شماره " + (index + 1) + " برای دانلود ناموفق بود.");
+        const blob = await response.blob();
+        const localUrl = URL.createObjectURL(blob); localUrls.push(localUrl);
+        const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+        const a = document.createElement("a");
+        a.href = localUrl; a.download = "lokal-ai-edited-image-" + (index + 1) + "." + extension;
+        a.style.display = "none"; document.body.append(a); a.click(); a.remove();
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      say(urls.length > 1 ? "دانلود هر سه خروجی مستقل آغاز شد." : "دانلود تصویر نهایی آغاز شد.");
     } catch (error) {
       say(error.message || "دانلود تصویر ناموفق بود.", true);
     } finally {
-      if (localUrl) window.setTimeout(() => URL.revokeObjectURL(localUrl), 60000);
+      localUrls.forEach((url) => window.setTimeout(() => URL.revokeObjectURL(url), 60000));
     }
   });
   $("ie-next-stage").addEventListener("click", async () => {
@@ -319,7 +335,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   $("ie-refresh-history").addEventListener("click", loadHistory);
   window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); });
   window.addEventListener("lokal:clear-private-data", () => {
-    selectedFiles = []; editorConversationId = null; fileInput.value = "";
+    selectedFiles = []; currentOutputUrls = []; editorConversationId = null; fileInput.value = "";
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
