@@ -1638,17 +1638,43 @@ html,body,body#app-body{
 }
 
 
-/* Dashboard Video Studio icon test: matte midnight-blue tiles with a gold frame.
-   Intentionally scoped to the video tools grid only; homepage feature icons stay unchanged. */
-#workspace-app #page-home .video-studio-tools-grid .video-tool .feature-icon {
-  background: #10243a !important;
-  border: 1.5px solid #d6ad62 !important;
+
+/* Corrected dashboard Video Studio test: style the complete tool windows,
+   not the small glyph tiles. Dark smoked-black frosted glass with restrained
+   copper-gold upper light, turquoise lower counter-light and a gold frame. */
+#workspace-app #page-home .video-studio-tools-grid > .video-tool-unit > .video-tool {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 190, 135, .68) !important;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(255, 163, 111, .19), transparent 58%),
+    radial-gradient(ellipse at 100% 100%, rgba(77, 184, 216, .12), transparent 54%),
+    linear-gradient(145deg, rgba(34, 27, 24, .82), rgba(14, 16, 19, .84) 52%, rgba(3, 6, 9, .90)) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 231, 184, .12),
-    0 0 0 1px rgba(214, 173, 98, .16),
-    0 5px 16px rgba(0, 0, 0, .28) !important;
+    inset 0 1px rgba(255, 255, 255, .13),
+    inset 0 -1px rgba(255, 255, 255, .025),
+    0 16px 42px rgba(0, 0, 0, .34),
+    0 0 22px rgba(255, 163, 111, .07) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(125%) !important;
+  backdrop-filter: blur(28px) saturate(125%) !important;
 }
-#workspace-app #page-home .video-studio-tools-grid .video-tool .feature-icon::before,
-#workspace-app #page-home .video-studio-tools-grid .video-tool .feature-icon::after {
-  opacity: 0 !important;
+#workspace-app #page-home .video-studio-tools-grid > .video-tool-unit > .video-tool::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  background: linear-gradient(132deg, rgba(255,255,255,.055), transparent 34% 72%, rgba(255,255,255,.018)) !important;
+}
+#workspace-app #page-home .video-studio-tools-grid > .video-tool-unit > .video-tool > * {
+  position: relative;
+  z-index: 1;
+}
+#workspace-app #page-home .video-studio-tools-grid > .video-tool-unit > .video-tool:hover {
+  border-color: rgba(255, 205, 157, .82) !important;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .16),
+    0 20px 48px rgba(0, 0, 0, .38),
+    0 0 26px rgba(255, 163, 111, .11) !important;
 }
