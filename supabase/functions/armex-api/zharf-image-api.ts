@@ -214,7 +214,7 @@ export async function handleZharfImageApi(
     }
     const usage = object(object(result)?.usage);
     const rawCost = usage?.cost_zharf ?? object(result)?.cost_zharf;
-    const providerCost = rawCost === undefined ? null : Number(rawCost);
+    const providerCost = rawCost === undefined || rawCost === null || rawCost === "" ? null : Number(rawCost);
     const { data: completed, error: completeError } = await db.rpc("armex_complete_zharf_image_job",{
       p_job_id:id,p_storage_path:path,p_mime_type:type.mime,
       p_provider_cost_zharf:Number.isFinite(providerCost) ? providerCost : null,
