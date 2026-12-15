@@ -186,7 +186,10 @@ export async function handleZharfImageApi(
       const definitive = response.status >= 400 && response.status < 500 && ![408,409,429].includes(response.status);
       if (definitive) {
         await failJob(db,id,"provider_rejected_"+response.status+"_"+(code || "request"));
-        return fail("سامانه ژرف درخواست تصویر را نپذیرفت (HTTP "+response.status+"). اعتبار رزروشده برگشت داده شد.",502,cors);
+        if (response.status === 402) return json({success:false,error_code:"provider_payment_required",
+          error:"ژرف درخواست را با خطای اعتبار یا پرداخت (HTTP 402) رد کرد. اعتبار رزروشده در LOKAL AI برگشت داده شد. این خطا معمولاً به موجودی یا وضعیت پرداخت حساب API ژرف مربوط است؛ پیش از تلاش دوباره، وضعیت حساب ژرف را بررسی کن."},502,cors);
+        return json({success:false,error_code:"provider_rejected",
+          error:"سامانه ژرف درخواست تصویر را نپذیرفت (HTTP "+response.status+"). اعتبار رزروشده برگشت داده شد."},502,cors);
       }
       await mark(db,id,"submission_unknown","provider_http_"+response.status);
       return json({success:false,error_code:"provider_submission_unknown",job:{id,status:"submission_unknown"},
