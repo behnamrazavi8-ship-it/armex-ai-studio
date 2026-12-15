@@ -9,6 +9,17 @@ const fail = (error: string, status: number, cors: HeadersInit) => json({ succes
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 
+const explicitlyRequestsComposition = (prompt: string): boolean => {
+  const value = prompt.normalize("NFKC").toLowerCase();
+  const negated =
+    /\b(?:do not|don't|dont|without|never|not)\b.{0,60}\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
+    /(?:ادغام|ترکیب|کلاژ|مونتاژ).{0,24}(?:نکن|نمی‌خواهم|نمیخوام|نشود|نشوند|بدون)/i.test(value);
+  if (negated) return false;
+  return /\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
+    /\b(?:side by side|next to each other|in one image|same frame|together)\b/i.test(value) ||
+    /(?:ادغام|ترکیب|کلاژ|مونتاژ|کنار\s*هم|در\s*یک\s*(?:تصویر|قاب))/i.test(value);
+};
+
 function decodeImage(value: string, mime: string): Uint8Array | null {
   if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return null;
   try {
@@ -68,8 +79,13 @@ export async function handleImageEditApi(
         : row.output_storage_path ? [row.output_storage_path] : [];
       const outputUrls = await Promise.all(outputPaths.map((path: string) => signedUrl(db, path).catch(() => null)));
       const validOutputUrls = outputUrls.filter(Boolean);
+      const storedPrompt = String(row.prompt || "");
+      const modeMatch = storedPrompt.match(/^\[\[LOKAL_IMAGE_MODE:(COMPOSITE|INDEPENDENT)\]\]\s*/);
       return {
-        id: row.id, request_id: row.request_id, prompt: row.prompt, status: row.status,
+        id: row.id, request_id: row.request_id,
+        prompt: storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, ""),
+        processing_mode: modeMatch?.[1]?.toLowerCase() || "independent",
+        status: row.status,
         error_code: row.error_code, created_at: row.created_at, completed_at: row.completed_at,
         input_url: inputUrls[0] || null, input_urls: inputUrls.filter(Boolean),
         image_url: validOutputUrls[0] || null, image_urls: validOutputUrls,
@@ -232,8 +248,10 @@ export async function handleImageEditApi(
     paths.push(path);
   }
 
+  const processingMode = explicitlyRequestsComposition(prompt) ? "COMPOSITE" : "INDEPENDENT";
+  const queuedPrompt = "[[LOKAL_IMAGE_MODE:" + processingMode + "]]\n" + compiledPrompt;
   const { data, error } = await db.rpc("armex_enqueue_image_edit_multi", {
-    p_user_id: userId, p_request_id: requestId, p_prompt: compiledPrompt, p_input_storage_paths: paths,
+    p_user_id: userId, p_request_id: requestId, p_prompt: queuedPrompt, p_input_storage_paths: paths,
   });
   if (error || !data) {
     // A transport error can be ambiguous: the transaction may have committed.
@@ -258,6 +276,6 @@ export async function handleImageEditApi(
     success: true, duplicate: data.duplicate === true,
     job: { id: data.job_id, status: data.status || "queued" },
     quota: { used: data.used ?? null, limit: 5 }, model: MODEL, credits_charged: 0,
-    input_count: paths.length,
+    input_count: paths.length, processing_mode: processingMode.toLowerCase(),
   }, 202, cors);
 }
