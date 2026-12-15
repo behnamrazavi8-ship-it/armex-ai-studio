@@ -460,3 +460,30 @@ test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected res
   assert.match(api, /\(\(!isT2V \|\| model === "wan-3-0-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
   assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
 });
+
+
+test("Zharf live quotes disclose the provider estimate and fixed LOKAL margin", async () => {
+  const pricing = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(pricing, /provider_cost_toman: providerCost/);
+  assert.match(pricing, /markup_toman: MARKUP_TOMAN/);
+  assert.match(pricing, /price_toman: providerCost \+ MARKUP_TOMAN/);
+  assert.match(studios, /برآورد هزینهٔ ژرف/);
+  assert.match(studios, /سهم LOKAL/);
+  assert.match(studios, /سقف هزینهٔ ژرف فقط پس از پذیرش درخواست/);
+  assert.match(studios, /برداشت اضافه انجام نمی‌شود/);
+});
+
+test("Zharf polling exposes the provider ceiling and keeps each generation stage distinct", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const activeLease = api.slice(api.indexOf("if (local.worker_lease_until"), api.indexOf('if (local.status === "billing_review"'));
+  assert.match(activeLease, /provider_estimated_cost_toman/);
+  assert.match(activeLease, /provider_max_cost_toman/);
+  assert.match(activeLease, /reserved_toman/);
+  assert.match(studios, /سقف اعلامی ژرف/);
+  assert.match(studios, /provider_ready/);
+  assert.match(studios, /در حال دانلود ویدئو/);
+  assert.match(studios, /در حال ذخیره ویدئو/);
+  assert.match(studios, /در حال نهایی‌سازی هزینه/);
+  assert.match(studios, /تا تأیید لغو، رزرو آزاد نخواهد شد/);
+});
