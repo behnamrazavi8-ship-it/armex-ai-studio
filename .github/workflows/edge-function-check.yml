@@ -8,6 +8,8 @@ on:
       - "tests/chat-media-upload.test.mjs"
       - "modules/image-editor/**"
       - "modules/video/**"
+      - "functions/api/armex-api.js"
+      - "tests/image-editor-upload-proxy.test.mjs"
       - "functions/api/video-pricing.js"
       - "functions/api/audio-catalog.js"
       - "modules/audio/**"
@@ -230,6 +232,8 @@ jobs:
         run: node --test tests/prompt-lab-ui.test.mjs
       - name: Test Smart Chat and dedicated Image Editor shared engine
         run: node --test tests/chat-image-edit-intent.test.mjs tests/image-editor-shared-engine.test.mjs
+      - name: Test Image Editor raw upload proxy and stalled-transfer recovery
+        run: node --test tests/image-editor-upload-proxy.test.mjs
       - name: Test payment account Unicode environment decoding
         run: node --test tests/payment-unicode-env.test.mjs
       - name: Syntax-check Smart Chat modules
