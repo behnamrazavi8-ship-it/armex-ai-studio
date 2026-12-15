@@ -68,6 +68,11 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /renderV2VModel/);
   assert.match(ui, /resolution_rates/);
   assert.match(ui, /appendResolutionRates/);
+  assert.match(ui, /document\.createElement\("details"\)/);
+  assert.match(ui, /document\.createElement\("summary"\)/);
+  assert.match(ui, /minimumTariffPrice\(models\)/);
+  assert.match(ui, /شروع از /);
+  assert.match(ui, /مشاهدهٔ همهٔ قیمت‌ها/);
   assert.match(ui, /validUntil\.getTime\(\) <= Date\.now\(\)/);
   assert.match(ui, /قیمت معتبر در دسترس نیست/);
   assert.match(endpoint, /source_duration_min_seconds/);
