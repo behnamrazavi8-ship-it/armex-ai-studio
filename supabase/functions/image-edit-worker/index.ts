@@ -136,33 +136,47 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
     if (paths.length < 1 || paths.length > 3 || paths.some((path) => !path.startsWith(String(job.user_id) + "/edit/"))) {
       throw new Error("image_edit_input_paths_invalid");
     }
-    const references: Uint8Array[] = [];
+    // One queued job represents one user action and one daily quota slot, but
+    // every reference is sent to FLUX independently. Never give the model the
+    // other selected images as context for this image's edit.
+    const outputs: Array<{ path: string; bytes: number; mime: string }> = [];
     for (let i = 0; i < paths.length; i++) {
       const { data: file, error: downloadError } = await db.storage.from(BUCKET).download(paths[i]);
       if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
         throw new Error("image_edit_input_download_" + (i + 1));
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
-      references.push(await prepareReference(bytes, paths.length > 1));
+      const reference = await prepareReference(bytes, false);
+      const { error: heartbeatError } = await db.rpc("armex_heartbeat_image_edit_job", {
+        p_job_id: id, p_worker_id: workerId,
+      });
+      if (heartbeatError) throw new Error("image_edit_lease_heartbeat_" + heartbeatError.code);
+      const output = await callFlux(accountId, apiToken, String(job.prompt), [reference]);
+      const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) +
+        "-output-" + (i + 1) + "." + output.extension;
+      const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
+        contentType: output.mime, upsert: true, cacheControl: "3600",
+      });
+      if (uploadError) throw new Error("image_edit_output_storage_" + (i + 1) + "_" + uploadError.name);
+      outputs.push({ path: outputPath, bytes: output.bytes.length, mime: output.mime });
     }
-    const output = await callFlux(accountId, apiToken, String(job.prompt), references);
-    const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) + "-output." + output.extension;
-    const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
-      contentType: output.mime, upsert: true, cacheControl: "3600",
-    });
-    if (uploadError) throw new Error("image_edit_output_storage_" + uploadError.name);
-    const { data: completed, error: completeError } = await db.rpc("armex_complete_image_edit_job", {
-      p_job_id: id, p_worker_id: workerId, p_output_storage_path: outputPath,
+    const outputPaths = outputs.map((item) => item.path);
+    const { data: completed, error: completeError } = await db.rpc("armex_complete_image_edit_job_multi", {
+      p_job_id: id, p_worker_id: workerId, p_output_storage_paths: outputPaths,
     });
     if (completeError || completed !== true) {
       const { data: observed } = await db.from("armex_image_edit_jobs")
-        .select("status,output_storage_path").eq("id", id).maybeSingle();
-      if (observed?.status !== "completed" || observed.output_storage_path !== outputPath) {
-        await db.storage.from(BUCKET).remove([outputPath]);
+        .select("status,output_storage_paths").eq("id", id).maybeSingle();
+      const observedPaths = Array.isArray(observed?.output_storage_paths) ? observed.output_storage_paths : [];
+      if (observed?.status !== "completed" || JSON.stringify(observedPaths) !== JSON.stringify(outputPaths)) {
+        await db.storage.from(BUCKET).remove(outputPaths);
         throw new Error("image_edit_finalize_" + (completeError?.code || "lease_lost"));
       }
     }
-    return { worked: true, status: "completed", job_id: id, output_bytes: output.bytes.length, output_mime: output.mime };
+    return {
+      worked: true, status: "completed", job_id: id,
+      output_count: outputs.length, output_bytes: outputs.reduce((sum, item) => sum + item.bytes, 0),
+    };
   } catch (error) {
     const code = error instanceof Error ? error.message : "image_edit_worker_error";
     const retryable = (error as Error & { retryable?: boolean })?.retryable === true ||
