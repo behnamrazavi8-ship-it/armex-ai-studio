@@ -221,6 +221,20 @@
 .audio-price-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;color:#98a4ad;font-size:9px}
 @media(max-width:760px){.sound-tool-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.sound-form-grid{grid-template-columns:1fr 1fr}.sound-workspace{padding:12px}}
 @media(max-width:420px){.sound-tool-tab{font-size:10px;padding:11px 5px}}
+
+.image-pricing-section .pricing-grid-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.image-pricing-section .pricing-card{min-width:0}
+.image-tariff-disclosure{margin:18px 0 10px;border:1px solid var(--line);border-radius:13px;background:rgba(7,16,22,.55);overflow:hidden}
+.image-tariff-disclosure summary{cursor:pointer;list-style:none;padding:13px 15px;color:#d9f4f0;font-size:12px;font-weight:700}
+.image-tariff-disclosure summary::-webkit-details-marker{display:none}
+.image-tariff-disclosure summary:after{content:"＋";float:left;color:var(--mint)}
+.image-tariff-disclosure[open] summary:after{content:"−"}
+.image-tariff-table{padding:0 12px 12px;overflow-x:auto}
+.image-tariff-row{display:grid;grid-template-columns:repeat(4,minmax(62px,1fr));gap:8px;align-items:center;padding:10px 7px;border-top:1px solid rgba(255,255,255,.07);font-size:11px;text-align:center;white-space:nowrap}
+.image-tariff-row b{color:#e8f7f5}
+.image-tariff-head{color:var(--muted);font-size:10px}
+.image-tariff-row span{color:#d8e8e7}
+@media(max-width:680px){.image-pricing-section .pricing-grid-two{grid-template-columns:1fr}.image-tariff-row{gap:5px;font-size:10px;grid-template-columns:repeat(4,minmax(55px,1fr))}}
 </style>
 <link rel="stylesheet" href="./styles/lokal-luxe-theme.css?v=lokal-v2v-glass-3">
 <link rel="stylesheet" href="./modules/prompt-lab/prompt-lab.css?v=1">
