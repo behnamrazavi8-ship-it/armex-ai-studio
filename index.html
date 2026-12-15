@@ -1063,6 +1063,13 @@ else{
    }else{
     recovered=await callArmexApi(session,"",{action:"generate_image",request_id:pending.request_id,prompt:pending.prompt,aspect_ratio:"1:1",resolution:"1K"});
    }
+   if(recovered.refunded===true&&recovered.job?.status==="failed"){
+    try{localStorage.removeItem(pendingImageJobKey(session))}catch{}
+    hideImageProgress();
+    setImageStatus("درخواست قبلی ناموفق بود و بازگشت اعتبار آن تأیید شد؛ اکنون می‌توانی با تنظیمات جدید تصویر بسازی.",true);
+    await loadWalletBalance(session);
+    return false;
+   }
    if(recovered.success!==true||!recovered.job?.id)throw new Error(recovered.error||"بازیابی درخواست ساخت تصویر ممکن نشد.");
    try{localStorage.setItem(pendingImageJobKey(session),JSON.stringify({...pending,job_id:recovered.job.id}))}catch{}
    if(recovered.job.status==="completed")await showCompletedImage(recovered.job,session);
