@@ -203,7 +203,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     activePolls.add(jobId);
     const labels = {
       processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
-      submission_unknown: "در حال بررسی وضعیت درخواست؛ مبلغ رزروشده حفظ شده است…",
+      submission_unknown: "در حال بررسی وضعیت درخواست…",
       completed: "ویدئوی ویرایش‌شده در فضای خصوصی LOKAL ذخیره شد.",
       failed: "ویرایش ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
       canceled: "درخواست لغو شد و اعتبار رزروشده بازگشت.",
@@ -218,7 +218,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const job = result.job;
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           setStatus(mismatch
-            ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ لغو درخواست در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
+            ? "درخواست در حال بررسی است."
             : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") showOutput(job);
           if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
@@ -265,7 +265,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
       if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) throw new Error("قیمت نهایی برای این مدت در دسترس نیست.");
       const estimatedTotal = Number(quote.price_toman);
-      setStatus("قیمت نهایی LOKAL: " + format(estimatedTotal) + " تومان؛ در حال آپلود امن و رزرو اعتبار…");
+      setStatus("در حال آپلود امن و ثبت درخواست…");
       const inputVideoPath = await uploadVideo(session, file);
       const result = await callArmexApi(session, "", {
         action: "create_zharf_video",
@@ -283,8 +283,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         throw error;
       }
       savePending(session.user.id, result.job.id);
-      setStatus("درخواست ثبت شد؛ رزرو " + format(result.reserved_toman || estimatedTotal) +
-        " تومان انجام شد. در حال پیگیری وضعیت…");
+      setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(result.job.id, session);
     } catch (error) {
       setStatus(String(error?.message || "ویرایش ویدئو ناموفق بود."), true);
@@ -361,11 +360,6 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           return;
         }
       }
-      const validUntil = catalog.prices_valid_until
-        ? " اعتبار کاتالوگ تا " + new Date(catalog.prices_valid_until).toLocaleString("fa-IR") + "."
-        : " اعتبار زمانی قیمت از سامانه اعلام نشده است.";
-      const price = $(ui.price);
-      if (price) price.textContent += validUntil;
       setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 چهار تا سی ثانیه‌ای انتخاب کن.");
     } catch (error) {
       setStatus(String(error?.message || "دریافت مدل‌های V2V ناموفق بود."), true);
