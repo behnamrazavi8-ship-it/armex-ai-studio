@@ -416,7 +416,10 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now() &&
       !["completed", "failed", "canceled", "expired", "billing_review"].includes(String(local.status))) {
     return json({ success: true, job: {
-      id: local.id, status: local.status,
+      id: local.id, status: local.status, error_code: local.error_code,
+      reserved_toman: local.reserved_toman,
+      provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
+      provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
       progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_check",
       progress_percent: Number.isFinite(Number(record(local.parameters)?._lokal_progress_percent)) ? Number(record(local.parameters)?._lokal_progress_percent) : null,
       message: "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
@@ -501,7 +504,12 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       const terminal = status === "cancelled" ? "canceled" : status;
       await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminal);
       await cleanupInputVideo(db, userId, local);
-      return json({ success: true, job: { id: jobId, status: terminal, refunded: true } }, 200, cors);
+      return json({ success: true, job: {
+        id: jobId, status: terminal, refunded: true, error_code: local.error_code,
+        reserved_toman: local.reserved_toman,
+        provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
+        provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
+      } }, 200, cors);
     }
     await db.from("armex_zharf_video_jobs").update({ status: "processing", updated_at: new Date().toISOString() }).eq("id", jobId).eq("user_id", userId);
     return json({ success: true, job: {
