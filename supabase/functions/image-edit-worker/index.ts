@@ -47,15 +47,17 @@ function bytesFromBase64(value: string): Uint8Array {
   return bytes;
 }
 async function prepareReference(bytes: Uint8Array, multi: boolean): Promise<Uint8Array> {
-  if (!multi) return bytes;
+  // Always normalize to PNG because the multipart fields are explicitly image/png.
   const image = await Image.decode(bytes);
-  const maxSide = Math.max(image.width, image.height);
-  if (maxSide > 512) {
-    const scale = 512 / maxSide;
-    image.resize({
-      width: Math.max(1, Math.floor(image.width * scale)),
-      height: Math.max(1, Math.floor(image.height * scale)),
-    });
+  if (multi) {
+    const maxSide = Math.max(image.width, image.height);
+    if (maxSide > 512) {
+      const scale = 512 / maxSide;
+      image.resize({
+        width: Math.max(1, Math.floor(image.width * scale)),
+        height: Math.max(1, Math.floor(image.height * scale)),
+      });
+    }
   }
   return await image.encodePNG();
 }
@@ -79,7 +81,7 @@ async function callFlux(accountId: string, token: string, prompt: string, images
   const timeout = setTimeout(() => controller.abort(), 110_000);
   try {
     const response = await fetch(
-      "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/ai/run/" + encodeURIComponent(MODEL),
+      "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/ai/run/" + MODEL,
       {
         method: "POST",
         headers: { Authorization: "Bearer " + token },
