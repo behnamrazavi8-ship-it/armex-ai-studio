@@ -70,9 +70,12 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /appendResolutionRates/);
   assert.match(ui, /document\.createElement\("details"\)/);
   assert.match(ui, /document\.createElement\("summary"\)/);
-  assert.match(ui, /minimumTariffPrice\(models\)/);
-  assert.match(ui, /شروع از /);
-  assert.match(ui, /مشاهدهٔ همهٔ قیمت‌ها/);
+  assert.match(ui, /minimumPrice\(prices\)/);
+  assert.match(ui, /appendRateDisclosure/);
+  assert.match(ui, /rate\.resolution/);
+  assert.match(ui, /از /);
+  assert.match(ui, /مشاهدهٔ تعرفهٔ کامل/);
+  assert.match(ui, /appendRateDisclosure\(section,/);
   assert.match(ui, /validUntil\.getTime\(\) <= Date\.now\(\)/);
   assert.match(ui, /قیمت معتبر در دسترس نیست/);
   assert.match(endpoint, /source_duration_min_seconds/);
@@ -110,7 +113,8 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
   assert.match(backend, /providerCost = price/);
   assert.match(backend, /price_toman: providerCost \+ MARKUP_TOMAN/);
   assert.match(studio, /prices_by_duration\?\.find/);
-  assert.match(ui, /heading\.textContent = rate\.resolution/);
+  assert.match(ui, /appendRateDisclosure/);
+  assert.match(ui, /summary\.textContent = minimum == null/);
   assert.match(ui, /appendDurationRows\(rows, prices\)/);
   assert.doesNotMatch(ui, /prices\[0\]\.price_toman|prices\[prices\.length - 1\]\.price_toman/);
   assert.doesNotMatch(ui, /provider_cost_toman|provider_cost_per_second_toman|کارمزد ثابت/);
