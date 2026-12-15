@@ -834,9 +834,22 @@ const handle = async (request: Request): Promise<Response> => {
       })) return fail("Unauthorized worker", 401, cors);
 
       const accountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim().replace(/^ID(?=[0-9a-f]{32}$)/i, "");
-      const apiToken = (Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN") || "").trim();
-      if (!accountId || !apiToken) return fail("Image model configuration unavailable", 503, cors);
-      const baseUrl = env("SUPABASE_URL").replace(/\\/+$/, "");
+      const apiToken = (
+        Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN") ||
+        Deno.env.get("CLOUDFLARE_API_TOKEN") ||
+        Deno.env.get("CF_API_TOKEN") ||
+        ""
+      ).trim();
+      if (!accountId || !apiToken) {
+        console.error("Image edit worker credentials unavailable", {
+          hasAccountId: Boolean(accountId),
+          hasPromptWorkshopToken: Boolean(Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN")?.trim()),
+          hasCloudflareToken: Boolean(Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim()),
+          hasCfToken: Boolean(Deno.env.get("CF_API_TOKEN")?.trim()),
+        });
+        return fail(!accountId ? "Image model account configuration unavailable" : "Image model token configuration unavailable", 503, cors);
+      }
+      const baseUrl = env("SUPABASE_URL").replace(/\/+$/, "");
       const dispatch = fetch(baseUrl + "/functions/v1/image-edit-worker", {
         method: "POST",
         headers: { "content-type": "application/json", "x-worker-secret": supplied },
@@ -951,9 +964,6 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const openRouterKey = env("OPENROUTER_API_KEY");
-  const configuredCloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
-  const cloudflareAccountId = configuredCloudflareAccountId.replace(/^ID(?=[0-9a-f]{32}$)/i, "");
-  const cloudflareApiToken = Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN")?.trim() || "";
   if (request.method === "GET" && url.searchParams.get("action") === "models") {
     try {
       const controller = new AbortController();
@@ -1036,7 +1046,7 @@ const handle = async (request: Request): Promise<Response> => {
 
   const imageEditGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
-    return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", cloudflareAccountId, cloudflareApiToken, cors);
+    return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", openRouterKey, cors);
   }
 
   if (request.method === "GET" && url.searchParams.get("action") === "images") {
@@ -1099,7 +1109,7 @@ const handle = async (request: Request): Promise<Response> => {
     return await saveChatMessage(db, userId, body, cors);
   }
   if (body.action === "edit_image") {
-    return await handleImageEditApi(db, userId, "edit_image", body, "", cloudflareAccountId, cloudflareApiToken, cors);
+    return await handleImageEditApi(db, userId, "edit_image", body, "", openRouterKey, cors);
   }
 
   const submittedMessage = typeof body.message === "string" ? body.message.trim() : "";
