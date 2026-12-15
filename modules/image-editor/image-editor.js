@@ -24,6 +24,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
           <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش رایگان</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
+          <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="ie-progress-head"><b>روند ویرایش تصویر</b><small id="ie-progress-stage">مرحله ۱ از ۳</small></div><div class="ie-progress-steps"><span data-ie-step="1">۱ · بارگذاری امن</span><span data-ie-step="2">۲ · پردازش هوش مصنوعی</span><span data-ie-step="3">۳ · آماده‌سازی خروجی</span></div><div class="ie-progress-track"><i id="ie-progress-fill"></i></div><small class="ie-progress-note" id="ie-progress-note">در حال آماده‌سازی…</small></div>
         </div>
         <div class="ie-result-panel">
           <div class="ie-label">۳. نتیجه و مقایسه</div>
@@ -69,6 +70,19 @@ export function initImageEditor({ supabase, callArmexApi }) {
       #page-image-editor .ie-submit{width:100%;background:linear-gradient(100deg,#087f91,#116c73);border:1px solid #2b9aa5;color:#fff}
       #page-image-editor .ie-submit:disabled{opacity:.45;cursor:not-allowed}
       #page-image-editor .ie-status{font-size:10px;line-height:1.9;color:#9bb9c1;min-height:24px;margin:10px 0 0}
+      #page-image-editor .ie-progress{margin-top:12px;padding:13px;border:1px solid #28536a;border-radius:13px;background:linear-gradient(135deg,#10242e,#0b1720)}
+      #page-image-editor .ie-progress[hidden]{display:none}
+      #page-image-editor .ie-progress-head{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:#e5f7f5;margin-bottom:10px}
+      #page-image-editor .ie-progress-head small,#page-image-editor .ie-progress-note{color:#94b6bf;font-size:9px}
+      #page-image-editor .ie-progress-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+      #page-image-editor .ie-progress-steps span{padding:8px 4px;border:1px solid #29414b;border-radius:8px;background:#08141b;color:#829ba1;text-align:center;font-size:8px;line-height:1.6}
+      #page-image-editor .ie-progress-steps span.active{border-color:#3aabd0;background:#12303b;color:#e9fbff}
+      #page-image-editor .ie-progress-steps span.done{border-color:#267e69;background:#102a25;color:#b9f4dc}
+      #page-image-editor .ie-progress-track{height:6px;margin-top:10px;border-radius:20px;background:#1b3039;overflow:hidden}
+      #page-image-editor .ie-progress-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#29d9ad,#48b7f2);transition:width .3s}
+      #page-image-editor .ie-progress.is-busy .ie-progress-track i{width:55%;background:linear-gradient(90deg,#29d9ad,#48b7f2,#29d9ad);background-size:200% 100%;animation:ie-progress-flow 1.5s linear infinite}
+      @keyframes ie-progress-flow{to{background-position:-200% 0}}
+      #page-image-editor .ie-progress-note{display:block;margin-top:9px;line-height:1.8}
       #page-image-editor .ie-comparison{min-height:355px;display:grid;grid-template-columns:1fr 1fr;gap:9px}
       #page-image-editor .ie-comparison figure{margin:0;min-width:0;border:1px solid #20343d;border-radius:12px;overflow:hidden;background:#0b171c}
       #page-image-editor .ie-comparison figure img{display:block;width:100%;height:300px;object-fit:contain;background:#071015}
@@ -93,6 +107,19 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const $ = (id) => document.getElementById(id);
   const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt");
   const submit = $("ie-submit"), status = $("ie-status"), quotaLabel = $("ie-quota-label");
+  const progress = $("ie-progress"), progressStage = $("ie-progress-stage"), progressFill = $("ie-progress-fill"), progressNote = $("ie-progress-note");
+  const setProgress = (stage, note) => {
+    if (!progress) return;
+    const current = Math.max(1, Math.min(3, Number(stage) || 1));
+    progress.hidden = false; progress.classList.toggle("is-busy", current < 3);
+    progressStage.textContent = "مرحله " + current.toLocaleString("fa-IR") + " از ۳";
+    progressNote.textContent = note || "در حال انجام…"; progressFill.style.width = (current * 33.333) + "%";
+    progress.querySelectorAll("[data-ie-step]").forEach((node) => {
+      const step = Number(node.dataset.ieStep || 0);
+      node.classList.toggle("done", step < current); node.classList.toggle("active", step === current);
+    });
+  };
+  const hideProgress = () => { if (progress) { progress.hidden = true; progress.classList.remove("is-busy"); } };
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
   let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
   let quotaRemaining = 0;
@@ -258,6 +285,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     } catch (error) { host.textContent = error.message || "تاریخچه در دسترس نیست."; }
   };
   const pollJob = async (session, jobId, inputUrls) => {
+    setProgress(2, "درخواست در صف قرار گرفته؛ موتور FLUX.2 Klein در حال ویرایش تصویر است…");
     const started = Date.now();
     while (Date.now() - started < 240000) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -265,6 +293,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
       const job = result.job;
       const outputUrls = (Array.isArray(job.image_urls) ? job.image_urls : [job.image_url]).filter(Boolean);
       if (job.status === "completed" && outputUrls.length) {
+        setProgress(3, "ویرایش تمام شد؛ در حال نمایش خروجی و تازه‌سازی تاریخچه…");
         currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0];
         showComparison(inputUrls, outputUrls, job.processing_mode); actions.hidden = false;
         const expected = job.processing_mode === "composite" ? 1 : inputUrls.length;
@@ -274,9 +303,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
         say(outputUrls.length === expected
           ? "ویرایش با موفقیت انجام شد؛ " + countNote
           : "سرور " + outputUrls.length + " خروجی از " + expected + " خروجی مورد انتظار برگرداند؛ موارد موجود نمایش داده شدند و این درخواست را دوباره ارسال نکن.");
-        await loadHistory(); await updateQuota(); return;
+        await loadHistory(); await updateQuota(); hideProgress(); return;
       }
-      if (job.status === "failed") throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن."));
+      if (job.status === "failed") { hideProgress(); throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن.")); }
+      setProgress(2, job.status === "processing" ? "مدل در حال ویرایش تصویر است…" : "درخواست در صف پردازش قرار دارد…");
       say(job.status === "processing" ? "مدل در حال ویرایش تصویر است…" : "درخواست در صف پردازش قرار دارد…");
     }
     throw new Error("پردازش هنوز تمام نشده است؛ می‌توانی چند لحظه بعد تاریخچه را به‌روزرسانی کنی.");
@@ -306,17 +336,20 @@ export function initImageEditor({ supabase, callArmexApi }) {
     const prompt = promptInput.value.trim();
     if (!selectedFiles.length || !prompt) return;
     activeJob = true; fileInput.disabled = true; promptInput.disabled = true;
-    refreshButton(); actions.hidden = true; say("در حال آماده‌سازی امن " + selectedFiles.length + " تصویر…");
+    refreshButton(); actions.hidden = true; setProgress(1, "در حال آماده‌سازی و بارگذاری امن " + selectedFiles.length + " تصویر…"); say("در حال آماده‌سازی امن " + selectedFiles.length + " تصویر…");
     try {
       const { conversationId, attachments } = await uploadEditorImages(session);
+      setProgress(1, "تصاویر با موفقیت بارگذاری شدند؛ درخواست در حال ثبت است…");
       const result = await callArmexApi(session, "", {
         action: "edit_image", request_id: crypto.randomUUID(), prompt,
         conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
       quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1)); refreshButton();
+      setProgress(2, "درخواست ثبت شد؛ موتور در حال پردازش تصویر است…");
       await pollJob(session, result.job.id, currentInputUrls.slice());
     } catch (error) {
+      hideProgress();
       const raw = String(error?.message || "");
       const friendly = raw.includes("IMAGE_EDIT_PROVIDER_HTTP_429")
         ? "ظرفیت یا سهمیه رایگان Cloudflare فعلاً در دسترس نیست. هیچ سرویس پولی جایگزین نمی‌شود؛ بعداً دوباره تلاش کن."
