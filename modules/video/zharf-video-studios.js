@@ -174,11 +174,36 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (!finalized.success || finalized.attachment?.status !== "ready") throw new Error(finalized.error || "تأیید تصویر آپلودشده ناموفق بود.");
     return reservation.attachment_id;
   };
-  const showOutput = (config, job) => {
+  const showOutput = (config, job, metadata = {}) => {
     const target = $(config.output);
     if (!target || !job.video_url) return;
-    mountZharfVideoOutput(target, job.video_url, {
-      filename: config === studios.i2v ? "lokal-ai-zharf-i2v" : "lokal-ai-zharf-t2v",
+    const isT2V = config === studios.t2v;
+    let mountTarget = target;
+    let filename = config === studios.i2v ? "lokal-ai-zharf-i2v" : "lokal-ai-zharf-t2v";
+    if (isT2V) {
+      const jobId = String(job.id || metadata.id || "latest");
+      let card = [...target.children].find((item) => item.dataset.zharfJobId === jobId);
+      if (!card) {
+        card = document.createElement("article");
+        card.className = "zharf-video-history-item";
+        card.dataset.zharfJobId = jobId;
+        const heading = document.createElement("div");
+        heading.className = "zharf-video-history-heading";
+        const title = document.createElement("strong");
+        title.textContent = metadata.created_at
+          ? "ویدئوی تولیدشده · " + new Date(metadata.created_at).toLocaleString("fa-IR")
+          : "ویدئوی تولیدشده";
+        const model = document.createElement("span");
+        model.textContent = metadata.model || "";
+        heading.append(title, model);
+        card.append(heading);
+        target.prepend(card);
+      }
+      mountTarget = card;
+      filename += "-" + jobId.slice(0, 8);
+    }
+    mountZharfVideoOutput(mountTarget, job.video_url, {
+      filename,
       onStatus: (message, error = false) => setStatus(config, message, error),
     });
   };
@@ -360,16 +385,31 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         const session = await currentSession();
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
         if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
-        const previous = recent.jobs[0];
-        if (previous?.id) {
-          const active = ["submitting", "submission_unknown", "processing"].includes(previous.status);
+        const completedJobs = recent.jobs.filter((job) => ["completed", "billing_review"].includes(job.status));
+        let restoredCount = 0;
+        for (const previous of completedJobs) {
+          try {
+            const restored = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(previous.id));
+            if (restored?.success && restored.job?.video_url) {
+              showOutput(config, restored.job, previous);
+              restoredCount++;
+            }
+          } catch {
+            // One expired signed URL or unavailable historical item must not hide the remaining videos.
+          }
+        }
+        const activeJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown", "processing"].includes(job.status));
+        const latestActive = activeJobs[0];
+        if (latestActive?.id) {
           const button = $(config.button);
-          if (button && active) button.disabled = true;
-          renderGenerationProgress(config, previous.progress_stage, previous.status, "درخواست قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است.");
-          setStatus(config, "");
-          void poll(config, previous.id, session, "t2v");
+          if (button) button.disabled = true;
+          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست فعال قبلی متن‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، همان درخواست در حال پیگیری است.");
+          setStatus(config, restoredCount ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی بازیابی شد؛ درخواست فعال هم در حال پیگیری است." : "");
+          void poll(config, latestActive.id, session, "t2v");
         } else {
-          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی متن‌به‌ویدئو برای این حساب پیدا نشد.");
+          setStatus(config, restoredCount
+            ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
+            : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.");
         }
       } else {
         setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
