@@ -125,6 +125,8 @@ export async function onRequestGet({ request }) {
           : costFor(pricing, duration, defaultResolution);
         return providerCost == null ? null : {
           duration_seconds: duration,
+          provider_cost_toman: providerCost,
+          markup_toman: MARKUP_TOMAN,
           price_toman: providerCost + MARKUP_TOMAN,
         };
       }).filter(Boolean);
@@ -138,6 +140,8 @@ export async function onRequestGet({ request }) {
               const providerCost = resolution ? costFor(pricing, duration, resolution) : null;
               return providerCost == null ? null : {
                 duration_seconds: duration,
+                provider_cost_toman: providerCost,
+                markup_toman: MARKUP_TOMAN,
                 price_toman: providerCost + MARKUP_TOMAN,
               };
             }).filter(Boolean);
