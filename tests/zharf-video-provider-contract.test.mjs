@@ -472,10 +472,13 @@ test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected res
 test("Zharf live quotes expose and display only the final LOKAL price", async () => {
   const pricing = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(pricing, /price_toman: providerCost \+ MARKUP_TOMAN/);
   assert.doesNotMatch(pricing, /provider_cost_toman:|markup_toman:/);
   assert.match(studios, /قیمت نهایی LOKAL:/);
-  assert.doesNotMatch(studios, /برآورد هزینهٔ ژرف|سهم LOKAL|سقف هزینهٔ ژرف فقط پس از پذیرش درخواست|برداشت اضافه انجام نمی‌شود/);
+  assert.doesNotMatch(studios, /برآورد هزینهٔ ژرف|سهم LOKAL|سقف هزینهٔ ژرف فقط پس از پذیرش درخواست|برداشت اضافه انجام نمی‌شود|رزرو \+format/);
+  assert.match(v2v, /قیمت نهایی LOKAL برای این ویدئو:/);
+  assert.doesNotMatch(v2v, /مبلغ رزروشدهٔ LOKAL|رزرو \+format|اعتبار کاتالوگ تا/);
 });
 
 test("Zharf polling keeps generation stages distinct without showing provider or reservation prices", async () => {
