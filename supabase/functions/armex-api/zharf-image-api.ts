@@ -60,12 +60,14 @@ async function outputBytes(payload: unknown): Promise<Uint8Array> {
   if (typeof encoded === "string" && encoded) return decodeBase64(encoded);
   const rawUrl = first?.url ?? first?.image_url ?? root.url;
   if (typeof rawUrl === "string" && rawUrl) {
-    const url = new URL(rawUrl);
+    if (rawUrl.startsWith("data:image/")) return decodeBase64(rawUrl);
+    const url = new URL(rawUrl, BASE + "/");
     if (url.protocol !== "https:" || url.hostname !== "platform.zharf.ai" || !url.pathname.startsWith("/v1/")) {
       throw new Error("UNTRUSTED_IMAGE_ARTIFACT_URL");
     }
     const response = await fetch(url.toString(), { headers: { Accept: "image/*" }, signal: AbortSignal.timeout(45000) });
     if (!response.ok) throw new Error("IMAGE_ARTIFACT_DOWNLOAD_HTTP_" + response.status);
+    if (new URL(response.url).origin !== "https://platform.zharf.ai") throw new Error("UNTRUSTED_IMAGE_ARTIFACT_REDIRECT");
     const mime = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
     if (!["image/png","image/jpeg","image/webp"].includes(mime)) throw new Error("IMAGE_ARTIFACT_MIME_INVALID");
     const length = Number(response.headers.get("content-length") || 0);
