@@ -204,12 +204,12 @@ test("WAN 2.2 stays on Alpha and Zharf I2V/T2V open their own studios", () => {
   assert.match(html, /data-page="text-to-video" data-video-tool="t2v"/);
   assert.match(html, /lokal:open-zharf-video-studio/);
   assert.match(html, /initVideoStudio\(\{\s*supabase,\s*callArmexApi,\s*loadWalletBalance\s*\}\)/);
-  assert.match(html, /هزینه بر اساس تعرفهٔ زندهٔ ژرف محاسبه می‌شود/);
+  assert.doesNotMatch(html, /هزینه بر اساس تعرفهٔ زندهٔ ژرف محاسبه می‌شود|مبلغ ابتدا در کیف پول رزرو/);
 });
 
 test("Zharf studios use live prices and authenticated wallet-backed generation", () => {
   assert.match(zharfModuleSource, /\/api\/video-pricing/);
-  assert.match(zharfModuleSource, /prices_valid_until/);
+  assert.doesNotMatch(zharfModuleSource, /prices_valid_until|اعتبار کاتالوگ تا/);
   assert.match(zharfModuleSource, /price_toman/);
   assert.match(zharfModuleSource, /create_zharf_video/);
   assert.match(zharfModuleSource, /zharf_video_status/);
