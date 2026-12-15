@@ -469,28 +469,25 @@ test("Wan 3.0 T2V supports its 2–30 second duration and sends the selected res
 });
 
 
-test("Zharf live quotes disclose the provider estimate and fixed LOKAL margin", async () => {
+test("Zharf live quotes expose and display only the final LOKAL price", async () => {
   const pricing = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
-  assert.match(pricing, /provider_cost_toman: providerCost/);
-  assert.match(pricing, /markup_toman: MARKUP_TOMAN/);
   assert.match(pricing, /price_toman: providerCost \+ MARKUP_TOMAN/);
-  assert.match(studios, /برآورد هزینهٔ ژرف/);
-  assert.match(studios, /سهم LOKAL/);
-  assert.match(studios, /سقف هزینهٔ ژرف فقط پس از پذیرش درخواست/);
-  assert.match(studios, /برداشت اضافه انجام نمی‌شود/);
+  assert.doesNotMatch(pricing, /provider_cost_toman:|markup_toman:/);
+  assert.match(studios, /قیمت نهایی LOKAL:/);
+  assert.doesNotMatch(studios, /برآورد هزینهٔ ژرف|سهم LOKAL|سقف هزینهٔ ژرف فقط پس از پذیرش درخواست|برداشت اضافه انجام نمی‌شود/);
 });
 
-test("Zharf polling exposes the provider ceiling and keeps each generation stage distinct", async () => {
+test("Zharf polling keeps generation stages distinct without showing provider or reservation prices", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const activeLease = api.slice(api.indexOf("if (local.worker_lease_until"), api.indexOf('if (local.status === "billing_review"'));
   assert.match(activeLease, /provider_estimated_cost_toman/);
   assert.match(activeLease, /provider_max_cost_toman/);
   assert.match(activeLease, /reserved_toman/);
-  assert.match(studios, /سقف اعلامی ژرف/);
+  assert.doesNotMatch(studios, /سقف اعلامی ژرف|برآورد ژرف:|رزرو LOKAL:/);
   assert.match(studios, /provider_ready/);
   assert.match(studios, /در حال دانلود ویدئو/);
   assert.match(studios, /در حال ذخیره ویدئو/);
   assert.match(studios, /در حال نهایی‌سازی هزینه/);
-  assert.match(studios, /تا تأیید لغو، رزرو آزاد نخواهد شد/);
+  assert.doesNotMatch(studios, /تا تأیید لغو، رزرو آزاد نخواهد شد/);
 });
