@@ -183,7 +183,7 @@ export async function handleZharfImageApi(
     const { data: prior } = await db.from("armex_zharf_image_jobs").select("*").eq("id",id).eq("user_id",userId).maybeSingle();
     if (!prior) return fail("بازیابی درخواست تصویر ناموفق بود.",503,cors);
     if (prior.status === "completed") return await completedJob(db,prior,cors);
-    if (prior.status === "failed") return fail("این درخواست قبلاً ناموفق بوده و اعتبار آن برگشت داده شده است.",409,cors);
+    if (prior.status === "failed") return json({success:true,duplicate:true,refunded:true,job:{id,status:"failed",error_code:prior.error_code || "previous_attempt_failed"},message:"درخواست قبلی ناموفق بوده و بازگشت اعتبار آن تأیید شده است؛ می‌توان درخواست تازه‌ای ثبت کرد."},200,cors);
     return json({success:true,duplicate:true,job:{id,status:prior.status,model,credits_charged:prior.reserved_toman},
       message:"درخواست قبلی هنوز تعیین‌تکلیف نشده است؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، دوباره ارسال نشد."},202,cors);
   }
