@@ -964,6 +964,14 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const openRouterKey = env("OPENROUTER_API_KEY");
+  const configuredCloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
+  const cloudflareAccountId = configuredCloudflareAccountId.replace(/^ID(?=[0-9a-f]{32}$)/i, "");
+  const cloudflareApiToken = (
+    Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN") ||
+    Deno.env.get("CLOUDFLARE_API_TOKEN") ||
+    Deno.env.get("CF_API_TOKEN") ||
+    ""
+  ).trim();
   if (request.method === "GET" && url.searchParams.get("action") === "models") {
     try {
       const controller = new AbortController();
@@ -1046,7 +1054,7 @@ const handle = async (request: Request): Promise<Response> => {
 
   const imageEditGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
-    return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", openRouterKey, cors);
+    return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", cloudflareAccountId, cloudflareApiToken, cors);
   }
 
   if (request.method === "GET" && url.searchParams.get("action") === "images") {
@@ -1109,7 +1117,7 @@ const handle = async (request: Request): Promise<Response> => {
     return await saveChatMessage(db, userId, body, cors);
   }
   if (body.action === "edit_image") {
-    return await handleImageEditApi(db, userId, "edit_image", body, "", openRouterKey, cors);
+    return await handleImageEditApi(db, userId, "edit_image", body, "", cloudflareAccountId, cloudflareApiToken, cors);
   }
 
   const submittedMessage = typeof body.message === "string" ? body.message.trim() : "";
