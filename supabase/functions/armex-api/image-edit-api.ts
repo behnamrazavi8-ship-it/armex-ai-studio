@@ -17,9 +17,9 @@ const explicitlyRequestsComposition = (prompt: string): boolean => {
     /(?:بدون.{0,16}(?:ادغام|ترکیب|کلاژ|مونتاژ)|(?:ادغام|ترکیب|کلاژ|مونتاژ).{0,24}(?:نکن|نمی‌خواهم|نمیخوام|نشود|نشوند))/i.test(value);
   if (negated) return false;
   return /\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
-    /\b(?:side by side|next to each other|in one image|same frame)\b/i.test(value) ||
-    /\b(?:put|place|arrange|position|show|display)\b.{0,60}\b(?:together|side by side|next to each other|in one image|same frame)\b/i.test(value) ||
-    /(?:ادغام|ترکیب|کلاژ|مونتاژ|کنار\s*هم|در\s*یک\s*(?:تصویر|قاب))/i.test(value);
+    /\b(?:side by side|next to each other|in one image|into one (?:image|picture|frame)|same frame)\b/i.test(value) ||
+    /\b(?:put|place|arrange|position|show|display)\b.{0,60}\b(?:together|side by side|next to each other|in one image|into one (?:image|picture|frame)|same frame)\b/i.test(value) ||
+    /(?:ادغام|ترکیب|کلاژ|مونتاژ|یکی\s*کن|کنار\s*هم|در\s*یک\s*(?:تصویر|قاب))/i.test(value);
 };
 
 function decodeImage(value: string, mime: string): Uint8Array | null {
