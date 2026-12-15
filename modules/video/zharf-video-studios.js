@@ -239,7 +239,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
           const statusMessage = refundTerminal
             ? refundConfirmed
-              ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار به کیف پول برگشت." : "ساخت ویدئو ناموفق بود؛ اعتبار به کیف پول برگشت.")
+              ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
             : stageMessage;
           if (type === "t2v") {
