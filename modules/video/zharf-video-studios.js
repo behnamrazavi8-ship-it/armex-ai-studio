@@ -55,7 +55,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const message = String(detail || (stageName === "downloading" ? "در حال دریافت فایل ویدئو…" : stageName === "saving" ? "در حال ذخیره ویدئو…" : "موتور ژرف در حال تولید فریم‌های ویدئو است…"));
     const numericPercent = Number(percent);
     const hasPercent = percent !== null && percent !== undefined && Number.isFinite(numericPercent) && numericPercent >= 0 && numericPercent <= 100;
-    if (caption) caption.textContent = complete ? "ویدئو آماده است" : failed ? "تولید ویدئو ناموفق بود" : stageName === "downloading" ? "در حال دانلود ویدئو…" : stageName === "saving" || stageName === "finalizing" ? "در حال ذخیره ویدئو…" : "در حال تولید ویدئو…";
+    if (caption) caption.textContent = complete ? "ویدئو آماده است"
+      : failed ? "تولید ویدئو ناموفق بود"
+      : stageName === "provider_ready" ? "تولید تمام شد؛ دریافت فایل آغاز می‌شود"
+      : stageName === "downloading" ? "در حال دانلود ویدئو…"
+      : stageName === "saving" ? "در حال ذخیره ویدئو…"
+      : stageName === "finalizing" ? "در حال نهایی‌سازی هزینه…"
+      : stageName === "provider_check" ? "در حال بررسی و آماده‌سازی درخواست…"
+      : "موتور ژرف در حال تولید ویدئو…";
     if (description) description.textContent = message;
     if (track) {
       track.classList.toggle("is-indeterminate", !failed && !complete && !hasPercent);
@@ -93,7 +100,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (button) button.disabled = true;
       return;
     }
-    target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان";
+    const providerCost = Number(quote.provider_cost_toman);
+    const markup = Number(quote.markup_toman);
+    const priceBreakdown = Number.isFinite(providerCost) && Number.isFinite(markup)
+      ? "برآورد هزینهٔ ژرف: " + format(providerCost) + " تومان · سهم LOKAL: " + format(markup) + " تومان · مبلغ رزرو: " + format(quote.price_toman) + " تومان."
+      : "مبلغ نهایی LOKAL: " + format(quote.price_toman) + " تومان.";
+    target.textContent = priceBreakdown + " توجه: سقف هزینهٔ ژرف فقط پس از پذیرش درخواست از سوی تأمین‌کننده مشخص می‌شود؛ اگر از مبلغ تأییدشده بیشتر باشد، درخواست لغو و رزرو پس از تأیید لغو به کیف پول برمی‌گردد. برداشت اضافه انجام نمی‌شود.";
     if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
   };
   const renderStudio = (config, type) => {
@@ -203,19 +215,24 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
           const refundConfirmed = job.refunded === true;
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
+          const costDetails = [
+            Number.isFinite(Number(job.provider_estimated_cost_toman)) ? "برآورد ژرف: " + format(job.provider_estimated_cost_toman) + " تومان" : "",
+            Number.isFinite(Number(job.provider_max_cost_toman)) ? "سقف اعلامی ژرف: " + format(job.provider_max_cost_toman) + " تومان" : "",
+            Number.isFinite(Number(job.reserved_toman)) ? "رزرو LOKAL: " + format(job.reserved_toman) + " تومان" : "",
+          ].filter(Boolean).join(" · ");
           const statusMessage = refundTerminal
             ? refundConfirmed
               ? (job.status === "canceled" ? "درخواست لغو شد؛ بازگشت اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ بازگشت اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
-            : stageMessage + (job.error_code ? " · "+job.error_code : "");
+            : stageMessage + (costDetails ? " · " + costDetails : "") + (job.error_code ? " · " + job.error_code : "");
           if (type === "t2v") {
             renderGenerationProgress(config, job.progress_stage, job.status, mismatch
-              ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ برداشت اضافه انجام نمی‌شود. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان."
+              ? "سقف هزینهٔ اعلامی ژرف از مبلغ تأییدشده بیشتر است؛ لغو همان درخواست در حال پیگیری است. " + costDetails + " · برداشت اضافه انجام نمی‌شود و تا تأیید لغو، رزرو آزاد نخواهد شد."
               : statusMessage, job.progress_percent);
             setStatus(config, mismatch ? "درخواست به‌دلیل اختلاف مبلغ در حال پیگیری است؛ رزرو اولیه حفظ شده است." : "", refundTerminal && !refundConfirmed);
           } else {
             setStatus(config, mismatch
-              ? "مبلغ نهایی با رزرو تأییدشده تطابق ندارد؛ درخواست لغو شده/در حال پیگیری است. مبلغ رزروشدهٔ LOKAL: " + format(job.reserved_toman || 0) + " تومان. برداشت اضافه انجام نمی‌شود."
+              ? "سقف هزینهٔ اعلامی ژرف از مبلغ تأییدشده بیشتر است؛ لغو همان درخواست در حال پیگیری است. " + costDetails + " · برداشت اضافه انجام نمی‌شود و تا تأیید لغو، رزرو آزاد نخواهد شد."
               : statusMessage, refundTerminal && !refundConfirmed);
           }
           if (job.status === "completed" || job.status === "billing_review") {
