@@ -1648,14 +1648,14 @@ html,body,body#app-body{
   overflow: hidden !important;
   border: 1px solid rgba(255, 190, 135, .68) !important;
   background:
-    radial-gradient(ellipse at 8% 0%, rgba(255, 163, 111, .075), transparent 52%),
-    radial-gradient(ellipse at 100% 100%, rgba(77, 184, 216, .055), transparent 50%),
-    linear-gradient(145deg, rgba(10, 10, 10, .97), rgba(5, 6, 7, .985) 56%, rgba(2, 3, 4, .99)) !important;
+    radial-gradient(ellipse at 8% 0%, rgba(255, 163, 111, .12), transparent 54%),
+    radial-gradient(ellipse at 100% 100%, rgba(77, 184, 216, .10), transparent 52%),
+    linear-gradient(145deg, rgba(15, 29, 46, .96), rgba(9, 20, 34, .97) 56%, rgba(5, 13, 24, .98)) !important;
   box-shadow:
-    inset 0 1px rgba(255, 255, 255, .075),
-    inset 0 -1px rgba(255, 255, 255, .012),
-    0 16px 42px rgba(0, 0, 0, .42),
-    0 0 18px rgba(255, 163, 111, .045) !important;
+    inset 0 1px rgba(255, 255, 255, .09),
+    inset 0 -1px rgba(255, 255, 255, .018),
+    0 16px 42px rgba(0, 0, 0, .38),
+    0 0 20px rgba(255, 163, 111, .055) !important;
   -webkit-backdrop-filter: blur(28px) saturate(125%) !important;
   backdrop-filter: blur(28px) saturate(125%) !important;
 }
