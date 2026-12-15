@@ -192,7 +192,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     }
     return { conversationId, attachments };
   };
-  const showComparison = (inputUrls, outputUrls) => {
+  const showComparison = (inputUrls, outputUrls, processingMode = "independent") => {
     comparison.innerHTML = "";
     const inputs = (Array.isArray(inputUrls) ? inputUrls : [inputUrls]).filter(Boolean);
     const outputs = (Array.isArray(outputUrls) ? outputUrls : [outputUrls]).filter(Boolean);
@@ -201,7 +201,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
       img.src = url; img.alt = label; caption.textContent = label;
       figure.append(img, caption); host.append(figure);
     };
-    if (outputs.length === 1 && inputs.length > 1) {
+    if (processingMode === "composite" && outputs.length === 1 && inputs.length > 1) {
       const pair = document.createElement("div");
       pair.className = "ie-output-pair ie-composite-pair";
       pair.style.display = "grid"; pair.style.gridTemplateColumns = "minmax(0,1fr) minmax(0,1fr)";
@@ -248,7 +248,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
           }));
           selectedFiles = blobs.map((blob, index) => new File([blob], "lokal-edit-stage-" + (index + 1) + ".jpg", { type: blob.type || "image/jpeg" }));
           makePreview(selectedFiles);
-          showComparison(item.input_urls?.length ? item.input_urls : [item.input_url || outputUrls[0]], outputUrls);
+          showComparison(item.input_urls?.length ? item.input_urls : [item.input_url || outputUrls[0]], outputUrls, item.processing_mode);
           currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0] || "";
           actions.hidden = false; promptInput.focus(); refreshButton();
           say(outputUrls.length > 1 ? outputUrls.length + " خروجی مستقل تاریخچه برای مرحله بعد انتخاب شد." : "خروجی تاریخچه برای مرحله بعد انتخاب شد.");
@@ -266,7 +266,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
       const outputUrls = (Array.isArray(job.image_urls) ? job.image_urls : [job.image_url]).filter(Boolean);
       if (job.status === "completed" && outputUrls.length) {
         currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0];
-        showComparison(inputUrls, outputUrls); actions.hidden = false;
+        showComparison(inputUrls, outputUrls, job.processing_mode); actions.hidden = false;
         const expected = job.processing_mode === "composite" ? 1 : inputUrls.length;
         const countNote = outputUrls.length === 1 && inputUrls.length > 1
           ? "هر سه تصویر در یک خروجی ترکیبی نمایش داده شدند."
