@@ -279,7 +279,7 @@
   <div class="section-head">
    <div class="eyebrow">LOKAL AI · IMAGE TARIFFS</div>
    <h2>تعرفهٔ تولید تصویر</h2>
-   <p>دو موتور جدید تولید تصویر با قیمت نهایی و سود ثابت ۵٬۰۰۰ تومان لوکال؛ تعرفه‌ها بر اساس وضوح و کیفیت انتخاب می‌شوند.</p>
+   <p>دو موتور جدید تولید تصویر با تعرفهٔ نهایی بر اساس وضوح و کیفیت.</p>
   </div>
   <div class="pricing-grid pricing-grid-two">
    <article class="pricing-card pricing-featured">
@@ -319,7 +319,7 @@
     <a class="pricing-action" href="#auth-section">ورود به فضای کار</a>
    </article>
   </div>
-  <p class="pricing-note">قیمت‌های نمایش‌داده‌شده شامل ۵٬۰۰۰ تومان سود ثابت LOKAL AI هستند و به تومان محاسبه شده‌اند. قیمت‌های نمایش‌داده‌شده بر اساس تعرفهٔ رسمی مدل‌ها محاسبه شده‌اند؛ قیمت نهایی هنگام ثبت سفارش در سرور دوباره اعتبارسنجی می‌شود.</p>
+  <p class="pricing-note">تمام قیمت‌ها به تومان و به‌صورت مبلغ نهایی قابل پرداخت نمایش داده شده‌اند. قیمت‌های نمایش‌داده‌شده بر اساس تعرفهٔ رسمی مدل‌ها محاسبه شده‌اند؛ قیمت نهایی هنگام ثبت سفارش در سرور دوباره اعتبارسنجی می‌شود.</p>
  </div>
 </section>
 
@@ -870,7 +870,7 @@ else{
   const total=base+(legacy?0:5000);
   if(imageCostNote)imageCostNote.textContent=legacy
    ?"مدل: FLUX.1 Schnell · هزینه هر تصویر: ۵٬۰۰۰ تومان · هدیه اولیه ۵۰٬۰۰۰ تومان برای ۱۰ تصویر"
-   :"مدل: "+label+" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):"")+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان (شامل ۵٬۰۰۰ تومان سود ثابت LOKAL AI)";
+   :"مدل: "+label+" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):"")+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان";
   if(imageButton){
    imageButton.disabled=!ready;
    imageButton.textContent=legacy?"ساخت تصویر · ۵٬۰۰۰ تومان":"اتصال ژرف آمادهٔ فعال‌سازی پس از انتشار امن";
