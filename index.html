@@ -836,7 +836,8 @@ else{
  const imageAspectWrap=document.getElementById("imageAspectWrap");
  const imageStatus=document.getElementById("imageStatus");
  const imageBasePrices={
-  "gpt-image-2":{"1K":{low:5020,medium:17570,high:65250},"2K":{low:7530,medium:32630,high:125490},"4K":{low:12550,medium:52700,high:208310}},
+  // Keep these rounded provider costs synchronized with GPT_PRICES in zharf-image-api.ts; the backend quote endpoint is authoritative.
+  "gpt-image-2":{"1K":{low:5155,medium:18043,high:67014},"2K":{low:7733,medium:33507,high:128872},"4K":{low:12888,medium:54127,high:213927}},
   "flux-3-klein":{"768":2008,"1K":2259,"1.5K":2761,"2K":3514,"4K":9035}
  };
  const formatImageToman=value=>Number(value).toLocaleString("fa-IR");
