@@ -181,6 +181,7 @@ test("Zharf never silently increases a user's accepted reservation after provide
 test("Zharf T2V studio restores every recent completed video and tracks the latest active job without resubmitting", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
   assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
   assert.match(api, /\.eq\("user_id", userId\)/);
@@ -200,6 +201,11 @@ test("Zharf T2V studio restores every recent completed video and tracks the late
   assert.match(studios, /zharf-video-history-item/);
   assert.match(studios, /zharf-video-history-player/);
   assert.doesNotMatch(studios, /Recovery of previous Zharf jobs is intentionally disabled/);
+  const t2vPage = html.slice(html.indexOf('id="page-text-to-video"'), html.indexOf('id="page-video-to-video"'));
+  assert.doesNotMatch(t2vPage, /هزینه بر اساس تعرفهٔ زندهٔ ژرف|مبلغ ابتدا در کیف پول رزرو/);
+  assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
+  const openStudio = studios.slice(studios.indexOf("const openStudio = async"), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"'));
+  assert.doesNotMatch(openStudio, /submit\(/);
   assert.match(v2v, /zharf_video_active/);
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
 });
