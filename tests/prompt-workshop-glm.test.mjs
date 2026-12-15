@@ -98,10 +98,14 @@ test("GLM uses native reasoning with a bounded JSON completion budget", () => {
   assert.match(endpoint, /Use your native reasoning capability internally/);
   assert.match(endpoint, /Do not expose chain-of-thought or private analysis/);
   assert.match(endpoint, /max_completion_tokens: 4096/);
-  assert.match(endpoint, /chat_template_kwargs: \{ enable_thinking: true, clear_thinking: true \}/);
+  // Keep native thinking disabled: the previous enabled mode repeatedly
+  // consumed the full provider timeout without returning response headers.
+  // The structured semantic protocol remains in SYSTEM_PROMPT; this test
+  // protects the responsive configuration rather than requiring hidden reasoning.
+  assert.match(endpoint, /chat_template_kwargs: \{ enable_thinking: false, clear_thinking: true \}/);
+  assert.match(endpoint, /Native thinking caused provider requests to consume the full 55s timeout/);
   assert.match(endpoint, /response_format: \{ type: "json_object" \}/);
   assert.match(endpoint, /stream: false/);
-  assert.doesNotMatch(endpoint, /enable_thinking: false/);
 });
 
 test("GLM preserves scene-level palette colors without leaking them onto individual objects", () => {
