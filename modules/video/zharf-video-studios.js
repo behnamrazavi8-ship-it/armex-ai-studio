@@ -249,7 +249,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             setStatus(config, mismatch ? "درخواست به‌دلیل اختلاف مبلغ در حال پیگیری است؛ رزرو اولیه حفظ شده است." : "", refundTerminal && !refundConfirmed);
           } else {
             setStatus(config, mismatch
-              ? "سقف هزینهٔ اعلامی ژرف از مبلغ تأییدشده بیشتر است؛ لغو همان درخواست در حال پیگیری است. " + costDetails + " · برداشت اضافه انجام نمی‌شود و تا تأیید لغو، رزرو آزاد نخواهد شد."
+              ? "درخواست در حال بررسی است."
               : statusMessage, refundTerminal && !refundConfirmed);
           }
           if (job.status === "completed" || job.status === "billing_review") {
@@ -328,7 +328,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
       if (type === "i2v") savePending(session.user.id, result.job.id);
       if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
-      else setStatus(config, "درخواست ثبت شد؛ رزرو "+format(result.reserved_toman || quote.price_toman)+" تومان انجام شده است. در حال پیگیری وضعیت…");
+      else setStatus(config, "درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type);
     } catch (error) {
       const responsePayload = error?.payload || {};
