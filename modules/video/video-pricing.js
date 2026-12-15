@@ -59,6 +59,21 @@ function renderModel(model) {
   return section;
 }
 
+function minimumTariffPrice(models) {
+  const prices = [];
+  for (const model of models) {
+    for (const quote of Array.isArray(model.durations) ? model.durations : []) {
+      if (Number.isFinite(Number(quote.price_toman))) prices.push(Number(quote.price_toman));
+    }
+    for (const rate of Array.isArray(model.resolution_rates) ? model.resolution_rates : []) {
+      for (const quote of Array.isArray(rate.prices_by_duration) ? rate.prices_by_duration : []) {
+        if (Number.isFinite(Number(quote.price_toman))) prices.push(Number(quote.price_toman));
+      }
+    }
+  }
+  return prices.length ? Math.min(...prices) : null;
+}
+
 function renderV2VModel(model) {
   const section = document.createElement("section");
   section.className = "video-tariff-model";
@@ -100,9 +115,21 @@ async function loadVideoTariffs() {
         target.textContent = "فعلاً قیمت معتبر و قابل‌اعلامی برای این ابزار از سامانه دریافت نشد.";
         continue;
       }
-      models.forEach((model) => target.append(type === "v2v"
+      const disclosure = document.createElement("details");
+      disclosure.className = "video-tariff-disclosure";
+      const summary = document.createElement("summary");
+      const minimum = minimumTariffPrice(models);
+      summary.textContent = minimum == null
+        ? "مشاهدهٔ تعرفه‌ها"
+        : "شروع از " + format(minimum) + " تومان · مشاهدهٔ همهٔ قیمت‌ها";
+      disclosure.append(summary);
+      const fullTariffs = document.createElement("div");
+      fullTariffs.className = "video-tariff-details";
+      models.forEach((model) => fullTariffs.append(type === "v2v"
         ? renderV2VModel(model)
         : renderModel(model)));
+      disclosure.append(fullTariffs);
+      target.append(disclosure);
     }
     if (validity) validity.textContent = "";
   } catch (error) {
