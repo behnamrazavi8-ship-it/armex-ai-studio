@@ -862,10 +862,10 @@ else{
   let base=5000, label="FLUX.1 Schnell", ready=true;
   if(model==="gpt-image-2"){
    base=imageBasePrices[model][resolution]?.[quality]||0;label="GPT Image 2";
-   ready=false;
+   ready=true;
   }else if(model==="flux-3-klein"){
    base=imageBasePrices[model][resolution]||0;label="FLUX 3 Klein";
-   ready=false;
+   ready=true;
   }
   const total=base+(legacy?0:5000);
   if(imageCostNote)imageCostNote.textContent=legacy
@@ -873,7 +873,7 @@ else{
    :"مدل: "+label+" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):"")+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان";
   if(imageButton){
    imageButton.disabled=!ready;
-   imageButton.textContent=legacy?"ساخت تصویر · ۵٬۰۰۰ تومان":"اتصال ژرف آمادهٔ فعال‌سازی پس از انتشار امن";
+   imageButton.textContent=legacy?"ساخت تصویر · ۵٬۰۰۰ تومان":"ساخت تصویر · "+formatImageToman(total)+" تومان";
   }
   if(imageModelNotice)imageModelNotice.textContent=legacy
    ?"FLUX.1 Schnell با تنظیمات پیش‌فرض و هزینه ثابت اجرا می‌شود."
