@@ -44,7 +44,11 @@ async function getSpendableBalance(apiKey: string) {
   try { parsed = JSON.parse(raw); } catch { parsed = null; }
   if (!response.ok) throw new Error("ZHARF_BALANCE_HTTP_" + response.status);
   const data = object(parsed) || {};
-  const available = Number(data.available ?? data.balance);
+  const rawAvailable = data.available ?? data.balance;
+  if (rawAvailable === null || rawAvailable === undefined || rawAvailable === "") {
+    throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
+  }
+  const available = Number(rawAvailable);
   if (!Number.isFinite(available) || available < 0) throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
   const key = object(data.key) || {};
   return {
