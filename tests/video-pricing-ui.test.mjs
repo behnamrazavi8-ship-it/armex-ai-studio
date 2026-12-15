@@ -79,7 +79,8 @@ test("public tariff endpoint reads the Zharf catalog and applies exact 10,000 to
   assert.match(endpoint, /MARKUP_TOMAN = 10000/);
   assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
   assert.match(endpoint, /prices_by_duration/);
-  assert.doesNotMatch(endpoint, /provider_cost_toman|provider_cost_per_second_toman|markup_toman: MARKUP_TOMAN/);
+  assert.match(endpoint, /provider_cost_toman: providerCost/);
+  assert.match(endpoint, /markup_toman: MARKUP_TOMAN/);
   assert.match(endpoint, /resolution_rates/);
   assert.match(endpoint, /prices_valid_until/);
   assert.match(endpoint, /Cache-Control.*no-store/);
