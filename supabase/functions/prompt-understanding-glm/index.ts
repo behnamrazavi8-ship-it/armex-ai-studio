@@ -361,11 +361,13 @@ Deno.serve(async (request: Request) => {
           { role: "user", content: userText },
         ],
         temperature: 0,
-        // Enable GLM's native reasoning for semantic interpretation. The
-        // non-streaming JSON response keeps internal reasoning separate from
-        // the user-visible structured result.
+        // Keep the experimental free Prompt Lab path responsive. Native
+        // thinking caused provider requests to consume the full 55s timeout
+        // without returning response headers; the structured system prompt
+        // already specifies the required semantic analysis and JSON contract.
+        // Do not change the model, provider, quota, or paid-model fallback.
         max_completion_tokens: 4096,
-        chat_template_kwargs: { enable_thinking: true, clear_thinking: true },
+        chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
         response_format: { type: "json_object" },
         stream: false,
       }),
