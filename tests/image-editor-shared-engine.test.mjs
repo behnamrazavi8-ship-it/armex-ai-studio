@@ -42,3 +42,19 @@ test("the shared image edit API accepts one to three secure attachments and enqu
   assert.match(api, /armex_enqueue_image_edit_multi/);
   assert.match(api, /p_input_storage_paths: paths/);
 });
+
+\ntest("multi-image edit worker submits each reference independently and persists multiple outputs", async () => {
+  const worker = await readFile(new URL("../supabase/functions/image-edit-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /for \(let i = 0; i < paths\.length; i\+\+\)/);
+  assert.match(worker, /callFlux\(accountId, apiToken, String\(job\.prompt\), \[reference\]\)/);
+  assert.match(worker, /armex_complete_image_edit_job_multi/);
+  assert.match(worker, /p_output_storage_paths: outputPaths/);
+  assert.doesNotMatch(worker, /callFlux\(accountId, apiToken, String\(job\.prompt\), references\)/);
+});
+
+test("Image Editor renders and downloads one result per selected image", () => {
+  assert.match(editor, /currentOutputUrls/);
+  assert.match(editor, /outputs\.forEach\(\(outputUrl, index\)/);
+  assert.match(editor, /lokal-ai-edited-image-" \+ \(index \+ 1\)/);
+  assert.match(api, /image_urls: validOutputUrls/);
+});
