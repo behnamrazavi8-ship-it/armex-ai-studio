@@ -33,6 +33,26 @@ function quote(model: string, resolution: string, quality: string) {
   const providerToman = ceilToman(providerZharf);
   return { providerToman, finalToman: providerToman + MARKUP_TOMAN, providerZharf };
 }
+
+async function getSpendableBalance(apiKey: string) {
+  const response = await fetch(BASE + "/balance", {
+    headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  const raw = await response.text();
+  let parsed: unknown = null;
+  try { parsed = JSON.parse(raw); } catch { parsed = null; }
+  if (!response.ok) throw new Error("ZHARF_BALANCE_HTTP_" + response.status);
+  const data = object(parsed) || {};
+  const available = Number(data.available ?? data.balance);
+  if (!Number.isFinite(available) || available < 0) throw new Error("ZHARF_BALANCE_RESPONSE_INVALID");
+  const key = object(data.key) || {};
+  return {
+    availableZharf: available,
+    keySpendLimit: key.spend_limit ?? null,
+    keySpent: key.spent ?? null,
+  };
+}
 async function sign(db: SupabaseClient, path: string) {
   const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
   if (error || !data?.signedUrl) throw new Error("IMAGE_SIGN_FAILED");
@@ -143,6 +163,26 @@ export async function handleZharfImageApi(
   if (model === "gpt-image-2" && !["low","medium","high"].includes(quality)) return fail("کیفیت انتخاب‌شده معتبر نیست.",400,cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("کلید امن ژرف در سرور تنظیم نشده است.",503,cors);
+  let spendability: Awaited<ReturnType<typeof getSpendableBalance>>;
+  try {
+    spendability = await getSpendableBalance(apiKey);
+  } catch (error) {
+    console.error("Zharf image spendability preflight failed", {
+      model, resolution, quality,
+      code: error instanceof Error ? error.message.slice(0, 80) : "balance_check_failed",
+    });
+    return fail("وضعیت اعتبار قابل‌مصرف کلید API ژرف بررسی نشد؛ برای جلوگیری از رزرو ناموفق، درخواست تصویر ارسال نشد.",503,cors);
+  }
+  console.info("Zharf image spendability preflight", {
+    model, resolution, quality,
+    requiredProviderZharf: price.providerZharf,
+    availableZharf: spendability.availableZharf,
+    keySpendLimit: spendability.keySpendLimit,
+    keySpent: spendability.keySpent,
+  });
+  if (spendability.availableZharf + 1e-9 < price.providerZharf) {
+    return fail("اعتبار قابل‌مصرف این کلید API ژرف برای هزینهٔ مدل کافی نیست؛ موجودی کیف پول و محدودیت هزینهٔ خود کلید را در ژرف بررسی کن. هیچ اعتباری در LOKAL AI رزرو نشد.",402,cors);
+  }
   const params = { resolution, aspect_ratio:aspect, ...(model === "gpt-image-2" ? { quality } : {}) };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_image_job", {
     p_user_id:userId,p_request_id:body.request_id,p_model:model,p_prompt:prompt,
@@ -183,11 +223,25 @@ export async function handleZharfImageApi(
     if (!response.ok) {
       const root = object(result), err = object(root?.error) || root || {};
       const code = typeof err.code === "string" ? err.code.replace(/[^A-Za-z0-9_.-]/g,"").slice(0,60) : "";
+      const providerRequestId = response.headers.get("x-zharf-request-id");
+      const providerMessage = typeof err.message === "string" ? err.message.replace(/[\\r\\n]+/g," ").slice(0,180) : "";
+      console.error("Zharf image provider rejected request", {
+        jobId:id, model, resolution, quality, aspectRatio:aspect,
+        requiredProviderZharf:price.providerZharf,
+        status:response.status, providerCode:code || null,
+        providerMessage:providerMessage || null,
+        providerRequestId,
+        providerCostHeader:response.headers.get("x-zharf-cost"),
+        availableZharfAtPreflight:spendability.availableZharf,
+      });
       const definitive = response.status >= 400 && response.status < 500 && ![408,409,429].includes(response.status);
       if (definitive) {
         await failJob(db,id,"provider_rejected_"+response.status+"_"+(code || "request"));
         if (response.status === 402) return json({success:false,error_code:"provider_payment_required",
-          error:"ژرف درخواست را با خطای اعتبار یا پرداخت (HTTP 402) رد کرد. اعتبار رزروشده در LOKAL AI برگشت داده شد. این خطا معمولاً به موجودی یا وضعیت پرداخت حساب API ژرف مربوط است؛ پیش از تلاش دوباره، وضعیت حساب ژرف را بررسی کن."},502,cors);
+          provider_code:code || null,provider_request_id:providerRequestId,
+          error:code === "key_spend_limit"
+            ? "محدودیت هزینهٔ این کلید API ژرف مانع درخواست شد. سقف مصرف و مقدار باقی‌ماندهٔ کلید را در ژرف بررسی کن؛ اعتبار رزروشده در LOKAL AI برگشت داده شد."
+            : "ژرف درخواست را به‌دلیل کافی نبودن اعتبار قابل‌مصرف کلید API رد کرد. موجودی قابل‌مصرف کلید را در ژرف بررسی کن؛ اعتبار رزروشده در LOKAL AI برگشت داده شد."},502,cors);
         return json({success:false,error_code:"provider_rejected",
           error:"سامانه ژرف درخواست تصویر را نپذیرفت (HTTP "+response.status+"). اعتبار رزروشده برگشت داده شد."},502,cors);
       }
