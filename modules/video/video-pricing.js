@@ -26,19 +26,37 @@ function appendDurationRows(container, prices) {
   }
 }
 
+function minimumPrice(quotes) {
+  const values = (Array.isArray(quotes) ? quotes : [])
+    .map((quote) => Number(quote.price_toman))
+    .filter(Number.isFinite);
+  return values.length ? Math.min(...values) : null;
+}
+
+function appendRateDisclosure(section, label, prices) {
+  if (!Array.isArray(prices) || !prices.length) return;
+  const disclosure = document.createElement("details");
+  disclosure.className = "video-tariff-disclosure";
+  const summary = document.createElement("summary");
+  const minimum = minimumPrice(prices);
+  summary.textContent = minimum == null
+    ? label
+    : label + " · از " + format(minimum) + " تومان · مشاهدهٔ تعرفهٔ کامل";
+  const rows = document.createElement("div");
+  rows.className = "video-tariff-rows";
+  appendDurationRows(rows, prices);
+  disclosure.append(summary, rows);
+  section.append(disclosure);
+}
+
 function appendResolutionRates(section, model) {
   for (const rate of model.resolution_rates || []) {
-    const prices = Array.isArray(rate.prices_by_duration) ? rate.prices_by_duration : [];
-    if (!rate.resolution || !prices.length) continue;
-    const group = document.createElement("div");
-    group.className = "video-tariff-resolution";
-    const heading = document.createElement("strong");
-    heading.textContent = rate.resolution;
-    const rows = document.createElement("div");
-    rows.className = "video-tariff-rows";
-    appendDurationRows(rows, prices);
-    group.append(heading, rows);
-    section.append(group);
+    if (!rate.resolution) continue;
+    appendRateDisclosure(
+      section,
+      rate.resolution,
+      Array.isArray(rate.prices_by_duration) ? rate.prices_by_duration : []
+    );
   }
 }
 
@@ -51,10 +69,7 @@ function renderModel(model) {
   if (Array.isArray(model.resolution_rates) && model.resolution_rates.length) {
     appendResolutionRates(section, model);
   } else {
-    const table = document.createElement("div");
-    table.className = "video-tariff-rows";
-    appendDurationRows(table, Array.isArray(model.durations) ? model.durations : []);
-    section.append(table);
+    appendRateDisclosure(section, model.name || modelLabel(model), Array.isArray(model.durations) ? model.durations : []);
   }
   return section;
 }
@@ -115,21 +130,12 @@ async function loadVideoTariffs() {
         target.textContent = "فعلاً قیمت معتبر و قابل‌اعلامی برای این ابزار از سامانه دریافت نشد.";
         continue;
       }
-      const disclosure = document.createElement("details");
-      disclosure.className = "video-tariff-disclosure";
-      const summary = document.createElement("summary");
-      const minimum = minimumTariffPrice(models);
-      summary.textContent = minimum == null
-        ? "مشاهدهٔ تعرفه‌ها"
-        : "شروع از " + format(minimum) + " تومان · مشاهدهٔ همهٔ قیمت‌ها";
-      disclosure.append(summary);
-      const fullTariffs = document.createElement("div");
-      fullTariffs.className = "video-tariff-details";
-      models.forEach((model) => fullTariffs.append(type === "v2v"
+      const tariffs = document.createElement("div");
+      tariffs.className = "video-tariff-details";
+      models.forEach((model) => tariffs.append(type === "v2v"
         ? renderV2VModel(model)
         : renderModel(model)));
-      disclosure.append(fullTariffs);
-      target.append(disclosure);
+      target.append(tariffs);
     }
     if (validity) validity.textContent = "";
   } catch (error) {
