@@ -112,6 +112,14 @@ test("GLM preserves scene-level palette colors without leaking them onto individ
 });
 
 
+test("GLM does not invent generic negative constraints or unnecessary assumptions", () => {
+  assert.match(endpoint, /Constraint provenance is strict/);
+  assert.match(endpoint, /Never add stock image-prompt negatives/);
+  assert.match(endpoint, /do not assume a board is flat, raised, framed, or supported/);
+  assert.match(endpoint, /Assumption necessity audit/);
+  assert.match(endpoint, /Constraint provenance audit/);
+});
+
 test("GLM protects compound-noun translation and rejects speculative scene staging", () => {
   assert.match(endpoint, /«سیگار برگ» means "cigar", not "cigarette"/);
   assert.match(endpoint, /compound nouns and distinguishing modifiers/);
