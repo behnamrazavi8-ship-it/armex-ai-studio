@@ -62,17 +62,84 @@ const handle = async ({ request }) => {
     if (key !== "apikey") upstreamUrl.searchParams.append(key, value);
   });
 
+  // Buffer dedicated image uploads before proxying them upstream. Passing the
+  // browser's live ReadableStream through two Cloudflare/Supabase hops can leave
+  // mobile clients waiting before Supabase even receives the request. Image
+  // uploads are capped at 20 MB, so a bounded buffer is predictable and safe.
+  let upstreamBody = request.method === "POST" ? request.body : undefined;
+  if (request.method === "POST" && action === "chat_media_upload") {
+    const expectedBytes = Number(requestUrl.searchParams.get("size_bytes") || 0);
+    const mimeType = (requestUrl.searchParams.get("mime_type") || "").toLowerCase();
+    const maxImageBytes = 20 * 1024 * 1024;
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 ||
+        expectedBytes > maxImageBytes || !["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+      return json({ success: false, error: "مشخصات یا حجم تصویر برای انتقال معتبر نیست." }, 400);
+    }
+    if (declaredLength > 0 && declaredLength !== expectedBytes) {
+      return json({ success: false, error: "حجم تصویر با فایل انتخاب‌شده مطابقت ندارد." }, 413);
+    }
+
+    const reader = request.body?.getReader();
+    if (!reader) return json({ success: false, error: "بدنه تصویر دریافت نشد؛ دوباره تلاش کن." }, 400);
+    const chunks = [];
+    let received = 0;
+    let timedOut = false;
+    let timer;
+    try {
+      const readBody = (async () => {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          received += part.value.byteLength;
+          if (received > expectedBytes || received > maxImageBytes) {
+            await reader.cancel();
+            throw new Error("IMAGE_UPLOAD_TOO_LARGE");
+          }
+          chunks.push(part.value);
+        }
+      })();
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          void reader.cancel();
+          reject(new Error("IMAGE_UPLOAD_BODY_TIMEOUT"));
+        }, 60000);
+      });
+      await Promise.race([readBody, timeout]);
+    } catch (error) {
+      if (timedOut) return json({ success: false, error: "انتقال تصویر بیش از حد طول کشید؛ اتصال را بررسی و دوباره تلاش کن." }, 408);
+      if (error instanceof Error && error.message === "IMAGE_UPLOAD_TOO_LARGE") {
+        return json({ success: false, error: "حجم داده ارسالی از حد مجاز بیشتر است." }, 413);
+      }
+      return json({ success: false, error: "دریافت تصویر کامل نشد؛ دوباره تلاش کن." }, 400);
+    } finally {
+      clearTimeout(timer);
+      reader.releaseLock();
+    }
+    if (received !== expectedBytes) {
+      return json({ success: false, error: "انتقال تصویر کامل نشد؛ دوباره تلاش کن." }, 400);
+    }
+    const bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    upstreamBody = bytes.buffer;
+  }
+
   let upstream;
   try {
     upstream = await fetch(upstreamUrl.toString(), {
       method: request.method,
       headers,
-      body: request.method === "POST" ? request.body : undefined,
+      body: upstreamBody,
       redirect: "manual",
-      signal: AbortSignal.timeout(70000),
+      signal: AbortSignal.timeout(85000),
     });
   } catch {
-    return json({ success: false, error: "ارتباط سرور واسط با API برقرار نشد." }, 502);
+    return json({ success: false, error: "ارتباط سرور واسط با API برقرار نشد؛ دوباره تلاش کن." }, 502);
   }
 
   const responseHeaders = new Headers({
