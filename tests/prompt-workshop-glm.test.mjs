@@ -112,6 +112,16 @@ test("GLM preserves scene-level palette colors without leaking them onto individ
 });
 
 
+test("GLM protects compound-noun translation and rejects speculative scene staging", () => {
+  assert.match(endpoint, /«سیگار برگ» means "cigar", not "cigarette"/);
+  assert.match(endpoint, /compound nouns and distinguishing modifiers/);
+  assert.match(endpoint, /Never invent a shelf, flat surface, stand, enclosure, arrangement, or support/);
+  assert.match(endpoint, /Unsupported-detail audit/);
+  assert.match(endpoint, /Lexical translation audit/);
+  assert.doesNotMatch(endpoint, /normally write 70–130 words/);
+  assert.match(endpoint, /do not pad to a target word count/);
+});
+
 test("GLM assumptions are normalized across common model output shapes without inventing facts", () => {
   const source = {
     version: "1.0",
