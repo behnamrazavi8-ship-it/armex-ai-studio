@@ -196,10 +196,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         const model = document.createElement("span");
         model.textContent = metadata.model || "";
         heading.append(title, model);
-        card.append(heading);
+        const player = document.createElement("div");
+        player.className = "zharf-video-history-player";
+        card.append(heading, player);
         target.prepend(card);
       }
-      mountTarget = card;
+      mountTarget = card.querySelector(".zharf-video-history-player") || card;
       filename += "-" + jobId.slice(0, 8);
     }
     mountZharfVideoOutput(mountTarget, job.video_url, {
