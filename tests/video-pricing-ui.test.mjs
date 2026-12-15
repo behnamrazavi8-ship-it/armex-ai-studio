@@ -101,7 +101,8 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
   assert.match(endpoint, /ceilDecimalProduct/);
   assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
   assert.match(endpoint, /prices_by_duration/);
-  assert.doesNotMatch(endpoint, /provider_cost_toman|provider_cost_per_second_toman/);
+  assert.match(endpoint, /provider_cost_toman: providerCost/);
+  assert.match(endpoint, /markup_toman: MARKUP_TOMAN/);
   assert.match(backend, /ceilDecimalProduct/);
   assert.match(backend, /providerCost = price/);
   assert.match(backend, /price_toman: providerCost \+ MARKUP_TOMAN/);
