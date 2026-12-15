@@ -175,7 +175,12 @@ Deno.serve(async (request) => {
     if (!await authorized(db, request.headers.get("x-worker-secret") || "")) {
       return json({ success: false, error: "unauthorized" }, 401);
     }
-    const result = await processOne(db, required("CLOUDFLARE_ACCOUNT_ID"), required("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN"));
+    let payload: any = {};
+    try { payload = await request.json(); } catch { return json({ success: false, error: "invalid_json" }, 400); }
+    const accountId = typeof payload?.cloudflare_account_id === "string" ? payload.cloudflare_account_id.trim() : "";
+    const apiToken = typeof payload?.cloudflare_api_token === "string" ? payload.cloudflare_api_token.trim() : "";
+    if (!accountId || !apiToken) return json({ success: false, error: "worker_credentials_missing" }, 503);
+    const result = await processOne(db, accountId, apiToken);
     return result.worked ? json({ success: true, ...result }) : new Response(null, { status: 204 });
   } catch (error) {
     console.error("Image edit worker invocation failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
