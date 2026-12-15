@@ -124,7 +124,7 @@ test("GLM protects compound-noun translation and rejects speculative scene stagi
   assert.match(endpoint, /«سیگار برگ» means "cigar", not "cigarette"/);
   assert.match(endpoint, /compound nouns and distinguishing modifiers/);
   assert.match(endpoint, /Never invent unrelated props or a different construction/);
-  assert.match(endpoint, /Unsupported-detail audit/);
+  assert.match(endpoint, /Detail-impact audit/);
   assert.match(endpoint, /Lexical translation audit/);
   assert.doesNotMatch(endpoint, /normally write 70–130 words/);
   assert.match(endpoint, /do not pad to a target word count/);
