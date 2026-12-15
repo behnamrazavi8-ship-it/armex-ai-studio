@@ -1601,3 +1601,38 @@ html,body,body#app-body{
  .account-menu{top:68px;right:12px}
  .app-top .top-actions #workspace-home{padding:8px 10px;font-size:10px}
 }
+
+
+/* Zharf T2V history: keep every completed generation visible in its own player. */
+#zharf-t2v-output {
+  display: grid;
+  gap: 18px;
+  margin-top: 20px;
+}
+.zharf-video-history-item {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgba(151, 185, 198, .22);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 163, 111, .10), rgba(77, 184, 216, .08));
+  backdrop-filter: blur(18px);
+}
+.zharf-video-history-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+}
+.zharf-video-history-heading strong {
+  font-size: .95rem;
+}
+.zharf-video-history-heading span {
+  color: var(--muted, #a9bac5);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.zharf-video-history-player {
+  min-width: 0;
+}
