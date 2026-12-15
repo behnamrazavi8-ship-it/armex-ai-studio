@@ -192,6 +192,10 @@ test("Zharf T2V studio restores every recent completed video and tracks the late
   assert.match(studios, /showOutput\(config, restored\.job, previous\)/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
+  assert.match(studios, /status === "submission_unknown" \? "در حال بررسی درخواست قبلی؛ تولید جدیدی آغاز نشده است"/);
+  assert.match(studios, /بدون ارسال مجدد، همان درخواست در حال پیگیری است/);
+  assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
+  assert.doesNotMatch(studios, /قیمت زنده:.*در حال بررسی و رزرو اعتبار کیف پول/);
   assert.match(studios, /item\.dataset\.zharfJobId === jobId/);
   assert.match(studios, /zharf-video-history-item/);
   assert.match(studios, /zharf-video-history-player/);
