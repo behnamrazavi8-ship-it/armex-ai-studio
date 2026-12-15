@@ -2,6 +2,38 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 const isString = (value) => typeof value === "string";
 const isNullableString = (value) => value === null || isString(value);
 
+export function normalizeSemanticPromptIR(value) {
+  if (!isObject(value) || !Array.isArray(value.assumptions)) return value;
+
+  const firstText = (item, keys) => {
+    for (const key of keys) {
+      if (typeof item[key] === "string" && item[key].trim()) return item[key].trim();
+    }
+    return null;
+  };
+
+  return {
+    ...value,
+    assumptions: value.assumptions.map((item) => {
+      if (typeof item === "string" && item.trim()) {
+        return {
+          value: item.trim(),
+          basis: "The model did not provide a basis; retain this only as an uncertain assumption.",
+        };
+      }
+      if (!isObject(item)) return item;
+
+      const assumption = firstText(item, ["value", "assumption", "description", "statement", "text"]);
+      if (!assumption) return item;
+      const basis = firstText(item, ["basis", "reason", "rationale", "justification", "explanation"]);
+      return {
+        value: assumption,
+        basis: basis || "The model did not provide a basis; retain this only as an uncertain assumption.",
+      };
+    }),
+  };
+}
+
 export function validateSemanticPromptIR(value) {
   const errors = [];
   const add = (path, message) => errors.push({ path, message });
