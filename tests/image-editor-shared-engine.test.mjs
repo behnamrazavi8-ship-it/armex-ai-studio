@@ -43,7 +43,7 @@ test("the shared image edit API accepts one to three secure attachments and enqu
   assert.match(api, /p_input_storage_paths: paths/);
 });
 
-\ntest("multi-image edit worker submits each reference independently and persists multiple outputs", async () => {
+test("multi-image edit worker submits each reference independently and persists multiple outputs", async () => {
   const worker = await readFile(new URL("../supabase/functions/image-edit-worker/index.ts", import.meta.url), "utf8");
   assert.match(worker, /for \(let i = 0; i < paths\.length; i\+\+\)/);
   assert.match(worker, /callFlux\(accountId, apiToken, String\(job\.prompt\), \[reference\]\)/);
