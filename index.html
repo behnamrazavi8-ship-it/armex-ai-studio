@@ -985,7 +985,7 @@ else{
    :"تصویر آماده شد و در گالری خصوصی ذخیره شد.");
   try{localStorage.removeItem(pendingImageJobKey(session))}catch{}
  };
- const ZHARF_IMAGE_FRONTEND_ENABLED=false; // Enable only after the Edge Function and migration are safely deployed.
+ const ZHARF_IMAGE_FRONTEND_ENABLED=true; // Enable only after the Edge Function and migration are safely deployed.
  const pollImageJob=async(session,jobId,{resume=false,provider="cloudflare"}={})=>{
   if(!jobId)return;
   if(imageButton)imageButton.disabled=true;
