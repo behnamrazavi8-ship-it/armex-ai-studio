@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequestPost } from "../functions/api/armex-api.js";
+import { onRequestPost, readBoundedImageBody } from "../functions/api/armex-api.js";
 
 const endpoint = "https://preview.example/api/armex-api";
 const conversationId = "9ed2a00a-6929-4440-b35f-f8c186d5f116";
@@ -87,4 +87,22 @@ test("image editor proxy rejects unsupported and oversized image metadata", asyn
   }), { method: "POST", headers, body: new Uint8Array([1, 2, 3, 4]) });
   const response = await onRequestPost({ request });
   assert.equal(response.status, 400);
+});
+
+
+test("stalled image request returns promptly even when stream cancellation never settles", async () => {
+  const stream = new ReadableStream({
+    pull() { return new Promise(() => {}); },
+    cancel() { return new Promise(() => {}); },
+  });
+  const request = new Request(endpoint, {
+    method: "POST",
+    headers,
+    body: stream,
+    duplex: "half",
+  });
+  const started = Date.now();
+  const result = await readBoundedImageBody(request, 4, 15);
+  assert.deepEqual(result, { error: "timeout" });
+  assert.ok(Date.now() - started < 500, "timeout handling must not wait for reader.cancel()");
 });
