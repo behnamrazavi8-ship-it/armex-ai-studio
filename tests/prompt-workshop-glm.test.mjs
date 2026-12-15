@@ -123,7 +123,7 @@ test("GLM does not invent generic negative constraints or unnecessary assumption
 test("GLM protects compound-noun translation and rejects speculative scene staging", () => {
   assert.match(endpoint, /«سیگار برگ» means "cigar", not "cigarette"/);
   assert.match(endpoint, /compound nouns and distinguishing modifiers/);
-  assert.match(endpoint, /Never invent a shelf, flat surface, stand, enclosure, arrangement, or support/);
+  assert.match(endpoint, /Never invent a shelf, flat surface, stand, enclosure, arrangement, support, or physical construction/);
   assert.match(endpoint, /Unsupported-detail audit/);
   assert.match(endpoint, /Lexical translation audit/);
   assert.doesNotMatch(endpoint, /normally write 70–130 words/);
