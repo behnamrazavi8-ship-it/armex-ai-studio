@@ -115,7 +115,7 @@ test("GLM preserves scene-level palette colors without leaking them onto individ
 test("GLM does not invent generic negative constraints or unnecessary assumptions", () => {
   assert.match(endpoint, /Constraint provenance is strict/);
   assert.match(endpoint, /Never add stock image-prompt negatives/);
-  assert.match(endpoint, /do not assume a board is flat, raised, framed, or supported/);
+  assert.match(endpoint, /Do not infer a board's exact construction merely because it is common/);
   assert.match(endpoint, /Assumption necessity audit/);
   assert.match(endpoint, /Constraint provenance audit/);
 });
