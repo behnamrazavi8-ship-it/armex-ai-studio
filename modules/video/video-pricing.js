@@ -30,19 +30,15 @@ function appendResolutionRates(section, model) {
   for (const rate of model.resolution_rates || []) {
     const prices = Array.isArray(rate.prices_by_duration) ? rate.prices_by_duration : [];
     if (!rate.resolution || !prices.length) continue;
-    const details = document.createElement("details");
-    details.className = "video-tariff-resolution";
-    const summary = document.createElement("summary");
-    const range = document.createElement("b");
-    range.textContent = format(prices[0].price_toman) + " تا " + format(prices[prices.length - 1].price_toman) + " تومان";
-    summary.append(document.createTextNode(rate.resolution + " · "), range,
-      document.createTextNode(" · " + format(prices.length) + " مدت"));
-    details.append(summary);
+    const group = document.createElement("div");
+    group.className = "video-tariff-resolution";
+    const heading = document.createElement("strong");
+    heading.textContent = rate.resolution;
     const rows = document.createElement("div");
     rows.className = "video-tariff-rows";
     appendDurationRows(rows, prices);
-    details.append(rows);
-    section.append(details);
+    group.append(heading, rows);
+    section.append(group);
   }
 }
 
@@ -60,15 +56,6 @@ function renderModel(model) {
     appendDurationRows(table, Array.isArray(model.durations) ? model.durations : []);
     section.append(table);
   }
-  const params = [];
-  if (model.aspect_ratios?.length) params.push("نسبت تصویر: " + model.aspect_ratios.join("، "));
-  if (model.resolutions?.length) params.push("وضوح: " + model.resolutions.join("، "));
-  if (params.length) {
-    const note = document.createElement("small");
-    note.className = "video-tariff-params";
-    note.textContent = params.join(" · ");
-    section.append(note);
-  }
   return section;
 }
 
@@ -79,15 +66,6 @@ function renderV2VModel(model) {
   heading.textContent = model.name || modelLabel(model);
   section.append(heading);
   appendResolutionRates(section, model);
-  const audio = Array.isArray(model.audio_options) && model.audio_options.length
-    ? "صدا: " + model.audio_options.map((value) => String(value) === "true" ? "با صدای تولیدشده" : "بدون صدای تولیدشده").join("، ")
-    : "";
-  if (audio) {
-    const note = document.createElement("small");
-    note.className = "video-tariff-params";
-    note.textContent = audio;
-    section.append(note);
-  }
   return section;
 }
 
@@ -109,9 +87,9 @@ async function loadVideoTariffs() {
     if (expiryKnown && validUntil.getTime() <= Date.now()) {
       targets.forEach((target) => {
         target.replaceChildren();
-        target.textContent = "تعرفهٔ دریافتی منقضی شده است؛ تا دریافت قیمت تازه، این مدل قابل قیمت‌گذاری نیست.";
+        target.textContent = "قیمت معتبر در دسترس نیست.";
       });
-      if (validity) validity.textContent = "اعتبار کاتالوگ ژرف در " + validUntil.toLocaleString("fa-IR") + " پایان یافته است. برای جلوگیری از نمایش قیمت قدیمی، همهٔ تعرفه‌ها پنهان شدند.";
+      if (validity) validity.textContent = "";
       return;
     }
     for (const target of targets) {
@@ -126,14 +104,10 @@ async function loadVideoTariffs() {
         ? renderV2VModel(model)
         : renderModel(model)));
     }
-    if (validity) {
-      validity.textContent = expiryKnown
-        ? "آخرین دریافت: " + new Date(result.fetched_at).toLocaleString("fa-IR") + " · اعتبار اعلام‌شدهٔ کاتالوگ تا " + validUntil.toLocaleString("fa-IR") + ". قیمت نهایی هنگام ثبت درخواست دوباره بررسی می‌شود."
-        : "آخرین دریافت: " + new Date(result.fetched_at).toLocaleString("fa-IR") + ". اعتبار زمانی مشخصی از کاتالوگ اعلام نشده است؛ قیمت هنگام ثبت درخواست دوباره بررسی می‌شود.";
-    }
+    if (validity) validity.textContent = "";
   } catch (error) {
     targets.forEach((target) => { target.textContent = String(error?.message || "دریافت تعرفه ناموفق بود؛ قیمت حدسی نمایش داده نمی‌شود."); });
-    if (validity) validity.textContent = "برای جلوگیری از اعلام قیمت نادرست، تعرفه‌های سامانه تا دریافت پاسخ معتبر پنهان مانده‌اند.";
+    if (validity) validity.textContent = "";
   } finally {
     if (refresh) refresh.disabled = false;
   }
