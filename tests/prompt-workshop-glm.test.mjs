@@ -103,7 +103,7 @@ test("GLM uses native reasoning with a bounded JSON completion budget", () => {
   // The structured semantic protocol remains in SYSTEM_PROMPT; this test
   // protects the responsive configuration rather than requiring hidden reasoning.
   assert.match(endpoint, /chat_template_kwargs: \{ enable_thinking: false, clear_thinking: true \}/);
-  assert.match(endpoint, /Native thinking caused provider requests to consume the full 55s timeout/);
+  assert.match(endpoint, /thinking caused provider requests to consume the full 55s timeout/);
   assert.match(endpoint, /response_format: \{ type: "json_object" \}/);
   assert.match(endpoint, /stream: false/);
 });
