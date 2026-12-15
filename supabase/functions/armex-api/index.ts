@@ -192,6 +192,10 @@ const generateImage = async (
   if (!requestId) {
     return fail("A UUID request_id is required for safe image billing", 400, cors);
   }
+  const requestedImageModel = typeof body.image_model === "string" ? body.image_model : "flux-schnell";
+  if (requestedImageModel !== "flux-schnell") {
+    return fail("این مدل هنوز به موتور تولید تصویر متصل نشده است؛ هیچ اعتباری کسر نشده است.", 409, cors);
+  }
 
   // FLUX.1 Schnell is weak with mixed Persian/English instructions. Compile
   // every request into a precise English prompt before reserving any credits.
