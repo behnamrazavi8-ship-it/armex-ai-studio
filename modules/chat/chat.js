@@ -37,6 +37,19 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   closeHistoryDrawer();
  };
  window.addEventListener("lokal:show-public-home",releaseChatViewport);
+ const syncChatVisualViewport=()=>{
+  if(!document.body.classList.contains("lokal-chat-active"))return;
+  const viewport=window.visualViewport;
+  const height=Math.round(viewport?.height||window.innerHeight);
+  const top=Math.round(viewport?.offsetTop||0);
+  document.documentElement.style.setProperty("--lokal-chat-vv-height",height+"px");
+  document.documentElement.style.setProperty("--lokal-chat-vv-top",top+"px");
+ };
+ window.visualViewport?.addEventListener("resize",syncChatVisualViewport);
+ window.visualViewport?.addEventListener("scroll",syncChatVisualViewport);
+ window.addEventListener("resize",syncChatVisualViewport);
+ chatInput?.addEventListener("focus",()=>requestAnimationFrame(syncChatVisualViewport));
+ chatInput?.addEventListener("blur",()=>requestAnimationFrame(syncChatVisualViewport));
  let activeChatConversationId=null;
  let chatRequestBusy=false;
  let selectedImageFiles=[];
@@ -83,7 +96,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   /* Keep the chat canvas anchored while Android/iOS keyboards appear. Only the transcript scrolls. */
   @media(max-width:760px){
    html.lokal-chat-active,body.lokal-chat-active{height:100%;overflow:hidden!important;overscroll-behavior:none}
-   body.lokal-chat-active #page-chat{position:fixed!important;inset:0!important;height:100svh!important;min-height:0!important;max-height:100svh!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:env(safe-area-inset-bottom,0px)}
+   body.lokal-chat-active #page-chat{position:fixed!important;inset-inline:0!important;top:var(--lokal-chat-vv-top,0px)!important;bottom:auto!important;width:100vw!important;height:var(--lokal-chat-vv-height,100svh)!important;min-height:0!important;max-height:var(--lokal-chat-vv-height,100svh)!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:env(safe-area-inset-bottom,0px)}
    body.lokal-chat-active #page-chat>.welcome,body.lokal-chat-active #page-chat>.notice{display:none!important}
    body.lokal-chat-active #page-chat .chat-workspace{flex:1 1 auto;min-height:0;height:100%;overflow:hidden}
    body.lokal-chat-active #page-chat .chat-conversation{flex:1 1 auto;min-height:0;height:100%;overflow:hidden}
@@ -149,7 +162,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    .chat-compose-actions{align-items:center}
   }
   @media(max-width:760px){
-   .chat-compose-box textarea{min-height:42px;max-height:68px}
+   .chat-compose-box textarea{min-height:34px;max-height:44px;font-size:12px;line-height:1.4;padding:0}
    .chat-history-drawer .chat-history-panel{width:min(340px,88vw);border-radius:0 16px 16px 0}
   }
  `;
