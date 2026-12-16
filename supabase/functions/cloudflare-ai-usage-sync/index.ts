@@ -60,10 +60,11 @@ Deno.serve(async (request: Request) => {
     const groups = accounts[0].aiInferenceAdaptiveGroups;
     const totals = groups.reduce((acc: { estimate: number; lower: number; upper: number; sampleSize: number }, group: any) => {
       const confidence = group?.confidence?.sum?.totalNeurons;
-      const estimate = Number(confidence?.estimate ?? group?.sum?.totalNeurons);
-      const lower = Number(confidence?.lower ?? group?.sum?.totalNeurons);
-      const upper = Number(confidence?.upper ?? group?.sum?.totalNeurons);
-      const sampleSize = Number(confidence?.sampleSize ?? 0);
+      if (!confidence) throw new Error("cloudflare_analytics_confidence_missing");
+      const estimate = Number(confidence.estimate);
+      const lower = Number(confidence.lower);
+      const upper = Number(confidence.upper);
+      const sampleSize = Number(confidence.sampleSize ?? 0);
       if (![estimate, lower, upper, sampleSize].every(Number.isFinite) || estimate < 0 || lower < 0 || upper < estimate || lower > estimate || sampleSize < 0) {
         throw new Error("cloudflare_analytics_confidence_invalid");
       }
