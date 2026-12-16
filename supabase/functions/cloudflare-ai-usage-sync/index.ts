@@ -47,8 +47,13 @@ Deno.serve(async (request: Request) => {
       console.error("Cloudflare analytics query failed", { status: response.status, errors: result?.errors?.length || 0 });
       return json({ success: false, error: "cloudflare_analytics_query_failed" }, 502);
     }
-    const groups = result?.data?.viewer?.accounts?.[0]?.aiInferenceAdaptiveGroups;
-    const raw = Array.isArray(groups) ? groups.reduce((sum: number, group: any) => sum + Number(group?.sum?.totalNeurons || 0), 0) : 0;
+    const accounts = result?.data?.viewer?.accounts;
+    if (!Array.isArray(accounts) || accounts.length !== 1 || !Array.isArray(accounts[0]?.aiInferenceAdaptiveGroups)) {
+      console.error("Cloudflare analytics returned no account aggregate", { account_count: Array.isArray(accounts) ? accounts.length : 0 });
+      return json({ success: false, error: "cloudflare_analytics_account_missing" }, 502);
+    }
+    const groups = accounts[0].aiInferenceAdaptiveGroups;
+    const raw = groups.reduce((sum: number, group: any) => sum + Number(group?.sum?.totalNeurons || 0), 0);
     if (!Number.isFinite(raw) || raw < 0) return json({ success: false, error: "cloudflare_analytics_value_invalid" }, 502);
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error } = await db.rpc("armex_set_cloudflare_ai_analytics_usage", {
