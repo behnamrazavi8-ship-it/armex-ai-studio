@@ -90,7 +90,7 @@ async function callFlux(
     reservationKey,
     operation: "image_edit_flux_inference",
     model: MODEL,
-    estimatedNeurons: estimateFlux2Klein4bNeurons(images.length),
+    estimatedNeurons: estimateFlux2Klein4bNeurons(images),
   });
   if (!quota.ok) throw new Error("cloudflare_daily_quota_exceeded");
   const controller = new AbortController();
