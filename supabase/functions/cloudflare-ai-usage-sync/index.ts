@@ -1,0 +1,64 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+Deno.serve(async (request: Request) => {
+  if (request.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405);
+  const expected = Deno.env.get("CLOUDFLARE_USAGE_SYNC_SECRET")?.trim() || "";
+  const supplied = request.headers.get("x-usage-sync-secret") || "";
+  if (expected.length < 32 || supplied.length !== expected.length) return json({ success: false, error: "unauthorized" }, 401);
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
+  if (diff !== 0) return json({ success: false, error: "unauthorized" }, 401);
+
+  const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim().replace(/^ID(?=[0-9a-f]{32}$)/i, "") || "";
+  const analyticsToken = Deno.env.get("CLOUDFLARE_ANALYTICS_API_TOKEN")?.trim() || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim() || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() || "";
+  if (!/^[0-9a-f]{32}$/i.test(accountId) || !analyticsToken || !supabaseUrl || !serviceKey) {
+    return json({ success: false, error: "analytics_sync_not_configured" }, 503);
+  }
+
+  const usageDate = new Date().toISOString().slice(0, 10);
+  const start = usageDate + "T00:00:00Z";
+  const end = new Date().toISOString();
+  const query = `query($account: string!, $start: Time!, $end: Time!) {
+    viewer {
+      accounts(filter: {accountTag: $account}) {
+        aiInferenceAdaptiveGroups(
+          limit: 1,
+          filter: {datetime_geq: $start, datetime_lt: $end}
+        ) {
+          sum { totalNeurons }
+        }
+      }
+    }
+  }`;
+  try {
+    const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + analyticsToken, "content-type": "application/json" },
+      body: JSON.stringify({ query, variables: { account: accountId, start, end } }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result || (Array.isArray(result.errors) && result.errors.length)) {
+      console.error("Cloudflare analytics query failed", { status: response.status, errors: result?.errors?.length || 0 });
+      return json({ success: false, error: "cloudflare_analytics_query_failed" }, 502);
+    }
+    const groups = result?.data?.viewer?.accounts?.[0]?.aiInferenceAdaptiveGroups;
+    const raw = Array.isArray(groups) ? groups.reduce((sum: number, group: any) => sum + Number(group?.sum?.totalNeurons || 0), 0) : 0;
+    if (!Number.isFinite(raw) || raw < 0) return json({ success: false, error: "cloudflare_analytics_value_invalid" }, 502);
+    const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error } = await db.rpc("armex_set_cloudflare_ai_analytics_usage", {
+      p_usage_date: usageDate,
+      p_analytics_neurons: Math.ceil(raw),
+    });
+    if (error) throw new Error("analytics_usage_write_" + error.code);
+    return json({ success: true, usage_date: usageDate, analytics_neurons: Math.ceil(raw), synced_at: new Date().toISOString() });
+  } catch (error) {
+    console.error("Cloudflare analytics sync failed", error instanceof Error ? error.message : "unknown");
+    return json({ success: false, error: "analytics_sync_failed" }, 502);
+  }
+});
