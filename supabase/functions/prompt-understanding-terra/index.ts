@@ -153,9 +153,9 @@ const reply = (body: Record<string, unknown>, status: number, headers: HeadersIn
 
 async function verifyUser(request: Request): Promise<string | null> {
   const auth = request.headers.get("Authorization") || "";
-  const token = auth.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = auth.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
-  const url = (Deno.env.get("PRODUCTION_SUPABASE_URL") || "").trim().replace(/\\/$/, "");
+  const url = (Deno.env.get("PRODUCTION_SUPABASE_URL") || "").trim().replace(/\/$/, "");
   const key = (Deno.env.get("PRODUCTION_SUPABASE_ANON_KEY") || "").trim();
   if (!url || !key) throw new Error("PRODUCTION_AUTH_BRIDGE_NOT_CONFIGURED");
   const res = await fetch(url + "/auth/v1/user", { headers: { apikey: key, Authorization: "Bearer " + token } });
@@ -164,7 +164,7 @@ async function verifyUser(request: Request): Promise<string | null> {
   return typeof user?.id === "string" ? user.id : null;
 }
 async function rest(path: string, method: "POST" | "PATCH", body: Record<string, unknown>, prefer = "") {
-  const url = (Deno.env.get("SUPABASE_URL") || "").trim().replace(/\\/$/, "");
+  const url = (Deno.env.get("SUPABASE_URL") || "").trim().replace(/\/$/, "");
   const key = (Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
   if (!url || !key) throw new Error("STAGING_ADMIN_NOT_CONFIGURED");
   const headers: Record<string,string> = { apikey:key, "Content-Type":"application/json" };
@@ -190,7 +190,7 @@ async function livePricing() {
     modelMax: Number.isInteger(model.max_completion_tokens) && model.max_completion_tokens > 0 ? model.max_completion_tokens : 0,
   };
 }
-const b64url = (s: string) => btoa(s).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+const b64url = (s: string) => btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const fromB64url = (s: string) => atob(s.replace(/-/g,"+").replace(/_/g,"/") + "=".repeat((4-s.length%4)%4));
 async function sign(value: string) {
   const secret = (Deno.env.get("ZHARF_API_KEY") || "").trim();
@@ -215,7 +215,7 @@ async function zharfChat(apiKey: string, messages: unknown[], maxTokens: number,
   const res = await fetch(ZHARF_BASE + "/v1/chat/completions", {
     method:"POST", signal:controller.signal,
     headers:{ Authorization:"Bearer " + apiKey, "Content-Type":"application/json" },
-    body:JSON.stringify({ model:MODEL, messages, max_completion_tokens:maxTokens, temperature:0, stream:false, response_format:{type:"json_object"} })
+    body:JSON.stringify({ model:MODEL, messages, max_completion_tokens:maxTokens, temperature:0, stream:false, ...(maxTokens === MAX_STAGE1_OUTPUT ? { response_format:{type:"json_object"} } : {}) })
   });
   const body = await res.json().catch(()=>null);
   if (!res.ok) {
@@ -278,8 +278,8 @@ Deno.serve(async (request: Request) => {
     "Requested output language for generation_prompt: " + (outputLanguage === "fa" ? "Persian" : "English"),
     supplied ? "Requested visual style: " + supplied : "",
     ratio ? "Requested aspect ratio / framing: " + ratio : "",
-    "User request:\\n" + prompt
-  ].filter(Boolean).join("\\n\\n");
+    "User request:\n" + prompt
+  ].filter(Boolean).join("\n\n");
   const promptHashBytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(prompt));
   const promptHash = Array.from(new Uint8Array(promptHashBytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
 
@@ -317,7 +317,7 @@ Deno.serve(async (request: Request) => {
   let hasProviderCost = true;
   try {
     const first = await zharfChat(apiKey,[
-      {role:"system",content:SYSTEM_PROMPT+"\\n\\nReturn only the JSON object. Do not add Markdown, code fences, or commentary."},
+      {role:"system",content:SYSTEM_PROMPT+"\n\nReturn only the JSON object. Do not add Markdown, code fences, or commentary."},
       {role:"user",content:userText}
     ],MAX_STAGE1_OUTPUT,controller);
     if (first.promptTokens === null || first.completionTokens === null) throw new Error("TERRA_USAGE_MISSING");
@@ -345,16 +345,16 @@ Deno.serve(async (request: Request) => {
       "Use professional visual craft to make the prompt concrete and coherent, but do not add story facts, props, people, architecture, locations, actions, logos, text or effects that materially change the concept.",
       "Use the original request as source of truth if it conflicts with the IR.",
       "Write only the final prompt in the requested output language. No JSON, headings or commentary."
-    ].join("\\n");
+    ].join("\n");
     const synthesisUser = [
-      "Original user request:\\n"+prompt,
+      "Original user request:\n"+prompt,
       "Requested medium: "+media,
       "Requested output language: "+(outputLanguage==="fa"?"Persian":"English"),
       supplied ? "User-selected visual style: "+supplied : "",
       ratio ? "User-selected aspect ratio: "+ratio : "",
-      "Semantic Prompt IR v1:\\n"+JSON.stringify(ir),
+      "Semantic Prompt IR v1:\n"+JSON.stringify(ir),
       "Produce a professionally engineered, information-dense prompt."
-    ].filter(Boolean).join("\\n\\n");
+    ].filter(Boolean).join("\n\n");
     const second = await zharfChat(apiKey,[
       {role:"system",content:synthesisSystem},
       {role:"user",content:synthesisUser}
@@ -362,10 +362,10 @@ Deno.serve(async (request: Request) => {
     if (second.promptTokens === null || second.completionTokens === null) throw new Error("TERRA_USAGE_MISSING");
     totalInput += second.promptTokens; totalOutput += second.completionTokens;
     if (second.costZharf === null) hasProviderCost = false; else totalCostZharf += second.costZharf;
-    const generationPrompt = second.content.trim().replace(/^\x60{3}(?:text|markdown)?\\s*/i,"").replace(/\\s*\x60{3}$/,"").trim();
+    const generationPrompt = second.content.trim().replace(/^\x60{3}(?:text|markdown)?\s*/i,"").replace(/\s*\x60{3}$/,"").trim();
     if (!generationPrompt || generationPrompt.length > (media==="image"?2048:8000)) throw new Error("TERRA_PROMPT_INVALID");
     if (!hasProviderCost) totalCostZharf = (totalInput*pricing.inputRate + totalOutput*pricing.outputRate) / 1000000000;
-    const providerCost = totalCostZharf * 1000;
+    const providerCost = hasProviderCost ? totalCostZharf * 1000 : (totalInput * Number(quote.inputRate) + totalOutput * Number(quote.outputRate)) / 1000000;
     const customerCharge = Math.ceil(providerCost * MARKUP);
     const profit = Math.max(0,customerCharge-providerCost);
     if (customerCharge > Number(quote.quoteMax)) {
@@ -389,7 +389,7 @@ Deno.serve(async (request: Request) => {
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown";
     console.error("Terra prompt request failed",{requestId,reason});
-    const providerCost = totalCostZharf * 1000;
+    const providerCost = hasProviderCost ? totalCostZharf * 1000 : (totalInput * Number(quote.inputRate) + totalOutput * Number(quote.outputRate)) / 1000000;
     await rest("/rest/v1/prompt_terra_usage?user_id=eq."+encodeURIComponent(userId)+"&request_id=eq."+encodeURIComponent(requestId),"PATCH",{
       status:"failed",input_tokens:totalInput||null,output_tokens:totalOutput||null,
       provider_cost_toman:providerCost||null,lokal_profit_toman:0,customer_charge_toman:0,
