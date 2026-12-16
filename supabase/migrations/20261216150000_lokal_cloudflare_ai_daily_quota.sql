@@ -104,7 +104,7 @@ begin
     from public.lokal_cloudflare_ai_call_reservations
     where usage_date = v_day
       and status = 'settled'
-      and settled_at > v_usage.analytics_synced_at - interval '5 minutes';
+      and settled_at > v_usage.analytics_synced_at;
     -- Analytics is the account-wide source of truth. Recent local calls are
     -- temporarily added for up to five minutes to cover analytics propagation lag.
     v_effective_used := v_usage.analytics_neurons + v_local_recent;
@@ -195,13 +195,15 @@ end;
 $$;
 
 drop function if exists public.armex_set_cloudflare_ai_analytics_usage(date,bigint);
+drop function if exists public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint,timestamptz);
 
 create or replace function public.armex_set_cloudflare_ai_analytics_usage(
   p_usage_date date,
   p_analytics_neurons bigint,
   p_estimate_neurons bigint default null,
   p_lower_neurons bigint default null,
-  p_sample_size bigint default 0
+  p_sample_size bigint default 0,
+  p_analytics_through_at timestamptz default now()
 ) returns boolean
 language plpgsql
 security definer
@@ -209,6 +211,7 @@ set search_path = public, pg_temp
 as $$
 begin
   if p_usage_date is null or p_analytics_neurons is null or p_analytics_neurons < 0
+     or p_analytics_through_at is null or p_analytics_through_at > now()
      or coalesce(p_estimate_neurons, p_analytics_neurons) < 0
      or coalesce(p_lower_neurons, p_analytics_neurons) < 0
      or coalesce(p_lower_neurons, p_analytics_neurons) > coalesce(p_estimate_neurons, p_analytics_neurons)
@@ -220,14 +223,14 @@ begin
     (usage_date, analytics_neurons, analytics_estimate_neurons, analytics_lower_neurons,
      analytics_sample_size, analytics_synced_at, analytics_status)
   values (p_usage_date, p_analytics_neurons, coalesce(p_estimate_neurons, p_analytics_neurons),
-    coalesce(p_lower_neurons, p_analytics_neurons), coalesce(p_sample_size, 0), now(), 'ok')
+    coalesce(p_lower_neurons, p_analytics_neurons), coalesce(p_sample_size, 0), p_analytics_through_at, 'ok')
   on conflict (usage_date) do update
     set analytics_neurons = excluded.analytics_neurons,
         analytics_estimate_neurons = excluded.analytics_estimate_neurons,
         analytics_lower_neurons = excluded.analytics_lower_neurons,
         analytics_sample_size = excluded.analytics_sample_size,
         locally_accounted_neurons = 0,
-        analytics_synced_at = now(),
+        analytics_synced_at = excluded.analytics_synced_at,
         analytics_status = 'ok',
         updated_at = now();
   return true;
@@ -270,7 +273,7 @@ begin
     from public.lokal_cloudflare_ai_call_reservations
     where usage_date = v_day
       and status = 'settled'
-      and settled_at > v_usage.analytics_synced_at - interval '5 minutes';
+      and settled_at > v_usage.analytics_synced_at;
     v_effective_used := v_usage.analytics_neurons + v_local_recent;
   end if;
 
