@@ -10,7 +10,7 @@ test("Cloudflare quota migration uses UTC account-wide atomic reservations and s
   assert.match(migration, /safety_margin_neurons integer not null default 500/);
   assert.match(migration, /now\(\) at time zone 'utc'/);
   assert.match(migration, /pg_advisory_xact_lock/);
-  assert.match(migration, /v_usage\\.analytics_neurons \\+ v_local_recent/);
+  assert.match(migration, /v_usage\.analytics_neurons \+ v_local_recent/);
   assert.match(migration, /daily_neuron_quota_exceeded/);
   assert.match(migration, /full conservative reservation/);
   assert.match(migration, /revoke all on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*from public, anon, authenticated/);
