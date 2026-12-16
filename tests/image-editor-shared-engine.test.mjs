@@ -50,7 +50,7 @@ test("multi-image edits are independent by default and combine only after explic
   assert.match(worker, /callFlux\(db, accountId, apiToken, prompt, references, id \+ ":flux-composite:"\)/);
   assert.match(worker, /armex_complete_image_edit_job_multi/);
   assert.match(worker, /referenceImage\(bytes, paths\[i\], file\.type\)/);
-  assert.match(worker, /new Blob\(\[images\[i\]\.bytes\], \{ type: images\[i\]\.mime \}\)/);
+  assert.match(worker, /new Blob\(\[new Uint8Array\(images\[i\]\.bytes\)\.buffer\], \{ type: images\[i\]\.mime \}\)/);
   assert.doesNotMatch(worker, /imagescript|Image\.decode|prepareReference/);
   assert.match(worker, /p_output_storage_paths: outputPaths/);
   assert.match(api, /explicitlyRequestsComposition/);
