@@ -161,7 +161,8 @@ jobs:
               "GLM route consumes Staging quota": 'consume_prompt_intelligence_quota' in glm,
               "GLM route rejects image references": 'GLM-4.7-Flash is text-only' in glm,
               "GLM route has no paid provider fallback": 'OPENROUTER' not in glm and 'No paid fallback is enabled' in glm,
-              "GPT remains default": 'value="openrouter" selected>GPT-4o-mini' in html,
+              "GLM is the default Prompt Lab model": 'value="cloudflare-glm" selected>GLM-4.7-Flash' in html,
+              "GPT remains available as the image-capable alternative": 'value="openrouter">GPT-4o-mini' in html,
               "preview origin allowed": 'parsed.hostname === "preview.lokal-ai.net"' in glm,
           }
           for label, valid in checks.items():
