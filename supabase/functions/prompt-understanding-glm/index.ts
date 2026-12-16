@@ -208,6 +208,34 @@ const stagingRestRequest = async (
   return { ok: response.ok, data, status: response.status };
 };
 
+const productionQuotaCall = async (request: Request, operation: string, payload: Record<string, unknown>) => {
+  const productionUrl = Deno.env.get("PRODUCTION_SUPABASE_URL")?.trim().replace(/\/$/, "") || "";
+  const anonKey = Deno.env.get("PRODUCTION_SUPABASE_ANON_KEY")?.trim() || "";
+  const internalSecret = Deno.env.get("CLOUDFLARE_QUOTA_INTERNAL_SECRET")?.trim() || "";
+  const authorization = request.headers.get("Authorization") || "";
+  if (!productionUrl || !anonKey || internalSecret.length < 32 || !authorization) {
+    throw new Error("PRODUCTION_CLOUDFLARE_QUOTA_BRIDGE_NOT_CONFIGURED");
+  }
+  const response = await fetch(productionUrl + "/functions/v1/armex-api", {
+    method: "POST",
+    headers: {
+      Authorization: authorization,
+      apikey: anonKey,
+      "Content-Type": "application/json",
+      "x-cloudflare-quota-internal-secret": internalSecret,
+    },
+    body: JSON.stringify({ action: "cloudflare_ai_quota", operation, ...payload }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const result = await response.json().catch(() => null);
+  return { ok: response.ok, status: response.status, data: result };
+};
+
+const estimateGlmNeurons = (inputCharacters: number, maxOutputTokens: number) => {
+  const inputTokens = Math.ceil(Math.max(0, inputCharacters) / 3);
+  return Math.max(1, Math.ceil((inputTokens * 0.0055 + Math.max(0, maxOutputTokens) * 0.0364) * 1.25));
+};
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin");
   const cors = corsHeaders(origin);
@@ -321,6 +349,15 @@ Deno.serve(async (request: Request) => {
   const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedRequestId)
     ? suppliedRequestId
     : crypto.randomUUID();
+  const quotaReservations: Array<{ id: string; settled: boolean }> = [];
+  const settlePromptQuota = async (id: string, actualNeurons: number | null, source: string) => {
+    const settled = await productionQuotaCall(request, "settle", {
+      reservation_id: id, actual_neurons: actualNeurons, accounting_source: source,
+    });
+    if (!settled.ok) throw new Error("PROMPT_CLOUDFLARE_QUOTA_SETTLEMENT_FAILED");
+    const item = quotaReservations.find((entry) => entry.id === id);
+    if (item) item.settled = true;
+  };
   const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -348,6 +385,23 @@ Deno.serve(async (request: Request) => {
         : "",
     ].filter(Boolean).join("\n\n");
     const cloudflareUrl = CLOUDFLARE_CHAT_URL + "/" + accountId + "/ai/v1/chat/completions";
+    const firstReservation = await productionQuotaCall(request, "reserve", {
+      reservation_key: requestId + ":prompt-understanding",
+      quota_operation: "prompt_workshop_understanding",
+      model,
+      estimated_neurons: estimateGlmNeurons(SYSTEM_PROMPT.length + userText.length, 4096),
+    });
+    if (!firstReservation.ok || !firstReservation.data?.success || !firstReservation.data?.reservation?.reservation_id) {
+      return reply({
+        success: false,
+        code: firstReservation.status === 429 ? "cloudflare_daily_quota_exceeded" : "cloudflare_quota_unavailable",
+        error: firstReservation.status === 429
+          ? "Cloudflare's daily free AI allocation has been reached. Try again after the UTC reset."
+          : "Cloudflare daily quota could not be verified. Please try again later.",
+      }, firstReservation.status === 429 ? 429 : 503, cors);
+    }
+    const firstReservationId = String(firstReservation.data.reservation.reservation_id);
+    quotaReservations.push({ id: firstReservationId, settled: false });
     const providerStartedAt = Date.now();
     const response = await fetch(cloudflareUrl, {
       method: "POST",
@@ -377,6 +431,7 @@ Deno.serve(async (request: Request) => {
 
     providerHeadersMs = Date.now() - providerStartedAt;
     if (!response.ok) {
+      await settlePromptQuota(firstReservationId, null, "conservative_reservation_after_provider_error");
       const providerStatus = response.status;
       const providerBody = await response.text();
       let providerCode: string | null = null;
@@ -419,6 +474,10 @@ Deno.serve(async (request: Request) => {
     completionTokens = Number.isInteger(usage.completion_tokens) ? usage.completion_tokens : null;
     totalTokens = Number.isInteger(usage.total_tokens) ? usage.total_tokens : null;
     providerCost = typeof usage.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : null;
+    const firstActualNeurons = promptTokens !== null && completionTokens !== null
+      ? Math.ceil(promptTokens * 0.0055 + completionTokens * 0.0364)
+      : null;
+    await settlePromptQuota(firstReservationId, firstActualNeurons, firstActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate");
 
     const choice = Array.isArray((completion as Record<string, any>).choices)
       ? (completion as Record<string, any>).choices[0]
@@ -536,6 +595,24 @@ Deno.serve(async (request: Request) => {
       "Complete Semantic Prompt IR v1 analysis (JSON):\n" + JSON.stringify(ir),
       "Produce a professionally engineered prompt that is substantially more visually actionable than a literal translation while preserving the original concept."
     ].filter(Boolean).join("\n\n");
+    const secondReservation = await productionQuotaCall(request, "reserve", {
+      reservation_key: requestId + ":prompt-synthesis",
+      quota_operation: "prompt_workshop_synthesis",
+      model,
+      estimated_neurons: estimateGlmNeurons(synthesisSystemPrompt.length + synthesisUserText.length, requestedMedia === "image" ? 1800 : 3000),
+    });
+    if (!secondReservation.ok || !secondReservation.data?.success || !secondReservation.data?.reservation?.reservation_id) {
+      return reply({
+        success: false,
+        code: secondReservation.status === 429 ? "cloudflare_daily_quota_exceeded" : "cloudflare_quota_unavailable",
+        error: secondReservation.status === 429
+          ? "Cloudflare's daily free AI allocation has been reached before prompt synthesis."
+          : "Cloudflare daily quota could not be verified for prompt synthesis.",
+        request_id: requestId,
+      }, secondReservation.status === 429 ? 429 : 503, cors);
+    }
+    const secondReservationId = String(secondReservation.data.reservation.reservation_id);
+    quotaReservations.push({ id: secondReservationId, settled: false });
     const synthesisResponse = await fetch(cloudflareUrl, {
       method: "POST",
       signal: controller.signal,
@@ -553,6 +630,7 @@ Deno.serve(async (request: Request) => {
       }),
     });
     if (!synthesisResponse.ok) {
+      await settlePromptQuota(secondReservationId, null, "conservative_reservation_after_provider_error");
       const synthesisError = await synthesisResponse.text();
       console.error("GLM prompt synthesis stage failed", { requestId, status: synthesisResponse.status, message: synthesisError.slice(0, 800) });
       outcome = "provider_error";
@@ -571,6 +649,12 @@ Deno.serve(async (request: Request) => {
     if (Number.isInteger(synthesisUsage.prompt_tokens)) promptTokens = (promptTokens ?? 0) + synthesisUsage.prompt_tokens;
     if (Number.isInteger(synthesisUsage.completion_tokens)) completionTokens = (completionTokens ?? 0) + synthesisUsage.completion_tokens;
     if (Number.isInteger(synthesisUsage.total_tokens)) totalTokens = (totalTokens ?? 0) + synthesisUsage.total_tokens;
+    const secondPromptTokens = Number.isInteger(synthesisUsage.prompt_tokens) ? Number(synthesisUsage.prompt_tokens) : null;
+    const secondCompletionTokens = Number.isInteger(synthesisUsage.completion_tokens) ? Number(synthesisUsage.completion_tokens) : null;
+    const secondActualNeurons = secondPromptTokens !== null && secondCompletionTokens !== null
+      ? Math.ceil(secondPromptTokens * 0.0055 + secondCompletionTokens * 0.0364)
+      : null;
+    await settlePromptQuota(secondReservationId, secondActualNeurons, secondActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate");
     if (typeof synthesisUsage.cost === "number" && Number.isFinite(synthesisUsage.cost) && synthesisUsage.cost >= 0) {
       providerCost = (providerCost ?? 0) + synthesisUsage.cost;
     }
@@ -624,6 +708,12 @@ Deno.serve(async (request: Request) => {
     }, outcome === "timeout" ? 504 : 502, cors);
   } finally {
     clearTimeout(timeout);
+    for (const reservation of quotaReservations) {
+      if (!reservation.settled) {
+        try { await settlePromptQuota(reservation.id, null, "conservative_reservation_finally"); }
+        catch (error) { console.error("Prompt Cloudflare quota reservation remains unsettled", { requestId, reason: error instanceof Error ? error.message : "unknown" }); }
+      }
+    }
     const latency = Date.now() - startedAt;
     const usageWrite = stagingRestRequest(
       "/rest/v1/prompt_intelligence_usage",
