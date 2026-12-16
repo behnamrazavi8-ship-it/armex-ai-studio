@@ -68,15 +68,15 @@ test("GLM receives selected visual style and aspect ratio and is instructed to p
 
 test("GLM prompt engineering is a separate second stage built from the full semantic analysis", () => {
   assert.match(endpoint, /Stage 2: synthesize an expert production prompt/);
-  assert.match(endpoint, /Complete Semantic Prompt IR v1 analysis \\(JSON\\):/);
+  assert.match(endpoint, /Complete Semantic Prompt IR v1 analysis \(JSON\):/);
   assert.match(endpoint, /senior visual prompt engineer/);
   assert.match(endpoint, /subject hierarchy, spatial staging, scale and proportions, viewpoint, framing, perspective, depth/);
   assert.match(endpoint, /material response, color relationships, atmosphere, and visual style/);
   assert.match(endpoint, /Use the original request as the source of truth/);
-  assert.match(endpoint, /synthesisUsage\\.prompt_tokens/);
-  assert.match(endpoint, /synthesisUsage\\.completion_tokens/);
-  assert.match(endpoint, /synthesisUsage\\.total_tokens/);
-  assert.match(endpoint, /synthesisUsage\\.cost/);
+  assert.match(endpoint, /synthesisUsage\.prompt_tokens/);
+  assert.match(endpoint, /synthesisUsage\.completion_tokens/);
+  assert.match(endpoint, /synthesisUsage\.total_tokens/);
+  assert.match(endpoint, /synthesisUsage\.cost/);
   assert.doesNotMatch(endpoint, /VEHICLE IDENTITY, TUNER AND BODY-CONFIGURATION FIDELITY/);
 });
 
