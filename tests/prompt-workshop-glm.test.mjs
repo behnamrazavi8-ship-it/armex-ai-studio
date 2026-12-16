@@ -31,9 +31,9 @@ test("GLM path fails closed for reference images and never falls back to another
 
 test("Prompt Workshop makes GLM the default and retains GPT-4o-mini as the Production image-capable alternative", () => {
   assert.match(html, /id="promptModel"/);
-  assert.match(html, /value="cloudflare-glm" selected>GLM-4\\.7-Flash/);
+  assert.match(html, /value="cloudflare-glm" selected>GLM-4\.7-Flash/);
   assert.match(html, /value="openrouter">GPT-4o-mini/);
-  assert.match(html, /selectedModel=d\\.modelProvider==="openrouter"\\?"openrouter":"cloudflare-glm"/);
+  assert.match(html, /selectedModel=d\.modelProvider==="openrouter"\?"openrouter":"cloudflare-glm"/);
   assert.match(html, /prompt-understanding-glm/);
   assert.match(html, /modelProvider/);
   assert.match(html, /promptWorkshopSupabaseUrl/);
