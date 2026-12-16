@@ -56,7 +56,7 @@ export function imageDimensions(bytes: Uint8Array, mime: string): { width: numbe
       return width > 0 && height > 0 ? { width, height } : null;
     }
     if (chunk === "VP8L" && bytes.length >= 25 && bytes[20] === 0x2f) {
-      const b1 = bytes[22], b2 = bytes[23], b3 = bytes[24], b4 = bytes[25];
+      const b1 = bytes[21], b2 = bytes[22], b3 = bytes[23], b4 = bytes[24];
       const width = 1 + (b1 | ((b2 & 0x3f) << 8));
       const height = 1 + ((b2 >> 6) | (b3 << 2) | ((b4 & 0x0f) << 10));
       return width > 0 && height > 0 ? { width, height } : null;
