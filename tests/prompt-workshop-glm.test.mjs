@@ -66,13 +66,20 @@ test("GLM receives selected visual style and aspect ratio and is instructed to p
 });
 
 
-test("GLM distinguishes vehicle tuners from body styles and preserves exact door counts", () => {
-  assert.match(endpoint, /VEHICLE IDENTITY, TUNER AND BODY-CONFIGURATION FIDELITY/);
-  assert.match(endpoint, /A tuner or customization brand \(for example, Mansory\) describes styling or modifications/);
-  assert.match(endpoint, /Never reinterpret a vehicle as a limousine, stretched limousine, or extended-wheelbase variant solely because a tuner brand such as Mansory is mentioned/);
-  assert.match(endpoint, /Do not add, remove, or duplicate doors or change a four-door vehicle into a six-door vehicle/);
-  assert.match(endpoint, /four-door Rolls-Royce Phantom with Mansory tuning/);
+test("GLM prompt engineering is a separate second stage built from the full semantic analysis", () => {
+  assert.match(endpoint, /Stage 2: synthesize an expert production prompt/);
+  assert.match(endpoint, /Complete Semantic Prompt IR v1 analysis \\(JSON\\):/);
+  assert.match(endpoint, /senior visual prompt engineer/);
+  assert.match(endpoint, /subject hierarchy, spatial staging, scale and proportions, viewpoint, framing, perspective, depth/);
+  assert.match(endpoint, /material response, color relationships, atmosphere, and visual style/);
+  assert.match(endpoint, /Use the original request as the source of truth/);
+  assert.match(endpoint, /synthesisUsage\\.prompt_tokens/);
+  assert.match(endpoint, /synthesisUsage\\.completion_tokens/);
+  assert.match(endpoint, /synthesisUsage\\.total_tokens/);
+  assert.match(endpoint, /synthesisUsage\\.cost/);
+  assert.doesNotMatch(endpoint, /VEHICLE IDENTITY, TUNER AND BODY-CONFIGURATION FIDELITY/);
 });
+
 
 test("GLM models independent scene entities separately and scopes attributes and relationships correctly", () => {
   assert.match(endpoint, /ENTITY GRAPH AND ATTRIBUTE SCOPE/);
