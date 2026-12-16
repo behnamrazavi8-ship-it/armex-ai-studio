@@ -1,0 +1,223 @@
+-- Central account-wide Cloudflare Workers AI daily quota.
+-- All dates are UTC. The official free allocation is 10,000 Neurons/day.
+-- LOKAL reserves a 500-Neuron safety margin for analytics propagation/external account use.
+create table if not exists public.lokal_cloudflare_ai_daily_usage (
+  usage_date date primary key,
+  official_limit_neurons integer not null default 10000 check (official_limit_neurons > 0),
+  safety_margin_neurons integer not null default 500 check (safety_margin_neurons >= 0),
+  analytics_neurons bigint not null default 0 check (analytics_neurons >= 0),
+  locally_accounted_neurons bigint not null default 0 check (locally_accounted_neurons >= 0),
+  reserved_neurons bigint not null default 0 check (reserved_neurons >= 0),
+  analytics_synced_at timestamptz,
+  analytics_status text not null default 'pending' check (analytics_status in ('pending','ok','error')),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.lokal_cloudflare_ai_call_reservations (
+  id uuid primary key default gen_random_uuid(),
+  usage_date date not null,
+  reservation_key text not null unique,
+  operation text not null,
+  model text not null,
+  reserved_neurons integer not null check (reserved_neurons > 0),
+  actual_neurons integer,
+  accounting_source text,
+  status text not null default 'reserved' check (status in ('reserved','settled')),
+  created_at timestamptz not null default now(),
+  settled_at timestamptz
+);
+
+create index if not exists lokal_cf_ai_reservations_date_idx
+  on public.lokal_cloudflare_ai_call_reservations (usage_date, status);
+
+alter table public.lokal_cloudflare_ai_daily_usage enable row level security;
+alter table public.lokal_cloudflare_ai_call_reservations enable row level security;
+revoke all on public.lokal_cloudflare_ai_daily_usage from anon, authenticated;
+revoke all on public.lokal_cloudflare_ai_call_reservations from anon, authenticated;
+grant select, insert, update on public.lokal_cloudflare_ai_daily_usage to service_role;
+grant select, insert, update on public.lokal_cloudflare_ai_call_reservations to service_role;
+
+create or replace function public.armex_reserve_cloudflare_ai_neurons(
+  p_reservation_key text,
+  p_operation text,
+  p_model text,
+  p_estimated_neurons integer
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_day date := (now() at time zone 'utc')::date;
+  v_usage public.lokal_cloudflare_ai_daily_usage%rowtype;
+  v_existing public.lokal_cloudflare_ai_call_reservations%rowtype;
+  v_available bigint;
+begin
+  if p_reservation_key is null or length(p_reservation_key) < 8 or length(p_reservation_key) > 180
+     or p_operation is null or length(p_operation) > 80
+     or p_model is null or length(p_model) > 160
+     or p_estimated_neurons is null or p_estimated_neurons < 1 or p_estimated_neurons > 10000 then
+    raise exception 'invalid_cloudflare_ai_reservation';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('lokal-cloudflare-ai:' || v_day::text));
+  insert into public.lokal_cloudflare_ai_daily_usage (usage_date)
+  values (v_day) on conflict (usage_date) do nothing;
+
+  select * into v_existing
+  from public.lokal_cloudflare_ai_call_reservations
+  where reservation_key = p_reservation_key;
+  if found then
+    return jsonb_build_object(
+      'ok', false, 'duplicate', true, 'reservation_id', v_existing.id,
+      'status', v_existing.status, 'reserved_neurons', v_existing.reserved_neurons
+    );
+  end if;
+
+  select * into v_usage
+  from public.lokal_cloudflare_ai_daily_usage
+  where usage_date = v_day
+  for update;
+
+  v_available := greatest(0,
+    v_usage.official_limit_neurons - v_usage.safety_margin_neurons
+    - greatest(v_usage.analytics_neurons, v_usage.locally_accounted_neurons)
+    - v_usage.reserved_neurons
+  );
+
+  if p_estimated_neurons > v_available then
+    return jsonb_build_object(
+      'ok', false, 'code', 'daily_neuron_quota_exceeded',
+      'official_limit_neurons', v_usage.official_limit_neurons,
+      'safe_limit_neurons', v_usage.official_limit_neurons - v_usage.safety_margin_neurons,
+      'analytics_neurons', v_usage.analytics_neurons,
+      'locally_accounted_neurons', v_usage.locally_accounted_neurons,
+      'reserved_neurons', v_usage.reserved_neurons,
+      'remaining_neurons', v_available,
+      'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
+    );
+  end if;
+
+  insert into public.lokal_cloudflare_ai_call_reservations
+    (usage_date, reservation_key, operation, model, reserved_neurons)
+  values (v_day, p_reservation_key, p_operation, p_model, p_estimated_neurons)
+  returning * into v_existing;
+
+  update public.lokal_cloudflare_ai_daily_usage
+  set reserved_neurons = reserved_neurons + p_estimated_neurons, updated_at = now()
+  where usage_date = v_day;
+
+  return jsonb_build_object(
+    'ok', true, 'reservation_id', v_existing.id,
+    'reserved_neurons', p_estimated_neurons, 'remaining_neurons', v_available - p_estimated_neurons,
+    'usage_date', v_day
+  );
+end;
+$$;
+
+create or replace function public.armex_settle_cloudflare_ai_neurons(
+  p_reservation_id uuid,
+  p_actual_neurons integer,
+  p_accounting_source text default 'conservative_reservation'
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_call public.lokal_cloudflare_ai_call_reservations%rowtype;
+  v_actual integer;
+begin
+  select * into v_call
+  from public.lokal_cloudflare_ai_call_reservations
+  where id = p_reservation_id
+  for update;
+  if not found then raise exception 'cloudflare_ai_reservation_not_found'; end if;
+  if v_call.status = 'settled' then
+    return jsonb_build_object('ok', true, 'duplicate', true, 'actual_neurons', v_call.actual_neurons);
+  end if;
+
+  -- Missing provider usage metadata is deliberately charged at the full
+  -- conservative reservation; failed calls do not automatically refund quota.
+  v_actual := case
+    when p_actual_neurons is null then v_call.reserved_neurons
+    else greatest(0, least(p_actual_neurons, 10000000))
+  end;
+
+  update public.lokal_cloudflare_ai_call_reservations
+  set status = 'settled', actual_neurons = v_actual,
+      accounting_source = coalesce(nullif(left(p_accounting_source, 80), ''), 'unknown'),
+      settled_at = now()
+  where id = p_reservation_id;
+
+  update public.lokal_cloudflare_ai_daily_usage
+  set reserved_neurons = greatest(0, reserved_neurons - v_call.reserved_neurons),
+      locally_accounted_neurons = locally_accounted_neurons + v_actual,
+      updated_at = now()
+  where usage_date = v_call.usage_date;
+
+  return jsonb_build_object('ok', true, 'actual_neurons', v_actual, 'reserved_neurons', v_call.reserved_neurons);
+end;
+$$;
+
+create or replace function public.armex_set_cloudflare_ai_analytics_usage(
+  p_usage_date date,
+  p_analytics_neurons bigint
+) returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_usage_date is null or p_analytics_neurons is null or p_analytics_neurons < 0 then
+    raise exception 'invalid_cloudflare_ai_analytics_usage';
+  end if;
+  insert into public.lokal_cloudflare_ai_daily_usage
+    (usage_date, analytics_neurons, analytics_synced_at, analytics_status)
+  values (p_usage_date, p_analytics_neurons, now(), 'ok')
+  on conflict (usage_date) do update
+    set analytics_neurons = excluded.analytics_neurons,
+        analytics_synced_at = now(),
+        analytics_status = 'ok',
+        updated_at = now();
+  return true;
+end;
+$$;
+
+create or replace function public.armex_get_cloudflare_ai_quota()
+returns jsonb
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  with d as (
+    select *
+    from public.lokal_cloudflare_ai_daily_usage
+    where usage_date = (now() at time zone 'utc')::date
+  )
+  select jsonb_build_object(
+    'usage_date', (now() at time zone 'utc')::date,
+    'official_limit_neurons', coalesce(d.official_limit_neurons, 10000),
+    'safe_limit_neurons', coalesce(d.official_limit_neurons - d.safety_margin_neurons, 9500),
+    'analytics_neurons', coalesce(d.analytics_neurons, 0),
+    'locally_accounted_neurons', coalesce(d.locally_accounted_neurons, 0),
+    'reserved_neurons', coalesce(d.reserved_neurons, 0),
+    'effective_used_neurons', greatest(coalesce(d.analytics_neurons, 0), coalesce(d.locally_accounted_neurons, 0)) + coalesce(d.reserved_neurons, 0),
+    'remaining_neurons', greatest(0, coalesce(d.official_limit_neurons - d.safety_margin_neurons, 9500)
+      - greatest(coalesce(d.analytics_neurons, 0), coalesce(d.locally_accounted_neurons, 0))
+      - coalesce(d.reserved_neurons, 0)),
+    'analytics_synced_at', d.analytics_synced_at,
+    'analytics_status', coalesce(d.analytics_status, 'pending'),
+    'resets_at', (((now() at time zone 'utc')::date + 1)::timestamp at time zone 'utc')
+  )
+  from (select 1) x left join d on true;
+$$;
+
+revoke all on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) from public, anon, authenticated;
+revoke all on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) from public, anon, authenticated;
+revoke all on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint) from public, anon, authenticated;
+revoke all on function public.armex_get_cloudflare_ai_quota() from public, anon, authenticated;
+grant execute on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) to service_role;
+grant execute on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) to service_role;
+grant execute on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint) to service_role;
+grant execute on function public.armex_get_cloudflare_ai_quota() to service_role;
