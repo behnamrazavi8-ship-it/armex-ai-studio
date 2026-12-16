@@ -48,7 +48,11 @@ test("all confirmed active Workers AI routes use the central quota ledger", asyn
   assert.match(promptWorkshop, /productionQuotaCall\(request, "settle"/);
   assert.match(api, /body\.action === "cloudflare_ai_quota"/);
   assert.match(api, /CLOUDFLARE_QUOTA_INTERNAL_SECRET/);
+  assert.match(api, /exhausted \\? 429 : 503/);
+  assert.match(imageApi, /cloudflare_quota_unavailable/);
+  assert.match(imageWorker, /throw new Error\\(quota.code\\)/);
   assert.match(editorUi, /cloudflare_daily_quota\?\.remaining_neurons/);
   assert.match(editorUi, /cloudflareRemainingNeurons <= 0/);
   assert.match(editorUi, /همگام‌سازی قدیمی/);
+  assert.match(editorUi, /5 \\* 60 \\* 1000/);
 });
