@@ -188,6 +188,8 @@ async function livePricing() {
     outputRate: outputZharf * 1000,
     fetchedAt: new Date().toISOString(),
     modelMax: Number.isInteger(model.max_completion_tokens) && model.max_completion_tokens > 0 ? model.max_completion_tokens : 0,
+    supported: Array.isArray(model.supported_parameters) ? model.supported_parameters : [],
+    reasoningEffort: typeof model.reasoning?.default_effort === "string" ? model.reasoning.default_effort : "",
   };
 }
 const b64url = (s: string) => btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -211,11 +213,19 @@ async function verifyQuote(token: string, userId: string, requestId: string, fin
   if (p.userId !== userId || p.requestId !== requestId || p.promptHash !== promptHash || p.model !== MODEL || p.exp < Date.now()) return null;
   return p;
 }
-async function zharfChat(apiKey: string, messages: unknown[], maxTokens: number, controller: AbortController) {
+async function zharfChat(apiKey: string, messages: unknown[], maxTokens: number, controller: AbortController, pricing: any) {
+  const supported = new Set(pricing.supported);
+  const requestBody: Record<string, unknown> = { model:MODEL, messages, stream:false };
+  if (supported.has("max_completion_tokens")) requestBody.max_completion_tokens = maxTokens;
+  else if (supported.has("max_tokens")) requestBody.max_tokens = maxTokens;
+  else throw new Error("TERRA_TOKEN_LIMIT_PARAMETER_UNSUPPORTED");
+  if (supported.has("temperature")) requestBody.temperature = 0;
+  if (maxTokens === MAX_STAGE1_OUTPUT && supported.has("response_format")) requestBody.response_format = { type:"json_object" };
+  if (pricing.reasoningEffort && supported.has("reasoning_effort")) requestBody.reasoning_effort = pricing.reasoningEffort;
   const res = await fetch(ZHARF_BASE + "/v1/chat/completions", {
     method:"POST", signal:controller.signal,
     headers:{ Authorization:"Bearer " + apiKey, "Content-Type":"application/json" },
-    body:JSON.stringify({ model:MODEL, messages, max_completion_tokens:maxTokens, temperature:0, stream:false, ...(maxTokens === MAX_STAGE1_OUTPUT ? { response_format:{type:"json_object"} } : {}) })
+    body:JSON.stringify(requestBody)
   });
   const body = await res.json().catch(()=>null);
   if (!res.ok) {
@@ -316,15 +326,15 @@ Deno.serve(async (request: Request) => {
   const controller = new AbortController();
   const timer = setTimeout(()=>controller.abort(),REQUEST_TIMEOUT_MS);
   let totalInput = 0, totalOutput = 0, totalCostZharf = 0;
-  let hasProviderCost = true;
+  
   try {
     const first = await zharfChat(apiKey,[
       {role:"system",content:SYSTEM_PROMPT+"\n\nReturn only the JSON object. Do not add Markdown, code fences, or commentary."},
       {role:"user",content:userText}
-    ],MAX_STAGE1_OUTPUT,controller);
+    ],MAX_STAGE1_OUTPUT,controller,pricing);
     if (first.promptTokens === null || first.completionTokens === null) throw new Error("TERRA_USAGE_MISSING");
     totalInput += first.promptTokens; totalOutput += first.completionTokens;
-    if (first.costZharf === null) hasProviderCost = false; else totalCostZharf += first.costZharf;
+    if (first.costZharf === null) throw new Error("TERRA_PROVIDER_COST_MISSING"); else totalCostZharf += first.costZharf;
     let parsed: any;
     try { parsed = JSON.parse(first.content); }
     catch {
@@ -360,14 +370,14 @@ Deno.serve(async (request: Request) => {
     const second = await zharfChat(apiKey,[
       {role:"system",content:synthesisSystem},
       {role:"user",content:synthesisUser}
-    ],MAX_STAGE2_OUTPUT,controller);
+    ],MAX_STAGE2_OUTPUT,controller,pricing);
     if (second.promptTokens === null || second.completionTokens === null) throw new Error("TERRA_USAGE_MISSING");
     totalInput += second.promptTokens; totalOutput += second.completionTokens;
-    if (second.costZharf === null) hasProviderCost = false; else totalCostZharf += second.costZharf;
+    if (second.costZharf === null) throw new Error("TERRA_PROVIDER_COST_MISSING"); else totalCostZharf += second.costZharf;
     const generationPrompt = second.content.trim().replace(/^\x60{3}(?:text|markdown)?\s*/i,"").replace(/\s*\x60{3}$/,"").trim();
     if (!generationPrompt || generationPrompt.length > (media==="image"?2048:8000)) throw new Error("TERRA_PROMPT_INVALID");
-    if (!hasProviderCost) totalCostZharf = (totalInput*pricing.inputRate + totalOutput*pricing.outputRate) / 1000000000;
-    const providerCost = hasProviderCost ? totalCostZharf * 1000 : (totalInput * Number(quote.inputRate) + totalOutput * Number(quote.outputRate)) / 1000000;
+    
+    const providerCost = totalCostZharf * 1000;
     const customerCharge = Math.ceil(providerCost * MARKUP);
     const profit = Math.max(0,customerCharge-providerCost);
     if (customerCharge > Number(quote.quoteMax)) {
@@ -391,7 +401,7 @@ Deno.serve(async (request: Request) => {
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown";
     console.error("Terra prompt request failed",{requestId,reason});
-    const providerCost = hasProviderCost ? totalCostZharf * 1000 : (totalInput * Number(quote.inputRate) + totalOutput * Number(quote.outputRate)) / 1000000;
+    const providerCost = totalCostZharf * 1000;
     await rest("/rest/v1/prompt_terra_usage?user_id=eq."+encodeURIComponent(userId)+"&request_id=eq."+encodeURIComponent(requestId),"PATCH",{
       status:"failed",input_tokens:totalInput||null,output_tokens:totalOutput||null,
       provider_cost_toman:providerCost||null,lokal_profit_toman:0,customer_charge_toman:0,
