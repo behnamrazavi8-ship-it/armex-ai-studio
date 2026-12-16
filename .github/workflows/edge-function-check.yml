@@ -83,6 +83,7 @@ on:
       - "supabase/functions/prompt-understanding-glm/**"
       - "tests/prompt-workshop-glm.test.mjs"
       - "tests/cloudflare-ai-daily-quota.test.mjs"
+      - "tests/cloudflare-ai-quota-postgres.integration.sql"
       - "supabase/functions/cloudflare-ai-usage-sync/**"
       - "supabase/functions/image-edit-worker/**"
       - "lokal-config.js"
