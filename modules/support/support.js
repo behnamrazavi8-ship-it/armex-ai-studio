@@ -49,7 +49,6 @@ export function initLokalSupport({ supabase, callArmexApi }) {
    busy=false;
    send.disabled=false;
    input.disabled=false;
-   input.focus();
   }
  });
 }
