@@ -27,7 +27,7 @@ Deno.serve(async (request: Request) => {
     viewer {
       accounts(filter: {accountTag: $account}) {
         aiInferenceAdaptiveGroups(
-          limit: 10000,
+          limit: 1,
           filter: {datetime_geq: $start, datetime_lt: $end}
         ) {
           sum { totalNeurons }
