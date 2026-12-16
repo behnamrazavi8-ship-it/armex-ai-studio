@@ -2,7 +2,7 @@
 
 ## Scope
 
-This quota protects the Cloudflare Workers AI **10,000 Neurons/day** free allocation. It does not meter Cloudflare Worker runtime requests, the retired initial FLUX.1 Schnell Worker route, OpenRouter, Zharf, or other paid providers.
+This quota protects the Cloudflare Workers AI **10,000 Neurons/day** free allocation. It measures Workers AI Neurons only, not Cloudflare Worker runtime request counts. The Cloudflare analytics aggregate is account-wide, so any other inference sent through Workers AI on the same Cloudflare account is included automatically; OpenRouter, Zharf, and other non-Cloudflare providers are not.
 
 Confirmed active Workers AI routes covered by this change:
 
@@ -10,7 +10,7 @@ Confirmed active Workers AI routes covered by this change:
 - Image Editor rendering: `@cf/black-forest-labs/flux-2-klein-4b` in `image-edit-worker`.
 - Prompt Workshop analysis and synthesis: two independent `@cf/zai-org/glm-4.7-flash` calls in `prompt-understanding-glm`.
 
-The old initial FLUX.1 Schnell generation/Worker route is intentionally excluded per project scope. Smart Chat's OpenRouter model and Zharf provider routes are also excluded.
+The retired initial FLUX.1 Schnell path is not separately metered as a Worker runtime. If it or any other route still sends inference through Workers AI on this account, Cloudflare's account-wide daily Neuron allocation includes that inference. Smart Chat's OpenRouter model and Zharf provider routes are excluded because they do not call Workers AI.
 
 ## Accounting design
 
