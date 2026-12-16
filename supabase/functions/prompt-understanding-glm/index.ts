@@ -51,14 +51,6 @@ SUBJECT PARSING — IMPORTANT
 
 
 
-VEHICLE IDENTITY, TUNER AND BODY-CONFIGURATION FIDELITY
-- Distinguish the vehicle manufacturer/model, aftermarket tuner or customization brand, and physical body style/configuration as separate semantic concepts.
-- A tuner or customization brand (for example, Mansory) describes styling or modifications; it does not by itself mean limousine, stretched/long-wheelbase, coachbuilt, armored, or any other body configuration.
-- Never reinterpret a vehicle as a limousine, stretched limousine, or extended-wheelbase variant solely because a tuner brand such as Mansory is mentioned.
-- Preserve any explicitly stated vehicle model, body style, door count, wheelbase, and passenger-cabin configuration exactly in semantic_ir and generation_prompt. Do not add, remove, or duplicate doors or change a four-door vehicle into a six-door vehicle.
-- If the user specifies a four-door Rolls-Royce Phantom with Mansory tuning, describe a four-door Rolls-Royce Phantom customized/tuned by Mansory. Do not infer a stretched limousine or six-door layout.
-- If body style, door count, or wheelbase is not specified, do not invent a materially different configuration; use neutral wording consistent with the named model and record ambiguity only when it materially affects interpretation.
-- In the final fidelity review, verify that tuner names remain modifiers of customization and that no tuner name has silently changed the vehicle's model, body type, dimensions, or door count.
 
 ENTITY GRAPH AND ATTRIBUTE SCOPE
 - Model the scene as distinct entities and explicit relationships, not as one large subject with a list of unrelated attributes.
@@ -471,7 +463,7 @@ Deno.serve(async (request: Request) => {
       : null;
     const wrapped = Boolean(responseRecord && "semantic_ir" in responseRecord);
     let ir: unknown = wrapped ? responseRecord?.semantic_ir : responseObject;
-    const generationPrompt = wrapped && typeof responseRecord?.generation_prompt === "string"
+    let generationPrompt = wrapped && typeof responseRecord?.generation_prompt === "string"
       ? responseRecord.generation_prompt.trim()
       : "";
     if (!wrapped || !generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000)) {
@@ -515,6 +507,95 @@ Deno.serve(async (request: Request) => {
     if (requestedMedia && (ir as Record<string, unknown>).media_type !== requestedMedia) {
       outcome = "invalid_output";
       return reply({ success: false, error: "The result did not preserve the requested media type", request_id: requestId }, 502, cors);
+    }
+
+    // Stage 2: synthesize an expert production prompt from the structured semantic analysis.
+    const synthesisSystemPrompt = [
+      "You are LOKAL AI's senior visual prompt engineer.",
+      "Transform the structured semantic analysis into a detailed, visually actionable production prompt. This is not a translation or paraphrase task.",
+      "Study every subject, identity, attribute, independent entity, modifier scope, quantity, action, and relationship. Preserve the complete semantic graph.",
+      "Develop a coherent visual plan: subject hierarchy, spatial staging, scale and proportions, viewpoint, framing, perspective, depth, camera and focus, lighting direction and quality, material response, color relationships, atmosphere, and visual style.",
+      "Use professional visual craft to resolve unspecified technical execution details when useful and compatible with the concept. These are creative production decisions, not permission to change the subject or invent a new scene.",
+      "Keep entities distinct and correctly related. Never transfer attributes, merge entities, change quantities, or replace a named subject with a neighboring category.",
+      "Do not add new story facts, props, people, architecture, locations, actions, logos, text, or effects that materially change the concept. Do not add generic negative-prompt boilerplate unless requested.",
+      "Use the original request as the source of truth and the Semantic IR as a detailed interpretation, not permission to override the source. If an IR detail conflicts with the original request, follow the original request.",
+      "Make the prompt information-dense, coherent, concrete, and appropriately detailed. Avoid filler, repeated adjectives, vague quality claims, and contradictions.",
+      "For images, describe one coherent still image. For video, describe only the requested action and coherent temporal treatment. For audio, focus on audible qualities and structure. For design, specify hierarchy, layout, typography, and visual system as appropriate.",
+      "Write only the final prompt in the requested output language. Do not return JSON, headings, explanations, or commentary."
+    ].join("\n");
+    const synthesisUserText = [
+      "Original user request (authoritative source):\n" + prompt,
+      "Requested medium: " + String(requestedMedia || (ir as Record<string, unknown>).media_type || "image"),
+      "Requested output language: " + (outputLanguage === "fa" ? "Persian" : "English"),
+      typeof body.visual_style === "string" && body.visual_style.trim()
+        ? "User-selected visual style: " + body.visual_style.trim()
+        : "",
+      typeof body.aspect_ratio === "string" && body.aspect_ratio.trim()
+        ? "User-selected aspect ratio / framing: " + body.aspect_ratio.trim()
+        : "",
+      "Complete Semantic Prompt IR v1 analysis (JSON):\n" + JSON.stringify(ir),
+      "Produce a professionally engineered prompt that is substantially more visually actionable than a literal translation while preserving the original concept."
+    ].filter(Boolean).join("\n\n");
+    const synthesisResponse = await fetch(cloudflareUrl, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { Authorization: "Bearer " + apiToken, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: synthesisSystemPrompt },
+          { role: "user", content: synthesisUserText },
+        ],
+        temperature: 0.2,
+        max_completion_tokens: requestedMedia === "image" ? 1800 : 3000,
+        chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
+        stream: false,
+      }),
+    });
+    if (!synthesisResponse.ok) {
+      const synthesisError = await synthesisResponse.text();
+      console.error("GLM prompt synthesis stage failed", { requestId, status: synthesisResponse.status, message: synthesisError.slice(0, 800) });
+      outcome = "provider_error";
+      return reply({
+        success: false,
+        error: synthesisResponse.status === 429
+          ? "Cloudflare Workers AI is rate-limited during prompt synthesis. No paid fallback is enabled."
+          : "GLM prompt synthesis is temporarily unavailable. No paid fallback is enabled.",
+        request_id: requestId,
+      }, 502, cors);
+    }
+    const synthesisCompletion = await synthesisResponse.json().catch(() => null);
+    const synthesisUsage = synthesisCompletion && typeof synthesisCompletion === "object"
+      ? (synthesisCompletion as Record<string, any>).usage ?? {}
+      : {};
+    if (Number.isInteger(synthesisUsage.prompt_tokens)) promptTokens = (promptTokens ?? 0) + synthesisUsage.prompt_tokens;
+    if (Number.isInteger(synthesisUsage.completion_tokens)) completionTokens = (completionTokens ?? 0) + synthesisUsage.completion_tokens;
+    if (Number.isInteger(synthesisUsage.total_tokens)) totalTokens = (totalTokens ?? 0) + synthesisUsage.total_tokens;
+    if (typeof synthesisUsage.cost === "number" && Number.isFinite(synthesisUsage.cost) && synthesisUsage.cost >= 0) {
+      providerCost = (providerCost ?? 0) + synthesisUsage.cost;
+    }
+    const synthesisChoice = synthesisCompletion && typeof synthesisCompletion === "object" &&
+      Array.isArray((synthesisCompletion as Record<string, any>).choices)
+      ? (synthesisCompletion as Record<string, any>).choices[0]
+      : null;
+    const synthesisMessage = synthesisChoice && typeof synthesisChoice === "object" ? synthesisChoice.message : null;
+    const synthesisContent = synthesisMessage && typeof synthesisMessage === "object" ? synthesisMessage.content : null;
+    generationPrompt = typeof synthesisContent === "string"
+      ? synthesisContent.trim()
+      : Array.isArray(synthesisContent)
+        ? synthesisContent.filter((part: any) => part && typeof part.text === "string").map((part: any) => part.text).join("").trim()
+        : "";
+    const fence = String.fromCharCode(96).repeat(3);
+    if (generationPrompt.startsWith(fence)) {
+      generationPrompt = generationPrompt.replace(new RegExp("^" + fence + "(?:text|markdown)?\\s*", "i"), "").replace(new RegExp("\\s*" + fence + "$"), "").trim();
+    }
+    const generationPromptLimit = requestedMedia === "image" ? 2048 : 8000;
+    if (!generationPrompt || generationPrompt.length > generationPromptLimit) {
+      outcome = "invalid_output";
+      console.error("GLM prompt synthesis returned an empty or oversized prompt", {
+        requestId, generationPromptLength: generationPrompt.length, finishReason: synthesisChoice?.finish_reason ?? null,
+      });
+      return reply({ success: false, error: "The final generation prompt was missing or invalid", request_id: requestId }, 502, cors);
     }
 
     outcome = "success";
