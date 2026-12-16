@@ -34,3 +34,7 @@ verify_jwt = false
 [functions.prompt-understanding-terra]
 # Auth is enforced by the endpoint through the Production session bridge; provider key and usage ledger stay in Staging.
 verify_jwt = false
+
+[functions.cloudflare-ai-usage-sync]
+# Scheduled Cloudflare GraphQL analytics reconciliation; protected by x-usage-sync-secret.
+verify_jwt = false
