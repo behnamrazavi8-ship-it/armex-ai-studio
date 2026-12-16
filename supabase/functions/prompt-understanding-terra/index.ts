@@ -273,7 +273,8 @@ Deno.serve(async (request: Request) => {
   if (body.image_base64 || body.image_url || body.image_urls) return reply({success:false,error:"GPT-6.1 Terra Prompt Factory currently accepts text only"},415,headers);
   const media = ["image","video","audio","design"].includes(String(body.media_type)) ? String(body.media_type) : "image";
   const outputLanguage = body.output_language === "fa" ? "fa" : "en";
-  const action = body.action === "generate" ? "generate" : "quote";
+  const action = body.action === "generate" ? "generate" : body.action === "quote" ? "quote" : "";
+  if (!action) return reply({success:false,error:"Unsupported action"},400,headers);
   const apiKey = (Deno.env.get("ZHARF_API_KEY") || "").trim();
   if (!apiKey) return reply({success:false,error:"Terra provider is not configured"},503,headers);
 
