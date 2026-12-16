@@ -13,6 +13,8 @@ test("Cloudflare quota migration uses UTC account-wide atomic reservations and s
   assert.match(migration, /v_usage\.analytics_neurons \+ v_local_recent/);
   assert.match(migration, /daily_neuron_quota_exceeded/);
   assert.match(migration, /full conservative reservation/);
+  assert.match(migration, /as \\$\\$[\\s\\S]*?end;\\n\\$\\$;/);
+  assert.match(migration, /settled_at > v_usage\\.analytics_synced_at - interval '5 minutes'/);
   assert.match(migration, /revoke all on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*to service_role/);
 });
@@ -21,7 +23,7 @@ test("Cloudflare analytics sync reads the complete account-wide UTC day", async 
   const sync = await read("../supabase/functions/cloudflare-ai-usage-sync/index.ts");
   assert.match(sync, /api\.cloudflare\.com\/client\/v4\/graphql/);
   assert.match(sync, /aiInferenceAdaptiveGroups/);
-  assert.match(sync, /limit: 10000/);
+  assert.match(sync, /limit: 1/);
   assert.match(sync, /datetime_geq: \$start/);
   assert.match(sync, /datetime_lt: \$end/);
   assert.match(sync, /armex_set_cloudflare_ai_analytics_usage/);
@@ -34,6 +36,7 @@ test("all confirmed active Workers AI routes use the central quota ledger", asyn
   const imageWorker = await read("../supabase/functions/image-edit-worker/index.ts");
   const promptWorkshop = await read("../supabase/functions/prompt-understanding-glm/index.ts");
   const api = await read("../supabase/functions/armex-api/index.ts");
+  const editorUi = await read("../modules/image-editor/image-editor.js");
 
   assert.match(imageApi, /reserveCloudflareAi/);
   assert.match(imageApi, /settleCloudflareAi/);
@@ -43,4 +46,6 @@ test("all confirmed active Workers AI routes use the central quota ledger", asyn
   assert.match(promptWorkshop, /productionQuotaCall\(request, "settle"/);
   assert.match(api, /body\.action === "cloudflare_ai_quota"/);
   assert.match(api, /CLOUDFLARE_QUOTA_INTERNAL_SECRET/);
+  assert.match(editorUi, /cloudflare_daily_quota\\?\\.remaining_neurons/);
+  assert.match(editorUi, /cloudflareRemainingNeurons <= 0/);
 });
