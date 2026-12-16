@@ -199,14 +199,14 @@ async function sign(value: string) {
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
   return b64url(String.fromCharCode(...new Uint8Array(sig)));
 }
-async function verifyQuote(token: string, userId: string, requestId: string, prompt: string) {
+async function verifyQuote(token: string, userId: string, requestId: string, fingerprint: string) {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const expected = await sign(parts[0]);
   if (expected !== parts[1]) return null;
   let p: any;
   try { p = JSON.parse(fromB64url(parts[0])); } catch { return null; }
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(prompt));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint));
   const promptHash = Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
   if (p.userId !== userId || p.requestId !== requestId || p.promptHash !== promptHash || p.model !== MODEL || p.exp < Date.now()) return null;
   return p;
@@ -280,7 +280,8 @@ Deno.serve(async (request: Request) => {
     ratio ? "Requested aspect ratio / framing: " + ratio : "",
     "User request:\n" + prompt
   ].filter(Boolean).join("\n\n");
-  const promptHashBytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(prompt));
+  const fingerprint = JSON.stringify({prompt,media,outputLanguage,visualStyle:supplied,aspectRatio:ratio});
+  const promptHashBytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(fingerprint));
   const promptHash = Array.from(new Uint8Array(promptHashBytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
 
   if (action === "quote") {
@@ -305,7 +306,8 @@ Deno.serve(async (request: Request) => {
   }
 
   const quoteToken = typeof body.quote_token === "string" ? body.quote_token : "";
-  const quote = await verifyQuote(quoteToken,userId,requestId,prompt);
+  const fingerprint = JSON.stringify({prompt,media,outputLanguage,visualStyle:supplied,aspectRatio:ratio});
+  const quote = await verifyQuote(quoteToken,userId,requestId,fingerprint);
   if (!quote) return reply({success:false,error:"پیش‌فاکتور نامعتبر یا منقضی شده است؛ دوباره قیمت را دریافت کن."},409,headers);
   const claimed = await rest("/rest/v1/prompt_terra_usage?user_id=eq."+encodeURIComponent(userId)+"&request_id=eq."+encodeURIComponent(requestId)+"&status=eq.quoted","PATCH",{status:"processing",updated_at:new Date().toISOString()},"return=representation");
   if (!claimed.ok || !Array.isArray(claimed.data) || claimed.data.length !== 1) return reply({success:false,error:"این درخواست قبلاً اجرا شده یا پیش‌فاکتور در دسترس نیست؛ برای جلوگیری از برداشت تکراری، دوباره اجرا نشد."},409,headers);
