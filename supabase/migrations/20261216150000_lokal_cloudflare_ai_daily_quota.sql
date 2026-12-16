@@ -195,7 +195,7 @@ end;
 $$;
 
 drop function if exists public.armex_set_cloudflare_ai_analytics_usage(date,bigint);
-drop function if exists public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint,timestamptz);
+drop function if exists public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint);
 
 create or replace function public.armex_set_cloudflare_ai_analytics_usage(
   p_usage_date date,
