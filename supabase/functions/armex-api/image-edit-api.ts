@@ -183,9 +183,9 @@ export async function handleImageEditApi(
       );
       if (!response.ok) throw new Error("GLM_PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
-      const promptTokens = Number(result?.usage?.prompt_tokens || 0);
-      const completionTokens = Number(result?.usage?.completion_tokens || 0);
-      if (Number.isFinite(promptTokens) && Number.isFinite(completionTokens) && promptTokens >= 0 && completionTokens >= 0) {
+      const promptTokens = result?.usage?.prompt_tokens;
+      const completionTokens = result?.usage?.completion_tokens;
+      if (Number.isInteger(promptTokens) && Number.isInteger(completionTokens) && promptTokens >= 0 && completionTokens >= 0) {
         compilerActualNeurons = Math.ceil(promptTokens * 0.0055 + completionTokens * 0.0364);
       }
       const content = result?.choices?.[0]?.message?.content;
