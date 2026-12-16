@@ -43,9 +43,9 @@ export function imageDimensions(bytes: Uint8Array, mime: string): { width: numbe
     }
   }
 
-  if (mime === "image/webp" && bytes.length >= 30) {
+  if (mime === "image/webp" && bytes.length >= 25) {
     const chunk = String.fromCharCode(...bytes.slice(12, 16));
-    if (chunk === "VP8X") {
+    if (chunk === "VP8X" && bytes.length >= 30) {
       const width = 1 + bytes[24] + (bytes[25] << 8) + (bytes[26] << 16);
       const height = 1 + bytes[27] + (bytes[28] << 8) + (bytes[29] << 16);
       return { width, height };
