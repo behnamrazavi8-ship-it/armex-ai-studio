@@ -46,8 +46,8 @@ test("the shared image edit API accepts one to three secure attachments and enqu
 test("multi-image edits are independent by default and combine only after explicit user intent", async () => {
   const worker = await readFile(new URL("../supabase/functions/image-edit-worker/index.ts", import.meta.url), "utf8");
   assert.match(worker, /processingMode === "COMPOSITE"/);
-  assert.match(worker, /callFlux\(accountId, apiToken, prompt, \[reference\]\)/);
-  assert.match(worker, /callFlux\(accountId, apiToken, prompt, references\)/);
+  assert.match(worker, /callFlux\(db, accountId, apiToken, prompt, \[reference\], id \+ ":flux-"\)/);
+  assert.match(worker, /callFlux\(db, accountId, apiToken, prompt, references, id \+ ":flux-composite:"\)/);
   assert.match(worker, /armex_complete_image_edit_job_multi/);
   assert.match(worker, /referenceImage\(bytes, paths\[i\], file\.type\)/);
   assert.match(worker, /new Blob\(\[images\[i\]\.bytes\], \{ type: images\[i\]\.mime \}\)/);
