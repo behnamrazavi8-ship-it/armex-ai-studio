@@ -1131,7 +1131,13 @@ const handle = async (request: Request): Promise<Response> => {
         return null;
       });
       if (!result) return fail("Cloudflare quota service unavailable", 503, cors);
-      if (!result.ok) return json({ success: false, code: result.code, remaining_neurons: result.remaining_neurons || 0 }, 429, cors);
+      if (!result.ok) {
+        const exhausted = result.code === "daily_neuron_quota_exceeded";
+        return json({
+          success: false, code: result.code,
+          remaining_neurons: result.remaining_neurons || 0,
+        }, exhausted ? 429 : 503, cors);
+      }
       return json({ success: true, reservation: result.reservation }, 200, cors);
     }
     if (operation === "settle") {
