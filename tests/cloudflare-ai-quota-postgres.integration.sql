@@ -23,9 +23,12 @@ declare
   v_settled jsonb;
   v_status jsonb;
   v_exceeded jsonb;
+  v_stale jsonb;
   v_id uuid;
   v_today date := (now() at time zone 'utc')::date;
 begin
+  perform public.armex_set_cloudflare_ai_analytics_usage(v_today, 0);
+
   v_first := public.armex_reserve_cloudflare_ai_neurons(
     'cloudflare-quota-integration-test-001', 'test_reservation', '@cf/test/model', 1000
   );
@@ -58,6 +61,17 @@ begin
   if (v_exceeded->>'ok')::boolean is distinct from false
      or v_exceeded->>'code' <> 'daily_neuron_quota_exceeded' then
     raise exception 'daily quota exhaustion was not enforced: %', v_exceeded;
+  end if;
+
+  update public.lokal_cloudflare_ai_daily_usage
+  set analytics_synced_at = now() - interval '31 minutes'
+  where usage_date = v_today;
+  v_stale := public.armex_reserve_cloudflare_ai_neurons(
+    'cloudflare-quota-integration-test-003', 'test_reservation', '@cf/test/model', 1
+  );
+  if (v_stale->>'ok')::boolean is distinct from false
+     or v_stale->>'code' <> 'cloudflare_analytics_stale' then
+    raise exception 'stale Cloudflare analytics did not fail closed: %', v_stale;
   end if;
 end;
 $$;
