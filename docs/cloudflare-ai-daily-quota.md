@@ -31,7 +31,7 @@ Set these in the **Production** project (Edge Function secrets):
 
 Set `CLOUDFLARE_QUOTA_INTERNAL_SECRET` with the exact same value in the **Staging Prompt Lab** `prompt-understanding-glm` function. It is used only for the server-to-server quota bridge into Production; Prompt Lab inference and its provider key remain in Staging.
 
-Also add a Supabase Vault secret named `cloudflare_usage_sync_secret` with the same value as `CLOUDFLARE_USAGE_SYNC_SECRET`. The cron migration schedules an account-wide GraphQL sync every 15 minutes when that Vault secret exists.
+Also add a Supabase Vault secret named `cloudflare_usage_sync_secret` with the same value as `CLOUDFLARE_USAGE_SYNC_SECRET`. If pg_cron, pg_net, and Vault are enabled, the migration schedules the sync every 15 minutes even before the secret is added; until the Vault secret is set, the scheduled calls safely receive 401 and do not update usage. Once the secret is added, the next scheduled run starts syncing without another migration.
 
 Existing `CLOUDFLARE_ACCOUNT_ID`, inference API tokens, Production URL, and Production anon key remain as already configured. Never put any of these secrets in frontend code or commit them.
 
