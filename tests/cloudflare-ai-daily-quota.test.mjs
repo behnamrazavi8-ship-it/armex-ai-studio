@@ -13,8 +13,8 @@ test("Cloudflare quota migration uses UTC account-wide atomic reservations and s
   assert.match(migration, /v_usage\.analytics_neurons \+ v_local_recent/);
   assert.match(migration, /daily_neuron_quota_exceeded/);
   assert.match(migration, /full conservative reservation/);
-  assert.match(migration, /as \\$\\$[\\s\\S]*?end;\\n\\$\\$;/);
-  assert.match(migration, /settled_at > v_usage\\.analytics_synced_at - interval '5 minutes'/);
+  assert.match(migration, /as \$\$[\s\S]*?end;\n\$\$;/);
+  assert.match(migration, /settled_at > v_usage\.analytics_synced_at - interval '5 minutes'/);
   assert.match(migration, /revoke all on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*to service_role/);
 });
@@ -46,6 +46,6 @@ test("all confirmed active Workers AI routes use the central quota ledger", asyn
   assert.match(promptWorkshop, /productionQuotaCall\(request, "settle"/);
   assert.match(api, /body\.action === "cloudflare_ai_quota"/);
   assert.match(api, /CLOUDFLARE_QUOTA_INTERNAL_SECRET/);
-  assert.match(editorUi, /cloudflare_daily_quota\\?\\.remaining_neurons/);
+  assert.match(editorUi, /cloudflare_daily_quota\?\.remaining_neurons/);
   assert.match(editorUi, /cloudflareRemainingNeurons <= 0/);
 });
