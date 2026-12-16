@@ -20,9 +20,12 @@ Deno.serve(async (request: Request) => {
     return json({ success: false, error: "analytics_sync_not_configured" }, 503);
   }
 
-  const usageDate = new Date().toISOString().slice(0, 10);
+  // Use one timestamp for both the UTC bucket and the exclusive query end.
+  // This prevents a sync started at midnight UTC from mixing two quota days.
+  const snapshotAt = new Date();
+  const usageDate = snapshotAt.toISOString().slice(0, 10);
   const start = usageDate + "T00:00:00Z";
-  const end = new Date().toISOString();
+  const end = snapshotAt.toISOString();
   const query = `query($account: string!, $start: Time!, $end: Time!) {
     viewer {
       accounts(filter: {accountTag: $account}) {
