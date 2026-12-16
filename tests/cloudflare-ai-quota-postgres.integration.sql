@@ -27,6 +27,12 @@ declare
   v_id uuid;
   v_today date := (now() at time zone 'utc')::date;
 begin
+  v_status := public.armex_get_cloudflare_ai_quota();
+  if (v_status->>'remaining_neurons')::integer <> 0
+     or v_status->>'analytics_status' <> 'pending' then
+    raise exception 'quota must fail closed before first daily analytics sync: %', v_status;
+  end if;
+
   perform public.armex_set_cloudflare_ai_analytics_usage(v_today, 0);
 
   v_first := public.armex_reserve_cloudflare_ai_neurons(
