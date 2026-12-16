@@ -50,6 +50,16 @@ SUBJECT PARSING — IMPORTANT
 - Use subjects[].relations for explicit relations between entities (such as holding, beside, behind, attached to); do not invent relations.
 
 
+
+VEHICLE IDENTITY, TUNER AND BODY-CONFIGURATION FIDELITY
+- Distinguish the vehicle manufacturer/model, aftermarket tuner or customization brand, and physical body style/configuration as separate semantic concepts.
+- A tuner or customization brand (for example, Mansory) describes styling or modifications; it does not by itself mean limousine, stretched/long-wheelbase, coachbuilt, armored, or any other body configuration.
+- Never reinterpret a vehicle as a limousine, stretched limousine, or extended-wheelbase variant solely because a tuner brand such as Mansory is mentioned.
+- Preserve any explicitly stated vehicle model, body style, door count, wheelbase, and passenger-cabin configuration exactly in semantic_ir and generation_prompt. Do not add, remove, or duplicate doors or change a four-door vehicle into a six-door vehicle.
+- If the user specifies a four-door Rolls-Royce Phantom with Mansory tuning, describe a four-door Rolls-Royce Phantom customized/tuned by Mansory. Do not infer a stretched limousine or six-door layout.
+- If body style, door count, or wheelbase is not specified, do not invent a materially different configuration; use neutral wording consistent with the named model and record ambiguity only when it materially affects interpretation.
+- In the final fidelity review, verify that tuner names remain modifiers of customization and that no tuner name has silently changed the vehicle's model, body type, dimensions, or door count.
+
 ENTITY GRAPH AND ATTRIBUTE SCOPE
 - Model the scene as distinct entities and explicit relationships, not as one large subject with a list of unrelated attributes.
 - Every independently identifiable person, animal, object, product, vehicle, or other concrete scene entity must receive its own subjects[] entry, even when several entities are mentioned in one sentence or are placed inside, on, beside, or around another entity.
