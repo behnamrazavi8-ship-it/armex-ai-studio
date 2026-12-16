@@ -7,6 +7,7 @@ import { handlePaymentApi } from "./payment-api.ts";
 import { handleZharfVideoApi } from "./zharf-video-api.ts";
 import { handleZharfAudioApi } from "./zharf-audio-api.ts";
 import { handleZharfImageApi } from "./zharf-image-api.ts";
+import { reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
@@ -1110,6 +1111,45 @@ const handle = async (request: Request): Promise<Response> => {
     body = parsed as Json;
   } catch {
     return fail("Invalid JSON", 400, cors);
+  }
+
+  if (body.action === "cloudflare_ai_quota") {
+    const expected = Deno.env.get("CLOUDFLARE_QUOTA_INTERNAL_SECRET")?.trim() || "";
+    const supplied = request.headers.get("x-cloudflare-quota-internal-secret") || "";
+    let diff = expected.length === supplied.length && expected.length >= 32 ? 0 : 1;
+    if (diff === 0) for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
+    if (diff !== 0) return fail("Unauthorized quota service", 401, cors);
+    const operation = String(body.operation || "");
+    if (operation === "reserve") {
+      const result = await reserveCloudflareAi(db, {
+        reservationKey: String(body.reservation_key || ""),
+        operation: String(body.quota_operation || "prompt_workshop"),
+        model: String(body.model || "@cf/zai-org/glm-4.7-flash"),
+        estimatedNeurons: Number(body.estimated_neurons || 0),
+      }).catch((error) => {
+        console.error("Cloudflare quota reserve failed", error instanceof Error ? error.message : "unknown");
+        return null;
+      });
+      if (!result) return fail("Cloudflare quota service unavailable", 503, cors);
+      if (!result.ok) return json({ success: false, code: result.code, remaining_neurons: result.remaining_neurons || 0 }, 429, cors);
+      return json({ success: true, reservation: result.reservation }, 200, cors);
+    }
+    if (operation === "settle") {
+      const reservationId = String(body.reservation_id || "");
+      if (!isUuid(reservationId)) return fail("Invalid quota reservation", 400, cors);
+      await settleCloudflareAi(
+        db, reservationId,
+        body.actual_neurons == null ? null : Number(body.actual_neurons),
+        String(body.accounting_source || "prompt_workshop"),
+      ).catch((error) => { throw error; });
+      return json({ success: true }, 200, cors);
+    }
+    if (operation === "status") {
+      const { data, error } = await db.rpc("armex_get_cloudflare_ai_quota");
+      if (error) return fail("Cloudflare quota status unavailable", 503, cors);
+      return json({ success: true, quota: data }, 200, cors);
+    }
+    return fail("Invalid quota operation", 400, cors);
   }
 
   if (body.action === "apply_referral_code") {
