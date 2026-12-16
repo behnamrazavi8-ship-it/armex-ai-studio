@@ -15,12 +15,68 @@ export function estimateGlm47FlashNeurons(inputCharacters: number, maxOutputToke
   return Math.max(1, Math.ceil(base * 1.25));
 }
 
-export function estimateFlux2Klein4bNeurons(inputImageCount: number): number {
-  // Output is fixed at 1024x768 (four 512px tiles). Input dimensions are not
-  // decoded here, so reserve a conservative 1,500 neurons per input image.
-  // Analytics reconciliation later replaces this estimate with account totals.
-  const count = Math.max(1, Math.min(3, Math.floor(inputImageCount || 1)));
-  return count * 1500;
+export function imageDimensions(bytes: Uint8Array, mime: string): { width: number; height: number } | null {
+  if (mime === "image/png" && bytes.length >= 24) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint32(16, false);
+    const height = view.getUint32(20, false);
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+
+  if (mime === "image/jpeg") {
+    let offset = 2;
+    while (offset + 9 < bytes.length) {
+      if (bytes[offset] !== 0xff) { offset++; continue; }
+      const marker = bytes[offset + 1];
+      if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        offset += 2;
+        continue;
+      }
+      const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+      if (length < 2 || offset + 2 + length > bytes.length) break;
+      if ([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)) {
+        const height = (bytes[offset + 5] << 8) | bytes[offset + 6];
+        const width = (bytes[offset + 7] << 8) | bytes[offset + 8];
+        return width > 0 && height > 0 ? { width, height } : null;
+      }
+      offset += 2 + length;
+    }
+  }
+
+  if (mime === "image/webp" && bytes.length >= 30) {
+    const chunk = String.fromCharCode(...bytes.slice(12, 16));
+    if (chunk === "VP8X") {
+      const width = 1 + bytes[24] + (bytes[25] << 8) + (bytes[26] << 16);
+      const height = 1 + bytes[27] + (bytes[28] << 8) + (bytes[29] << 16);
+      return { width, height };
+    }
+    if (chunk === "VP8 " && bytes.length >= 30) {
+      const width = ((bytes[26] | (bytes[27] << 8)) & 0x3fff);
+      const height = ((bytes[28] | (bytes[29] << 8)) & 0x3fff);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    if (chunk === "VP8L" && bytes.length >= 25 && bytes[20] === 0x2f) {
+      const b1 = bytes[22], b2 = bytes[23], b3 = bytes[24], b4 = bytes[25];
+      const width = 1 + (b1 | ((b2 & 0x3f) << 8));
+      const height = 1 + ((b2 >> 6) | (b3 << 2) | ((b4 & 0x0f) << 10));
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+  }
+  return null;
+}
+
+export function estimateFlux2Klein4bNeurons(images: Array<{ bytes: Uint8Array; mime: string }>): number {
+  // Published rate: 5.37 Neurons per 512px input tile and 26.05 per output
+  // tile. The editor outputs 1024x768 (four output tiles). Add 25% headroom.
+  const safeImages = images.slice(0, 3);
+  const inputTiles = safeImages.reduce((sum, image) => {
+    const dimensions = imageDimensions(image.bytes, image.mime);
+    if (!dimensions) return sum + 280; // fail-safe bound for an unrecognized image header
+    return sum + Math.ceil(dimensions.width / 512) * Math.ceil(dimensions.height / 512);
+  }, 0);
+  const outputTiles = Math.ceil(1024 / 512) * Math.ceil(768 / 512);
+  const baseNeurons = inputTiles * 5.37 + outputTiles * 26.05;
+  return Math.max(1, Math.ceil(baseNeurons * 1.25));
 }
 
 export function reportedCloudflareNeurons(response: Response, payload?: unknown): number | null {
