@@ -147,7 +147,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    body.lokal-chat-active #page-chat{top:0!important;bottom:0!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;padding-bottom:0!important}
    body.lokal-chat-active #page-chat .chat-compose-box{position:fixed!important;left:10px!important;right:10px!important;bottom:calc(var(--lokal-chat-keyboard-inset,0px) + env(safe-area-inset-bottom,0px) + 8px)!important;z-index:30!important;width:auto!important;margin:0!important}
    body.lokal-chat-active #page-chat .chat-transcript{padding-bottom:150px!important}
-   body.lokal-chat-active #page-chat #chat-status{display:none!important}
   }
 
   #chat-attachment-preview.chat-selected-images{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:54px;overscroll-behavior-x:contain}
@@ -195,7 +194,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   chatImageProgress.querySelectorAll("[data-chat-step]").forEach(node=>{const step=Number(node.dataset.chatStep||0);node.style.borderColor=step<current?"#267e69":step===current?"#3aabd0":"#29414b";node.style.background=step<current?"#102a25":step===current?"#12303b":"#08141b";node.style.color=step<=current?"#e9fbff":"#829ba1"});
  };
  const hideChatImageProgress=()=>{chatImageProgress.hidden=true;chatImageProgress.style.display="none"};
- const setChatStatus=(message,isError=false)=>{if(!chatStatus)return;chatStatus.textContent=message||"";chatStatus.style.color=isError?"#ffb8c2":"#91aaa9"};
+ const setChatStatus=(message,isError=false)=>{if(!chatStatus)return;const value=String(message||"");chatStatus.textContent=/^در حال (ارسال پیام|دریافت پاسخ هوش مصنوعی)/.test(value)?"":value;chatStatus.style.color=isError?"#ffb8c2":"#91aaa9"};
  let activeSpeechButton=null;
  const stopChatSpeech=()=>{
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
@@ -498,12 +497,12 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     throw new Error(result.error||"پاسخ معتبر از سرویس چت دریافت نشد.");
    }
    activeChatConversationId=result.conversation_id;
-    if(attachments.length)lastImageContext=attachments;
+   if(attachments.length)lastImageContext=attachments;
    addChatMessage("assistant",result.answer);
    clearSelectedImage();setChatTitle("گفتگو");
    const creditsCharged=Number(result.usage?.credits_charged??0);
    setChatStatus(creditsCharged===0?"پاسخ آماده شد · چت رایگان بود.":"پاسخ آماده شد · "+creditsCharged.toLocaleString("fa-IR")+" اعتبار مصرف شد.");
-   await Promise.all([loadWalletBalance(session),loadChatHistoryList(session)]);
+   void Promise.all([loadWalletBalance(session),loadChatHistoryList(session)]).catch(error=>console.warn("Chat background refresh failed",error));
   }catch(error){
    hideChatImageProgress();
    setChatStatus(String(error?.message||"ارسال پیام ناموفق بود."),true);
