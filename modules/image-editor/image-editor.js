@@ -128,7 +128,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const say = (message, bad = false) => { status.textContent = message; status.style.color = bad ? "#ff9c9c" : "#9bb9c1"; };
   const updateQuota = async () => {
     const session = await getSession();
-    if (!session) { quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; return; }
+    if (!session) { quotaRemaining = 0; cloudflareRemainingNeurons = 0; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; submit.disabled = true; return; }
     try {
       const q = await callArmexApi(session, "?action=image_edit_quota");
       quotaRemaining = Number(q.remaining || 0);
