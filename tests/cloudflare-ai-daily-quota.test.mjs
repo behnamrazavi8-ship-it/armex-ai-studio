@@ -8,6 +8,8 @@ test("Cloudflare quota migration uses UTC account-wide atomic reservations and s
   const migration = await read("../supabase/migrations/20261216150000_lokal_cloudflare_ai_daily_quota.sql");
   assert.match(migration, /usage_date date primary key/);
   assert.match(migration, /safety_margin_neurons integer not null default 500/);
+  assert.match(migration, /analytics_estimate_neurons/);
+  assert.match(migration, /armex_set_cloudflare_ai_analytics_usage\\(date,bigint,bigint,bigint,bigint\\)/);
   assert.match(migration, /now\(\) at time zone 'utc'/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /v_usage\.analytics_neurons \+ v_local_recent/);
