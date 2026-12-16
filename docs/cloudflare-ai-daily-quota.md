@@ -15,6 +15,7 @@ The old initial FLUX.1 Schnell generation/Worker route is intentionally excluded
 ## Accounting design
 
 - UTC calendar-day buckets reset automatically at 00:00 UTC by date key; no manual reset job is required.
+- New inference is blocked if the account-wide analytics snapshot has never succeeded for the current UTC day or is more than 30 minutes old. This fail-closed rule prevents stale analytics from silently authorizing additional free-tier usage.
 - Every in-scope model invocation reserves neurons atomically before calling Cloudflare.
 - On completion, published model token rates or provider neuron metadata settle the reservation. If a provider call errors or usage metadata is absent, the full conservative reservation is retained; failed requests are not assumed to be free.
 - Cloudflare GraphQL `aiInferenceAdaptiveGroups.sum.totalNeurons` is the best available account-wide usage source for this automation. It is an adaptive analytics dataset, not a billing ledger; Cloudflare documents that adaptive analytics can use sampling. The app therefore retains a 500-Neuron safety margin, reconciles every 15 minutes, and leaves Cloudflare's own inference quota enforcement as the final hard stop. Before the first sync, local settled calls are counted. After each sync, locally settled calls in a five-minute overlap window are temporarily added to analytics to cover propagation lag; this can conservatively overcount briefly but avoids dropping fresh requests.
