@@ -9,7 +9,7 @@ test("Cloudflare quota migration uses UTC account-wide atomic reservations and s
   assert.match(migration, /usage_date date primary key/);
   assert.match(migration, /safety_margin_neurons integer not null default 500/);
   assert.match(migration, /analytics_estimate_neurons/);
-  assert.match(migration, /armex_set_cloudflare_ai_analytics_usage\(date,bigint,bigint,bigint,bigint\)/);
+  assert.match(migration, /armex_set_cloudflare_ai_analytics_usage\(date,bigint,bigint,bigint,bigint,timestamptz\)/);
   assert.match(migration, /now\(\) at time zone 'utc'/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /v_usage\.analytics_neurons \+ v_local_recent/);
@@ -18,7 +18,7 @@ test("Cloudflare quota migration uses UTC account-wide atomic reservations and s
   assert.match(migration, /interval '30 minutes'/);
   assert.match(migration, /Missing provider usage metadata is deliberately charged/);
   assert.match(migration, /as \$\$[\s\S]*?end;\n\$\$;/);
-  assert.match(migration, /settled_at > v_usage\.analytics_synced_at - interval '5 minutes'/);
+  assert.match(migration, /settled_at > v_usage\.analytics_synced_at;/);
   assert.match(migration, /revoke all on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.armex_reserve_cloudflare_ai_neurons[\s\S]*to service_role/);
 });
@@ -32,8 +32,9 @@ test("Cloudflare analytics sync reads the complete account-wide UTC day", async 
   assert.match(sync, /totalNeurons \{ estimate lower upper sampleSize \}/);
   assert.match(sync, /const snapshotAt = new Date\(\)/);
   assert.match(sync, /const usageDate = snapshotAt\.toISOString\(\)\.slice\(0, 10\)/);
-  assert.match(sync, /const end = snapshotAt\.toISOString\(\)/);
+  assert.match(sync, /const analyticsThroughAt = new Date\(Math\.max\(Date\.parse\(start\), snapshotAt\.getTime\(\) - 10 \* 60 \* 1000\)\)/);
   assert.match(sync, /confidence\.upper/);
+  assert.match(sync, /p_analytics_through_at: end/);
   assert.match(sync, /p_estimate_neurons/);
   assert.match(sync, /p_lower_neurons/);
   assert.match(sync, /p_sample_size/);
