@@ -137,7 +137,7 @@ export async function handleImageEditApi(
   }
   let compiledPrompt = "";
   const quotaReservation = await reserveCloudflareAi(db, {
-    reservationKey: requestId + ":image-edit-glm-compiler",
+    reservationKey: requestId + ":image-edit-glm-compiler:" + crypto.randomUUID(),
     operation: "image_edit_prompt_compile",
     model: "@cf/zai-org/glm-4.7-flash",
     estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 850, 500),
@@ -210,7 +210,7 @@ export async function handleImageEditApi(
   await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
     .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
   if (!compiledPrompt || compiledPrompt.length > 1600) {
-    return fail("دستور نهایی ویرایش معتبر نیست؛ سهمیه‌ای مصرف نشده است.", 502, cors);
+    return fail("دستور نهایی ویرایش معتبر نیست؛ مصرف GLM در سهمیه روزانه ثبت شده است.", 502, cors);
   }
 
   const decodedImages: Array<{ bytes: Uint8Array; mime: string; extension: string }> = [];
