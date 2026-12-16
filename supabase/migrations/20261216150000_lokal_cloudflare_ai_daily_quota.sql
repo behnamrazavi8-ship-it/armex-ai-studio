@@ -105,8 +105,8 @@ begin
     where usage_date = v_day
       and status = 'settled'
       and settled_at > v_usage.analytics_synced_at;
-    -- Analytics is the account-wide source of truth. Recent local calls are
-    -- temporarily added for up to five minutes to cover analytics propagation lag.
+    -- Analytics is the account-wide source of truth through its explicit coverage
+    -- watermark. Only settled calls after that watermark are added locally.
     v_effective_used := v_usage.analytics_neurons + v_local_recent;
   end if;
 
