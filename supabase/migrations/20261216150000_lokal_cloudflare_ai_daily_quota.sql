@@ -6,6 +6,9 @@ create table if not exists public.lokal_cloudflare_ai_daily_usage (
   official_limit_neurons integer not null default 10000 check (official_limit_neurons > 0),
   safety_margin_neurons integer not null default 500 check (safety_margin_neurons >= 0),
   analytics_neurons bigint not null default 0 check (analytics_neurons >= 0),
+  analytics_estimate_neurons bigint not null default 0 check (analytics_estimate_neurons >= 0),
+  analytics_lower_neurons bigint not null default 0 check (analytics_lower_neurons >= 0),
+  analytics_sample_size bigint not null default 0 check (analytics_sample_size >= 0),
   locally_accounted_neurons bigint not null default 0 check (locally_accounted_neurons >= 0),
   reserved_neurons bigint not null default 0 check (reserved_neurons >= 0),
   analytics_synced_at timestamptz,
@@ -26,6 +29,10 @@ create table if not exists public.lokal_cloudflare_ai_call_reservations (
   created_at timestamptz not null default now(),
   settled_at timestamptz
 );
+
+alter table public.lokal_cloudflare_ai_daily_usage add column if not exists analytics_estimate_neurons bigint not null default 0;
+alter table public.lokal_cloudflare_ai_daily_usage add column if not exists analytics_lower_neurons bigint not null default 0;
+alter table public.lokal_cloudflare_ai_daily_usage add column if not exists analytics_sample_size bigint not null default 0;
 
 create index if not exists lokal_cf_ai_reservations_date_idx
   on public.lokal_cloudflare_ai_call_reservations (usage_date, status);
@@ -115,6 +122,9 @@ begin
       'official_limit_neurons', v_usage.official_limit_neurons,
       'safe_limit_neurons', v_usage.official_limit_neurons - v_usage.safety_margin_neurons,
       'analytics_neurons', v_usage.analytics_neurons,
+    'analytics_estimate_neurons', v_usage.analytics_estimate_neurons,
+    'analytics_lower_neurons', v_usage.analytics_lower_neurons,
+    'analytics_sample_size', v_usage.analytics_sample_size,
       'locally_accounted_neurons', v_effective_used - case when v_usage.analytics_synced_at is null then 0 else v_usage.analytics_neurons end,
       'reserved_neurons', v_usage.reserved_neurons,
       'remaining_neurons', v_available,
@@ -184,23 +194,38 @@ begin
 end;
 $$;
 
+drop function if exists public.armex_set_cloudflare_ai_analytics_usage(date,bigint);
+
 create or replace function public.armex_set_cloudflare_ai_analytics_usage(
   p_usage_date date,
-  p_analytics_neurons bigint
+  p_analytics_neurons bigint,
+  p_estimate_neurons bigint default null,
+  p_lower_neurons bigint default null,
+  p_sample_size bigint default 0
 ) returns boolean
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if p_usage_date is null or p_analytics_neurons is null or p_analytics_neurons < 0 then
+  if p_usage_date is null or p_analytics_neurons is null or p_analytics_neurons < 0
+     or coalesce(p_estimate_neurons, p_analytics_neurons) < 0
+     or coalesce(p_lower_neurons, p_analytics_neurons) < 0
+     or coalesce(p_lower_neurons, p_analytics_neurons) > coalesce(p_estimate_neurons, p_analytics_neurons)
+     or coalesce(p_estimate_neurons, p_analytics_neurons) > p_analytics_neurons
+     or coalesce(p_sample_size, 0) < 0 then
     raise exception 'invalid_cloudflare_ai_analytics_usage';
   end if;
   insert into public.lokal_cloudflare_ai_daily_usage
-    (usage_date, analytics_neurons, analytics_synced_at, analytics_status)
-  values (p_usage_date, p_analytics_neurons, now(), 'ok')
+    (usage_date, analytics_neurons, analytics_estimate_neurons, analytics_lower_neurons,
+     analytics_sample_size, analytics_synced_at, analytics_status)
+  values (p_usage_date, p_analytics_neurons, coalesce(p_estimate_neurons, p_analytics_neurons),
+    coalesce(p_lower_neurons, p_analytics_neurons), coalesce(p_sample_size, 0), now(), 'ok')
   on conflict (usage_date) do update
     set analytics_neurons = excluded.analytics_neurons,
+        analytics_estimate_neurons = excluded.analytics_estimate_neurons,
+        analytics_lower_neurons = excluded.analytics_lower_neurons,
+        analytics_sample_size = excluded.analytics_sample_size,
         locally_accounted_neurons = 0,
         analytics_synced_at = now(),
         analytics_status = 'ok',
@@ -276,9 +301,9 @@ $$;
 
 revoke all on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) from public, anon, authenticated;
 revoke all on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) from public, anon, authenticated;
-revoke all on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint) from public, anon, authenticated;
+revoke all on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint) from public, anon, authenticated;
 revoke all on function public.armex_get_cloudflare_ai_quota() from public, anon, authenticated;
 grant execute on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) to service_role;
 grant execute on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) to service_role;
-grant execute on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint) to service_role;
+grant execute on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint) to service_role;
 grant execute on function public.armex_get_cloudflare_ai_quota() to service_role;
