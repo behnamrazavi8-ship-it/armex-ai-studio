@@ -46,7 +46,7 @@ test("Prompt Lab keeps GPT on Production and isolates the optional GLM route to 
  assert.match(config, /promptWorkshopSupabaseUrl:\s*"https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
  assert.match(html, /selectedModel==="cloudflare-glm"[\s\S]*?promptWorkshopSupabaseUrl/);
  assert.match(html, /slug:"prompt-understanding"/);
- assert.match(html, /slug:"prompt-understanding-glm"/);
+ assert.match(html, /slug:selectedModel==="zharf-terra"\?"prompt-understanding-terra":"prompt-understanding-glm"/);
  assert.doesNotMatch(html, /promptIntelligenceUrl|promptIntelligenceAnonKey/);
 });
 
