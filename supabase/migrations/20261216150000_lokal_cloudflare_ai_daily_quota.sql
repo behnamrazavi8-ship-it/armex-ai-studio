@@ -81,6 +81,15 @@ begin
   where usage_date = v_day
   for update;
 
+  if v_usage.analytics_synced_at is null
+     or v_usage.analytics_synced_at < now() - interval '30 minutes' then
+    return jsonb_build_object(
+      'ok', false, 'code', 'cloudflare_analytics_stale',
+      'analytics_synced_at', v_usage.analytics_synced_at,
+      'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
+    );
+  end if;
+
   if v_usage.analytics_synced_at is null then
     v_effective_used := v_usage.locally_accounted_neurons;
   else
@@ -221,8 +230,9 @@ begin
       'usage_date', v_day, 'official_limit_neurons', 10000,
       'safe_limit_neurons', 9500, 'analytics_neurons', 0,
       'locally_accounted_neurons', 0, 'reserved_neurons', 0,
-      'effective_used_neurons', 0, 'remaining_neurons', 9500,
+      'effective_used_neurons', 0, 'remaining_neurons', 0,
       'analytics_synced_at', null, 'analytics_status', 'pending',
+      'analytics_stale', true,
       'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
     );
   end if;
@@ -247,10 +257,18 @@ begin
     'locally_accounted_neurons', v_local_recent,
     'reserved_neurons', v_usage.reserved_neurons,
     'effective_used_neurons', v_effective_used + v_usage.reserved_neurons,
-    'remaining_neurons', greatest(0, v_usage.official_limit_neurons - v_usage.safety_margin_neurons
-      - v_effective_used - v_usage.reserved_neurons),
+    'remaining_neurons', case
+      when v_usage.analytics_synced_at is null or v_usage.analytics_synced_at < now() - interval '30 minutes' then 0
+      else greatest(0, v_usage.official_limit_neurons - v_usage.safety_margin_neurons
+        - v_effective_used - v_usage.reserved_neurons)
+    end,
     'analytics_synced_at', v_usage.analytics_synced_at,
-    'analytics_status', v_usage.analytics_status,
+    'analytics_status', case
+      when v_usage.analytics_synced_at is null then 'pending'
+      when v_usage.analytics_synced_at < now() - interval '30 minutes' then 'stale'
+      else v_usage.analytics_status
+    end,
+    'analytics_stale', (v_usage.analytics_synced_at is null or v_usage.analytics_synced_at < now() - interval '30 minutes'),
     'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
   );
 end;
