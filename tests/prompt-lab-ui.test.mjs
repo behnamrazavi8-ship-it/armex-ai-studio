@@ -50,13 +50,15 @@ test("Prompt Lab keeps GPT on Production and isolates the optional GLM route to 
  assert.doesNotMatch(html, /promptIntelligenceUrl|promptIntelligenceAnonKey/);
 });
 
-test("The experimental GLM option exists only inside Prompt Factory, not Image Studio", async () => {
+test("GLM is the default Prompt Lab model and remains isolated to Prompt Factory", async () => {
  const html = await read("index.html");
  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
  const imagePage = html.match(/<section class="page" id="page-image">([\s\S]*?)<\/section>/)?.[1] || "";
  assert.match(promptPage, /id="promptModel"/);
- assert.match(promptPage, /value="cloudflare-glm"/);
+ assert.match(promptPage, /<option value="cloudflare-glm" selected>GLM-4\.7-Flash · مدل پیش‌فرض · فقط متنی<\/option>/);
+ assert.match(promptPage, /value="openrouter">GPT-4o-mini · جایگزین با پشتیبانی تصویر/);
  assert.match(promptPage, /مدل تحلیل هوشمند/);
+ assert.doesNotMatch(promptPage, /آزمایشی/);
  assert.doesNotMatch(imagePage, /promptModel|cloudflare-glm/);
 });
 
