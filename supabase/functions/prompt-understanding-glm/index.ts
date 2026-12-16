@@ -386,7 +386,7 @@ Deno.serve(async (request: Request) => {
     ].filter(Boolean).join("\n\n");
     const cloudflareUrl = CLOUDFLARE_CHAT_URL + "/" + accountId + "/ai/v1/chat/completions";
     const firstReservation = await productionQuotaCall(request, "reserve", {
-      reservation_key: requestId + ":prompt-understanding",
+      reservation_key: requestId + ":prompt-understanding:" + crypto.randomUUID(),
       quota_operation: "prompt_workshop_understanding",
       model,
       estimated_neurons: estimateGlmNeurons(SYSTEM_PROMPT.length + userText.length, 4096),
@@ -596,7 +596,7 @@ Deno.serve(async (request: Request) => {
       "Produce a professionally engineered prompt that is substantially more visually actionable than a literal translation while preserving the original concept."
     ].filter(Boolean).join("\n\n");
     const secondReservation = await productionQuotaCall(request, "reserve", {
-      reservation_key: requestId + ":prompt-synthesis",
+      reservation_key: requestId + ":prompt-synthesis:" + crypto.randomUUID(),
       quota_operation: "prompt_workshop_synthesis",
       model,
       estimated_neurons: estimateGlmNeurons(synthesisSystemPrompt.length + synthesisUserText.length, requestedMedia === "image" ? 1800 : 3000),
