@@ -40,10 +40,8 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const syncChatVisualViewport=()=>{
   if(!document.body.classList.contains("lokal-chat-active"))return;
   const viewport=window.visualViewport;
-  const height=Math.round(viewport?.height||window.innerHeight);
-  const top=Math.round(viewport?.offsetTop||0);
-  document.documentElement.style.setProperty("--lokal-chat-vv-height",height+"px");
-  document.documentElement.style.setProperty("--lokal-chat-vv-top",top+"px");
+  const keyboardInset=viewport?Math.max(0,Math.round(window.innerHeight-(viewport.height+viewport.offsetTop))):0;
+  document.documentElement.style.setProperty("--lokal-chat-keyboard-inset",keyboardInset+"px");
  };
  window.visualViewport?.addEventListener("resize",syncChatVisualViewport);
  window.visualViewport?.addEventListener("scroll",syncChatVisualViewport);
@@ -145,6 +143,12 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   #chat-attachment-preview{border-color:rgba(255,190,135,.28);background:rgba(9,16,23,.54);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
   .chat-attachment-history{border-color:rgba(255,190,135,.22);background:rgba(10,18,25,.34);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
   .chat-history-drawer{background:rgba(7,12,18,.84);-webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%)}
+  @media(max-width:760px){
+   body.lokal-chat-active #page-chat{top:0!important;bottom:0!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;padding-bottom:0!important}
+   body.lokal-chat-active #page-chat .chat-compose-box{position:fixed!important;left:10px!important;right:10px!important;bottom:calc(var(--lokal-chat-keyboard-inset,0px) + env(safe-area-inset-bottom,0px) + 8px)!important;z-index:30!important;width:auto!important;margin:0!important}
+   body.lokal-chat-active #page-chat .chat-transcript{padding-bottom:150px!important}
+   body.lokal-chat-active #page-chat #chat-status{display:none!important}
+  }
 
   #chat-attachment-preview.chat-selected-images{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:54px;overscroll-behavior-x:contain}
   .chat-selected-attachment{flex:0 0 auto;padding:3px}
@@ -247,7 +251,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    image.src=imageUrl;image.alt=item.original_filename||"تصویر پیوست‌شده";
    image.loading="lazy";bubble.append(image);
   });
-  chatTranscript.append(bubble);chatTranscript.scrollTop=chatTranscript.scrollHeight;
+  chatTranscript.append(bubble);chatTranscript.scrollTop=chatTranscript.scrollHeight;return bubble;
  };
  const renderAttachmentHistory=(attachments=[])=>{
   const ready=(attachments||[]).filter(item=>item?.signed_url&&String(item.mime_type||"").startsWith("image/"));
@@ -439,13 +443,17 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   if((!typedMessage&&!selectedImageFiles.length&&!uploadedAttachments.length)||chatRequestBusy)return;
   const hasSelectedImages=selectedImageFiles.length>0||uploadedAttachments.length>0;
   const message=typedMessage||(hasSelectedImages?"لطفاً این تصاویر را بررسی و توصیف کن.":"");
+  chatRequestBusy=true;chatSend.disabled=true;if(attachButton)attachButton.disabled=true;
   const {data:{session}}=await supabase.auth.getSession();
-  if(!session){setChatStatus("برای استفاده از چت ابتدا وارد حساب کاربری شو.",true);return}
-  chatRequestBusy=true;chatSend.disabled=true;chatInput.disabled=true;if(attachButton)attachButton.disabled=true;
+  if(!session){chatRequestBusy=false;chatSend.disabled=false;if(attachButton)attachButton.disabled=false;setChatStatus("برای استفاده از چت ابتدا وارد حساب کاربری شو.",true);return}
+  const optimisticBubble=addChatMessage("user",message);
+  if(chatInput)chatInput.value="";
+  setChatStatus("");
   try{
    await ensureSecureApi(session);
    const wantsImageEdit=isImageEditRequest(typedMessage);
    const attachments=selectedImageFiles.length?await uploadSelectedImages(session):[];
+   attachments.forEach(item=>{const imageUrl=item?.signed_url||item?.preview_url;if(!imageUrl||!String(item.mime_type||"").startsWith("image/"))return;const image=document.createElement("img");image.className="chat-message-attachment";image.src=imageUrl;image.alt=item.original_filename||"تصویر پیوست‌شده";image.loading="lazy";optimisticBubble.append(image)});
    const imageForEdit=attachments.length?attachments:(Array.isArray(lastImageContext)?lastImageContext:lastImageContext?[lastImageContext]:[]);
    if(wantsImageEdit&&!imageForEdit.length){
     addChatMessage("assistant","حتماً؛ عکس یا عکس‌ها رو هم بفرست تا ویرایششون کنم.");
@@ -459,8 +467,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
      request_id:editMessageRequestId,role:"user",content:typedMessage,model:"openai/gpt-4o-mini",
      attachment_ids:imageForEdit.map(item=>item.id)});
     if(savedPrompt?.success!==true)throw new Error(savedPrompt?.error||"ثبت درخواست ویرایش در تاریخچه گفتگو ناموفق بود.");
-    addChatMessage("user",message,imageForEdit);
-    const outputUrl=await runChatImageEdit(session,typedMessage,imageForEdit);
+     const outputUrl=await runChatImageEdit(session,typedMessage,imageForEdit);
     setChatStatus("در حال ذخیره نتیجه در تاریخچه گفتگو…");
     const savedOutput=await persistEditedImageInConversation(session,outputUrl);
     hideChatImageProgress();
@@ -491,10 +498,9 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     throw new Error(result.error||"پاسخ معتبر از سرویس چت دریافت نشد.");
    }
    activeChatConversationId=result.conversation_id;
-   addChatMessage("user",message,attachments);
-   if(attachments.length)lastImageContext=attachments;
+    if(attachments.length)lastImageContext=attachments;
    addChatMessage("assistant",result.answer);
-   chatInput.value="";clearSelectedImage();setChatTitle("گفتگو");
+   clearSelectedImage();setChatTitle("گفتگو");
    const creditsCharged=Number(result.usage?.credits_charged??0);
    setChatStatus(creditsCharged===0?"پاسخ آماده شد · چت رایگان بود.":"پاسخ آماده شد · "+creditsCharged.toLocaleString("fa-IR")+" اعتبار مصرف شد.");
    await Promise.all([loadWalletBalance(session),loadChatHistoryList(session)]);
@@ -503,7 +509,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    setChatStatus(String(error?.message||"ارسال پیام ناموفق بود."),true);
    await loadWalletBalance(session);
   }finally{
-   chatRequestBusy=false;chatSend.disabled=false;chatInput.disabled=false;if(attachButton)attachButton.disabled=false;chatInput.focus();
+   chatRequestBusy=false;chatSend.disabled=false;if(attachButton)attachButton.disabled=false;chatInput.focus();
   }
  };
  document.getElementById("chat-new")?.addEventListener("click",()=>{
