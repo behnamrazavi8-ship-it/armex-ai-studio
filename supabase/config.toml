@@ -30,3 +30,7 @@ verify_jwt = false
 [functions.prompt-understanding-glm]
 # The endpoint verifies the user's Production session through its explicit auth bridge.
 verify_jwt = false
+
+[functions.prompt-understanding-terra]
+# Auth is enforced by the endpoint through the Production session bridge; provider key and usage ledger stay in Staging.
+verify_jwt = false
