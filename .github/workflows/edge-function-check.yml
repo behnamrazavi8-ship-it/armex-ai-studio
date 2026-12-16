@@ -373,6 +373,22 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f tests/zharf-audio-postgres.integration.sql
+      - name: Create isolated Cloudflare quota database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h 127.0.0.1 -U postgres lokal_cf_quota_test
+      - name: Bootstrap isolated Cloudflare quota roles
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_cf_quota_test -v ON_ERROR_STOP=1 -f tests/fixtures/cloudflare-quota-postgres-bootstrap.sql
+      - name: Apply Cloudflare daily quota migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_cf_quota_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216150000_lokal_cloudflare_ai_daily_quota.sql
+      - name: Verify Cloudflare quota reservations, reconciliation, and ACLs
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_cf_quota_test -v ON_ERROR_STOP=1 -f tests/cloudflare-ai-quota-postgres.integration.sql
 
 
   alpha-video-local-storage-integration:
