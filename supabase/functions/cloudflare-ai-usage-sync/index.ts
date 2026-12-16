@@ -25,7 +25,10 @@ Deno.serve(async (request: Request) => {
   const snapshotAt = new Date();
   const usageDate = snapshotAt.toISOString().slice(0, 10);
   const start = usageDate + "T00:00:00Z";
-  const end = snapshotAt.toISOString();
+  // Cloudflare Analytics can lag ingestion. The exact watermark is ten minutes
+  // behind wall clock; local settled reservations cover only later requests.
+  const analyticsThroughAt = new Date(Math.max(Date.parse(start), snapshotAt.getTime() - 10 * 60 * 1000));
+  const end = analyticsThroughAt.toISOString();
   const query = `query($account: string!, $start: Time!, $end: Time!) {
     viewer {
       accounts(filter: {accountTag: $account}) {
@@ -84,13 +87,14 @@ Deno.serve(async (request: Request) => {
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error } = await db.rpc("armex_set_cloudflare_ai_analytics_usage", {
       p_usage_date: usageDate,
+      p_analytics_through_at: end,
       p_analytics_neurons: Math.ceil(totals.upper),
       p_estimate_neurons: Math.ceil(totals.estimate),
       p_lower_neurons: Math.floor(totals.lower),
       p_sample_size: Math.floor(totals.sampleSize),
     });
     if (error) throw new Error("analytics_usage_write_" + error.code);
-    return json({ success: true, usage_date: usageDate, analytics_neurons: Math.ceil(totals.upper), analytics_estimate_neurons: Math.ceil(totals.estimate), analytics_lower_neurons: Math.floor(totals.lower), analytics_sample_size: Math.floor(totals.sampleSize), confidence_level: 0.95, synced_at: new Date().toISOString() });
+    return json({ success: true, usage_date: usageDate, analytics_through_at: end, analytics_neurons: Math.ceil(totals.upper), analytics_estimate_neurons: Math.ceil(totals.estimate), analytics_lower_neurons: Math.floor(totals.lower), analytics_sample_size: Math.floor(totals.sampleSize), confidence_level: 0.95, synced_at: new Date().toISOString() });
   } catch (error) {
     console.error("Cloudflare analytics sync failed", error instanceof Error ? error.message : "unknown");
     return json({ success: false, error: "analytics_sync_failed" }, 502);
