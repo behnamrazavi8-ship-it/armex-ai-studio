@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { estimateFlux2Klein4bNeurons, reportedCloudflareNeurons, reserveCloudflareAi, settleCloudflareAi } from "../armex-api/cloudflare-ai-quota.ts";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const BUCKET = "lokal-ai-images";
@@ -73,7 +74,10 @@ function outputDimensions(bytes: Uint8Array): { width: number; height: number } 
   const height = 768;
   return { width, height };
 }
-async function callFlux(accountId: string, token: string, prompt: string, images: Array<{ bytes: Uint8Array; mime: string; extension: string }>) {
+async function callFlux(
+  db: Db, accountId: string, token: string, prompt: string,
+  images: Array<{ bytes: Uint8Array; mime: string; extension: string }>, reservationKey: string,
+) {
   const form = new FormData();
   form.set("prompt", prompt);
   const dimensions = outputDimensions(images[0]);
@@ -82,8 +86,17 @@ async function callFlux(accountId: string, token: string, prompt: string, images
   for (let i = 0; i < images.length; i++) {
     form.set("input_image_" + i, new Blob([images[i].bytes], { type: images[i].mime }), "reference-" + i + "." + images[i].extension);
   }
+  const quota = await reserveCloudflareAi(db, {
+    reservationKey,
+    operation: "image_edit_flux_inference",
+    model: MODEL,
+    estimatedNeurons: estimateFlux2Klein4bNeurons(images.length),
+  });
+  if (!quota.ok) throw new Error("cloudflare_daily_quota_exceeded");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 110_000);
+  let actualNeurons: number | null = null;
+  let accountingSource = "conservative_reservation_after_provider_error";
   try {
     const response = await fetch(
       "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/ai/run/" + MODEL,
@@ -104,11 +117,14 @@ async function callFlux(accountId: string, token: string, prompt: string, images
     }
     let payload: any;
     try { payload = JSON.parse(raw); } catch { throw new Error("provider_response_invalid_json"); }
+    actualNeurons = reportedCloudflareNeurons(response, payload);
+    accountingSource = actualNeurons === null ? "conservative_reservation_missing_provider_neuron_metadata" : "cloudflare_provider_neuron_metadata";
     const image = payload?.result?.image || payload?.image;
     if (typeof image !== "string" || !image) throw new Error("provider_output_missing");
     return bytesFromBase64(image);
   } finally {
     clearTimeout(timeout);
+    await settleCloudflareAi(db, quota.reservation.reservation_id, actualNeurons, accountingSource);
   }
 }
 async function failJob(db: Db, jobId: string, code: string, retryable: boolean) {
@@ -155,7 +171,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
         p_job_id: id, p_worker_id: workerId,
       });
       if (heartbeatError) throw new Error("image_edit_lease_heartbeat_" + heartbeatError.code);
-      const output = await callFlux(accountId, apiToken, prompt, references);
+      const output = await callFlux(db, accountId, apiToken, prompt, references, id + ":flux-composite:" + workerId);
       const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) +
         "-output-1." + output.extension;
       const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
@@ -176,7 +192,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
           p_job_id: id, p_worker_id: workerId,
         });
         if (heartbeatError) throw new Error("image_edit_lease_heartbeat_" + heartbeatError.code);
-        const output = await callFlux(accountId, apiToken, prompt, [reference]);
+        const output = await callFlux(db, accountId, apiToken, prompt, [reference], id + ":flux-" + (i + 1) + ":" + workerId);
         const outputPath = String(job.user_id) + "/edit/" + String(job.request_id) +
           "-output-" + (i + 1) + "." + output.extension;
         const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, output.bytes, {
