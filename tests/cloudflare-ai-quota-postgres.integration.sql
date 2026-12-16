@@ -56,9 +56,12 @@ begin
     raise exception 'reservation settlement failed: %', v_settled;
   end if;
 
-  perform public.armex_set_cloudflare_ai_analytics_usage(v_today, 5000);
+  perform public.armex_set_cloudflare_ai_analytics_usage(v_today, 5000, 4900, 4800, 1000);
   v_status := public.armex_get_cloudflare_ai_quota();
-  if (v_status->>'remaining_neurons')::integer <> 4300 then
+  if (v_status->>'remaining_neurons')::integer <> 4300
+     or (v_status->>'analytics_estimate_neurons')::integer <> 4900
+     or (v_status->>'analytics_lower_neurons')::integer <> 4800
+     or (v_status->>'analytics_sample_size')::integer <> 1000 then
     raise exception 'analytics/local overlap reconciliation incorrect: %', v_status;
   end if;
 
