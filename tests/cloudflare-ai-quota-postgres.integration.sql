@@ -25,6 +25,7 @@ declare
   v_exceeded jsonb;
   v_stale jsonb;
   v_id uuid;
+  v_updated integer;
   v_today date := (now() at time zone 'utc')::date;
 begin
   v_status := public.armex_get_cloudflare_ai_quota();
@@ -72,6 +73,8 @@ begin
   update public.lokal_cloudflare_ai_daily_usage
   set analytics_synced_at = now() - interval '31 minutes'
   where usage_date = v_today;
+  get diagnostics v_updated = row_count;
+  if v_updated <> 1 then raise exception 'stale analytics test row was not updated'; end if;
   v_stale := public.armex_reserve_cloudflare_ai_neurons(
     'cloudflare-quota-integration-test-003', 'test_reservation', '@cf/test/model', 1
   );
