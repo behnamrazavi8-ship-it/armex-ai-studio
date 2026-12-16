@@ -92,7 +92,7 @@ async function callFlux(
     model: MODEL,
     estimatedNeurons: estimateFlux2Klein4bNeurons(images),
   });
-  if (!quota.ok) throw new Error("cloudflare_daily_quota_exceeded");
+  if (!quota.ok) throw new Error(quota.code);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 110_000);
   let actualNeurons: number | null = null;
