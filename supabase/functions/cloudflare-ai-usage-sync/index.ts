@@ -31,6 +31,11 @@ Deno.serve(async (request: Request) => {
           filter: {datetime_geq: $start, datetime_lt: $end}
         ) {
           sum { totalNeurons }
+          confidence(level: 0.95) {
+            sum {
+              totalNeurons { estimate lower upper sampleSize }
+            }
+          }
         }
       }
     }
@@ -53,15 +58,35 @@ Deno.serve(async (request: Request) => {
       return json({ success: false, error: "cloudflare_analytics_account_missing" }, 502);
     }
     const groups = accounts[0].aiInferenceAdaptiveGroups;
-    const raw = groups.reduce((sum: number, group: any) => sum + Number(group?.sum?.totalNeurons || 0), 0);
-    if (!Number.isFinite(raw) || raw < 0) return json({ success: false, error: "cloudflare_analytics_value_invalid" }, 502);
+    const totals = groups.reduce((acc: { estimate: number; lower: number; upper: number; sampleSize: number }, group: any) => {
+      const confidence = group?.confidence?.sum?.totalNeurons;
+      const estimate = Number(confidence?.estimate ?? group?.sum?.totalNeurons);
+      const lower = Number(confidence?.lower ?? group?.sum?.totalNeurons);
+      const upper = Number(confidence?.upper ?? group?.sum?.totalNeurons);
+      const sampleSize = Number(confidence?.sampleSize ?? 0);
+      if (![estimate, lower, upper, sampleSize].every(Number.isFinite) || estimate < 0 || lower < 0 || upper < estimate || lower > estimate || sampleSize < 0) {
+        throw new Error("cloudflare_analytics_confidence_invalid");
+      }
+      return {
+        estimate: acc.estimate + estimate,
+        lower: acc.lower + lower,
+        upper: acc.upper + upper,
+        sampleSize: acc.sampleSize + sampleSize,
+      };
+    }, { estimate: 0, lower: 0, upper: 0, sampleSize: 0 });
+    if (![totals.estimate, totals.lower, totals.upper, totals.sampleSize].every(Number.isFinite) || totals.upper < totals.estimate) {
+      return json({ success: false, error: "cloudflare_analytics_value_invalid" }, 502);
+    }
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error } = await db.rpc("armex_set_cloudflare_ai_analytics_usage", {
       p_usage_date: usageDate,
-      p_analytics_neurons: Math.ceil(raw),
+      p_analytics_neurons: Math.ceil(totals.upper),
+      p_estimate_neurons: Math.ceil(totals.estimate),
+      p_lower_neurons: Math.floor(totals.lower),
+      p_sample_size: Math.floor(totals.sampleSize),
     });
     if (error) throw new Error("analytics_usage_write_" + error.code);
-    return json({ success: true, usage_date: usageDate, analytics_neurons: Math.ceil(raw), synced_at: new Date().toISOString() });
+    return json({ success: true, usage_date: usageDate, analytics_neurons: Math.ceil(totals.upper), analytics_estimate_neurons: Math.ceil(totals.estimate), analytics_lower_neurons: Math.floor(totals.lower), analytics_sample_size: Math.floor(totals.sampleSize), confidence_level: 0.95, synced_at: new Date().toISOString() });
   } catch (error) {
     console.error("Cloudflare analytics sync failed", error instanceof Error ? error.message : "unknown");
     return json({ success: false, error: "analytics_sync_failed" }, 502);
