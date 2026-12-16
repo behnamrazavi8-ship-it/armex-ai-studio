@@ -122,7 +122,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const hideProgress = () => { if (progress) { progress.hidden = true; progress.classList.remove("is-busy"); } };
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
   let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
-  let quotaRemaining = 0;
+  let quotaRemaining = 0, cloudflareRemainingNeurons = 0;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
   const say = (message, bad = false) => { status.textContent = message; status.style.color = bad ? "#ff9c9c" : "#9bb9c1"; };
@@ -132,7 +132,8 @@ export function initImageEditor({ supabase, callArmexApi }) {
     try {
       const q = await callArmexApi(session, "?action=image_edit_quota");
       quotaRemaining = Number(q.remaining || 0);
-      quotaLabel.textContent = `سهمیه امروز: ${q.used}/${q.limit} · ${quotaRemaining} باقی‌مانده`;
+      cloudflareRemainingNeurons = Number(q.cloudflare_daily_quota?.remaining_neurons || 0);
+      quotaLabel.textContent = `ویرایش: ${q.used}/${q.limit} · Cloudflare: ${cloudflareRemainingNeurons.toLocaleString("fa-IR")} نورون باقی‌مانده`;
       meter.style.width = Math.min(100, Number(q.used || 0) / 5 * 100) + "%";
       if (!quotaRemaining) say("سهمیه رایگان امروز تمام شده است؛ سهمیه بعد از بازنشانی UTC دوباره فعال می‌شود.");
       refreshButton();
@@ -141,7 +142,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
       say(error.message || "خواندن سهمیه ناموفق بود.", true);
     }
   };
-  const refreshButton = () => { submit.disabled = activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaRemaining <= 0; };
+  const refreshButton = () => { submit.disabled = activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaRemaining <= 0 || cloudflareRemainingNeurons <= 0; };
   const makePreview = (files) => {
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url));
     currentInputUrls = files.map((file) => URL.createObjectURL(file));
@@ -405,7 +406,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
-    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; refreshButton();
+    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; refreshButton();
   });
   void updateQuota(); void loadHistory();
 }
