@@ -52,6 +52,8 @@ declare
   v_usage public.lokal_cloudflare_ai_daily_usage%rowtype;
   v_existing public.lokal_cloudflare_ai_call_reservations%rowtype;
   v_available bigint;
+  v_local_recent bigint := 0;
+  v_effective_used bigint := 0;
 begin
   if p_reservation_key is null or length(p_reservation_key) < 8 or length(p_reservation_key) > 180
      or p_operation is null or length(p_operation) > 80
@@ -79,9 +81,22 @@ begin
   where usage_date = v_day
   for update;
 
+  if v_usage.analytics_synced_at is null then
+    v_effective_used := v_usage.locally_accounted_neurons;
+  else
+    select coalesce(sum(actual_neurons), 0) into v_local_recent
+    from public.lokal_cloudflare_ai_call_reservations
+    where usage_date = v_day
+      and status = 'settled'
+      and created_at > v_usage.analytics_synced_at - interval '5 minutes';
+    -- Analytics is the account-wide source of truth. Recent local calls are
+    -- temporarily added for up to five minutes to cover analytics propagation lag.
+    v_effective_used := v_usage.analytics_neurons + v_local_recent;
+  end if;
+
   v_available := greatest(0,
     v_usage.official_limit_neurons - v_usage.safety_margin_neurons
-    - greatest(v_usage.analytics_neurons, v_usage.locally_accounted_neurons)
+    - v_effective_used
     - v_usage.reserved_neurons
   );
 
@@ -91,7 +106,7 @@ begin
       'official_limit_neurons', v_usage.official_limit_neurons,
       'safe_limit_neurons', v_usage.official_limit_neurons - v_usage.safety_margin_neurons,
       'analytics_neurons', v_usage.analytics_neurons,
-      'locally_accounted_neurons', v_usage.locally_accounted_neurons,
+      'locally_accounted_neurons', v_effective_used - case when v_usage.analytics_synced_at is null then 0 else v_usage.analytics_neurons end,
       'reserved_neurons', v_usage.reserved_neurons,
       'remaining_neurons', v_available,
       'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
@@ -177,6 +192,7 @@ begin
   values (p_usage_date, p_analytics_neurons, now(), 'ok')
   on conflict (usage_date) do update
     set analytics_neurons = excluded.analytics_neurons,
+        locally_accounted_neurons = 0,
         analytics_synced_at = now(),
         analytics_status = 'ok',
         updated_at = now();
@@ -186,32 +202,59 @@ $$;
 
 create or replace function public.armex_get_cloudflare_ai_quota()
 returns jsonb
-language sql
+language plpgsql
 security definer
 set search_path = public, pg_temp
-as $$
-  with d as (
-    select *
-    from public.lokal_cloudflare_ai_daily_usage
-    where usage_date = (now() at time zone 'utc')::date
-  )
-  select jsonb_build_object(
-    'usage_date', (now() at time zone 'utc')::date,
-    'official_limit_neurons', coalesce(d.official_limit_neurons, 10000),
-    'safe_limit_neurons', coalesce(d.official_limit_neurons - d.safety_margin_neurons, 9500),
-    'analytics_neurons', coalesce(d.analytics_neurons, 0),
-    'locally_accounted_neurons', coalesce(d.locally_accounted_neurons, 0),
-    'reserved_neurons', coalesce(d.reserved_neurons, 0),
-    'effective_used_neurons', greatest(coalesce(d.analytics_neurons, 0), coalesce(d.locally_accounted_neurons, 0)) + coalesce(d.reserved_neurons, 0),
-    'remaining_neurons', greatest(0, coalesce(d.official_limit_neurons - d.safety_margin_neurons, 9500)
-      - greatest(coalesce(d.analytics_neurons, 0), coalesce(d.locally_accounted_neurons, 0))
-      - coalesce(d.reserved_neurons, 0)),
-    'analytics_synced_at', d.analytics_synced_at,
-    'analytics_status', coalesce(d.analytics_status, 'pending'),
-    'resets_at', (((now() at time zone 'utc')::date + 1)::timestamp at time zone 'utc')
-  )
-  from (select 1) x left join d on true;
-$$;
+as $
+declare
+  v_day date := (now() at time zone 'utc')::date;
+  v_usage public.lokal_cloudflare_ai_daily_usage%rowtype;
+  v_local_recent bigint := 0;
+  v_effective_used bigint := 0;
+begin
+  select * into v_usage
+  from public.lokal_cloudflare_ai_daily_usage
+  where usage_date = v_day;
+
+  if not found then
+    return jsonb_build_object(
+      'usage_date', v_day, 'official_limit_neurons', 10000,
+      'safe_limit_neurons', 9500, 'analytics_neurons', 0,
+      'locally_accounted_neurons', 0, 'reserved_neurons', 0,
+      'effective_used_neurons', 0, 'remaining_neurons', 9500,
+      'analytics_synced_at', null, 'analytics_status', 'pending',
+      'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
+    );
+  end if;
+
+  if v_usage.analytics_synced_at is null then
+    v_effective_used := v_usage.locally_accounted_neurons;
+    v_local_recent := v_usage.locally_accounted_neurons;
+  else
+    select coalesce(sum(actual_neurons), 0) into v_local_recent
+    from public.lokal_cloudflare_ai_call_reservations
+    where usage_date = v_day
+      and status = 'settled'
+      and created_at > v_usage.analytics_synced_at - interval '5 minutes';
+    v_effective_used := v_usage.analytics_neurons + v_local_recent;
+  end if;
+
+  return jsonb_build_object(
+    'usage_date', v_day,
+    'official_limit_neurons', v_usage.official_limit_neurons,
+    'safe_limit_neurons', v_usage.official_limit_neurons - v_usage.safety_margin_neurons,
+    'analytics_neurons', v_usage.analytics_neurons,
+    'locally_accounted_neurons', v_local_recent,
+    'reserved_neurons', v_usage.reserved_neurons,
+    'effective_used_neurons', v_effective_used + v_usage.reserved_neurons,
+    'remaining_neurons', greatest(0, v_usage.official_limit_neurons - v_usage.safety_margin_neurons
+      - v_effective_used - v_usage.reserved_neurons),
+    'analytics_synced_at', v_usage.analytics_synced_at,
+    'analytics_status', v_usage.analytics_status,
+    'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
+  );
+end;
+$;
 
 revoke all on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) from public, anon, authenticated;
 revoke all on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) from public, anon, authenticated;
