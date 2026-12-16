@@ -132,8 +132,12 @@ export function initImageEditor({ supabase, callArmexApi }) {
     try {
       const q = await callArmexApi(session, "?action=image_edit_quota");
       quotaRemaining = Number(q.remaining || 0);
+      const cloudflareStatus = q.cloudflare_daily_quota?.analytics_status || "pending";
       cloudflareRemainingNeurons = Number(q.cloudflare_daily_quota?.remaining_neurons || 0);
-      quotaLabel.textContent = `ویرایش: ${q.used}/${q.limit} · Cloudflare: ${cloudflareRemainingNeurons.toLocaleString("fa-IR")} نورون باقی‌مانده`;
+      const cloudflareLabel = cloudflareStatus === "stale" ? "همگام‌سازی قدیمی"
+        : cloudflareStatus === "pending" ? "در انتظار همگام‌سازی"
+        : `${cloudflareRemainingNeurons.toLocaleString("fa-IR")} نورون باقی‌مانده`;
+      quotaLabel.textContent = `ویرایش: ${q.used}/${q.limit} · Cloudflare: ${cloudflareLabel}`;
       meter.style.width = Math.min(100, Number(q.used || 0) / 5 * 100) + "%";
       if (!quotaRemaining) say("سهمیه رایگان امروز تمام شده است؛ سهمیه بعد از بازنشانی UTC دوباره فعال می‌شود.");
       refreshButton();
