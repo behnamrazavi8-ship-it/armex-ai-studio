@@ -205,7 +205,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_day date := (now() at time zone 'utc')::date;
   v_usage public.lokal_cloudflare_ai_daily_usage%rowtype;
@@ -254,7 +254,7 @@ begin
     'resets_at', ((v_day + 1)::timestamp at time zone 'utc')
   );
 end;
-$;
+$$;
 
 revoke all on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) from public, anon, authenticated;
 revoke all on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) from public, anon, authenticated;
