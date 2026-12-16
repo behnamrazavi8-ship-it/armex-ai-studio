@@ -277,7 +277,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
           makePreview(selectedFiles);
           showComparison(item.input_urls?.length ? item.input_urls : [item.input_url || outputUrls[0]], outputUrls, item.processing_mode);
           currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0] || "";
-          actions.hidden = false; promptInput.focus(); refreshButton();
+          actions.hidden = false; refreshButton();
           say(outputUrls.length > 1 ? outputUrls.length + " خروجی مستقل تاریخچه برای مرحله بعد انتخاب شد." : "خروجی تاریخچه برای مرحله بعد انتخاب شد.");
         });
         host.append(card);
