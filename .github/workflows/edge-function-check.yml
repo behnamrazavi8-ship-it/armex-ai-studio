@@ -164,6 +164,7 @@ jobs:
               "GLM is the default Prompt Lab model": 'value="cloudflare-glm" selected>GLM-4.7-Flash' in html,
               "GPT remains available as the image-capable alternative": 'value="openrouter">GPT-4o-mini' in html,
               "preview origin allowed": 'parsed.hostname === "preview.lokal-ai.net"' in glm,
+              "Production CORS allows HTTPS Cloudflare Pages previews": 'hostname.endsWith(".armex-ai-studio.pages.dev")' in fn,
           }
           for label, valid in checks.items():
               if not valid:

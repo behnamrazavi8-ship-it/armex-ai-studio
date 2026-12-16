@@ -29,10 +29,11 @@ test("GLM path fails closed for reference images and never falls back to another
   assert.doesNotMatch(endpoint, /OPENROUTER_API_KEY|OPENROUTER_URL/);
 });
 
-test("Prompt Workshop keeps GPT-4o-mini as default and routes only explicit GLM selection to Staging", () => {
+test("Prompt Workshop makes GLM the default and retains GPT-4o-mini as the Production image-capable alternative", () => {
   assert.match(html, /id="promptModel"/);
-  assert.match(html, /value="openrouter" selected>GPT-4o-mini/);
-  assert.match(html, /value="cloudflare-glm"/);
+  assert.match(html, /value="cloudflare-glm" selected>GLM-4\\.7-Flash/);
+  assert.match(html, /value="openrouter">GPT-4o-mini/);
+  assert.match(html, /selectedModel=d\\.modelProvider==="openrouter"\\?"openrouter":"cloudflare-glm"/);
   assert.match(html, /prompt-understanding-glm/);
   assert.match(html, /modelProvider/);
   assert.match(html, /promptWorkshopSupabaseUrl/);
@@ -173,4 +174,10 @@ test("GLM assumptions normalization leaves unrelated IR fields unchanged", () =>
   const normalized = normalizeSemanticPromptIR(source);
   assert.deepEqual(normalized.subjects, source.subjects);
   assert.deepEqual(normalized.assumptions, []);
+});
+
+
+test("Production Prompt Intelligence accepts HTTPS Cloudflare Pages preview subdomains without allowing arbitrary origins", () => {
+  assert.match(productionEndpoint, /parsed\.protocol === "https:"[\s\S]*?hostname\.endsWith\("\.armex-ai-studio\.pages\.dev"\)/);
+  assert.match(productionEndpoint, /hostname === "armex-ai-studio\.pages\.dev"/);
 });
