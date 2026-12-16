@@ -67,7 +67,7 @@ function referenceImage(bytes: Uint8Array, path: string, contentType: string): {
   if (!mime) throw new Error("image_edit_input_type_unsupported");
   return { bytes, mime, extension: mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg" };
 }
-function outputDimensions(bytes: Uint8Array): { width: number; height: number } {
+function outputDimensions(): { width: number; height: number } {
   // A bounded 4:3 canvas is the model's fast default and keeps output sizes predictable.
   // The model preserves composition from the references; dimensions are independent of input metadata.
   const width = 1024;
@@ -80,11 +80,11 @@ async function callFlux(
 ) {
   const form = new FormData();
   form.set("prompt", prompt);
-  const dimensions = outputDimensions(images[0]);
+  const dimensions = outputDimensions();
   form.set("width", String(dimensions.width));
   form.set("height", String(dimensions.height));
   for (let i = 0; i < images.length; i++) {
-    form.set("input_image_" + i, new Blob([images[i].bytes], { type: images[i].mime }), "reference-" + i + "." + images[i].extension);
+    form.set("input_image_" + i, new Blob([new Uint8Array(images[i].bytes).buffer], { type: images[i].mime }), "reference-" + i + "." + images[i].extension);
   }
   const quota = await reserveCloudflareAi(db, {
     reservationKey,
@@ -147,7 +147,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
     const paths = Array.isArray(job.input_storage_paths) && job.input_storage_paths.length
       ? job.input_storage_paths.map(String)
       : [String(job.input_storage_path || "")];
-    if (paths.length < 1 || paths.length > 3 || paths.some((path) => !path.startsWith(String(job.user_id) + "/edit/"))) {
+    if (paths.length < 1 || paths.length > 3 || paths.some((path: string) => !path.startsWith(String(job.user_id) + "/edit/"))) {
       throw new Error("image_edit_input_paths_invalid");
     }
     // One queued job always consumes one daily quota slot. By default, each
