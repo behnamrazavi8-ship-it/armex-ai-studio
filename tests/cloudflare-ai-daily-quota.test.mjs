@@ -25,6 +25,11 @@ test("Cloudflare analytics sync reads the complete account-wide UTC day", async 
   const sync = await read("../supabase/functions/cloudflare-ai-usage-sync/index.ts");
   assert.match(sync, /api\.cloudflare\.com\/client\/v4\/graphql/);
   assert.match(sync, /aiInferenceAdaptiveGroups/);
+  assert.match(sync, /confidence\\(level: 0\\.95\\)/);
+  assert.match(sync, /confidence\\.upper/);
+  assert.match(sync, /p_estimate_neurons/);
+  assert.match(sync, /p_lower_neurons/);
+  assert.match(sync, /p_sample_size/);
   assert.match(sync, /limit: 1/);
   assert.match(sync, /datetime_geq: \$start/);
   assert.match(sync, /datetime_lt: \$end/);
