@@ -1188,7 +1188,7 @@ else{
    aiStatus.style.display="block";
   }
   try{
-   if(selectedModel==="cloudflare-glm"&&(imageBase64||imageUrls.length||imageAttachmentIds.length))throw new Error("مدل GLM-4.7-Flash فقط متن را پشتیبانی می‌کند؛ برای تحلیل تصویر مرجع، GPT-4o-mini را انتخاب کن.");
+   if((selectedModel==="cloudflare-glm"||selectedModel==="zharf-terra")&&(imageBase64||imageUrls.length||imageAttachmentIds.length))throw new Error(selectedModel==="zharf-terra"?"GPT-6.1 Terra در Prompt Factory فعلاً فقط متن را می‌پذیرد؛ برای تحلیل تصویر مرجع GPT-4o-mini را انتخاب کن.":"مدل GLM-4.7-Flash فقط متن را پشتیبانی می‌کند؛ برای تحلیل تصویر مرجع، GPT-4o-mini را انتخاب کن.");
    const requestBody={
     request_id:pendingPromptRequest.requestId,prompt:idea,media_type:mediaType,
     output_language:d.language==="fa"?"fa":"en",visual_style:String(d.style||""),aspect_ratio:String(d.aspectRatio||"")
