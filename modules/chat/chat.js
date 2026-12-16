@@ -266,7 +266,12 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  };
  const renderChatHistory=(messages,attachments=[])=>{
   chatTranscript.replaceChildren();
-  if(messages?.length)messages.forEach(item=>{
+  if(!messages?.length){
+   const empty=document.createElement("div");empty.className="chat-empty-state";
+   const heading=document.createElement("b");heading.textContent="سلام! من دستیار هوشمند LOKAL AI هستم.";
+   empty.append(heading,document.createTextNode("سؤال یا ایده‌ات را بنویس تا شروع کنیم."));
+   chatTranscript.append(empty);
+  }else messages.forEach(item=>{
    const linked=(attachments||[]).filter(file=>file.message_id===item.id);
    addChatMessage(item.role,item.content,linked);
   });
@@ -508,14 +513,14 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    setChatStatus(String(error?.message||"ارسال پیام ناموفق بود."),true);
    await loadWalletBalance(session);
   }finally{
-   chatRequestBusy=false;chatSend.disabled=false;if(attachButton)attachButton.disabled=false;chatInput.focus();
+   chatRequestBusy=false;chatSend.disabled=false;if(attachButton)attachButton.disabled=false;
   }
  };
  document.getElementById("chat-new")?.addEventListener("click",()=>{
   closeHistoryDrawer();
   if(selectedImageFiles.length||uploadedAttachments.length){setChatStatus("تصاویر پیوست‌شده هنوز ارسال نشده‌اند؛ ابتدا همان پیام را ارسال کن.",true);return}
   activeChatConversationId=null;lastImageContext=[];window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];window.LOKAL_PROMPT_REFERENCE_CONVERSATION_ID="";setChatTitle("گفتگوی جدید");clearSelectedImage();renderChatHistory([]);
-  setChatStatus("");chatHistoryList?.querySelectorAll(".chat-history-item").forEach(item=>item.classList.remove("active"));chatInput?.focus();
+  setChatStatus("");chatHistoryList?.querySelectorAll(".chat-history-item").forEach(item=>item.classList.remove("active"));
  });
  chatHistoryList?.addEventListener("click",async event=>{
   const button=event.target.closest("[data-conversation-id]");if(!button)return;
