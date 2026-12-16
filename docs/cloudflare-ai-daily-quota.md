@@ -1,0 +1,47 @@
+# LOKAL AI — Cloudflare Workers AI daily quota
+
+## Scope
+
+This quota protects the Cloudflare Workers AI **10,000 Neurons/day** free allocation. It does not meter Cloudflare Worker runtime requests, the retired initial FLUX.1 Schnell Worker route, OpenRouter, Zharf, or other paid providers.
+
+Confirmed active Workers AI routes covered by this change:
+
+- Image Editor prompt compiler: `@cf/zai-org/glm-4.7-flash` in `armex-api/image-edit-api.ts`.
+- Image Editor rendering: `@cf/black-forest-labs/flux-2-klein-4b` in `image-edit-worker`.
+- Prompt Workshop analysis and synthesis: two independent `@cf/zai-org/glm-4.7-flash` calls in `prompt-understanding-glm`.
+
+The old initial FLUX.1 Schnell generation/Worker route is intentionally excluded per project scope. Smart Chat's OpenRouter model and Zharf provider routes are also excluded.
+
+## Accounting design
+
+- UTC calendar-day buckets reset automatically at 00:00 UTC by date key; no manual reset job is required.
+- Every in-scope model invocation reserves neurons atomically before calling Cloudflare.
+- On completion, published model token rates or provider neuron metadata settle the reservation. If a provider call errors or usage metadata is absent, the full conservative reservation is retained; failed requests are not assumed to be free.
+- Cloudflare GraphQL `aiInferenceAdaptiveGroups.sum.totalNeurons` is synchronized account-wide and reconciled with local accounting using the larger value, not added to local usage (avoids double-counting app calls).
+- A 500-Neuron safety margin is held back from the official 10,000-Neuron daily allocation while analytics propagation and any out-of-app account usage may lag.
+- The image edit product's existing per-user 5/day limit remains a separate product rule; the API now reports it separately from the shared Cloudflare daily quota.
+
+## Required Supabase secrets
+
+Set these in the **Production** project (Edge Function secrets):
+
+- `CLOUDFLARE_ANALYTICS_API_TOKEN`: Cloudflare API token with Account Analytics Read permission.
+- `CLOUDFLARE_USAGE_SYNC_SECRET`: a random secret of at least 32 characters.
+- `CLOUDFLARE_QUOTA_INTERNAL_SECRET`: a separate random secret of at least 32 characters.
+
+Set `CLOUDFLARE_QUOTA_INTERNAL_SECRET` with the exact same value in the **Staging Prompt Lab** `prompt-understanding-glm` function. It is used only for the server-to-server quota bridge into Production; Prompt Lab inference and its provider key remain in Staging.
+
+Also add a Supabase Vault secret named `cloudflare_usage_sync_secret` with the same value as `CLOUDFLARE_USAGE_SYNC_SECRET`. The cron migration schedules an account-wide GraphQL sync every 15 minutes when that Vault secret exists.
+
+Existing `CLOUDFLARE_ACCOUNT_ID`, inference API tokens, Production URL, and Production anon key remain as already configured. Never put any of these secrets in frontend code or commit them.
+
+## Deployment and verification
+
+1. Deploy the branch's new `cloudflare-ai-usage-sync` function and updated Production `armex-api` / `image-edit-worker` only after explicit Production approval.
+2. Deploy the updated `prompt-understanding-glm` to Staging only.
+3. Apply the two new migrations to Production only after explicit approval and after adding the Vault secret.
+4. Trigger one analytics sync and verify the returned UTC date and `analytics_neurons` against Cloudflare dashboard Workers AI usage.
+5. Verify the quota endpoint reports official limit, safety limit, analytics usage, local usage, reservations, remaining neurons, sync timestamp, and UTC reset.
+6. Test reserve/settle, duplicate reservation, quota exhaustion, provider errors, missing usage metadata, multiple image outputs, and day rollover. Do not test by generating paid Zharf jobs.
+
+No Production deployment, migration, secret update, or service restart is performed by this branch change.
