@@ -317,7 +317,6 @@ Deno.serve(async (request: Request) => {
   }
 
   const quoteToken = typeof body.quote_token === "string" ? body.quote_token : "";
-  const fingerprint = JSON.stringify({prompt,media,outputLanguage,visualStyle:supplied,aspectRatio:ratio});
   const quote = await verifyQuote(quoteToken,userId,requestId,fingerprint);
   if (!quote) return reply({success:false,error:"پیش‌فاکتور نامعتبر یا منقضی شده است؛ دوباره قیمت را دریافت کن."},409,headers);
   const claimed = await rest("/rest/v1/prompt_terra_usage?user_id=eq."+encodeURIComponent(userId)+"&request_id=eq."+encodeURIComponent(requestId)+"&status=eq.quoted","PATCH",{status:"processing",updated_at:new Date().toISOString()},"return=representation");
