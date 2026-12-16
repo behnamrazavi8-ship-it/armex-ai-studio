@@ -75,6 +75,11 @@ begin
   where usage_date = v_today;
   get diagnostics v_updated = row_count;
   if v_updated <> 1 then raise exception 'stale analytics test row was not updated'; end if;
+  v_status := public.armex_get_cloudflare_ai_quota();
+  if v_status->>'analytics_status' <> 'stale'
+     or (v_status->>'remaining_neurons')::integer <> 0 then
+    raise exception 'stale analytics status did not disable available quota: %', v_status;
+  end if;
   v_stale := public.armex_reserve_cloudflare_ai_neurons(
     'cloudflare-quota-integration-test-003', 'test_reservation', '@cf/test/model', 1
   );
