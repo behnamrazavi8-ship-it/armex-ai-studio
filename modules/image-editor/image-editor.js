@@ -412,5 +412,8 @@ export function initImageEditor({ supabase, callArmexApi }) {
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
     $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; refreshButton();
   });
+  setInterval(() => {
+    if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
+  }, 5 * 60 * 1000);
   void updateQuota(); void loadHistory();
 }
