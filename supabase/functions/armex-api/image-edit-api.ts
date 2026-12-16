@@ -146,11 +146,17 @@ export async function handleImageEditApi(
     return null;
   });
   if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
-  if (!quotaReservation.ok) return json({
-    success: false, code: "cloudflare_daily_quota_exceeded",
-    error: "سهمیه روزانه رایگان هوش مصنوعی Cloudflare تمام شده است.",
-    remaining_neurons: quotaReservation.remaining_neurons || 0,
-  }, 429, cors);
+  if (!quotaReservation.ok) {
+    const exhausted = quotaReservation.code === "daily_neuron_quota_exceeded";
+    return json({
+      success: false,
+      code: exhausted ? "cloudflare_daily_quota_exceeded" : "cloudflare_quota_unavailable",
+      error: exhausted
+        ? "سهمیه روزانه رایگان هوش مصنوعی Cloudflare تمام شده است."
+        : "آمار سهمیه Cloudflare تازه نیست؛ پس از همگام‌سازی خودکار دوباره تلاش کن.",
+      remaining_neurons: quotaReservation.remaining_neurons || 0,
+    }, exhausted ? 429 : 503, cors);
+  }
   let compilerActualNeurons: number | null = null;
   try {
     const controller = new AbortController();
