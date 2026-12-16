@@ -66,6 +66,14 @@ test("GLM receives selected visual style and aspect ratio and is instructed to p
 });
 
 
+test("GLM distinguishes vehicle tuners from body styles and preserves exact door counts", () => {
+  assert.match(endpoint, /VEHICLE IDENTITY, TUNER AND BODY-CONFIGURATION FIDELITY/);
+  assert.match(endpoint, /A tuner or customization brand \(for example, Mansory\) describes styling or modifications/);
+  assert.match(endpoint, /Never reinterpret a vehicle as a limousine, stretched limousine, or extended-wheelbase variant solely because a tuner brand such as Mansory is mentioned/);
+  assert.match(endpoint, /Do not add, remove, or duplicate doors or change a four-door vehicle into a six-door vehicle/);
+  assert.match(endpoint, /four-door Rolls-Royce Phantom with Mansory tuning/);
+});
+
 test("GLM models independent scene entities separately and scopes attributes and relationships correctly", () => {
   assert.match(endpoint, /ENTITY GRAPH AND ATTRIBUTE SCOPE/);
   assert.match(endpoint, /Every independently identifiable person, animal, object, product, vehicle, or other concrete scene entity must receive its own subjects\[\] entry/);
