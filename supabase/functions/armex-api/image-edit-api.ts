@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { estimateGlm47FlashNeurons, reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
 
 const BUCKET = "lokal-ai-images";
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
@@ -54,9 +55,16 @@ export async function handleImageEditApi(
       .select("edits_used").eq("user_id", userId).eq("usage_date", today).maybeSingle();
     if (error) return fail("سهمیه ویرایش تصویر در دسترس نیست؛ مهاجرت پایگاه داده هنوز اعمال نشده است.", 503, cors);
     const used = Number(data?.edits_used || 0);
-    return json({ success: true, used, limit: 5, remaining: Math.max(0, 5 - used), resets_at: new Date(Date.UTC(
-      new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1,
-    )).toISOString() }, 200, cors);
+    const { data: cloudflareQuota, error: cloudflareQuotaError } = await db.rpc("armex_get_cloudflare_ai_quota");
+    if (cloudflareQuotaError) return fail("سهمیه روزانه Cloudflare در دسترس نیست.", 503, cors);
+    return json({
+      success: true, used, limit: 5, remaining: Math.max(0, 5 - used),
+      per_user_limit: { used, limit: 5, remaining: Math.max(0, 5 - used) },
+      cloudflare_daily_quota: cloudflareQuota,
+      resets_at: new Date(Date.UTC(
+        new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1,
+      )).toISOString(),
+    }, 200, cors);
   }
 
   if (action === "image_edit_status" || action === "image_edits") {
@@ -128,6 +136,22 @@ export async function handleImageEditApi(
     return fail("مترجم رایگان GLM هنوز روی سرور تنظیم نشده است؛ سهمیه‌ای مصرف نشده است.", 503, cors);
   }
   let compiledPrompt = "";
+  const quotaReservation = await reserveCloudflareAi(db, {
+    reservationKey: requestId + ":image-edit-glm-compiler",
+    operation: "image_edit_prompt_compile",
+    model: "@cf/zai-org/glm-4.7-flash",
+    estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 850, 500),
+  }).catch((error) => {
+    console.error("Cloudflare quota reservation failed", { requestId, code: error instanceof Error ? error.message : "unknown" });
+    return null;
+  });
+  if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
+  if (!quotaReservation.ok) return json({
+    success: false, code: "cloudflare_daily_quota_exceeded",
+    error: "سهمیه روزانه رایگان هوش مصنوعی Cloudflare تمام شده است.",
+    remaining_neurons: quotaReservation.remaining_neurons || 0,
+  }, 429, cors);
+  let compilerActualNeurons: number | null = null;
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
@@ -159,6 +183,11 @@ export async function handleImageEditApi(
       );
       if (!response.ok) throw new Error("GLM_PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
+      const promptTokens = Number(result?.usage?.prompt_tokens || 0);
+      const completionTokens = Number(result?.usage?.completion_tokens || 0);
+      if (Number.isFinite(promptTokens) && Number.isFinite(completionTokens) && promptTokens >= 0 && completionTokens >= 0) {
+        compilerActualNeurons = Math.ceil(promptTokens * 0.0055 + completionTokens * 0.0364);
+      }
       const content = result?.choices?.[0]?.message?.content;
       compiledPrompt = typeof content === "string" ? content.trim() : "";
       console.log("Image edit prompt compiled with GLM", {
@@ -170,12 +199,16 @@ export async function handleImageEditApi(
       clearTimeout(timeout);
     }
   } catch (error) {
+    await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, null, "conservative_reservation_after_provider_error")
+      .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
     console.error("GLM image edit prompt compilation failed", {
       requestId,
       code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80),
     });
-    return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه‌ای مصرف نشده است. دوباره تلاش کن.", 502, cors);
+    return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه رزروشده برای احتیاط محاسبه شد. دوباره تلاش کن.", 502, cors);
   }
+  await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
+    .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
   if (!compiledPrompt || compiledPrompt.length > 1600) {
     return fail("دستور نهایی ویرایش معتبر نیست؛ سهمیه‌ای مصرف نشده است.", 502, cors);
   }
