@@ -55,7 +55,7 @@ test("GLM is the default Prompt Lab model and remains isolated to Prompt Factory
  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
  const imagePage = html.match(/<section class="page" id="page-image">([\s\S]*?)<\/section>/)?.[1] || "";
  assert.match(promptPage, /id="promptModel"/);
- assert.match(promptPage, /<option value="cloudflare-glm" selected>GLM-4\.7-Flash · مدل پیش‌فرض · فقط متنی<\/option>/);
+ assert.match(promptPage, /<option value="cloudflare-glm" selected>GLM-4\.7-Flash · پیش‌فرض رایگان · فقط متنی<\/option>/);
  assert.match(promptPage, /value="openrouter">GPT-4o-mini · جایگزین با پشتیبانی تصویر/);
  assert.match(promptPage, /مدل تحلیل هوشمند/);
  assert.doesNotMatch(promptPage, /آزمایشی/);
