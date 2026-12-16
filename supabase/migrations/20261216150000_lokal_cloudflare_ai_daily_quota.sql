@@ -304,9 +304,9 @@ $$;
 
 revoke all on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) from public, anon, authenticated;
 revoke all on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) from public, anon, authenticated;
-revoke all on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint) from public, anon, authenticated;
+revoke all on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint,timestamptz) from public, anon, authenticated;
 revoke all on function public.armex_get_cloudflare_ai_quota() from public, anon, authenticated;
 grant execute on function public.armex_reserve_cloudflare_ai_neurons(text,text,text,integer) to service_role;
 grant execute on function public.armex_settle_cloudflare_ai_neurons(uuid,integer,text) to service_role;
-grant execute on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint) to service_role;
+grant execute on function public.armex_set_cloudflare_ai_analytics_usage(date,bigint,bigint,bigint,bigint,timestamptz) to service_role;
 grant execute on function public.armex_get_cloudflare_ai_quota() to service_role;
