@@ -44,9 +44,6 @@ on:
       - "tests/cloudflare-ai-daily-quota.test.mjs"
       - "supabase/functions/cloudflare-ai-usage-sync/**"
       - "supabase/functions/image-edit-worker/**"
-      - "tests/cloudflare-ai-daily-quota.test.mjs"
-      - "supabase/functions/cloudflare-ai-usage-sync/**"
-      - "supabase/functions/image-edit-worker/**"
       - "lokal-config.js"
       - "supabase/staging/**"
       - "supabase/migrations/**"
@@ -84,6 +81,9 @@ on:
       - "supabase/functions/armex-api/**"
       - "supabase/functions/prompt-understanding-glm/**"
       - "tests/prompt-workshop-glm.test.mjs"
+      - "tests/cloudflare-ai-daily-quota.test.mjs"
+      - "supabase/functions/cloudflare-ai-usage-sync/**"
+      - "supabase/functions/image-edit-worker/**"
       - "lokal-config.js"
       - "supabase/migrations/**"
       - "tests/fixtures/**"
@@ -185,6 +185,12 @@ jobs:
 
       - name: Test Prompt Workshop GLM isolation contracts
         run: node --test tests/prompt-workshop-glm.test.mjs
+
+      - name: Test centralized Cloudflare AI daily quota
+        run: node --test tests/cloudflare-ai-daily-quota.test.mjs
+
+      - name: Type-check Cloudflare AI quota and image edit worker
+        run: deno check supabase/functions/armex-api/cloudflare-ai-quota.ts supabase/functions/image-edit-worker/index.ts supabase/functions/cloudflare-ai-usage-sync/index.ts
 
       - name: Type-check armex-api
         run: deno check supabase/functions/armex-api/index.ts
