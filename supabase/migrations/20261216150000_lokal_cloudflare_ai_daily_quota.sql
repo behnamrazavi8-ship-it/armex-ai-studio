@@ -88,7 +88,7 @@ begin
     from public.lokal_cloudflare_ai_call_reservations
     where usage_date = v_day
       and status = 'settled'
-      and created_at > v_usage.analytics_synced_at - interval '5 minutes';
+      and settled_at > v_usage.analytics_synced_at - interval '5 minutes';
     -- Analytics is the account-wide source of truth. Recent local calls are
     -- temporarily added for up to five minutes to cover analytics propagation lag.
     v_effective_used := v_usage.analytics_neurons + v_local_recent;
@@ -235,7 +235,7 @@ begin
     from public.lokal_cloudflare_ai_call_reservations
     where usage_date = v_day
       and status = 'settled'
-      and created_at > v_usage.analytics_synced_at - interval '5 minutes';
+      and settled_at > v_usage.analytics_synced_at - interval '5 minutes';
     v_effective_used := v_usage.analytics_neurons + v_local_recent;
   end if;
 
