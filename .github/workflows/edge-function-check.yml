@@ -151,7 +151,7 @@ jobs:
               "Production token verification": 'createSupabaseContext(request, { auth: "user" })' in fn,
               "Production multimodal image input retained": 'referenceImages.map((url)' in fn,
               "Production prompt endpoint retained": 'slug:"prompt-understanding"' in prompt_ui,
-              "isolated Staging prompt endpoint": 'slug:"prompt-understanding-glm"' in prompt_ui,
+              "isolated Staging prompt endpoint": ('slug:"prompt-understanding-glm"' in prompt_ui) or ('selectedModel==="cloudflare-glm"' in prompt_ui and '"prompt-understanding-glm"' in prompt_ui),
               "Staging project URL is configured": 'promptWorkshopSupabaseUrl: "https://pismnyrbbdrreugpxjcj.supabase.co"' in config,
               "Staging public key only": 'promptWorkshopSupabaseAnonKey: "sb_publishable_' in config,
               "no Cloudflare secret in browser config": 'PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN' not in config and 'CLOUDFLARE_API_TOKEN' not in config,
@@ -379,6 +379,7 @@ jobs:
           cp -R supabase/functions/armex-api /tmp/lokal-ai-storage-ci/supabase/functions/armex-api
           cp -R supabase/functions/zharf-video-worker /tmp/lokal-ai-storage-ci/supabase/functions/zharf-video-worker
           cp -R supabase/functions/prompt-understanding-glm /tmp/lokal-ai-storage-ci/supabase/functions/prompt-understanding-glm
+          cp -R supabase/functions/cloudflare-ai-usage-sync /tmp/lokal-ai-storage-ci/supabase/functions/cloudflare-ai-usage-sync
           # Email delivery is not part of this Storage integration test. Disable Inbucket
           # so its default 54324 port cannot collide with runner-level services.
           printf '\n[local_smtp]\nenabled = false\n' >> /tmp/lokal-ai-storage-ci/supabase/config.toml
