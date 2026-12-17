@@ -6,6 +6,15 @@ const api = await readFile(new URL("../supabase/functions/armex-api/zharf-video-
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const pricingEndpoint = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
 
+test("selected live video models are explicitly allow-listed and retain their input modalities", () => {
+  for (const id of ["seedance-2-5-flash-text-to-video-basic", "kling-v4-flash-text-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
+    assert.ok(api.includes(`"${id}"`), `backend missing ${id}`);
+    assert.ok(pricingEndpoint.includes(`"${id}"`), `public catalog missing ${id}`);
+  }
+  assert.match(api, /modelType = \(model: string\) => model\.includes\("image-to-video"\)/);
+  assert.match(api, /model\.startsWith\("minimax-h3-hyper-"\)/);
+});
+
 test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /https:\/\/platform\.zharf\.ai\/v1/);
   assert.match(api, /\/video\/generations/);
@@ -159,7 +168,9 @@ test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real str
 
 
 test("Wan 3.0 has its 2-second minimum while LongCat and V2V retain their existing duration limits", () => {
-  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : modelType\(model\) === "v2v" \? 4 : 5;/);
+  assert.match(api, /model === "kling-v4-flash-text-to-video" \? 3/);
+  assert.match(api, /model === "seedance-2-5-flash-text-to-video-basic" \|\| model\.startsWith\("minimax-h3-hyper-"\)/);
+  assert.match(api, /const maxDuration = model\.startsWith\("minimax-h3-hyper-"\) \|\| model === "wan-2-7-pro-image-to-video" \? 15 : 30;/);
   assert.match(api, /const maxDuration = 30;/);
   assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : isV2V \? 4 : 5;/);
   assert.match(api, /const maxDuration = 30;/);
