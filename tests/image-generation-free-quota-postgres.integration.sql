@@ -19,7 +19,7 @@ begin
   v_result := public.armex_enqueue_image_generation(
     v_user, v_request, 'A silver car in a studio', '@cf/black-forest-labs/flux-1-schnell', '1:1', '1K', 0
   );
-  if v_result->>'success' <> 'true' or (v_result->>'credits_charged')::bigint <> 0 then
+  if v_result->>'success' is distinct from 'true' or (v_result->>'credits_charged')::bigint is distinct from 0 then
     raise exception 'zero-cost enqueue failed: %', v_result;
   end if;
   v_job := (v_result->>'job_id')::uuid;
@@ -38,7 +38,7 @@ begin
   v_result := public.armex_enqueue_image_generation(
     v_user, v_request, 'A duplicate request', '@cf/black-forest-labs/flux-1-schnell', '1:1', '1K', 0
   );
-  if v_result->>'duplicate' <> 'true' or (v_result->>'job_id')::uuid <> v_job then
+  if v_result->>'duplicate' is distinct from 'true' or (v_result->>'job_id')::uuid is distinct from v_job then
     raise exception 'duplicate request was not recovered idempotently: %', v_result;
   end if;
 
@@ -53,9 +53,9 @@ begin
 
   v_worker := gen_random_uuid();
   v_claim := public.armex_claim_image_job(v_worker);
-  if (v_claim->>'job_id')::uuid <> v_job then raise exception 'zero-cost job was not claimed'; end if;
+  if v_claim is null or (v_claim->>'job_id')::uuid is distinct from v_job then raise exception 'zero-cost job was not claimed'; end if;
   v_fail := public.armex_fail_image_job(v_job, v_worker, 'daily_neuron_quota_exceeded', false);
-  if v_fail->>'status' <> 'failed' then raise exception 'quota-exhausted job did not fail cleanly: %', v_fail; end if;
+  if v_fail->>'status' is distinct from 'failed' then raise exception 'quota-exhausted job did not fail cleanly: %', v_fail; end if;
   if exists (select 1 from public.armex_credit_transactions where user_id = v_user) then
     raise exception 'zero-cost failed job created a refund transaction';
   end if;
@@ -85,7 +85,7 @@ begin
   v_claim := public.armex_claim_image_job(v_worker);
   if (v_claim->>'job_id')::uuid <> v_job then raise exception 'historical paid job was not claimed'; end if;
   v_fail := public.armex_fail_image_job(v_job, v_worker, 'provider_error', false);
-  if v_fail->>'refunded' <> 'true' then raise exception 'historical paid job refund was not preserved: %', v_fail; end if;
+  if v_fail->>'refunded' is distinct from 'true' then raise exception 'historical paid job refund was not preserved: %', v_fail; end if;
   select image_gift_balance_toman into v_gift from public.armex_wallets where user_id = v_user;
   if v_gift <> 5000 then raise exception 'historical gift refund did not restore original bucket'; end if;
   if not exists (
@@ -108,7 +108,7 @@ begin
     v_claim := public.armex_claim_image_job(v_worker);
     if (v_claim->>'job_id')::uuid <> v_job then raise exception 'stale job claim % failed', i; end if;
     v_fail := public.armex_fail_image_job(v_job, v_worker, 'cloudflare_analytics_stale', true);
-    if v_fail->>'status' <> 'queued' then raise exception 'stale job was not retained in queue: %', v_fail; end if;
+    if v_fail->>'status' is distinct from 'queued' then raise exception 'stale job was not retained in queue: %', v_fail; end if;
   end loop;
   if not exists (
     select 1 from public.armex_image_jobs
