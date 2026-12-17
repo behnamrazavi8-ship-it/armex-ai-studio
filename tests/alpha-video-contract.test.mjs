@@ -235,17 +235,16 @@ test("pinned HTTP parser rejects ambiguous or malformed response framing", () =>
   assert.equal(valid.contentLength, 12);
   assert.equal(valid.headers.get("content-type"), "video/mp4");
 
-  assert.throws(
-    () => parsePinnedHttpHeaders(
-      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4"
-    ),
-    /pinned_http_transfer_encoding_unsupported/
+  const chunked = parsePinnedHttpHeaders(
+    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4"
   );
+  assert.equal(chunked.chunked, true);
+  assert.equal(chunked.contentLength, null);
   assert.throws(
     () => parsePinnedHttpHeaders(
       "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 12"
     ),
-    /pinned_http_transfer_encoding_unsupported/
+    /pinned_http_ambiguous_body_framing/
   );
 
   const invalid = [
