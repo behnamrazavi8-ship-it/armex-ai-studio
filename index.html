@@ -241,6 +241,26 @@
 <link rel="stylesheet" href="./modules/dashboard-studio/dashboard-studio.css?v=1">
 <link rel="stylesheet" href="./modules/wallet/wallet.css?v=wallet-eligibility-summary-2">
 <style id="lokal-audio-pricing-panel-styles">.audio-pricing-shell{max-width:760px;margin:0 auto}.audio-pricing-panel{width:100%;padding:28px}.audio-pricing-panel h3{margin-bottom:8px}.audio-tariff-list{display:grid;gap:0;margin-top:22px;border-top:1px solid rgba(255,255,255,.16)}.audio-tariff-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 4px;border-bottom:1px solid rgba(255,255,255,.12);font-size:12px;color:#d9dfe3}.audio-tariff-row strong{color:#f3c19e;text-align:left;font-size:12px}.audio-pricing-note{margin:16px 0 0;color:#aab4bd;font-size:10px;line-height:1.9}.audio-pricing-panel .workspace-actions{justify-content:flex-start}@media(max-width:600px){.audio-pricing-panel{padding:20px}.audio-tariff-row{align-items:flex-start;flex-direction:column;gap:7px}.audio-tariff-row strong{text-align:right}}</style>
+<style id="lokal-image-tariff-compact-styles">
+.image-tariff-compact{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0;color:#e7edf0}
+.image-tariff-group{min-width:0;padding:10px 12px;border:1px solid rgba(255,255,255,.13);border-radius:13px;background:rgba(0,0,0,.13)}
+.image-tariff-group>strong{display:block;color:#ffc092;font-size:12px;margin:0 0 6px}
+.image-tariff-item{border-bottom:1px solid rgba(255,255,255,.08)}
+.image-tariff-item:last-child{border-bottom:0}
+.image-tariff-item summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:31px;padding:5px 1px;cursor:pointer;list-style:none;font-size:10px}
+.image-tariff-item summary::-webkit-details-marker{display:none}
+.image-tariff-item summary:after{content:"＋";color:#ffc092;font-size:12px;order:3}
+.image-tariff-item[open] summary:after{content:"−"}
+.image-tariff-item summary span{min-width:0}
+.image-tariff-item summary b{color:#f3c19e;white-space:nowrap;text-align:left}
+.image-tariff-item>small{display:block;padding:2px 3px 8px;color:#aab4bd;font-size:9px;line-height:1.7}
+.image-tariff-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:7px 3px 4px;text-align:center;font-size:9px;color:#d9e5e8}
+.image-tariff-options>*{padding:4px 2px;background:rgba(255,255,255,.035);border-radius:5px}
+.image-tariff-options b{color:#ffc092}
+.image-tariff-resolution{grid-template-columns:repeat(6,minmax(0,1fr))}
+.lokal-topup-message{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:43px;margin:12px 0 18px;padding:8px 14px;border:1px solid rgba(255,190,135,.48);border-radius:13px;background:linear-gradient(110deg,rgba(255,190,105,.16),rgba(40,47,54,.48) 52%,rgba(255,163,111,.12));box-shadow:inset 0 1px rgba(255,255,255,.17),0 8px 24px rgba(0,0,0,.18),0 0 18px rgba(255,183,102,.08);-webkit-backdrop-filter:blur(22px) saturate(145%);backdrop-filter:blur(22px) saturate(145%);color:#f7d7a2;font-size:11px;font-weight:800;line-height:1.8;text-align:center}
+@media(max-width:680px){.image-tariff-compact{grid-template-columns:1fr;gap:9px}.image-tariff-group{padding:8px 10px}.image-tariff-item summary{min-height:29px;font-size:10px}.lokal-topup-message{min-height:41px;font-size:10px;margin:10px 0 15px}}
+</style>
 </head>
 <body>
 <div id="public-site">
@@ -285,28 +305,28 @@
    <span class="pricing-kicker">LOKAL AI · IMAGE ENGINE</span>
    <h3>تعرفهٔ مدل‌های تصویر</h3>
    <p class="pricing-desc">مبلغ نهایی هر خروجی؛ مدل‌های چندوضوحی بر اساس تنظیمات انتخابی قیمت‌گذاری می‌شوند.</p>
-   <div class="video-tariff-live image-summary-list">
-    <div class="video-tariff-model"><strong>تولید تصویر</strong><div class="video-tariff-rows">
-     <div class="video-tariff-row"><span>FLUX.1 Schnell</span><span><b>رایگان</b><small>سهمیه روزانه</small></span></div>
-     <div class="video-tariff-row"><span>GPT Image 2</span><span><b>از ۱۰٬۱۵۵ تومان</b><small>بسته به وضوح و کیفیت</small></span></div>
-     <div class="video-tariff-row"><span>FLUX 3 Klein</span><span><b>از ۷٬۰۰۸ تومان</b><small>بسته به وضوح</small></span></div>
-     <div class="video-tariff-row"><span>Recraft V4.1 Flash</span><span><b>۶٬۸۰۰ تومان</b></span></div>
-     <div class="video-tariff-row"><span>Seedream 5.0 Flash</span><span><b>۹٬۵۰۰ تومان</b></span></div>
-     <div class="video-tariff-row"><span>Qwen Image 2.1 Turbo</span><span><b>۱۰٬۰۲۰ تومان</b></span></div>
-     <div class="video-tariff-row"><span>GPT Image 2.5 Sunburst</span><span><b>۱۲٬۵۲۹ تومان</b></span></div>
-     <div class="video-tariff-row"><span>Grok Imagine Image 2.0</span><span><b>۱۵٬۰۳۹ تومان</b></span></div>
-    </div></div>
-    <div class="video-tariff-model"><strong>ویرایش تصویر</strong><div class="video-tariff-rows">
-     <div class="video-tariff-row"><span>FLUX.2 Klein 4B</span><span><b>رایگان</b><small>سهمیه روزانه</small></span></div>
-     <div class="video-tariff-row"><span>Muse Image</span><span><b>۱۰٬۲۰۰ تومان</b></span></div>
-     <div class="video-tariff-row"><span>Seedream V5.5 Edit</span><span><b>۱۲٬۵۲۹ تومان</b></span></div>
-     <div class="video-tariff-row"><span>Grok Imagine Edit</span><span><b>۱۲٬۷۳۲ تومان</b></span></div>
-     <div class="video-tariff-row"><span>GPT Image 2.5 Sunburst Edit</span><span><b>۱۵٬۰۳۹ تومان</b></span></div>
-     <div class="video-tariff-row"><span>MiniMax H3 Image Edit</span><span><b>۲۰٬۰۵۹ تومان</b></span></div>
-    </div></div>
+   <div class="image-tariff-compact">
+    <div class="image-tariff-group"><strong>تولید تصویر</strong>
+     <details class="image-tariff-item"><summary><span>FLUX.1 Schnell</span><b>رایگان</b></summary><small>سهمیه روزانهٔ مشترک Cloudflare؛ بدون کسر از کیف پول.</small></details>
+     <details class="image-tariff-item"><summary><span>GPT Image 2</span><b>از ۱۰٬۱۵۵ تومان</b></summary><div class="image-tariff-options"><span>وضوح</span><span>پایین</span><span>متوسط</span><span>بالا</span><b>۱K</b><span>۱۰٬۱۵۵</span><span>۲۳٬۰۴۳</span><span>۷۲٬۰۱۴</span><b>۲K</b><span>۱۲٬۷۳۳</span><span>۳۸٬۵۰۷</span><span>۱۳۳٬۸۷۲</span><b>۴K</b><span>۱۷٬۸۸۸</span><span>۵۹٬۱۲۷</span><span>۲۱۸٬۹۲۷</span></div><small>مبالغ به تومان؛ کیفیت پایین، متوسط و بالا.</small></details>
+     <details class="image-tariff-item"><summary><span>FLUX 3 Klein</span><b>از ۷٬۰۰۸ تومان</b></summary><div class="image-tariff-options image-tariff-resolution"><span>وضوح</span><b>۷۶۸</b><b>۱K</b><b>۱.۵K</b><b>۲K</b><b>۴K</b><span>قیمت</span><span>۷٬۰۰۸</span><span>۷٬۲۵۹</span><span>۷٬۷۶۱</span><span>۸٬۵۱۴</span><span>۱۴٬۰۳۵</span></div><small>مبالغ به تومان.</small></details>
+     <details class="image-tariff-item"><summary><span>Recraft V4.1 Flash</span><b>۶٬۸۰۰ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر · وضوح ۱K.</small></details>
+     <details class="image-tariff-item"><summary><span>Seedream 5.0 Flash</span><b>۹٬۵۰۰ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر · وضوح ۱K.</small></details>
+     <details class="image-tariff-item"><summary><span>Qwen Image 2.1 Turbo</span><b>۱۰٬۰۲۰ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر · وضوح ۱K.</small></details>
+     <details class="image-tariff-item"><summary><span>GPT Image 2.5 Sunburst</span><b>۱۲٬۵۲۹ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر · وضوح ۱K.</small></details>
+     <details class="image-tariff-item"><summary><span>Grok Imagine Image 2.0</span><b>۱۵٬۰۳۹ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر · وضوح ۱K.</small></details>
+    </div>
+    <div class="image-tariff-group"><strong>ویرایش تصویر</strong>
+     <details class="image-tariff-item"><summary><span>FLUX.2 Klein 4B</span><b>رایگان</b></summary><small>سهمیهٔ روزانهٔ رایگان؛ بدون کسر از کیف پول.</small></details>
+     <details class="image-tariff-item"><summary><span>Muse Image</span><b>۱۰٬۲۰۰ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر.</small></details>
+     <details class="image-tariff-item"><summary><span>Seedream V5.5 Edit</span><b>۱۲٬۵۲۹ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر.</small></details>
+     <details class="image-tariff-item"><summary><span>Grok Imagine Edit</span><b>۱۲٬۷۳۲ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر.</small></details>
+     <details class="image-tariff-item"><summary><span>GPT Image 2.5 Sunburst Edit</span><b>۱۵٬۰۳۹ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر.</small></details>
+     <details class="image-tariff-item"><summary><span>MiniMax H3 Image Edit</span><b>۲۰٬۰۵۹ تومان</b></summary><small>تعرفهٔ ثابت هر تصویر.</small></details>
+    </div>
    </div>
-   <p class="pricing-note">قیمت نهایی مدل‌های دارای چند وضوح یا کیفیت، پیش از ثبت درخواست و بر اساس گزینه‌های انتخابی نمایش داده می‌شود.</p>
-   <a class="pricing-action" href="#auth-section">ورود به فضای کار</a>
+   <p class="pricing-note">برای مشاهدهٔ جزئیات و قیمت‌های وضوح‌ها و کیفیت‌های دیگر، روی مبلغ هر مدل بزن.</p>
+   
   </article>
  </div>
 </section>
@@ -328,7 +348,7 @@
  </div>
  <span class="dashboard-art-brand">LOKAL AI</span>
  <button class="btn dashboard-art-cta" data-go="prompt">ورود به فضای پرامپت <span aria-hidden="true">←</span></button>
-</div><div class="stats"><div class="stat"><span>اعتبار هدیهٔ مدل‌های پولی تصویر</span><b id="walletStat">—</b></div><div class="stat"><span>پروژه‌های ذخیره‌شده</span><b id="projectCount">۰</b></div><div class="stat"><span>ابزار فعال</span><b id="activeToolCount">۰</b></div></div><div class="panel"><h3>Video Studio · ابزارهای ویدئویی</h3><div class="tools-grid video-studio-tools-grid">
+</div><div class="lokal-topup-message">با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫</div><div class="stats"><div class="stat"><span>اعتبار هدیهٔ مدل‌های پولی تصویر</span><b id="walletStat">—</b></div><div class="stat"><span>پروژه‌های ذخیره‌شده</span><b id="projectCount">۰</b></div><div class="stat"><span>ابزار فعال</span><b id="activeToolCount">۰</b></div></div><div class="panel"><h3>Video Studio · ابزارهای ویدئویی</h3><div class="tools-grid video-studio-tools-grid">
 <div class="video-tool-unit"><button class="app-tool video-tool" data-page="video" data-video-tool="wan22" aria-label="ورود به ابزار WAN 2.2"><div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><rect x="5" y="11" width="38" height="28" rx="6" stroke="#67f0d0" stroke-width="2.2"/><path d="m20 18 12 7-12 7V18Z" stroke="#69b8ff" stroke-width="2.2" stroke-linejoin="round"/><path d="m9 11 5-6h8l-5 6M26 11l5-6h8l-5 6" stroke="#67f0d0" stroke-width="2" stroke-linejoin="round"/></svg></div><div class="video-tool-copy"><h4>WAN 2.2</h4><p>موتور فعلی تولید ویدئو؛ همان مسیر آزمایش‌شده و فعال</p><span class="tag">فعال · حفظ‌شده</span></div></button><div class="lokal-tool-preview" data-preview-for="wan22" aria-hidden="true"></div></div>
 <div class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v" aria-label="ورود به ابزار تصویر به ویدئو"><div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><rect x="3.5" y="7" width="28" height="34" rx="5" stroke="#67f0d0" stroke-width="2.2"/><circle cx="12" cy="17" r="3" stroke="#69b8ff" stroke-width="2"/><path d="m6 34 8-8 6 5 5-7 5 6" stroke="#67f0d0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m28 17 15 7-15 7V17Z" stroke="#69b8ff" stroke-width="2.2" stroke-linejoin="round"/></svg></div><div class="video-tool-copy"><h4>تصویر به ویدئو · I2V</h4><p>یک تصویر مرجع انتخاب کن و با موتور LOKAL آن را به ویدئو تبدیل کن.</p><span class="tag">LOKAL · I2V</span></div></button><div class="lokal-tool-preview" data-preview-for="i2v" aria-hidden="true"></div></div>
 <div class="video-tool-unit"><button class="app-tool video-tool" data-page="video-to-video" data-video-tool="v2v" aria-label="ورود به ابزار ویدئو به ویدئو"><div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><rect x="4" y="8" width="27" height="21" rx="4" stroke="#67f0d0" stroke-width="2.2"/><path d="m15 13 9 5.5-9 5.5V13Z" stroke="#69b8ff" stroke-width="2"/><path d="M24 37h17M35 31l6 6-6 6M24 37l-6-6" stroke="#67f0d0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="video-tool-copy"><h4>ویدئو به ویدئو · V2V</h4><p>ورود به فضای اختصاصی تبدیل و تغییر ویدئو</p><span class="tag">LOKAL · V2V</span></div></button><div class="lokal-tool-preview" data-preview-for="v2v" aria-hidden="true"></div></div>
