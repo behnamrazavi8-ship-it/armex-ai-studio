@@ -93,7 +93,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
 
     let actualNeurons: number | null = null;
     let accountingSource = "conservative_reservation_after_provider_error";
-    let output: { bytes: Uint8Array; mime: string; extension: string };
+    let output: { bytes: Uint8Array; mime: string; extension: string } | null = null;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 110_000);
     try {
@@ -125,6 +125,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
       await settleCloudflareAi(db, quota.reservation.reservation_id, actualNeurons, accountingSource);
     }
 
+    if (!output) throw new Error("image_provider_output_missing");
     storagePath = userId + "/" + requestId + "-" + workerId + "." + output.extension;
     uploadAttempted = true;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(storagePath, output.bytes, {
