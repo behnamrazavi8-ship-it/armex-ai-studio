@@ -1177,7 +1177,7 @@ else{
    hideImageProgress();
    const raw=String(error?.message||"");
    const friendly=/Insufficient (?:credits|wallet balance)/i.test(raw)?"موجودی تصویر کافی نیست؛ ابتدا هدیهٔ تصویر و سپس موجودی شارژشده مصرف می‌شود.":raw||"ساخت تصویر ناموفق بود.";
-   setImageStatus(friendly,true);await loadWalletBalance(session);
+   setImageStatus(friendly,true);await Promise.allSettled([loadWalletBalance(session),refreshImageGenerationQuota(session)]);
    if(!/submission_unknown|پاسخ ژرف|رزروشده/.test(raw)){try{localStorage.removeItem(pendingImageJobKey(session))}catch{}}
   }finally{imageButton.disabled=false}
  });
