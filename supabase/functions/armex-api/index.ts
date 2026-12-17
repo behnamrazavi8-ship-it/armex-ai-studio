@@ -150,7 +150,7 @@ const refundCredits = async (
 
 const IMAGE_BUCKET = "lokal-ai-images";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
-const IMAGE_CREDIT_COST = 5000;
+const IMAGE_CREDIT_COST = 0;
 
 const signedImageUrl = async (db: SupabaseClient, path: string) => {
   const { data, error } = await db.storage.from(IMAGE_BUCKET).createSignedUrl(path, 3600);
@@ -281,7 +281,7 @@ const generateImage = async (
     return fail("پرامپت نهایی برای موتور تصویر معتبر نیست؛ هیچ اعتباری رزرو نشده است.", 502, cors);
   }
 
-  if (!Number.isSafeInteger(IMAGE_CREDIT_COST) || IMAGE_CREDIT_COST < 1 || IMAGE_CREDIT_COST > 100000) {
+  if (!Number.isSafeInteger(IMAGE_CREDIT_COST) || IMAGE_CREDIT_COST < 0 || IMAGE_CREDIT_COST > 100000) {
     return fail("Image billing configuration is invalid", 503, cors);
   }
 
@@ -311,7 +311,8 @@ const generateImage = async (
     success: true,
     duplicate: data.duplicate === true,
     job: { id: data.job_id, status: data.status || "pending" },
-    credits_charged: IMAGE_CREDIT_COST,
+    credits_charged: 0,
+    quota: "cloudflare_daily_neurons",
     model: IMAGE_MODEL,
     prompt_compiled: true,
   }, 202, cors);
@@ -903,6 +904,69 @@ const handle = async (request: Request): Promise<Response> => {
     }
   }
 
+  // Private internal dispatch for the FLUX.1 Schnell generation queue.
+  // The request is authenticated by a Vault-backed secret; no browser can invoke it.
+  if (request.method === "POST" && url.searchParams.get("action") === "image_generation_worker") {
+    const supplied = request.headers.get("x-worker-secret") || "";
+    if (supplied.length < 40 || supplied.length > 256) return fail("Unauthorized worker", 401, cors);
+    try {
+      const internalDb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const digestBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(supplied));
+      const digest = Array.from(new Uint8Array(digestBytes), (value) => value.toString(16).padStart(2, "0")).join("");
+      const { data: allowedSecrets, error: secretError } = await internalDb
+        .from("armex_image_generation_worker_auth").select("secret_hash").limit(5);
+      if (secretError || !allowedSecrets?.some((row: Record<string, unknown>) => {
+        const expected = String(row.secret_hash || "");
+        if (expected.length !== digest.length) return false;
+        let diff = 0;
+        for (let i = 0; i < digest.length; i++) diff |= digest.charCodeAt(i) ^ expected.charCodeAt(i);
+        return diff === 0;
+      })) return fail("Unauthorized worker", 401, cors);
+
+      const accountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim().replace(/^ID(?=[0-9a-f]{32}$)/i, "");
+      const apiToken = (
+        Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN") ||
+        Deno.env.get("CLOUDFLARE_API_TOKEN") ||
+        Deno.env.get("CF_API_TOKEN") ||
+        ""
+      ).trim();
+      if (!accountId || !apiToken) {
+        console.error("Image generation worker credentials unavailable", {
+          hasAccountId: Boolean(accountId),
+          hasPromptWorkshopToken: Boolean(Deno.env.get("PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN")?.trim()),
+          hasCloudflareToken: Boolean(Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim()),
+          hasCfToken: Boolean(Deno.env.get("CF_API_TOKEN")?.trim()),
+        });
+        return fail(!accountId ? "Image model account configuration unavailable" : "Image model token configuration unavailable", 503, cors);
+      }
+      const baseUrl = env("SUPABASE_URL").replace(/\/+$/, "");
+      const dispatch = fetch(baseUrl + "/functions/v1/image-generation-worker", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-worker-secret": supplied },
+        body: JSON.stringify({
+          source: "armex-api-dispatch",
+          cloudflare_account_id: accountId,
+          cloudflare_api_token: apiToken,
+        }),
+        signal: AbortSignal.timeout(135000),
+      }).then(async (response) => {
+        if (!response.ok) console.error("Image generation worker dispatch failed", { status: response.status });
+        else console.log("Image generation worker dispatch accepted", { status: response.status });
+      }).catch((error) => {
+        console.error("Image generation worker dispatch request failed", error instanceof Error ? error.message.slice(0, 100) : "unknown");
+      });
+      const waitUntil = (globalThis as any).EdgeRuntime?.waitUntil;
+      if (typeof waitUntil === "function") waitUntil(dispatch);
+      else await dispatch;
+      return json({ success: true, dispatched: true }, 202, cors);
+    } catch (error) {
+      console.error("Image generation internal dispatch failed", error instanceof Error ? error.message.slice(0, 100) : "unknown");
+      return fail("Image generation worker dispatch unavailable", 503, cors);
+    }
+  }
+
   // Validate the user's JWT and obtain a privileged database client using
   // Supabase's current publishable/secret-key environment variables.
   const { data: supabaseContext, error: authError } =
@@ -1088,6 +1152,12 @@ const handle = async (request: Request): Promise<Response> => {
   const imageEditGetAction = url.searchParams.get("action") || "";
   if (request.method === "GET" && ["image_edit_quota", "image_edit_status", "image_edits"].includes(imageEditGetAction)) {
     return await handleImageEditApi(db, userId, imageEditGetAction, null, url.searchParams.get("job_id") || "", cloudflareAccountId, cloudflareApiToken, cors);
+  }
+
+  if (request.method === "GET" && url.searchParams.get("action") === "image_generation_quota") {
+    const { data, error } = await db.rpc("armex_get_cloudflare_ai_quota");
+    if (error || !data) return fail("سهمیه روزانه Cloudflare در دسترس نیست.", 503, cors);
+    return json({ success: true, cloudflare_daily_quota: data }, 200, cors);
   }
 
   if (request.method === "GET" && url.searchParams.get("action") === "images") {
