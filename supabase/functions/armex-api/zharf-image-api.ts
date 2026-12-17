@@ -24,6 +24,16 @@ const GPT_PRICES: Record<string, Record<string, number>> = {
   "2K": { low: 7.7323, medium: 33.5067, high: 128.8716 },
   "4K": { low: 12.8872, medium: 54.1261, high: 213.9269 },
 };
+
+// Fixed user-facing generation tariffs; values are provider ZHARF before the 5,000 toman margin.
+const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number }> = {
+  "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.8 },
+  "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5 },
+  "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.02 },
+  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.529 },
+  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.039 },
+};
+
 const FLUX_PRICES: Record<string, number> = {
   "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
 };
@@ -46,9 +56,27 @@ function quote(model: string, resolution: string, quality: string) {
   let providerZharf: number | undefined;
   if (model === "gpt-image-2") providerZharf = GPT_PRICES[resolution]?.[quality];
   if (model === "flux-3-image-klein") providerZharf = FLUX_PRICES[resolution];
+  if (EXTRA_GENERATION_MODELS[model]) providerZharf = EXTRA_GENERATION_MODELS[model].providerZharf;
   if (providerZharf === undefined) return null;
   const providerToman = ceilToman(providerZharf);
   return { providerToman, finalToman: providerToman + MARKUP_TOMAN, providerZharf };
+}
+
+
+async function resolveGenerationModel(apiKey: string, alias: string): Promise<Row> {
+  const config = EXTRA_GENERATION_MODELS[alias];
+  if (!config) throw new Error("IMAGE_MODEL_NOT_CONFIGURED");
+  const response = await fetch(BASE + "/models", {
+    headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("IMAGE_MODEL_CATALOG_HTTP_" + response.status);
+  const payload = object(await response.json()) || {};
+  const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
+  const model = models.find((item) => String(item.name || "") === config.name &&
+    String(item.modality || "") === "text->image");
+  if (!model || !model.id) throw new Error("IMAGE_MODEL_NOT_AVAILABLE");
+  return model;
 }
 
 async function getSpendableBalance(apiKey: string) {
@@ -239,9 +267,22 @@ export async function handleZharfImageApi(
   if (model === "gpt-image-2" && !["low","medium","high"].includes(quality)) return fail("کیفیت انتخاب‌شده معتبر نیست.",400,cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("کلید امن ژرف در سرور تنظیم نشده است.",503,cors);
+  const extraModel = EXTRA_GENERATION_MODELS[model] ? await resolveGenerationModel(apiKey, model).catch((error) => {
+    console.error("Zharf image model lookup failed", { model, code: error instanceof Error ? error.message.slice(0, 80) : "lookup_failed" });
+    return null;
+  }) : null;
+  if (EXTRA_GENERATION_MODELS[model] && !extraModel) {
+    await failJob(db, id, "provider_model_unavailable").catch(() => null);
+    return fail("این مدل در فهرست فعال سرویس‌دهنده پیدا نشد؛ اعتبار رزروشده برگشت داده شد.", 503, cors);
+  }
   const gptSize = model === "gpt-image-2" ? GPT_SIZE_BY_ASPECT[aspect] : undefined;
   if (model === "gpt-image-2" && !gptSize) return fail("اندازهٔ تصویر برای نسبت انتخاب‌شده معتبر نیست.",400,cors);
-  const params = { resolution, aspect_ratio:aspect, ...(model === "gpt-image-2" ? { quality, size:gptSize } : {}) };
+  const extraParams = object(extraModel?.params) || {};
+  const params = {
+    ...(model === "gpt-image-2" || extraParams.resolution ? { resolution } : {}),
+    ...(model === "gpt-image-2" || extraParams.aspect_ratio ? { aspect_ratio: aspect } : {}),
+    ...(model === "gpt-image-2" ? { quality, size:gptSize } : extraParams.quality ? { quality } : {}),
+  };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_image_job", {
     p_user_id:userId,p_request_id:body.request_id,p_model:model,p_prompt:prompt,
     p_parameters:params,p_reserved_toman:price.finalToman,
@@ -298,7 +339,12 @@ export async function handleZharfImageApi(
     return fail("شروع درخواست تأیید نشد؛ وضعیت اعتبار را بررسی کن و درخواست تازه‌ای نساز.",503,cors);
   }
   try {
-    const payload: Row = { model,prompt,aspect_ratio:aspect,resolution,n:1 };
+    const payload: Row = {
+      model: extraModel ? String(extraModel.id) : model,
+      prompt, n:1,
+      ...(model === "gpt-image-2" || extraParams.aspect_ratio ? { aspect_ratio:aspect } : {}),
+      ...(model === "gpt-image-2" || extraParams.resolution ? { resolution } : {}),
+    };
     if (model === "gpt-image-2") {
       payload.quality = quality;
       payload.size = gptSize;
