@@ -7,7 +7,7 @@ const activationMigration = await readFile(
   "utf8",
 );
 const disableMigration = await readFile(
-  new URL("../supabase/migrations/20261217120000_disable_legacy_signup_bonus_grants.sql", import.meta.url),
+  new URL("../supabase/migrations/20261217114424_disable_legacy_signup_bonus_grants.sql", import.meta.url),
   "utf8",
 );
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
