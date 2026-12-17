@@ -46,7 +46,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
         </div>
       </div>
       <div class="ie-history-wrap"><div class="ie-history-head"><strong>تاریخچه ویرایش‌ها</strong><button class="btn btn-ghost btn-small" id="ie-refresh-history" type="button">به‌روزرسانی</button></div><div class="ie-history" id="ie-history"><small>تاریخچه پس از ورود بارگذاری می‌شود.</small></div></div>
-      <small class="ie-footnote">مدل: ${MODEL_LABEL} · سهمیه روزانه به وقت UTC بازنشانی می‌شود. اگر سهمیه رایگان مشترک Cloudflare تمام شود، پردازش متوقف می‌شود و به سرویس پولی دیگری منتقل نخواهد شد.</small>
+      <small class="ie-footnote" id="ie-model-footnote">مدل: ${MODEL_LABEL} · سهمیه روزانه به وقت UTC بازنشانی می‌شود. اگر سهمیه رایگان مشترک Cloudflare تمام شود، پردازش متوقف می‌شود و به سرویس پولی دیگری منتقل نخواهد شد.</small>
     </div>`;
   main.append(page);
 
@@ -115,7 +115,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   }
 
   const $ = (id) => document.getElementById(id);
-  const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt"), modelSelect = $("ie-model"), modelPrice = $("ie-model-price");
+  const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt"), modelSelect = $("ie-model"), modelPrice = $("ie-model-price"), modelFootnote = $("ie-model-footnote");
   const submit = $("ie-submit"), status = $("ie-status"), quotaLabel = $("ie-quota-label");
   const progress = $("ie-progress"), progressStage = $("ie-progress-stage"), progressFill = $("ie-progress-fill"), progressNote = $("ie-progress-note");
   const setProgress = (stage, note) => {
@@ -164,6 +164,13 @@ export function initImageEditor({ supabase, callArmexApi }) {
     "gpt-image-2-5-sunburst-edit": 15039,
     "minimax-h3-image-edit": 20059,
   };
+  const EDIT_MODEL_LABELS = {
+    "muse-image-edit": "Muse Image",
+    "seedream-v5-5-edit": "Seedream V5.5 Edit",
+    "grok-imagine-edit": "Grok Imagine Edit",
+    "gpt-image-2-5-sunburst-edit": "GPT Image 2.5 Sunburst Edit",
+    "minimax-h3-image-edit": "MiniMax H3 Image Edit",
+  };
   const formatToman = (value) => Number(value).toLocaleString("fa-IR");
   const isFreeModel = () => !modelSelect || modelSelect.value === "flux-free";
   const updateSelectedModel = () => {
@@ -173,6 +180,9 @@ export function initImageEditor({ supabase, callArmexApi }) {
       ? "ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند."
       : "هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
     if (submit) submit.textContent = free ? "شروع ویرایش رایگان" : "شروع ویرایش · " + formatToman(price) + " تومان";
+    if (modelFootnote) modelFootnote.textContent = free
+      ? "مدل: " + MODEL_LABEL + " · سهمیه روزانه به وقت UTC بازنشانی می‌شود. در صورت اتمام سهمیه، پردازش متوقف می‌شود."
+      : "مدل فعال: " + EDIT_MODEL_LABELS[modelSelect.value] + " · هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
     refreshButton();
   };
   const refreshButton = () => {
