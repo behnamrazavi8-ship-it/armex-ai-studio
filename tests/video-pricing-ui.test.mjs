@@ -94,6 +94,14 @@ test("public tariff endpoint reads the Zharf catalog and applies exact 10,000 to
   assert.doesNotMatch(endpoint, /Authorization|ZHARF_API_KEY|video\/generations/);
 });
 
+test("only the selected additional live Zharf models are added to existing video selectors", () => {
+  for (const id of ["seedance-2-5-flash-text-to-video-basic", "kling-v4-flash-text-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
+    assert.ok(endpoint.includes(`"${id}"`), `missing model ${id}`);
+  }
+  assert.match(endpoint, /MARKUP_TOMAN = 10000/);
+  assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
+});
+
 test("only catalog-supported model duration prices are displayed", () => {
   assert.match(endpoint, /media_price_by_duration/);
   assert.match(endpoint, /durationOptions/);
