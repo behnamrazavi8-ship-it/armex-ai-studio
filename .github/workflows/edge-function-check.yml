@@ -385,6 +385,8 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f tests/zharf-audio-postgres.integration.sql
       - name: Create isolated FLUX zero-wallet generation database
+        env:
+          PGPASSWORD: postgres
         run: createdb -h 127.0.0.1 -U postgres lokal_image_generation_test
       - name: Bootstrap FLUX generation schema and Vault/cron stubs
         env:
