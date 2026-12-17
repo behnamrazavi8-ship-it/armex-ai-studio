@@ -4,7 +4,7 @@ import {
   reportedCloudflareNeurons,
   reserveCloudflareAi,
   settleCloudflareAi,
-} from "../armex-api/cloudflare-ai-quota.ts";
+} from "./cloudflare-ai-quota.ts";
 
 const MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const BUCKET = "lokal-ai-images";
