@@ -92,7 +92,7 @@ export async function handleImageEditApi(
       const storedPrompt = String(row.prompt || "");
       const modeMatch = storedPrompt.match(/^\[\[LOKAL_IMAGE_MODE:(COMPOSITE|INDEPENDENT)\]\]\s*/);
       return {
-        id: row.id, request_id: row.request_id,
+        id: row.id, request_id: row.request_id, model: row.model, credits_charged: Number(row.reserved_toman || 0),
         prompt: storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, ""),
         processing_mode: modeMatch?.[1]?.toLowerCase() || "independent",
         status: row.status,
