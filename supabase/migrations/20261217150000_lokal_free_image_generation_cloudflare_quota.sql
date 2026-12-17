@@ -23,28 +23,19 @@ as $function$
 declare
   v_prior public.armex_image_generations%rowtype;
   v_job_id uuid;
-  v_gift_balance bigint;
-  v_paid_balance bigint;
-  v_gift_debit bigint := 0;
-  v_paid_debit bigint := 0;
 begin
+  -- This queue is exclusively the zero-wallet-cost FLUX.1 Schnell route.
+  -- Keep the legacy parameter for RPC compatibility, but reject any non-zero
+  -- value so an older caller cannot silently debit the wallet after rollout.
   if p_user_id is null or p_request_id is null
      or nullif(btrim(p_prompt), '') is null
      or char_length(p_prompt) > 2048
-     or nullif(p_model, '') is null
-     or p_credits is null or p_credits < 0 or p_credits > 100000 then
-    raise exception 'Invalid image job parameters' using errcode = '22023';
+     or p_model <> '@cf/black-forest-labs/flux-1-schnell'
+     or p_aspect_ratio <> '1:1'
+     or p_resolution <> '1K'
+     or p_credits is distinct from 0 then
+    raise exception 'Invalid zero-cost FLUX image job parameters' using errcode = '22023';
   end if;
-
-  insert into public.armex_wallets(user_id)
-  values (p_user_id)
-  on conflict (user_id) do nothing;
-
-  select image_gift_balance_toman, balance
-    into v_gift_balance, v_paid_balance
-  from public.armex_wallets
-  where user_id = p_user_id
-  for update;
 
   select * into v_prior
   from public.armex_image_generations
@@ -52,7 +43,8 @@ begin
 
   if found then
     return jsonb_build_object(
-      'success', true, 'duplicate', true, 'job_id', v_prior.id, 'status', v_prior.status
+      'success', true, 'duplicate', true, 'job_id', v_prior.id, 'status', v_prior.status,
+      'credits_charged', 0
     );
   end if;
 
@@ -63,43 +55,11 @@ begin
     return jsonb_build_object('success', false, 'code', 'request_id_already_reserved');
   end if;
 
-  if p_credits > 0 and coalesce(v_gift_balance, 0) + coalesce(v_paid_balance, 0) < p_credits then
-    return jsonb_build_object('success', false, 'code', 'insufficient_credits');
-  end if;
-
-  if p_credits > 0 then
-    v_gift_debit := least(coalesce(v_gift_balance, 0), p_credits);
-    v_paid_debit := p_credits - v_gift_debit;
-
-    update public.armex_wallets
-    set image_gift_balance_toman = image_gift_balance_toman - v_gift_debit,
-        balance = balance - v_paid_debit,
-        updated_at = now()
-    where user_id = p_user_id;
-
-    insert into public.armex_credit_transactions(
-      user_id, amount, transaction_type, idempotency_key, description, metadata
-    ) values (
-      p_user_id, -p_credits, 'usage', 'image_request:' || p_request_id::text,
-      'تولید تصویر در LOKAL AI',
-      jsonb_build_object(
-        'request_id', p_request_id,
-        'model', p_model,
-        'aspect_ratio', p_aspect_ratio,
-        'resolution', p_resolution,
-        'image_gift_debited', v_gift_debit,
-        'paid_debited', v_paid_debit,
-        'wallet_bucket', 'image_gift_then_paid',
-        'wallet_unit', 'toman'
-      )
-    );
-  end if;
-
   insert into public.armex_image_generations (
     user_id, request_id, prompt, model, aspect_ratio, resolution, credits_charged, status
   ) values (
     p_user_id, p_request_id, btrim(p_prompt), p_model, p_aspect_ratio, p_resolution,
-    p_credits, 'pending'
+    0, 'pending'
   ) returning id into v_job_id;
 
   insert into public.armex_image_jobs(job_id, user_id, status)
@@ -107,7 +67,7 @@ begin
 
   return jsonb_build_object(
     'success', true, 'duplicate', false, 'job_id', v_job_id, 'status', 'pending',
-    'credits_charged', p_credits
+    'credits_charged', 0
   );
 end;
 $function$;
