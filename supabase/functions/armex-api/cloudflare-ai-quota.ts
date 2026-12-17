@@ -79,6 +79,14 @@ export function estimateFlux2Klein4bNeurons(images: Array<{ bytes: Uint8Array; m
   return Math.max(1, Math.ceil(baseNeurons * 1.25));
 }
 
+export function estimateFlux1SchnellNeurons(width = 1024, height = 1024, steps = 4): number {
+  // Cloudflare published rate: 4.8 Neurons per 512px tile plus 9.6 per
+  // inference step. Reserve 25% headroom for billing/shape variance.
+  const tiles = Math.ceil(Math.max(1, width) / 512) * Math.ceil(Math.max(1, height) / 512);
+  const baseNeurons = tiles * 4.8 + Math.max(1, steps) * 9.6;
+  return Math.max(1, Math.ceil(baseNeurons * 1.25));
+}
+
 export function reportedCloudflareNeurons(response: Response, payload?: unknown): number | null {
   const headers = ["cf-ai-neurons", "cf-workers-ai-neurons", "x-cf-ai-neurons"];
   for (const name of headers) {
