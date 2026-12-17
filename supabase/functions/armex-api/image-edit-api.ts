@@ -69,7 +69,7 @@ export async function handleImageEditApi(
 
   if (action === "image_edit_status" || action === "image_edits") {
     let query = db.from("armex_image_edit_jobs")
-      .select("id,request_id,prompt,status,error_code,created_at,completed_at,input_storage_path,input_storage_paths,output_storage_path,output_storage_paths")
+      .select("id,request_id,prompt,model,reserved_toman,status,error_code,created_at,completed_at,input_storage_path,input_storage_paths,output_storage_path,output_storage_paths")
       .eq("user_id", userId);
     if (action === "image_edit_status") {
       if (!validUuid(jobId)) return fail("شناسه درخواست معتبر نیست.", 400, cors);
