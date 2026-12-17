@@ -1316,6 +1316,10 @@ const handle = async (request: Request): Promise<Response> => {
     return await handleImageEditApi(db, userId, "edit_image", body, "", cloudflareAccountId, cloudflareApiToken, cors);
   }
 
+  if (body.action === "zharf_image_edit") {
+    return await handleZharfImageEditApi(db, userId, body, cors);
+  }
+
   const submittedMessage = typeof body.message === "string" ? body.message.trim() : "";
   const rawAttachmentIds = Array.isArray(body.attachment_ids)
     ? body.attachment_ids
