@@ -62,7 +62,21 @@ const path = "ci/alpha-storage-fixture-" + crypto.randomUUID() + ".mp4";
 let stored = false;
 
 try {
-  const { data: bucket, error: bucketError } = await admin.storage.getBucket(BUCKET);
+  let { data: bucket, error: bucketError } = await admin.storage.getBucket(BUCKET);
+  if (bucketError) {
+    const { error: createError } = await admin.storage.createBucket(BUCKET, {
+      public: false,
+      fileSizeLimit: MAX_BYTES,
+      allowedMimeTypes: [
+        "image/jpeg", "image/png", "image/webp",
+        "video/mp4", "video/webm", "video/quicktime",
+      ],
+    });
+    if (createError) throw new Error("Local bucket creation failed: " + createError.message);
+    const verified = await admin.storage.getBucket(BUCKET);
+    bucket = verified.data;
+    bucketError = verified.error;
+  }
   if (bucketError) throw new Error("Local bucket lookup failed: " + bucketError.message);
   assert(bucket?.public === false, "Storage bucket must be private");
   assert(bucket?.file_size_limit === MAX_BYTES, "Storage bucket must enforce 50 MiB limit");
