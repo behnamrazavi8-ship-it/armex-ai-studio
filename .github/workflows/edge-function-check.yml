@@ -32,6 +32,7 @@ on:
       - "tests/zharf-image-catalog.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
       - "tests/alpha-video-transfer.integration.test.mjs"
+      - "tests/alpha-video-transfer.integration.test.mjs"
       - "supabase/config.toml"
       - "docs/alpha-video/**"
       - "docs/payments/**"
