@@ -66,7 +66,7 @@ begin
   end if;
 
   v_exceeded := public.armex_reserve_cloudflare_ai_neurons(
-    'cloudflare-quota-integration-test-002', 'test_reservation', '@cf/test/model', 4301
+    'cloudflare-quota-integration-test-002', 'test_reservation', '@cf/test/model', 4501
   );
   if (v_exceeded->>'ok')::boolean is distinct from false
      or v_exceeded->>'code' <> 'daily_neuron_quota_exceeded' then
