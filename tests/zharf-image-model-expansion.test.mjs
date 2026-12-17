@@ -68,19 +68,26 @@ test("existing image editor and generation pages are extended in place without n
 });
 
 
-test("one concise tariff panel lists both generation and editing models in both studios", () => {
-  for (const source of [html, editor]) {
-    assert.match(source, /تعرفه ساخت و ویرایش تصویر/);
-    assert.match(source, /تولید تصویر/);
-    assert.match(source, /ویرایش تصویر/);
-    for (const price of ["۶٬۸۰۰", "۹٬۵۰۰", "۱۰٬۰۲۰", "۱۲٬۵۲۹", "۱۵٬۰۳۹", "۱۰٬۲۰۰", "۱۲٬۷۳۲", "۲۰٬۰۵۹"]) {
-      assert.ok(source.includes(price), "missing tariff " + price);
-    }
+test("homepage has one unified image tariff summary and studios contain no duplicate tariff catalog", () => {
+  const pricingStart = html.indexOf('id="image-pricing"');
+  const pricingEnd = html.indexOf("</section>", pricingStart);
+  const pricing = html.slice(pricingStart, pricingEnd);
+  assert.match(pricing, /class="pricing-card pricing-featured image-pricing-summary"/);
+  assert.match(pricing, /تعرفهٔ تولید و ویرایش تصویر/);
+  assert.equal((pricing.match(/class="video-tariff-row"/g) || []).length, 14);
+  for (const price of ["۶٬۸۰۰", "۹٬۵۰۰", "۱۰٬۰۲۰", "۱۲٬۵۲۹", "۱۵٬۰۳۹", "۱۰٬۲۰۰", "۱۲٬۷۳۲", "۲۰٬۰۵۹"]) {
+    assert.ok(pricing.includes(price), "missing homepage tariff " + price);
   }
+  const imagePageStart = html.indexOf('id="page-image"');
+  const imagePageEnd = html.indexOf('id="page-video"', imagePageStart);
+  assert.doesNotMatch(html.slice(imagePageStart, imagePageEnd), /image-model-catalog/);
+  assert.doesNotMatch(editor, /image-model-catalog/);
 });
 
-test("mobile chat model selector is constrained so composer actions stay inside the viewport", () => {
-  assert.match(chat, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) auto/);
-  assert.match(chat, /chat-model-picker select\{width:min\(160px,42vw\);max-width:160px/);
-  assert.match(chat, /chat-compose-tools>button\{flex:0 0 auto;min-width:0;white-space:nowrap/);
+test("mobile chat keeps the model selector compact and all composer actions visible in one row", () => {
+  assert.match(chat, /flex-flow:row nowrap/);
+  assert.match(chat, /chat-model-picker select\{flex:0 1 auto;width:clamp\(88px,29vw,128px\)/);
+  assert.match(chat, /#chat-history-toggle,#chat-attach,#chat-send\{display:inline-flex!important;flex:0 0 auto;width:auto!important/);
+  assert.match(chat, /#chat-send\{visibility:visible!important\}/);
+  assert.doesNotMatch(chat, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) auto/);
 });
