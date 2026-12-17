@@ -251,6 +251,18 @@ begin
 end;
 $function$;
 
+revoke all on function public.armex_enqueue_image_generation(uuid, uuid, text, text, text, text, bigint)
+  from public, anon, authenticated;
+grant execute on function public.armex_enqueue_image_generation(uuid, uuid, text, text, text, text, bigint)
+  to service_role;
+revoke all on function public.armex_claim_image_job(uuid)
+  from public, anon, authenticated;
+grant execute on function public.armex_claim_image_job(uuid) to service_role;
+revoke all on function public.armex_fail_image_job(uuid, uuid, text, boolean)
+  from public, anon, authenticated;
+grant execute on function public.armex_fail_image_job(uuid, uuid, text, boolean)
+  to service_role;
+
 create table if not exists public.armex_image_generation_worker_auth (
   secret_hash text primary key,
   created_at timestamptz not null default now()
