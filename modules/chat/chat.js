@@ -495,7 +495,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    setChatStatus(attachments.length?"در حال ارسال پیام همراه تصویر به سرویس…":"در حال ارسال پیام به سرویس…");
    const safeMessage=String(message||"").trim();
    if(!safeMessage||safeMessage.length>12000)throw new Error("متن پیام برای ارسال معتبر نیست؛ لطفاً دوباره تلاش کن.");
-   const payload={request_id:crypto.randomUUID(),message:safeMessage,model:chatModelSelect?.value||"deepseek-v4.1-flash-1214",max_tokens:1200};
+   const payload={request_id:crypto.randomUUID(),message:safeMessage,model:chatModelSelect?.value||"gemma-4-e2b",max_tokens:1200};
    if(activeChatConversationId)payload.conversation_id=activeChatConversationId;
    if(attachments.length)payload.attachment_ids=attachments.map(item=>item.id);
    const result=await callArmexApi(session,"",payload);
