@@ -7,6 +7,11 @@ const MODELS = new Set([
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
+  "seedance-2-5-flash-text-to-video-basic",
+  "kling-v4-flash-text-to-video",
+  "minimax-h3-hyper-text-to-video",
+  "minimax-h3-hyper-image-to-video",
+  "wan-2-7-pro-image-to-video",
 ]);
 
 const object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
@@ -114,7 +119,15 @@ export async function onRequestGet({ request }) {
         ? Array.from({ length: 27 }, (_, index) => index + 4)
         : id === "wan-3-0-image-to-video"
           ? Array.from({ length: 29 }, (_, index) => index + 2)
-          : [];
+          : id === "seedance-2-5-flash-text-to-video-basic"
+            ? Array.from({ length: 27 }, (_, index) => index + 4)
+            : id === "kling-v4-flash-text-to-video"
+              ? Array.from({ length: 28 }, (_, index) => index + 3)
+              : id.startsWith("minimax-h3-hyper-")
+                ? Array.from({ length: 12 }, (_, index) => index + 4)
+                : id === "wan-2-7-pro-image-to-video"
+                  ? [5, 10, 15]
+                  : [];
       const durations = [...new Set(catalogDurations.length ? catalogDurations : fallbackDurations)].sort((a, b) => a - b);
       const resolutionOptions = formatParam(params, "resolution");
       const defaultResolution = resolutionOptions[0] || "";
