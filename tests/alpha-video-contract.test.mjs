@@ -311,7 +311,7 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(transfer, /export async function fetchProviderOutput/);
   assert.match(transfer, /safeOutputUrl\(next\.toString\(\), allowedHosts\)/);
   assert.match(worker, /fetchProviderOutput\(/);
-  assert.match(worker, /fetchPinnedHttps\(targetUrl,\s*"Bearer "\s*\+\s*apiKey\)/);
+  assert.match(worker, /fetchOutput: \(url: string, hosts: Set<string>\) => fetchProviderOutput\(url, hosts, fetchPinnedHttps\)/);
   assert.match(api, /download_stage/);
   assert.match(api, /download_progress_percent/);
   assert.match(migration, /armex_video_update_download_progress/);
