@@ -10,7 +10,10 @@ import { handleZharfImageApi } from "./zharf-image-api.ts";
 import { estimateGlm47FlashNeurons, reportedCloudflareNeurons, reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
-const DEFAULT_MODEL = "openai/gpt-4o-mini";
+const ZHARF_URL = "https://platform.zharf.ai/v1";
+const ZHARF_CHAT_MODEL = "deepseek-v4.1-flash-1214";
+const LEGACY_CHAT_MODEL = "openai/gpt-4o-mini";
+const DEFAULT_MODEL = ZHARF_CHAT_MODEL;
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_CONTEXT_MESSAGES = 30;
 const MAX_CONTEXT_CHARS = 30000;
@@ -99,12 +102,7 @@ const getModelInfo = async (
   return models.find((item) => item.id === modelId) ?? null;
 };
 
-const allowedModels = (): string[] => {
-  const configured = Deno.env.get("ALLOWED_MODELS")?.split(",")
-    .map((value) => value.trim())
-    .filter(Boolean) ?? [];
-  return configured.length ? configured : [DEFAULT_MODEL];
-};
+const allowedModels = (): string[] => [DEFAULT_MODEL, LEGACY_CHAT_MODEL];
 
 const refundCredits = async (
   db: SupabaseClient,
@@ -1112,7 +1110,8 @@ const handle = async (request: Request): Promise<Response> => {
     }, 200, cors);
   }
 
-  const openRouterKey = env("OPENROUTER_API_KEY");
+  const openRouterKey = Deno.env.get("OPENROUTER_API_KEY")?.trim() || "";
+  const zharfApiKey = Deno.env.get("ZHARF_API_KEY")?.trim() || "";
   const configuredCloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
   const cloudflareAccountId = configuredCloudflareAccountId.replace(/^ID(?=[0-9a-f]{32}$)/i, "");
   const cloudflareApiToken = (
@@ -1122,29 +1121,14 @@ const handle = async (request: Request): Promise<Response> => {
     ""
   ).trim();
   if (request.method === "GET" && url.searchParams.get("action") === "models") {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      try {
-        const response = await fetch(OPENROUTER_URL + "/models", {
-          headers: { Authorization: "Bearer " + openRouterKey },
-          signal: controller.signal,
-        });
-        if (!response.ok) return fail("Model list is temporarily unavailable", 502, cors);
-        const data = await response.json();
-        const all = Array.isArray(data.data) ? data.data as ModelInfo[] : [];
-        return json({
-          success: true,
-          models: all.filter((item) => modelsAllowed.includes(item.id)).map((item) => ({
-            id: item.id,            name: item.name || item.id,
-          })),
-        }, 200, cors);
-      } finally {
-        clearTimeout(timeout);
-      }
-    } catch {
-      return fail("Model list is temporarily unavailable", 502, cors);
-    }
+    return json({
+      success: true,
+      default_model: DEFAULT_MODEL,
+      models: [
+        { id: ZHARF_CHAT_MODEL, name: "DeepSeek V4.1 Flash 1214", provider: "zharf" },
+        { id: LEGACY_CHAT_MODEL, name: "GPT-4o-mini", provider: "openrouter" },
+      ].filter((item) => modelsAllowed.includes(item.id)),
+    }, 200, cors);
   }
 
   if (request.method === "GET" && url.searchParams.get("action") === "conversations") {
@@ -1488,14 +1472,16 @@ const handle = async (request: Request): Promise<Response> => {
   let debitCompleted = false;
   try {
     let modelInfo: ModelInfo | null = null;
-    const catalogController = new AbortController();
-    const catalogTimeout = setTimeout(() => catalogController.abort(), 10000);
-    try {
-      modelInfo = await getModelInfo(openRouterKey, model, catalogController.signal);
-    } catch {
-      console.warn("Model pricing metadata unavailable; actual_cost_usd will be null", { model });
-    } finally {
-      clearTimeout(catalogTimeout);
+    if (model === LEGACY_CHAT_MODEL && openRouterKey) {
+      const catalogController = new AbortController();
+      const catalogTimeout = setTimeout(() => catalogController.abort(), 10000);
+      try {
+        modelInfo = await getModelInfo(openRouterKey, model, catalogController.signal);
+      } catch {
+        console.warn("OpenRouter pricing metadata unavailable; actual_cost_usd will be null", { model });
+      } finally {
+        clearTimeout(catalogTimeout);
+      }
     }
     const promptPrice = safeNumber(modelInfo?.pricing?.prompt, -1);
     const completionPrice = safeNumber(modelInfo?.pricing?.completion, -1);
@@ -1533,26 +1519,34 @@ const handle = async (request: Request): Promise<Response> => {
       { role: "user", content: userContent },
     ];
 
-    const providerResponse = await fetch(OPENROUTER_URL + "/chat/completions", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        Authorization: "Bearer " + openRouterKey,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://lokal-ai.net",
-        "X-Title": "LOKAL AI",
+    const useZharf = model === ZHARF_CHAT_MODEL;
+    if (useZharf && !zharfApiKey) return fail("اتصال امن ژرف روی سرور تنظیم نشده است.", 503, cors);
+    if (!useZharf && !openRouterKey) return fail("اتصال مدل جایگزین روی سرور تنظیم نشده است.", 503, cors);
+    const providerResponse = await fetch(
+      (useZharf ? ZHARF_URL : OPENROUTER_URL) + "/chat/completions",
+      {
+        method: "POST",
+        signal: controller.signal,
+        headers: useZharf
+          ? { Authorization: "Bearer " + zharfApiKey, "Content-Type": "application/json" }
+          : {
+              Authorization: "Bearer " + openRouterKey,
+              "Content-Type": "application/json",
+              "HTTP-Referer": "https://lokal-ai.net",
+              "X-Title": "LOKAL AI",
+            },
+        body: JSON.stringify({
+          model,
+          messages: providerMessages,
+          temperature,
+          max_tokens: maxTokens,
+        }),
       },
-      body: JSON.stringify({
-        model,
-        messages: providerMessages,
-        temperature,
-        max_tokens: maxTokens,
-      }),
-    });
+    );
 
     if (!providerResponse.ok) {
       const providerError = await providerResponse.text();
-      console.error("OpenRouter request failed", {
+      console.error(useZharf ? "Zharf chat request failed" : "OpenRouter request failed", {
         requestId,
         status: providerResponse.status,
         body: providerError.slice(0, 500),
@@ -1582,15 +1576,24 @@ const handle = async (request: Request): Promise<Response> => {
     const inputTokens = safeNumber(usage.prompt_tokens, estimatedInputTokens);
     const outputTokens = safeNumber(usage.completion_tokens, Math.ceil(answer.length / 4));
     const totalTokens = safeNumber(usage.total_tokens, inputTokens + outputTokens);
-    const reportedCost = safeNumber(usage.cost, -1);
-    const calculatedCost = promptPrice >= 0 && completionPrice >= 0
+    const reportedCostZharf = useZharf
+      ? safeNumber(usage.cost_zharf ?? providerResponse.headers.get("x-zharf-cost"), -1)
+      : -1;
+    const reportedCostUsd = useZharf ? -1 : safeNumber(usage.cost, -1);
+    const calculatedCostUsd = !useZharf && promptPrice >= 0 && completionPrice >= 0
       ? inputTokens * promptPrice + outputTokens * completionPrice
       : -1;
-    const actualUsd = reportedCost >= 0
-      ? reportedCost
-      : calculatedCost >= 0
-      ? calculatedCost
+    const actualUsd = reportedCostUsd >= 0
+      ? reportedCostUsd
+      : calculatedCostUsd >= 0
+      ? calculatedCostUsd
       : null;
+    if (useZharf) {
+      console.info("Zharf chat usage", {
+        requestId, model, inputTokens, outputTokens, totalTokens,
+        costZharf: reportedCostZharf >= 0 ? reportedCostZharf : null,
+      });
+    }
 
     if (!conversation) {
       const title = message.replace(/\s+/g, " ").slice(0, 80) || "گفتگوی جدید";
