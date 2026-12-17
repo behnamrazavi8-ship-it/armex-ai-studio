@@ -198,6 +198,14 @@ jobs:
           node --input-type=module --check < modules/video/video-pricing.js
           node --input-type=module --check < modules/support/support.js
 
+      - name: Syntax-check Cloudflare Pages API routes
+        run: |
+          node --input-type=module --check < functions/api/armex-api.js
+          node --input-type=module --check < functions/api/audio-catalog.js
+          node --input-type=module --check < functions/api/video-pricing.js
+          node --input-type=module --check < functions/api/video-image-upload.js
+          node --input-type=module --check < functions/api/video-video-upload.js
+
       - name: Syntax-check browser JavaScript
         run: |
           python - <<'PY'
