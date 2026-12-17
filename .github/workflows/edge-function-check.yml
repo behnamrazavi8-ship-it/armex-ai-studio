@@ -225,6 +225,9 @@ jobs:
       - name: Test read-only live Zharf image catalog
         run: node --test tests/zharf-image-catalog.test.mjs
 
+      - name: Test new Zharf image generation and editing models
+        run: node --test tests/zharf-image-model-expansion.test.mjs
+
       - name: Test public video tariff catalog and UI
         run: node --test tests/video-pricing-ui.test.mjs
 
