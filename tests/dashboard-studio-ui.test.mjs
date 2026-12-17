@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 
 const [html, moduleSource, styles, videoModuleSource, zharfModuleSource, publicVideoProxy] = await Promise.all([
   readFile("index.html", "utf8"),
@@ -125,13 +125,18 @@ test("dashboard video previews use lightweight static encodes and keep multiple 
   assert.match(moduleSource, /pendingTiles\.sort\(\(a,b\)=>\(visibleTiles\.get\(b\)\|\|0\)-\(visibleTiles\.get\(a\)\|\|0\)\)/);
 });
 
-test("build pipeline creates small fast-start H264 previews for all fixed dashboard videos", async () => {
-  const workflow = await readFile(new URL("../.github/workflows/vendor-curated-dashboard-videos.yml", import.meta.url), "utf8");
-  assert.match(workflow, /assets\/lokal-curated-videos\/previews/);
-  assert.match(workflow, /scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=18/);
-  assert.match(workflow, /-profile:v baseline/);
-  assert.match(workflow, /-movflags \+faststart/);
-  assert.match(workflow, /-an/);
+test("dashboard ships compact preview assets for every fixed video", async () => {
+  const catalog = moduleSource.match(/const curatedVideoIds=\[(.*?)\];/s);
+  assert.ok(catalog, "Curated dashboard video catalog must exist");
+  const ids = [...catalog[1].matchAll(/"([0-9a-f-]{36})"/g)].map((match) => match[1]);
+  assert.equal(ids.length, 12, "All twelve curated dashboard videos must be listed");
+  assert.match(moduleSource, /preview_url:staticPreviewUrl\(id\)/);
+  for (const id of ids) {
+    const original = await stat(new URL(`../assets/lokal-curated-videos/${id}.mp4`, import.meta.url));
+    const preview = await stat(new URL(`../assets/lokal-curated-videos/previews/${id}.mp4`, import.meta.url));
+    assert.ok(preview.size > 0, `Preview asset is empty: ${id}`);
+    assert.ok(preview.size < original.size, `Preview is not smaller than its source: ${id}`);
+  }
 });
 test("core authentication and navigation initialize before optional feature modules", () => {
   assert.doesNotMatch(html, /await import\(/);
