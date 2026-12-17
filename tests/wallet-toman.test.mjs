@@ -13,7 +13,7 @@ test("wallet keeps separate image-gift and paid toman balances", async () => {
   assert.match(migration, /image_gift_debited/);
   assert.match(migration, /paid_debited/);
   assert.match(api, /image_gift_balance_toman/);
-  assert.match(html, /هدیه تصویر/);
+  assert.match(html, /اعتبار هدیه و پاداش دعوت/);
   assert.match(html, /موجودی شارژشده/);
 });
 
