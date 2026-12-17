@@ -11,10 +11,20 @@ export function initImageEditor({ supabase, callArmexApi }) {
     <div class="welcome"><div class="eyebrow">LOKAL AI · IMAGE EDITOR</div><h1>ویرایش هوشمند تصویر</h1>
       <p class="muted-copy">عکس را وارد کن، تغییر دلخواهت را توضیح بده و نسخه ویرایش‌شده را دریافت کن. موتور تا حد ممکن سوژه و جزئیات ناخواسته را حفظ می‌کند.</p></div>
     <div class="ie-shell">
-      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>بدون مصرف اعتبار کیف پول · همان موتور و صف ویرایش فعال در چت هوشمند</small></div>
+      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>FLUX.2 Klein رایگان با سهمیه روزانه؛ مدل‌های پیشرفته با هزینه مشخص</small></div>
         <div class="ie-quota"><span id="ie-quota-label">در حال بررسی سهمیه…</span><div class="ie-meter"><i id="ie-quota-meter"></i></div></div></div>
       <div class="ie-grid">
         <div class="ie-input-panel">
+          <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
+          <select id="ie-model" class="input ie-model-select">
+            <option value="flux-free">FLUX.2 Klein 4B · رایگان</option>
+            <option value="muse-image-edit">Muse Image · ۱۰٬۲۰۰ تومان</option>
+            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۲٬۵۲۹ تومان</option>
+            <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۷۳۲ تومان</option>
+            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۳۹ تومان</option>
+            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۰۵۹ تومان</option>
+          </select>
+          <div class="ie-preserve" id="ie-model-price">ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند.</div>
           <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
           <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
             <span class="ie-upload-icon">＋</span><b>ارسال هم‌زمان تا ۳ تصویر</b><small>JPG، PNG یا WebP · انتخاب چند عکس در یک مرحله</small>
@@ -105,7 +115,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   }
 
   const $ = (id) => document.getElementById(id);
-  const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt");
+  const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt"), modelSelect = $("ie-model"), modelPrice = $("ie-model-price");
   const submit = $("ie-submit"), status = $("ie-status"), quotaLabel = $("ie-quota-label");
   const progress = $("ie-progress"), progressStage = $("ie-progress-stage"), progressFill = $("ie-progress-fill"), progressNote = $("ie-progress-note");
   const setProgress = (stage, note) => {
@@ -146,7 +156,29 @@ export function initImageEditor({ supabase, callArmexApi }) {
       say(error.message || "خواندن سهمیه ناموفق بود.", true);
     }
   };
-  const refreshButton = () => { submit.disabled = activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaRemaining <= 0 || cloudflareRemainingNeurons <= 0; };
+  const EDIT_MODEL_PRICES = {
+    "muse-image-edit": 10200,
+    "seedream-v5-5-edit": 12529,
+    "grok-imagine-edit": 12732,
+    "gpt-image-2-5-sunburst-edit": 15039,
+    "minimax-h3-image-edit": 20059,
+  };
+  const formatToman = (value) => Number(value).toLocaleString("fa-IR");
+  const isFreeModel = () => !modelSelect || modelSelect.value === "flux-free";
+  const updateSelectedModel = () => {
+    const free = isFreeModel();
+    const price = EDIT_MODEL_PRICES[modelSelect?.value] || 0;
+    if (modelPrice) modelPrice.textContent = free
+      ? "ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند."
+      : "هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
+    if (submit) submit.textContent = free ? "شروع ویرایش رایگان" : "شروع ویرایش · " + formatToman(price) + " تومان";
+    refreshButton();
+  };
+  const refreshButton = () => {
+    const quotaBlocked = isFreeModel() && (quotaRemaining <= 0 || cloudflareRemainingNeurons <= 0);
+    submit.disabled = activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaBlocked;
+  };
+  modelSelect?.addEventListener("change", updateSelectedModel);
   const makePreview = (files) => {
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url));
     currentInputUrls = files.map((file) => URL.createObjectURL(file));
@@ -345,13 +377,17 @@ export function initImageEditor({ supabase, callArmexApi }) {
     try {
       const { conversationId, attachments } = await uploadEditorImages(session);
       setProgress(1, "تصاویر با موفقیت بارگذاری شدند؛ درخواست در حال ثبت است…");
+      const selectedModel = modelSelect?.value || "flux-free";
+      const paid = selectedModel !== "flux-free";
       const result = await callArmexApi(session, "", {
-        action: "edit_image", request_id: crypto.randomUUID(), prompt,
+        action: paid ? "zharf_image_edit" : "edit_image",
+        request_id: crypto.randomUUID(), prompt, model: paid ? selectedModel : undefined,
         conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
       });
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
-      quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1)); refreshButton();
-      setProgress(2, "درخواست ثبت شد؛ موتور در حال پردازش تصویر است…");
+      if (!paid) quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1));
+      refreshButton();
+      setProgress(2, paid ? "درخواست ثبت شد؛ مدل پیشرفته در حال ویرایش تصویر است…" : "درخواست ثبت شد؛ موتور FLUX.2 Klein در حال پردازش تصویر است…");
       await pollJob(session, result.job.id, currentInputUrls.slice());
     } catch (error) {
       hideProgress();
