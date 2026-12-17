@@ -251,6 +251,8 @@ jobs:
 
       - name: Test toman wallet buckets and referral rewards
         run: node --test tests/wallet-toman.test.mjs
+      - name: Test signup bonus removal and referral reward retention
+        run: node --test tests/signup-bonus-removal.test.mjs
 
       - name: Syntax-check wallet payment module
         run: node --input-type=module --check < modules/wallet/wallet.js

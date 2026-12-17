@@ -742,8 +742,8 @@ const applyReferralCode = async (
     if (insertError) return fail("ثبت کد دعوت انجام نشد.", 500, cors);
   }
 
-  // Idempotent: the activation RPC grants the signup gift once and rewards each
-  // qualified referral once, using stable transaction keys.
+  // Idempotent: the activation RPC rewards each qualified referral once,
+  // using stable transaction keys.
   const { error: activationError } = await db.rpc("armex_activate_user", { p_user_id: userId });
   if (activationError) return fail("کد دعوت ثبت شد اما فعال‌سازی پاداش کامل نشد؛ دوباره تلاش کن.", 503, cors);
   return json({ success: true, referral_code_applied: true }, 200, cors);
