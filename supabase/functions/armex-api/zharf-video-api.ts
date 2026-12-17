@@ -202,8 +202,8 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
   const minDuration = model.startsWith("wan-3-0-") ? 2
-    : model === "kling-v4-flash-text-to-video" ? 3
-    : model === "seedance-2-5-flash-text-to-video-basic" || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
+    : model.startsWith("kling-v4-flash-") ? 3
+    : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
     : 5;
   const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15
     : model.startsWith("kling-v4-flash-") ? 20 : 30;
