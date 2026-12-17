@@ -132,13 +132,13 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const hideProgress = () => { if (progress) { progress.hidden = true; progress.classList.remove("is-busy"); } };
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
   let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
-  let quotaRemaining = 0, cloudflareRemainingNeurons = 0;
+  let quotaRemaining = 0, cloudflareRemainingNeurons = 0, hasSession = false;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
   const say = (message, bad = false) => { status.textContent = message; status.style.color = bad ? "#ff9c9c" : "#9bb9c1"; };
   const updateQuota = async () => {
     const session = await getSession();
-    if (!session) { quotaRemaining = 0; cloudflareRemainingNeurons = 0; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; submit.disabled = true; return; }
+    if (!session) { hasSession = false; quotaRemaining = 0; cloudflareRemainingNeurons = 0; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; submit.disabled = true; return; }
     try {
       const q = await callArmexApi(session, "?action=image_edit_quota");
       quotaRemaining = Number(q.remaining || 0);
@@ -176,7 +176,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   };
   const refreshButton = () => {
     const quotaBlocked = isFreeModel() && (quotaRemaining <= 0 || cloudflareRemainingNeurons <= 0);
-    submit.disabled = activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaBlocked;
+    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaBlocked;
   };
   modelSelect?.addEventListener("change", updateSelectedModel);
   const makePreview = (files) => {
@@ -446,7 +446,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
-    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; refreshButton();
+    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; refreshButton();
   });
   setInterval(() => {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
