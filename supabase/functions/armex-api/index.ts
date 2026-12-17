@@ -7,7 +7,7 @@ import { handlePaymentApi } from "./payment-api.ts";
 import { handleZharfVideoApi } from "./zharf-video-api.ts";
 import { handleZharfAudioApi } from "./zharf-audio-api.ts";
 import { handleZharfImageApi } from "./zharf-image-api.ts";
-import { reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
+import { estimateGlm47FlashNeurons, reportedCloudflareNeurons, reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
@@ -203,7 +203,8 @@ const listGeneratedImages = async (db: SupabaseClient, userId: string, cors: Hea
 };
 
 const generateImage = async (
-  db: SupabaseClient, userId: string, body: Json, openRouterKey: string, cors: HeadersInit,
+  db: SupabaseClient, userId: string, body: Json, cloudflareAccountId: string,
+  cloudflareApiToken: string, cors: HeadersInit,
 ): Promise<Response> => {
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const requestId = isUuid(body.request_id) ? body.request_id : "";
@@ -221,61 +222,96 @@ const generateImage = async (
     return fail("این مدل هنوز به موتور تولید تصویر متصل نشده است؛ هیچ اعتباری کسر نشده است.", 409, cors);
   }
 
-  // FLUX.1 Schnell is weak with mixed Persian/English instructions. Compile
-  // every request into a precise English prompt before reserving any credits.
-  // This inference is included in the image workflow and does not add a wallet debit.
-  if (!openRouterKey) return fail("Image prompt intelligence is temporarily unavailable; no credits were reserved", 503, cors);
+  // Compile mixed-language prompts with Cloudflare GLM. Prompt understanding
+  // and FLUX inference both consume the shared daily Cloudflare Neuron quota.
+  if (!cloudflareAccountId || !cloudflareApiToken) {
+    return fail("مترجم پرامپت Cloudflare در دسترس نیست؛ هیچ مبلغی از کیف پول کسر نشده است.", 503, cors);
+  }
   let compiledPrompt = "";
+  let compilerReservationId = "";
   try {
-    const controller = new AbortController();    const timeout = setTimeout(() => controller.abort(), 20000);
+    const reservation = await reserveCloudflareAi(db, {
+      reservationKey: "image-prompt-compiler:" + requestId,
+      operation: "image_generation_prompt_compile",
+      model: "@cf/zai-org/glm-4.7-flash",
+      estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 500, 650),
+    });
+    if (!reservation.ok) {
+      const message = reservation.code === "daily_neuron_quota_exceeded"
+        ? "سهمیه مشترک روزانه Cloudflare تمام شده است؛ هیچ مبلغی از کیف پول کسر نشده است."
+        : reservation.code === "cloudflare_analytics_stale"
+        ? "آمار سهمیه Cloudflare تازه نیست؛ پس از همگام‌سازی دوباره تلاش کن."
+        : "سهمیه پرامپت فعلاً قابل رزرو نیست؛ دوباره تلاش کن.";
+      return fail(message, reservation.code === "daily_neuron_quota_exceeded" ? 429 : 503, cors);
+    }
+    compilerReservationId = reservation.reservation.reservation_id;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    let compilerActualNeurons: number | null = null;
+    let accountingSource = "conservative_reservation_after_provider_error";
     try {
-      const response = await fetch(OPENROUTER_URL + "/chat/completions", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: "Bearer " + openRouterKey,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://lokal-ai.net",
-          "X-Title": "LOKAL AI Image Prompt Compiler",
+      const response = await fetch(
+        "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(cloudflareAccountId) + "/ai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + cloudflareApiToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "@cf/zai-org/glm-4.7-flash",
+            messages: [
+              {
+                role: "system",
+                content: "You are a strict text-to-image prompt compiler for FLUX. Translate the user's request into clear, concise English. Preserve every explicit object, exact count, identity, color, material, action, position, spatial relation, camera/viewpoint, background, style, lighting, and negative constraint. Never invent extra subjects, props, text, logos, or scene details. Do not omit small but explicit requirements. Resolve Persian wording faithfully; do not replace a specific object with a generic category. Return only the final image prompt, with no explanation or markdown."
+              },
+              {
+                role: "user",
+                content: "Compile this exact request without changing its meaning:\n\n" + prompt
+              }
+            ],
+            temperature: 0.1,
+            max_completion_tokens: 650,
+            stream: false,
+          }),
+          signal: controller.signal,
         },
-        body: JSON.stringify({
-          model: "openai/gpt-4o-mini",
-          temperature: 0.1,
-          max_tokens: 650,
-          messages: [
-            {
-              role: "system",
-              content: "You are a strict text-to-image prompt compiler for FLUX. Translate the user's request into clear, concise English. Preserve every explicit object, exact count, identity, color, material, action, position, spatial relation, camera/viewpoint, background, style, lighting, and negative constraint. Never invent extra subjects, props, text, logos, or scene details. Do not omit small but explicit requirements. Resolve Persian wording faithfully; do not replace a specific object with a generic category. Return only the final image prompt, with no explanation or markdown."
-            },
-            {
-              role: "user",
-              content: "Compile this exact request without changing its meaning:\n\n" + prompt
-            }
-          ]
-        }),
-      });
+      );
       if (!response.ok) throw new Error("PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
-      const content = result.choices?.[0]?.message?.content;
-      console.log("Image prompt compiled", {
-        requestId,
-        model: "openai/gpt-4o-mini",
-        inputTokens: Number(result.usage?.prompt_tokens || 0),
-        outputTokens: Number(result.usage?.completion_tokens || 0),
-        providerCostUsd: Number.isFinite(Number(result.usage?.cost)) ? Number(result.usage.cost) : null,
-      });
-      compiledPrompt = typeof content === "string"
-        ? content.replace(/^\s*```(?:text)?\s*/i, "").replace(/\s*```\s*$/, "").trim()
-        : "";
+      const reported = reportedCloudflareNeurons(response, result);
+      const usage = result && result.usage ? result.usage : {};
+      const inputTokens = Number(usage.prompt_tokens);
+      const outputTokens = Number(usage.completion_tokens);
+      if (reported !== null) {
+        compilerActualNeurons = reported;
+        accountingSource = "cloudflare_provider_neuron_metadata";
+      } else if (Number.isInteger(inputTokens) && inputTokens >= 0 &&
+          Number.isInteger(outputTokens) && outputTokens >= 0) {
+        compilerActualNeurons = Math.ceil(inputTokens * 0.0055 + outputTokens * 0.0364);
+        accountingSource = "cloudflare_published_token_rate";
+      }
+      const choices = result && Array.isArray(result.choices) ? result.choices : [];
+      const message = choices[0] && choices[0].message ? choices[0].message : {};
+      const content = message.content;
+      compiledPrompt = typeof content === "string" ? content.trim() : "";
     } finally {
       clearTimeout(timeout);
+      await settleCloudflareAi(db, compilerReservationId, compilerActualNeurons, accountingSource);
+      compilerReservationId = "";
     }
   } catch (error) {
-    console.error("Image prompt compilation failed", {
+    console.error("Cloudflare image prompt compilation failed", {
       requestId,
       code: String(error instanceof Error ? error.message : "prompt_compiler_error").slice(0, 80),
     });
-    return fail("پرامپت برای موتور تصویر به‌درستی آماده نشد؛ هیچ اعتباری رزرو نشده است. دوباره تلاش کن.", 502, cors);
+    if (compilerReservationId) {
+      await settleCloudflareAi(db, compilerReservationId, null, "conservative_reservation_after_provider_error")
+        .catch((settleError) => console.error("Image prompt quota settlement failed", {
+          requestId, code: settleError instanceof Error ? settleError.message.slice(0, 80) : "unknown",
+        }));
+    }
+    return fail("پرامپت برای موتور تصویر آماده نشد؛ سهمیه مصرف‌شده در حساب روزانه ثبت شد و مبلغی از کیف پول کم نشد. دوباره تلاش کن.", 502, cors);
   }
   if (!compiledPrompt || compiledPrompt.length > 2048) {
     return fail("پرامپت نهایی برای موتور تصویر معتبر نیست؛ هیچ اعتباری رزرو نشده است.", 502, cors);
@@ -1253,7 +1289,7 @@ const handle = async (request: Request): Promise<Response> => {
     return await handleAlphaVideoApi(db, userId, "create_alpha_video", body, "", cors);
   }
   if (body.action === "generate_image") {
-    return await generateImage(db, userId, body, openRouterKey, cors);
+    return await generateImage(db, userId, body, cloudflareAccountId, cloudflareApiToken, cors);
   }
   if (body.action === "create_conversation") {
     return await createChatConversation(db, userId, body, cors);
