@@ -226,7 +226,7 @@ const generateImage = async (
   // This keeps client retries idempotent and avoids spending Neurons twice.
   const { data: existingImageJob, error: existingImageError } = await db
     .from("armex_image_generations")
-    .select("id,status")
+    .select("id,status,credits_charged")
     .eq("user_id", userId)
     .eq("request_id", requestId)
     .maybeSingle();
@@ -236,8 +236,8 @@ const generateImage = async (
       success: true,
       duplicate: true,
       job: { id: existingImageJob.id, status: existingImageJob.status },
-      credits_charged: 0,
-      quota: "cloudflare_daily_neurons",
+      credits_charged: Number(existingImageJob.credits_charged || 0),
+      quota: Number(existingImageJob.credits_charged || 0) === 0 ? "cloudflare_daily_neurons" : null,
       model: IMAGE_MODEL,
       prompt_compiled: true,
     }, 202, cors);
