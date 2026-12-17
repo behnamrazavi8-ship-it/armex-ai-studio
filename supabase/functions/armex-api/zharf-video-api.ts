@@ -12,7 +12,9 @@ const ALLOWED_MODELS = new Set([
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
   "seedance-2-5-flash-text-to-video-basic",
+  "seedance-2-5-flash-image-to-video-basic",
   "kling-v4-flash-text-to-video",
+  "kling-v4-flash-image-to-video",
   "minimax-h3-hyper-text-to-video",
   "minimax-h3-hyper-image-to-video",
   "wan-2-7-pro-image-to-video",
@@ -203,7 +205,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
     : model === "kling-v4-flash-text-to-video" ? 3
     : model === "seedance-2-5-flash-text-to-video-basic" || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
     : 5;
-  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15 : 30;
+  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15\n    : model.startsWith("kling-v4-flash-") ? 20 : 30;
   if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
