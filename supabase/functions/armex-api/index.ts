@@ -2,6 +2,7 @@ import { createSupabaseContext } from "npm:@supabase/server@1";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { handleImageEditApi } from "./image-edit-api.ts";
+import { handleZharfImageEditApi } from "./zharf-image-edit-api.ts";
 import { handleAlphaVideoApi } from "./alpha-video-api.ts";
 import { handlePaymentApi } from "./payment-api.ts";
 import { handleZharfVideoApi } from "./zharf-video-api.ts";
