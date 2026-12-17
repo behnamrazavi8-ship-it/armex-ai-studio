@@ -48,7 +48,6 @@ function decodeImage(encoded: string): { bytes: Uint8Array; mime: string; extens
   if (!binary.length || binary.length > MAX_OUTPUT_BYTES) throw new Error("image_output_size_invalid");
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  if (bytes.toString() === "") throw new Error("image_output_empty");
 
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
       bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
@@ -95,7 +94,7 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
     let accountingSource = "conservative_reservation_after_provider_error";
     let output: { bytes: Uint8Array; mime: string; extension: string } | null = null;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 110_000);
+    const timeout = setTimeout(() => controller.abort(), 90_000);
     try {
       const response = await fetch(
         "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/ai/run/" + MODEL,
