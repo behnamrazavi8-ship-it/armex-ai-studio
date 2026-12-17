@@ -94,7 +94,7 @@ test("transfer rejects HTML, invalid MP4 signatures, oversized and non-200 respo
       response: () => new Response("<html>not a video</html>", {
         status: 200, headers: { "content-type": "text/html" },
       }),
-      expected: /video_mp4_signature_invalid/,
+      expected: /invalid_video_output_content_type/,
     },
     {
       name: "invalid MP4 signature",
