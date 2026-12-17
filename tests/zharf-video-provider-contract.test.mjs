@@ -173,7 +173,9 @@ test("Wan 3.0 has its 2-second minimum while LongCat and V2V retain their existi
   assert.match(api, /const maxDuration = model\.startsWith\("minimax-h3-hyper-"\) \|\| model === "wan-2-7-pro-image-to-video" \? 15/);
   assert.match(api, /model.startsWith\("kling-v4-flash-"\) \? 20 : 30/);
   assert.match(api, /const maxDuration = 30;/);
-  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2 : isV2V \? 4 : 5;/);
+  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2/);
+  assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 3/);
+  assert.match(api, /model\.startsWith\("seedance-2-5-flash-"\) \|\| model\.startsWith\("minimax-h3-hyper-"\)/);
   assert.match(api, /const maxDuration = 30;/);
   assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
   assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
