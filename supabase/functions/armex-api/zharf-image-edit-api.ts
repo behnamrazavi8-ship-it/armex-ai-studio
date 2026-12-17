@@ -147,6 +147,7 @@ export async function handleZharfImageEditApi(
   const jobId = String(reservation.job_id || "");
   if (!validUuid(jobId)) return fail("شناسه رزرو ویرایش معتبر نیست.", 500, cors);
   if (reservation.duplicate) {
+    if (inputPaths.length) await db.storage.from(BUCKET).remove(inputPaths);
     return json({ success: true, duplicate: true, job: { id: jobId, status: reservation.status || "processing" } }, 202, cors);
   }
   try {
@@ -156,7 +157,7 @@ export async function handleZharfImageEditApi(
     form.set("n", "1");
     for (let index = 0; index < images.length; index++) {
       const item = images[index];
-      form.append("image", new Blob([item.bytes], { type: item.mime }), "reference-" + (index + 1) + "." + item.ext);
+      form.append("image", new Blob([item.bytes.buffer.slice(item.bytes.byteOffset, item.bytes.byteOffset + item.bytes.byteLength)], { type: item.mime }), "reference-" + (index + 1) + "." + item.ext);
     }
     const response = await fetch(BASE + "/images/edits", {
       method: "POST",
@@ -182,11 +183,21 @@ export async function handleZharfImageEditApi(
     const root = object(result) || {};
     const data = Array.isArray(root.data) ? object(root.data[0]) : null;
     const encoded = data?.b64_json ?? data?.image ?? root.b64_json;
-    if (typeof encoded !== "string" || !encoded) {
-      return json({ success: false, error_code: "provider_output_unverified", job: { id: jobId, status: "processing" },
-        error: "پاسخ موفق بود اما فایل خروجی قابل تأیید نیست؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
+    let bytes: Uint8Array;
+    if (typeof encoded === "string" && encoded) {
+      bytes = imageBytes(encoded);
+    } else {
+      const outputUrl = typeof data?.url === "string" ? data.url : "";
+      if (!outputUrl || !/^https:\/\//i.test(outputUrl)) {
+        return json({ success: false, error_code: "provider_output_unverified", job: { id: jobId, status: "processing" },
+          error: "پاسخ موفق بود اما فایل خروجی قابل تأیید نیست؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
+      }
+      const outputResponse = await fetch(outputUrl, { signal: AbortSignal.timeout(30000) });
+      if (!outputResponse.ok) throw new Error("IMAGE_EDIT_OUTPUT_DOWNLOAD_HTTP_" + outputResponse.status);
+      const outputBuffer = new Uint8Array(await outputResponse.arrayBuffer());
+      if (!outputBuffer.length || outputBuffer.length > MAX_INPUT_BYTES) throw new Error("IMAGE_EDIT_OUTPUT_SIZE_INVALID");
+      bytes = outputBuffer;
     }
-    const bytes = imageBytes(encoded);
     const type = imageType(bytes);
     const outputPath = userId + "/edit/" + requestId + "-output." + type.ext;
     const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, bytes, {
