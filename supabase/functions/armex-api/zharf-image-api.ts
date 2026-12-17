@@ -74,8 +74,14 @@ async function resolveGenerationModel(apiKey: string, alias: string): Promise<Ro
   const payload = object(await response.json()) || {};
   const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
   const model = models.find((item) => String(item.name || "") === config.name &&
-    String(item.modality || "") === "text->image");
-  if (!model || !model.id) throw new Error("IMAGE_MODEL_NOT_AVAILABLE");
+    String(item.modality || "") === "text->image" && item.available !== false &&
+    Array.isArray(item.operations) && item.operations.includes("generate"));
+  const pricing = object(model?.pricing) || {};
+  if (!model?.id || String(pricing.media_unit || "") !== "image" ||
+      !Number.isFinite(Number(pricing.per_unit)) ||
+      Math.abs(Number(pricing.per_unit) - config.providerZharf) > 0.001) {
+    throw new Error("IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED");
+  }
   return model;
 }
 
