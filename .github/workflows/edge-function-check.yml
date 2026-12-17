@@ -15,6 +15,7 @@ on:
       - "supabase/functions/cloudflare-ai-usage-sync/**"
       - "supabase/functions/image-edit-worker/**"
       - "supabase/migrations/20261217113538_remove_signup_bonus_keep_referral_rewards.sql"
+      - "supabase/migrations/20261217120000_disable_legacy_signup_bonus_grants.sql"
       - "modules/chat/**"
       - "modules/video/**"
       - "modules/wallet/**"
