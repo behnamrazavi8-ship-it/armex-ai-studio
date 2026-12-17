@@ -18,3 +18,27 @@ file_size_limit = "50MiB"
 public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["video/mp4"]
+
+[functions.armex-api]
+# The Edge Function enforces user JWTs in createSupabaseContext; the fixed public hero route is allow-listed before that check.
+verify_jwt = false
+
+[functions.zharf-video-worker]
+# Auth is enforced by the shared worker secret; this endpoint is not user-facing.
+verify_jwt = false
+
+[functions.prompt-understanding-glm]
+# The endpoint verifies the user's Production session through its explicit auth bridge.
+verify_jwt = false
+
+[functions.prompt-understanding-terra]
+# Auth is enforced by the endpoint through the Production session bridge; provider key and usage ledger stay in Staging.
+verify_jwt = false
+
+[functions.cloudflare-ai-usage-sync]
+# Scheduled Cloudflare GraphQL analytics reconciliation; protected by x-usage-sync-secret.
+verify_jwt = false
+
+[functions.image-generation-worker]
+# Internal FLUX queue worker authenticates every request with a separate Vault-backed worker secret.
+verify_jwt = false

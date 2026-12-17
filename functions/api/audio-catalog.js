@@ -32,7 +32,7 @@ const classify = (row) => {
   return [...tasks];
 };
 const decimalProductCeil = (value, multiplier) => {
-  const match = String(value ?? "").trim().toLowerCase().match(/^([+]?)(\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  const match = String(value ?? "").trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
   if (!match || !Number.isSafeInteger(multiplier) || multiplier < 0) return null;
   let digits = BigInt(match[2] + (match[3] || ""));
   let scale = (match[3] || "").length - Number(match[4] || 0);
@@ -44,6 +44,7 @@ const decimalProductCeil = (value, multiplier) => {
 const numericPrice = (value) => {
   const row = object(value);
   const raw = row ? row.amount ?? row.value ?? row.price ?? row.rate : value;
+  if (raw === null || raw === undefined || raw === "") return null;
   const number = Number(raw);
   return Number.isFinite(number) && number >= 0 ? number : null;
 };
@@ -111,7 +112,16 @@ const buildTariffs = (pricing) => {
 const safeModel = (row) => {
   const params = object(row.params) || {};
   const languages = strings(params.language || params.languages || row.languages);
-  const voices = strings(params.voice || params.voices || row.voices);
+  const voiceSource = params.voice || params.voices || row.voices;
+  const voices = strings(voiceSource);
+  const voiceItems = Array.isArray(voiceSource) ? voiceSource : Array.isArray(object(voiceSource)?.enum) ? object(voiceSource).enum : [];
+  const voiceDetails = voiceItems.filter((item) => object(item)).map((item) => ({
+    name: String(item.name || item.value || item.id || ""),
+    gender: String(item.gender || ""),
+    accent: String(item.accent || item.dialect || ""),
+    language: String(item.language || ""),
+    description: String(item.description || ""),
+  })).filter((item) => item.name);
   const operations = strings(row.operations);
   const tasks = classify(row).filter((task) => TASKS.includes(task));
   const persianKnown = languages.some((value) => /^(fa(?:[-_].*)?|fas|per|persian(?:\s*\(.*\))?|farsi)$/i.test(value));
@@ -123,6 +133,7 @@ const safeModel = (row) => {
     tasks,
     languages,
     voices,
+    voice_details: voiceDetails,
     operations,
     params,
     pricing: object(row.pricing) || {},

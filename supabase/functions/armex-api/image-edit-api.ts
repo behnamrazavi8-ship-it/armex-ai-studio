@@ -1,14 +1,27 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { estimateGlm47FlashNeurons, reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
 
 const BUCKET = "lokal-ai-images";
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...cors } });
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+
+const explicitlyRequestsComposition = (prompt: string): boolean => {
+  const value = prompt.normalize("NFKC").toLowerCase();
+  const negated =
+    /\b(?:do not|don't|dont|without|never|not)\b.{0,60}\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
+    /\b(?:without|no)\b.{0,24}\b(?:merging|combining|collage|montage)\b/i.test(value) ||
+    /(?:بدون.{0,16}(?:ادغام|ترکیب|کلاژ|مونتاژ)|(?:ادغام|ترکیب|کلاژ|مونتاژ).{0,24}(?:نکن|نمی‌خواهم|نمیخوام|نشود|نشوند))/i.test(value);
+  if (negated) return false;
+  return /\b(?:merge|combine|collage|montage|composite)\b/i.test(value) ||
+    /\b(?:side by side|next to each other|in one image|into one (?:image|picture|frame)|same frame)\b/i.test(value) ||
+    /\b(?:put|place|arrange|position|show|display)\b.{0,60}\b(?:together|side by side|next to each other|in one image|into one (?:image|picture|frame)|same frame)\b/i.test(value) ||
+    /(?:ادغام|ترکیب|کلاژ|مونتاژ|یکی\s*کن|کنار\s*هم|در\s*یک\s*(?:تصویر|قاب))/i.test(value);
+};
 
 function decodeImage(value: string, mime: string): Uint8Array | null {
   if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return null;
@@ -34,7 +47,7 @@ async function signedUrl(db: SupabaseClient, path: string): Promise<string> {
 
 export async function handleImageEditApi(
   db: SupabaseClient, userId: string, action: string, body: Record<string, unknown> | null,
-  jobId: string, openRouterKey: string, cors: HeadersInit,
+  jobId: string, cloudflareAccountId: string, cloudflareApiToken: string, cors: HeadersInit,
 ): Promise<Response> {
   if (action === "image_edit_quota") {
     const today = new Date().toISOString().slice(0, 10);
@@ -42,14 +55,21 @@ export async function handleImageEditApi(
       .select("edits_used").eq("user_id", userId).eq("usage_date", today).maybeSingle();
     if (error) return fail("سهمیه ویرایش تصویر در دسترس نیست؛ مهاجرت پایگاه داده هنوز اعمال نشده است.", 503, cors);
     const used = Number(data?.edits_used || 0);
-    return json({ success: true, used, limit: 5, remaining: Math.max(0, 5 - used), resets_at: new Date(Date.UTC(
-      new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1,
-    )).toISOString() }, 200, cors);
+    const { data: cloudflareQuota, error: cloudflareQuotaError } = await db.rpc("armex_get_cloudflare_ai_quota");
+    if (cloudflareQuotaError) return fail("سهمیه روزانه Cloudflare در دسترس نیست.", 503, cors);
+    return json({
+      success: true, used, limit: 5, remaining: Math.max(0, 5 - used),
+      per_user_limit: { used, limit: 5, remaining: Math.max(0, 5 - used) },
+      cloudflare_daily_quota: cloudflareQuota,
+      resets_at: new Date(Date.UTC(
+        new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1,
+      )).toISOString(),
+    }, 200, cors);
   }
 
   if (action === "image_edit_status" || action === "image_edits") {
     let query = db.from("armex_image_edit_jobs")
-      .select("id,request_id,prompt,status,error_code,created_at,completed_at,input_storage_path,input_storage_paths,output_storage_path")
+      .select("id,request_id,prompt,model,reserved_toman,status,error_code,created_at,completed_at,input_storage_path,input_storage_paths,output_storage_path,output_storage_paths")
       .eq("user_id", userId);
     if (action === "image_edit_status") {
       if (!validUuid(jobId)) return fail("شناسه درخواست معتبر نیست.", 400, cors);
@@ -64,11 +84,21 @@ export async function handleImageEditApi(
         ? row.input_storage_paths
         : [row.input_storage_path];
       const inputUrls = await Promise.all(paths.map((path: string) => signedUrl(db, path).catch(() => null)));
+      const outputPaths = Array.isArray(row.output_storage_paths) && row.output_storage_paths.length
+        ? row.output_storage_paths
+        : row.output_storage_path ? [row.output_storage_path] : [];
+      const outputUrls = await Promise.all(outputPaths.map((path: string) => signedUrl(db, path).catch(() => null)));
+      const validOutputUrls = outputUrls.filter(Boolean);
+      const storedPrompt = String(row.prompt || "");
+      const modeMatch = storedPrompt.match(/^\[\[LOKAL_IMAGE_MODE:(COMPOSITE|INDEPENDENT)\]\]\s*/);
       return {
-        id: row.id, request_id: row.request_id, prompt: row.prompt, status: row.status,
+        id: row.id, request_id: row.request_id, model: row.model, credits_charged: Number(row.reserved_toman || 0),
+        prompt: storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, ""),
+        processing_mode: modeMatch?.[1]?.toLowerCase() || "independent",
+        status: row.status,
         error_code: row.error_code, created_at: row.created_at, completed_at: row.completed_at,
         input_url: inputUrls[0] || null, input_urls: inputUrls.filter(Boolean),
-        image_url: row.output_storage_path ? await signedUrl(db, row.output_storage_path).catch(() => null) : null,
+        image_url: validOutputUrls[0] || null, image_urls: validOutputUrls,
       };
     }));
     return json(action === "image_edit_status" ? { success: true, job: items[0] } : { success: true, edits: items }, 200, cors);
@@ -102,55 +132,91 @@ export async function handleImageEditApi(
   if (Number(quotaRow?.edits_used || 0) >= 5) {
     return json({ success: false, code: "daily_quota_exceeded", error: "سهمیه رایگان امروزت تمام شده است.", used: 5, limit: 5 }, 429, cors);
   }
-  if (!openRouterKey) return fail("هوش معنایی ویرایش تصویر موقتاً در دسترس نیست.", 503, cors);
+  if (!cloudflareAccountId || !cloudflareApiToken) {
+    return fail("مترجم رایگان GLM هنوز روی سرور تنظیم نشده است؛ سهمیه‌ای مصرف نشده است.", 503, cors);
+  }
   let compiledPrompt = "";
+  const quotaReservation = await reserveCloudflareAi(db, {
+    reservationKey: requestId + ":image-edit-glm-compiler:" + crypto.randomUUID(),
+    operation: "image_edit_prompt_compile",
+    model: "@cf/zai-org/glm-4.7-flash",
+    estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 850, 500),
+  }).catch((error) => {
+    console.error("Cloudflare quota reservation failed", { requestId, code: error instanceof Error ? error.message : "unknown" });
+    return null;
+  });
+  if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
+  if (!quotaReservation.ok) {
+    const exhausted = quotaReservation.code === "daily_neuron_quota_exceeded";
+    return json({
+      success: false,
+      code: exhausted ? "cloudflare_daily_quota_exceeded" : "cloudflare_quota_unavailable",
+      error: exhausted
+        ? "سهمیه روزانه رایگان هوش مصنوعی Cloudflare تمام شده است."
+        : "آمار سهمیه Cloudflare تازه نیست؛ پس از همگام‌سازی خودکار دوباره تلاش کن.",
+      remaining_neurons: quotaReservation.remaining_neurons || 0,
+    }, exhausted ? 429 : 503, cors);
+  }
+  let compilerActualNeurons: number | null = null;
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      const response = await fetch(OPENROUTER_URL + "/chat/completions", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: "Bearer " + openRouterKey,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://lokal-ai.net",
-          "X-Title": "LOKAL AI Image Edit Prompt Compiler",
+      const response = await fetch(
+        "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(cloudflareAccountId) +
+          "/ai/v1/chat/completions",
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: "Bearer " + cloudflareApiToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "@cf/zai-org/glm-4.7-flash",
+            messages: [
+              {
+                role: "system",
+                content: "You compile image-edit instructions for FLUX.2 Klein. Translate Persian or mixed-language instructions into precise English. Preserve exactly what must change and what must remain unchanged, including object identity, count, shape, color, materials, placement, background, perspective, and all negative constraints. Do not add unrequested objects or redesign untouched parts. For multiple reference images, keep their roles distinct and refer to their order only when the user specifies which image supplies which element. Return only the final editing prompt, with no explanation or Markdown."
+              },
+              { role: "user", content: "Compile this exact image-edit request without changing its meaning:\n\n" + prompt }
+            ],
+            temperature: 0.1,
+            max_completion_tokens: 500,
+            stream: false,
+          }),
         },
-        body: JSON.stringify({
-          model: "openai/gpt-4o-mini",
-          temperature: 0.1,
-          max_tokens: 500,
-          messages: [
-            {
-              role: "system",
-              content: "You compile image-edit instructions for FLUX.2 Klein. Translate Persian or mixed-language instructions into precise English. Preserve exactly what must change and what must remain unchanged, including object identity, count, shape, color, materials, placement, background, perspective, and all negative constraints. Do not add unrequested objects or redesign untouched parts. For multiple reference images, keep their roles distinct and refer to their order only when the user specifies which image supplies which element. Return only the final editing prompt, with no explanation or Markdown."
-            },
-            { role: "user", content: "Compile this exact image-edit request without changing its meaning:\n\n" + prompt }
-          ]
-        }),
-      });
-      if (!response.ok) throw new Error("EDIT_PROMPT_COMPILER_HTTP_" + response.status);
+      );
+      if (!response.ok) throw new Error("GLM_PROMPT_COMPILER_HTTP_" + response.status);
       const result = await response.json();
-      const content = result.choices?.[0]?.message?.content;
-      compiledPrompt = typeof content === "string"
-        ? content.replace(/^\s*```(?:text)?\s*/i, "").replace(/\s*```\s*$/, "").trim()
-        : "";
-      console.log("Image edit prompt compiled", {
+      const promptTokens = result?.usage?.prompt_tokens;
+      const completionTokens = result?.usage?.completion_tokens;
+      if (Number.isInteger(promptTokens) && Number.isInteger(completionTokens) && promptTokens >= 0 && completionTokens >= 0) {
+        compilerActualNeurons = Math.ceil(promptTokens * 0.0055 + completionTokens * 0.0364);
+      }
+      const content = result?.choices?.[0]?.message?.content;
+      compiledPrompt = typeof content === "string" ? content.trim() : "";
+      console.log("Image edit prompt compiled with GLM", {
         requestId,
-        inputTokens: Number(result.usage?.prompt_tokens || 0),
-        outputTokens: Number(result.usage?.completion_tokens || 0),
-        providerCostUsd: Number.isFinite(Number(result.usage?.cost)) ? Number(result.usage.cost) : null,
+        inputTokens: Number(result?.usage?.prompt_tokens || 0),
+        outputTokens: Number(result?.usage?.completion_tokens || 0),
       });
     } finally {
       clearTimeout(timeout);
     }
   } catch (error) {
-    console.error("Image edit prompt compilation failed", { requestId, code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80) });
-    return fail("دستور ویرایش برای موتور تصویر به‌درستی آماده نشد؛ سهمیه‌ای مصرف نشده است. دوباره تلاش کن.", 502, cors);
+    await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, null, "conservative_reservation_after_provider_error")
+      .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
+    console.error("GLM image edit prompt compilation failed", {
+      requestId,
+      code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80),
+    });
+    return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه رزروشده برای احتیاط محاسبه شد. دوباره تلاش کن.", 502, cors);
   }
+  await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
+    .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
   if (!compiledPrompt || compiledPrompt.length > 1600) {
-    return fail("دستور نهایی ویرایش معتبر نیست؛ سهمیه‌ای مصرف نشده است.", 502, cors);
+    return fail("دستور نهایی ویرایش معتبر نیست؛ مصرف GLM در سهمیه روزانه ثبت شده است.", 502, cors);
   }
 
   const decodedImages: Array<{ bytes: Uint8Array; mime: string; extension: string }> = [];
@@ -223,8 +289,10 @@ export async function handleImageEditApi(
     paths.push(path);
   }
 
+  const processingMode = explicitlyRequestsComposition(prompt) ? "COMPOSITE" : "INDEPENDENT";
+  const queuedPrompt = "[[LOKAL_IMAGE_MODE:" + processingMode + "]]\n" + compiledPrompt;
   const { data, error } = await db.rpc("armex_enqueue_image_edit_multi", {
-    p_user_id: userId, p_request_id: requestId, p_prompt: compiledPrompt, p_input_storage_paths: paths,
+    p_user_id: userId, p_request_id: requestId, p_prompt: queuedPrompt, p_input_storage_paths: paths,
   });
   if (error || !data) {
     // A transport error can be ambiguous: the transaction may have committed.
@@ -249,6 +317,6 @@ export async function handleImageEditApi(
     success: true, duplicate: data.duplicate === true,
     job: { id: data.job_id, status: data.status || "queued" },
     quota: { used: data.used ?? null, limit: 5 }, model: MODEL, credits_charged: 0,
-    input_count: paths.length,
+    input_count: paths.length, processing_mode: processingMode.toLowerCase(),
   }, 202, cors);
 }

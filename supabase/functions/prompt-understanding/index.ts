@@ -28,7 +28,19 @@ const corsFor = (origin: string | null): Record<string, string> => {
     .split(",").map((value) => value.trim()).filter(Boolean);
   const allowed = [...new Set([...configured, "https://lokal-ai.net", "https://www.lokal-ai.net",
     "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev"] )];
-  const accepted = origin && allowed.includes(origin) ? origin : "";
+  const accepted = (() => {
+    if (!origin) return "";
+    if (allowed.includes(origin)) return origin;
+    try {
+      const parsed = new URL(origin);
+      const hostname = parsed.hostname.toLowerCase();
+      const cloudflarePreview = parsed.protocol === "https:" &&
+        (hostname === "armex-ai-studio.pages.dev" || hostname.endsWith(".armex-ai-studio.pages.dev"));
+      return cloudflarePreview ? origin : "";
+    } catch {
+      return "";
+    }
+  })();
   return {
     ...(accepted ? { "Access-Control-Allow-Origin": accepted } : {}),
     "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",

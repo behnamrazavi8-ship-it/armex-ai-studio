@@ -1,0 +1,445 @@
+import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
+const $ = (selector) => document.querySelector(selector);
+const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
+const fill = (select, values, placeholder) => {
+  if (!select) return;
+  select.replaceChildren();
+  if (!values.length) {
+    const option = document.createElement("option"); option.value = ""; option.textContent = placeholder;
+    select.append(option); select.disabled = true; return;
+  }
+  values.forEach((value) => { const option = document.createElement("option"); option.value = String(value); option.textContent = String(value); select.append(option); });
+  select.disabled = false;
+};
+const unique = (values) => [...new Set((Array.isArray(values) ? values : []).map(String).filter(Boolean))];
+
+export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalance }) {
+  let catalog = null;
+  let loadPromise = null;
+  const activePolls = new Set();
+  const pendingKey = (userId) => "lokal_zharf_video_pending_v1:i2v:" + userId;
+  const savePending = (userId, jobId) => {
+    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  };
+  const readPending = (userId) => {
+    try {
+      const value = JSON.parse(localStorage.getItem(pendingKey(userId)) || "null");
+      return value && typeof value.jobId === "string" ? value.jobId : "";
+    } catch { return ""; }
+  };
+  const clearPending = (userId) => {
+    try { localStorage.removeItem(pendingKey(userId)); } catch {}
+  };
+  const studios = {
+    i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
+    t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",progress:"#zharf-t2v-progress",output:"#zharf-t2v-output" },
+  };
+  const modelsFor = (type) => (catalog?.models || []).filter((model) => model.type === type);
+  const setStatus = (config, message, error = false) => {
+    const target = $(config.status);
+    if (!target) return;
+    target.textContent = message;
+    target.classList.toggle("error", error);
+  };
+  const renderGenerationProgress = (config, stage, status, detail = "", percent = null) => {
+    if (config !== studios.t2v) return;
+    const panel = $(config.progress);
+    if (!panel) return;
+    const failed = ["failed", "canceled", "expired"].includes(status);
+    const complete = ["completed", "billing_review"].includes(status);
+    const stageName = String(stage || "provider_processing");
+    const caption = panel.querySelector("[data-zharf-progress-caption]");
+    const description = panel.querySelector("[data-zharf-progress-detail]");
+    const track = panel.querySelector("[data-zharf-progress-track]");
+    const bar = panel.querySelector("[data-zharf-progress-bar]");
+    const message = String(detail || (stageName === "downloading" ? "در حال دریافت فایل ویدئو…" : stageName === "saving" ? "در حال ذخیره ویدئو…" : "موتور ژرف در حال تولید فریم‌های ویدئو است…"));
+    const numericPercent = Number(percent);
+    const hasPercent = percent !== null && percent !== undefined && Number.isFinite(numericPercent) && numericPercent >= 0 && numericPercent <= 100;
+    if (caption) caption.textContent = complete ? "ویدئو آماده است"
+      : failed ? "تولید ویدئو ناموفق بود"
+      : status === "submission_unknown" ? "در حال بررسی درخواست قبلی؛ تولید جدیدی آغاز نشده است"
+      : status === "submitting" ? "در حال بررسی ثبت درخواست قبلی…"
+      : stageName === "provider_ready" ? "تولید تمام شد؛ دریافت فایل آغاز می‌شود"
+      : stageName === "downloading" ? "در حال دانلود ویدئو…"
+      : stageName === "saving" ? "در حال ذخیره ویدئو…"
+      : stageName === "finalizing" ? "در حال نهایی‌سازی هزینه…"
+      : stageName === "provider_check" ? "در حال بررسی و آماده‌سازی درخواست…"
+      : "موتور ژرف در حال تولید ویدئو…";
+    if (description) description.textContent = message;
+    if (track) {
+      track.classList.toggle("is-indeterminate", !failed && !complete && !hasPercent);
+      track.classList.toggle("is-complete", complete);
+      track.classList.toggle("is-failed", failed);
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      if (hasPercent) track.setAttribute("aria-valuenow", String(Math.round(numericPercent)));
+      else track.removeAttribute("aria-valuenow");
+    }
+    if (bar) bar.style.width = complete ? "100%" : hasPercent ? numericPercent + "%" : "";
+    panel.hidden = failed || complete;
+    panel.classList.toggle("is-active", !failed && !complete);
+    panel.dataset.stage = stageName;
+    panel.setAttribute("aria-label", message);
+    panel.setAttribute("aria-hidden", String(failed || complete));
+  };
+  const quoteFor = (model, duration, resolution) => {
+    if (Array.isArray(model?.resolution_rates) && model.resolution_rates.length) {
+      const rate = model.resolution_rates.find((item) => String(item.resolution).toLowerCase() === String(resolution).toLowerCase());
+      return rate?.prices_by_duration?.find((item) => Number(item.duration_seconds) === duration) || null;
+    }
+    return model?.durations?.find((item) => Number(item.duration_seconds) === duration) || null;
+  };
+  const renderPrice = (config, type) => {
+    const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
+    const duration = Number($(config.duration)?.value);
+    const resolution = String($(config.resolution)?.value || "");
+    const quote = quoteFor(model, duration, resolution);
+    const target = $(config.price);
+    if (!target) return;
+    const button = $(config.button);
+    if (!quote) {
+      target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است.";
+      if (button) button.disabled = true;
+      return;
+    }
+    target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان.";
+    if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
+  };
+  const renderStudio = (config, type) => {
+    const models = modelsFor(type);
+    const modelSelect = $(config.model);
+    const previousModel = modelSelect?.value;
+    fill(modelSelect, models.map((model) => model.id), "مدل فعالی برای این ابزار در کاتالوگ نیست");
+    if (modelSelect && models.length) {
+      [...modelSelect.options].forEach((option, index) => { option.textContent = models[index]?.name ? models[index].name + " · " + models[index].id : option.value; });
+      if (models.some((model) => model.id === previousModel)) modelSelect.value = previousModel;
+    }
+    const model = models.find((item) => item.id === modelSelect?.value) || models[0];
+    const durationSelect = $(config.duration), previousDuration = durationSelect?.value;
+    fill(durationSelect, (model?.durations || []).map((item) => item.duration_seconds), "مدت پشتیبانی‌شده موجود نیست");
+    if (durationSelect && model?.durations?.some((item) => String(item.duration_seconds) === previousDuration)) durationSelect.value = previousDuration;
+    const ratioSelect = $(config.ratio), previousRatio = ratioSelect?.value;
+    fill(ratioSelect, unique(model?.aspect_ratios), "نسبت تصویر اعلام نشده");
+    if (ratioSelect && [...ratioSelect.options].some((option) => option.value === previousRatio)) ratioSelect.value = previousRatio;
+    const resolutionSelect = $(config.resolution), previousResolution = resolutionSelect?.value;
+    fill(resolutionSelect, unique(model?.resolutions), "وضوح اعلام نشده");
+    if (resolutionSelect && [...resolutionSelect.options].some((option) => option.value === previousResolution)) resolutionSelect.value = previousResolution;
+    renderPrice(config, type);
+  };
+  const loadCatalog = async () => {
+    if (catalog) return catalog;
+    if (loadPromise) return loadPromise;
+    loadPromise = (async () => {
+      const response = await fetch("/api/video-pricing", { headers: { Accept:"application/json" }, cache:"no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true || !Array.isArray(result.models)) throw new Error(result.error || "کاتالوگ زندهٔ سامانه دریافت نشد.");
+      catalog = result; return result;
+    })();
+    try { return await loadPromise; } finally { loadPromise = null; }
+  };
+  const currentSession = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("برای ساخت ویدئو ابتدا وارد حساب کاربری شو.");
+    return session;
+  };
+  const uploadI2VImage = async (session, file) => {
+    if (!file || !["image/jpeg","image/png","image/webp"].includes(file.type) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      throw new Error("تصویر باید JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشد.");
+    }
+    const conversation = await callArmexApi(session, "", { action:"create_conversation", title:"ساخت ویدئو با سامانه" });
+    if (!conversation.success || !conversation.conversation?.id) throw new Error(conversation.error || "ایجاد فضای خصوصی تصویر ناموفق بود.");
+    const reservation = await callArmexApi(session, "", {
+      action:"create_media_upload", conversation_id:conversation.conversation.id,
+      filename:file.name, mime_type:file.type, size_bytes:file.size,
+    });
+    if (!reservation.success || !reservation.attachment_id || !reservation.path || !reservation.token || !reservation.bucket) {
+      throw new Error(reservation.error || "مجوز آپلود امن تصویر دریافت نشد.");
+    }
+    const response = await fetch("/api/video-image-upload", {
+      method:"POST",
+      headers:{
+        apikey:supabase.supabaseKey, authorization:"Bearer "+session.access_token,
+        "x-lokal-upload-bucket":reservation.bucket,"x-lokal-upload-path":reservation.path,
+        "x-lokal-upload-token":reservation.token,"x-lokal-upload-size":String(file.size),
+        "content-type":file.type,
+      },
+      body:file,cache:"no-store",
+    });
+    const uploaded = await response.json().catch(() => ({}));
+    if (!response.ok || uploaded.success !== true || uploaded.uploaded !== true) throw new Error(uploaded.error || "آپلود تصویر ناموفق بود.");
+    const finalized = await callArmexApi(session, "", { action:"complete_media_upload", attachment_id:reservation.attachment_id });
+    if (!finalized.success || finalized.attachment?.status !== "ready") throw new Error(finalized.error || "تأیید تصویر آپلودشده ناموفق بود.");
+    return reservation.attachment_id;
+  };
+  const showOutput = (config, job, metadata = {}) => {
+    const target = $(config.output);
+    if (!target || !job.video_url) return;
+    const isT2V = config === studios.t2v;
+    let mountTarget = target;
+    let filename = config === studios.i2v ? "lokal-ai-zharf-i2v" : "lokal-ai-zharf-t2v";
+    if (isT2V) {
+      const jobId = String(job.id || metadata.id || "latest");
+      let card = [...target.children].find((item) => item.dataset.zharfJobId === jobId);
+      if (!card) {
+        card = document.createElement("article");
+        card.className = "zharf-video-history-item";
+        card.dataset.zharfJobId = jobId;
+        const heading = document.createElement("div");
+        heading.className = "zharf-video-history-heading";
+        const title = document.createElement("strong");
+        title.textContent = metadata.created_at
+          ? "ویدئوی تولیدشده · " + new Date(metadata.created_at).toLocaleString("fa-IR")
+          : "ویدئوی تولیدشده";
+        const model = document.createElement("span");
+        model.textContent = metadata.model || "";
+        heading.append(title, model);
+        const player = document.createElement("div");
+        player.className = "zharf-video-history-player";
+        card.append(heading, player);
+        target.prepend(card);
+      }
+      mountTarget = card.querySelector(".zharf-video-history-player") || card;
+      filename += "-" + jobId.slice(0, 8);
+    }
+    mountZharfVideoOutput(mountTarget, job.video_url, {
+      filename,
+      onStatus: (message, error = false) => setStatus(config, message, error),
+    });
+  };
+  const poll = async (config, jobId, session, type) => {
+    const pollKey = type + ":" + jobId;
+    if (activePolls.has(pollKey)) return;
+    activePolls.add(pollKey);
+    const labels = {
+      processing:"سامانه در حال ساخت ویدئو است؛ وضعیت هر ۸ ثانیه بررسی می‌شود…",
+      submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست سامانه؛ رزرو اولیه حفظ شده است…",
+      completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
+      failed:"ساخت ویدئو ناموفق شد.",
+      canceled:"درخواست لغو شد.",
+      expired:"درخواست منقضی شد.",
+      billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
+    };
+    const progressLabels = {
+      provider_check:"در حال بررسی درخواست و آماده‌سازی موتور تولید ویدئو…",
+      provider_processing:"موتور ژرف در حال تولید فریم‌های ویدئو است؛ این فرایند ممکن است چند دقیقه طول بکشد.",
+      provider_ready:"تولید ویدئو تمام شد؛ دریافت فایل MP4 آغاز می‌شود.",
+      downloading:"در حال دانلود فایل ویدئو از ژرف…",
+      saving:"در حال ذخیره و اعتبارسنجی فایل در فضای خصوصی LOKAL…",
+      finalizing:"در حال ثبت نتیجه و نهایی‌سازی هزینه…",
+      completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
+    };
+    let completedWithoutUrlAttempts = 0;
+    try {
+      while (true) {
+        try {
+          const result = await callArmexApi(session, "?action=zharf_video_status&job_id="+encodeURIComponent(jobId));
+          if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
+          const job = result.job;
+          const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
+          const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
+          const refundConfirmed = job.refunded === true;
+          const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
+          const statusMessage = refundTerminal
+            ? refundConfirmed
+              ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
+              : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
+            : stageMessage;
+          if (type === "t2v") {
+            renderGenerationProgress(config, job.progress_stage, job.status, mismatch
+              ? "درخواست در حال بررسی است."
+              : statusMessage, job.progress_percent);
+            setStatus(config, mismatch ? "درخواست به‌دلیل اختلاف مبلغ در حال پیگیری است؛ رزرو اولیه حفظ شده است." : "", refundTerminal && !refundConfirmed);
+          } else {
+            setStatus(config, mismatch
+              ? "درخواست در حال بررسی است."
+              : statusMessage, refundTerminal && !refundConfirmed);
+          }
+          if (job.status === "completed" || job.status === "billing_review") {
+            if (job.video_url) {
+              showOutput(config, job);
+              completedWithoutUrlAttempts = 0;
+            } else {
+              completedWithoutUrlAttempts++;
+              setStatus(config, "ویدئو در سرور تکمیل شده؛ در حال دریافت پیوند امن پخش ("+completedWithoutUrlAttempts+"/6)…");
+              if (completedWithoutUrlAttempts < 6) {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                continue;
+              }
+              setStatus(config, "ویدئو تکمیل شده اما پیوند پخش صادر نشد؛ نتیجه محفوظ است و می‌توانی دوباره استودیو را باز کنی.", true);
+            }
+          }
+          if ((job.status === "completed" && Boolean(job.video_url)) || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
+            if (type === "i2v") clearPending(session.user.id);
+            const button = $(config.button); if (button) button.disabled = false;
+            await loadWalletBalance?.(session);
+            return;
+          }
+        } catch (error) {
+          const errorMessage = String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است.");
+          if (type === "t2v") {
+            const panel = $(config.progress);
+            const detail = panel?.querySelector("[data-zharf-progress-detail]");
+            if (panel) panel.hidden = false;
+            if (detail) detail.textContent = errorMessage + " · رزرو اعتبار حفظ شده است.";
+            setStatus(config, "", true);
+          } else setStatus(config, errorMessage, true);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 8000));
+      }
+    } finally {
+      activePolls.delete(pollKey);
+    }
+  };
+  const submit = async (type) => {
+    const config = studios[type], button = $(config.button);
+    if (!config || !button || button.disabled) return;
+    button.disabled = true;
+    if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "در حال بررسی حساب و آماده‌سازی درخواست امن برای سامانه…");
+    setStatus(config, type === "t2v" ? "" : "در حال بررسی حساب و آماده‌سازی درخواست امن…");
+    let session = null;
+    try {
+      session = await currentSession();
+      await loadCatalog();
+      const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
+      if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ سامانه موجود نیست.");
+      const prompt = String($(config.prompt)?.value || "").trim();
+      if (!prompt || prompt.length > 1800) throw new Error("توضیح ویدئو باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
+      const duration = Number($(config.duration)?.value);
+      const ratio = String($(config.ratio)?.value || "");
+      const resolution = String($(config.resolution)?.value || "");
+      const quote = quoteFor(model, duration, resolution);
+      const supportedRatios = unique(model.aspect_ratios);
+      const supportedResolutions = unique(model.resolutions);
+      if (!quote || (supportedRatios.length && !supportedRatios.includes(ratio)) || (supportedResolutions.length && !supportedResolutions.includes(resolution))) {
+        throw new Error("مدت یا مشخصات انتخاب‌شده با کاتالوگ زندهٔ این مدل سازگار نیست.");
+      }
+      setStatus(config, "در حال ثبت درخواست و رزرو اعتبار…");
+      let attachmentId = "";
+      if (type === "i2v") {
+        const file = $(config.image)?.files?.[0];
+        attachmentId = await uploadI2VImage(session, file);
+      }
+      const requestId = crypto.randomUUID();
+      const result = await callArmexApi(session, "", {
+        action:"create_zharf_video", request_id:requestId, model:model.id, prompt,
+        duration_seconds:duration,
+        ...(ratio ? { aspect_ratio:ratio } : {}),
+        ...(resolution ? { resolution } : {}),
+        ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
+      });
+      if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
+      if (type === "i2v") savePending(session.user.id, result.job.id);
+      if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
+      else setStatus(config, "درخواست ثبت شد؛ در حال پیگیری وضعیت…");
+      await poll(config, result.job.id, session, type);
+    } catch (error) {
+      const responsePayload = error?.payload || {};
+      const ambiguousSubmissionCodes = new Set([
+        "provider_job_id_conflict", "zharf_reconciliation_required",
+        "provider_job_persistence_failed", "provider_submission_unknown",
+        "provider_response_unverified", "provider_cost_unverified",
+        "submission_transport_unknown",
+      ]);
+      if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
+        const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست سامانه نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
+        if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", message);
+        setStatus(config, type === "t2v" ? "" : message, true);
+        try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
+        return; // Keep generation disabled: the provider may already have accepted this paid request.
+      }
+      const message = String(error?.message || "ساخت ویدئو ناموفق بود.");
+      if (type === "t2v") renderGenerationProgress(config, "provider_check", "failed", message);
+      setStatus(config, message, true);
+      button.disabled = false;
+      if (error?.status === 402) {
+        const walletLink = document.querySelector('[data-page="wallet"]');
+        if (walletLink) walletLink.click();
+      }
+    }
+  };
+  Object.entries(studios).forEach(([type, config]) => {
+    $(config.model)?.addEventListener("change", () => { if (catalog) renderStudio(config,type); });
+    $(config.duration)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
+    $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
+    $(config.button)?.addEventListener("click", () => void submit(type));
+    if (config.image && config.imageName) $(config.image)?.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      const target = $(config.imageName);
+      if (target) target.textContent = file ? file.name+" · "+format(file.size/1024)+" کیلوبایت" : "تصویر هنوز انتخاب نشده است.";
+    });
+  });
+  const openStudio = async (type) => {
+    const config = studios[type]; if (!config || !$(config.model)) return;
+    setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ سامانه…");
+    if (type === "t2v") { const progress = $(config.progress); if (progress) progress.hidden = true; }
+    try {
+      await loadCatalog(); renderStudio(config,type);
+      if (type === "t2v") {
+        setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
+        const session = await currentSession();
+        const recent = await callArmexApi(session, "?action=zharf_video_recent");
+        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
+        const completedJobs = recent.jobs.filter((job) => ["completed", "billing_review"].includes(job.status));
+        let restoredCount = 0;
+        for (const previous of completedJobs) {
+          try {
+            const restored = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(previous.id));
+            if (restored?.success && restored.job?.video_url) {
+              showOutput(config, restored.job, previous);
+              restoredCount++;
+            }
+          } catch {
+            // One expired signed URL or unavailable historical item must not hide the remaining videos.
+          }
+        }
+        // Only provider-confirmed processing jobs are eligible for automatic browser polling.
+        // Ambiguous "submitting"/"submission_unknown" rows have no verified provider ID;
+        // reopening the studio must never keep retrying their status forever.
+        const ambiguousJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status));
+        const activeJobs = recent.jobs.filter((job) => job.status === "processing");
+        const latestActive = activeJobs[0];
+        if (latestActive?.id) {
+          const button = $(config.button);
+          if (button) button.disabled = true;
+          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست تأییدشدهٔ قبلی در حال پردازش است.");
+          setStatus(config, restoredCount ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی بازیابی شد؛ یک درخواست تأییدشده در حال پردازش است." : "");
+          void poll(config, latestActive.id, session, "t2v");
+        } else {
+          const button = $(config.button);
+          if (button) button.disabled = false;
+          const historyMessage = restoredCount
+            ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
+            : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
+          setStatus(config, ambiguousJobs.length
+            ? "یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ پیگیری خودکار آن متوقف است و با باز کردن استودیو دوباره بررسی نمی‌شود. " + historyMessage
+            : historyMessage);
+          const progress = $(config.progress);
+          if (progress) progress.hidden = true;
+        }
+      } else {
+        setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
+        const session = await currentSession();
+        let previousJobId = readPending(session.user.id);
+        if (!previousJobId) {
+          const active = await callArmexApi(session, "?action=zharf_video_active");
+          if (!active?.success || !Array.isArray(active.jobs)) throw new Error(active?.error || "بازیابی درخواست فعال سامانه ناموفق بود.");
+          const previous = active.jobs.find((job) => String(job.model || "").includes("image-to-video"));
+          previousJobId = previous?.id || "";
+        }
+        if (previousJobId) {
+          const button = $(config.button);
+          if (button) button.disabled = true;
+          setStatus(config, "درخواست قبلی تصویر‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است.");
+          void poll(config, previousJobId, session, "i2v");
+        } else {
+          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست فعال یا بازیابی‌نشده‌ای برای تصویر‌به‌ویدئو پیدا نشد.");
+        }
+      }
+    } catch (error) {
+      const price = $(config.price); if (price) price.textContent = String(error?.message || "دریافت تعرفه ناموفق بود.");
+      const button = $(config.button); if (button) button.disabled = true;
+    }
+  };
+  window.addEventListener("lokal:open-zharf-video-studio", (event) => void openStudio(event.detail?.type === "i2v" ? "i2v" : "t2v"));
+  void loadCatalog().then(() => { Object.entries(studios).forEach(([type,config]) => renderStudio(config,type)); }).catch(() => {});
+}
