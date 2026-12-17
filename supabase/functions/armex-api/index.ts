@@ -1189,7 +1189,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const zharfImageGetAction = url.searchParams.get("action") || "";
-  if (request.method === "GET" && ["zharf_image_status", "zharf_image_history"].includes(zharfImageGetAction)) {
+  if (request.method === "GET" && ["zharf_image_status", "zharf_image_history", "zharf_image_catalog"].includes(zharfImageGetAction)) {
     return await handleZharfImageApi(db, userId, zharfImageGetAction, null, url.searchParams.get("job_id") || "", cors);
   }
 
