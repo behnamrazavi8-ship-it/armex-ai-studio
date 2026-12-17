@@ -121,10 +121,10 @@ export async function onRequestGet({ request }) {
         ? Array.from({ length: 27 }, (_, index) => index + 4)
         : id === "wan-3-0-image-to-video"
           ? Array.from({ length: 29 }, (_, index) => index + 2)
-          : id === "seedance-2-5-flash-text-to-video-basic"
+          : id.startsWith("seedance-2-5-flash-")
             ? Array.from({ length: 27 }, (_, index) => index + 4)
-            : id === "kling-v4-flash-text-to-video"
-              ? Array.from({ length: 28 }, (_, index) => index + 3)
+            : id.startsWith("kling-v4-flash-")
+              ? Array.from({ length: 18 }, (_, index) => index + 3)
               : id.startsWith("minimax-h3-hyper-")
                 ? Array.from({ length: 12 }, (_, index) => index + 4)
                 : id === "wan-2-7-pro-image-to-video"
