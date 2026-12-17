@@ -983,22 +983,31 @@ else{
  };
  const imageGenerationQuota=document.getElementById("imageGenerationQuota");
  const refreshImageGenerationQuota=async session=>{
-  if(!imageGenerationQuota||!session){if(imageGenerationQuota)imageGenerationQuota.textContent="برای مشاهده سهمیه وارد حساب شو";return}
+  const generateButton=document.getElementById("generateImage");
+  if(!imageGenerationQuota||!session){
+   if(imageGenerationQuota)imageGenerationQuota.textContent="برای مشاهده سهمیه وارد حساب شو";
+   if(generateButton)generateButton.disabled=true;
+   return;
+  }
   imageGenerationQuota.textContent="در حال دریافت وضعیت سهمیه مشترک روزانه Cloudflare…";
   try{
    const result=await callArmexApi(session,"?action=image_generation_quota");
    if(result.success!==true||!result.cloudflare_daily_quota)throw new Error(result.error||"quota_unavailable");
    const q=result.cloudflare_daily_quota;
    if(q.analytics_stale){
-    imageGenerationQuota.textContent="سهمیه روزانه در حال همگام‌سازی است؛ تا تازه‌شدن آمار Cloudflare، تولید تصویر موقتاً متوقف می‌ماند.";
+    if(generateButton)generateButton.disabled=true;
+    imageGenerationQuota.textContent="آمار سهمیه Cloudflare تازه نیست؛ تا همگام‌سازی دوباره، تولید تصویر متوقف است.";
     return;
    }
    const remaining=Math.max(0,Number(q.remaining_neurons||0));
    const safeLimit=Math.max(0,Number(q.safe_limit_neurons??9500));
    const used=Math.max(0,Number(q.effective_used_neurons||0));
    imageGenerationQuota.textContent="سهمیه مشترک امروز: "+remaining.toLocaleString("fa-IR")+" Neurons باقی‌مانده از "+safeLimit.toLocaleString("fa-IR")+" · مصرف‌شده: "+used.toLocaleString("fa-IR")+" · مشترک بین تولید تصویر، ویرایش و Prompt Workshop · بازنشانی ۰۰:۰۰ UTC";
+   if(generateButton)generateButton.disabled=remaining<=0;
+   if(remaining<=0)imageGenerationQuota.textContent="سهمیه مشترک روزانه تمام شده است؛ تولید تصویر تا بازنشانی ۰۰:۰۰ UTC غیرفعال است و هیچ مبلغی از کیف پول کسر نمی‌شود.";
   }catch(error){
-   imageGenerationQuota.textContent="وضعیت سهمیه روزانه فعلاً قابل دریافت نیست؛ برای جلوگیری از مصرف خارج از سهمیه، تولید تا تأیید وضعیت متوقف می‌ماند.";
+   if(generateButton)generateButton.disabled=true;
+   imageGenerationQuota.textContent="نسخه جدید سهمیه هنوز روی سرور فعال نیست یا وضعیت آن قابل تأیید نیست؛ برای جلوگیری از برداشت ناخواسته، تولید تصویر موقتاً غیرفعال است.";
   }
  };
  const loadImageGallery=async session=>{
