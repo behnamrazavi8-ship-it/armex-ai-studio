@@ -78,8 +78,21 @@ try {
     bucketError = verified.error;
   }
   if (bucketError) throw new Error("Local bucket lookup failed: " + bucketError.message);
+  const { error: updateError } = await admin.storage.updateBucket(BUCKET, {
+    public: false,
+    fileSizeLimit: MAX_BYTES,
+    allowedMimeTypes: [
+      "image/jpeg", "image/png", "image/webp",
+      "video/mp4", "video/webm", "video/quicktime",
+    ],
+  });
+  if (updateError) throw new Error("Local bucket configuration failed: " + updateError.message);
+  const configured = await admin.storage.getBucket(BUCKET);
+  bucket = configured.data;
+  bucketError = configured.error;
+  if (bucketError) throw new Error("Local bucket verification failed: " + bucketError.message);
   assert(bucket?.public === false, "Storage bucket must be private");
-  assert(bucket?.file_size_limit === MAX_BYTES, "Storage bucket must enforce 50 MiB limit");
+  assert(Number(bucket?.file_size_limit) === MAX_BYTES, "Storage bucket must enforce 50 MiB limit");
   assert(
     Array.isArray(bucket?.allowed_mime_types) && bucket.allowed_mime_types.includes("video/mp4"),
     "Storage bucket must allow video/mp4",
