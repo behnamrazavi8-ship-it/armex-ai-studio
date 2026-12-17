@@ -282,12 +282,12 @@ export async function handleZharfImageApi(
   }
   const gptSize = model === "gpt-image-2" ? GPT_SIZE_BY_ASPECT[aspect] : undefined;
   if (model === "gpt-image-2" && !gptSize) return fail("اندازهٔ تصویر برای نسبت انتخاب‌شده معتبر نیست.",400,cors);
-  const extraParams = object(extraModel?.params) || {};
-  const params = {
-    ...(model === "gpt-image-2" || extraParams.resolution ? { resolution } : {}),
-    ...(model === "gpt-image-2" || extraParams.aspect_ratio ? { aspect_ratio: aspect } : {}),
-    ...(model === "gpt-image-2" ? { quality, size:gptSize } : extraParams.quality ? { quality } : {}),
-  };
+  // Keep the existing GPT Image 2 and FLUX 3 Klein controls unchanged.
+  // New fixed-price models use provider defaults unless their own selector is added later.
+  const usesLegacyImageOptions = model === "gpt-image-2" || model === "flux-3-image-klein";
+  const params = usesLegacyImageOptions
+    ? { resolution, aspect_ratio: aspect, ...(model === "gpt-image-2" ? { quality, size:gptSize } : {}) }
+    : {};
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_image_job", {
     p_user_id:userId,p_request_id:body.request_id,p_model:model,p_prompt:prompt,
     p_parameters:params,p_reserved_toman:price.finalToman,
@@ -347,9 +347,11 @@ export async function handleZharfImageApi(
     const payload: Row = {
       model: extraModel ? String(extraModel.id) : model,
       prompt, n:1,
-      ...(model === "gpt-image-2" || extraParams.aspect_ratio ? { aspect_ratio:aspect } : {}),
-      ...(model === "gpt-image-2" || extraParams.resolution ? { resolution } : {}),
     };
+    if (usesLegacyImageOptions) {
+      payload.resolution = resolution;
+      payload.aspect_ratio = aspect;
+    }
     if (model === "gpt-image-2") {
       payload.quality = quality;
       payload.size = gptSize;
