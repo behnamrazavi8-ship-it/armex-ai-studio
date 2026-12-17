@@ -909,7 +909,7 @@ else{
   const total=base+(legacy?0:5000);
   if(imageCostNote)imageCostNote.textContent=legacy
    ?"مدل: FLUX.1 Schnell · بدون کسر از کیف پول · سهمیه مشترک روزانه Cloudflare به وقت UTC"
-   :"مدل: "+label+" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):"")+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان";
+   :"مدل: "+label+(extraModel?"":" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):""))+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان";
   if(imageButton){
    imageButton.disabled=!ready||(legacy&&(!imageQuotaReady||imageQuotaRemaining<=0));
    imageButton.textContent=legacy?"ساخت تصویر · سهمیه روزانه":"ساخت تصویر · "+formatImageToman(total)+" تومان";
