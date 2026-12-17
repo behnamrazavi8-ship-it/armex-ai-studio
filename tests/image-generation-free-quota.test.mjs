@@ -65,7 +65,8 @@ test("daily quota status is visible and FLUX UI no longer advertises 5000 toman"
   assert.match(html, /سهمیه مشترک روزانه Cloudflare/);
   assert.match(html, /بدون کسر از کیف پول/);
   assert.match(html, /نسخه جدید سهمیه هنوز روی سرور فعال نیست/);
-  assert.match(html, /if\(generateButton\)generateButton\.disabled=true/);
+  assert.match(html, /imageQuotaReady=false/);
+  assert.match(html, /imageQuotaRemaining<=0/);
   assert.doesNotMatch(html, /هزینه هر تصویر: ۵٬۰۰۰ تومان/);
   assert.doesNotMatch(html, /ساخت تصویر · ۵٬۰۰۰ تومان/);
 });
