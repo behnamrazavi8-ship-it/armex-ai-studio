@@ -182,13 +182,21 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   .chat-compose-tools{min-width:0;max-width:100%}
   .chat-model-picker{min-width:0;max-width:100%}
   .chat-model-picker select{width:min(150px,34vw);max-width:150px;min-width:0}
-  .chat-compose-tools>button{flex:0 0 auto;min-width:0;white-space:nowrap}
+  .chat-compose-tools>button{display:inline-flex;flex:0 0 auto;min-width:0;white-space:nowrap}
+  #chat-send{display:inline-flex!important;visibility:visible!important;flex:0 0 auto}
   @media(max-width:560px){
-   .chat-compose-actions{width:100%;min-width:0}
-   .chat-compose-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;width:100%;min-width:0}
-   .chat-compose-tools>.chat-model-picker{grid-column:1/-1;width:100%;display:flex;justify-content:flex-start}
-   .chat-model-picker select{width:min(160px,42vw);max-width:160px}
-   #chat-history-toggle,#chat-attach,#chat-send{width:100%;max-width:100%;padding-inline:7px}
+   .chat-compose-actions{display:flex;width:100%;min-width:0;justify-content:space-between;align-items:center}
+   .chat-compose-tools{display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;gap:5px;width:100%;min-width:0;max-width:100%}
+   .chat-compose-tools>.chat-model-picker{display:flex;flex:0 1 auto;align-items:center;gap:4px;width:auto;min-width:0;max-width:none;white-space:nowrap}
+   .chat-model-picker select{flex:0 1 auto;width:clamp(88px,29vw,128px);min-width:0;max-width:128px;padding:4px 5px;font-size:9px}
+   #chat-history-toggle,#chat-attach,#chat-send{display:inline-flex!important;flex:0 0 auto;width:auto!important;min-width:0;max-width:none;padding:5px 7px;font-size:10px;line-height:1.2;white-space:nowrap;justify-content:center}
+   #chat-send{visibility:visible!important}
+  }
+  @media(max-width:380px){
+   .chat-compose-tools{gap:4px}
+   .chat-model-picker{font-size:9px}
+   .chat-model-picker select{width:clamp(82px,27vw,104px);max-width:104px}
+   #chat-history-toggle,#chat-attach,#chat-send{padding:5px 5px;font-size:9px}
   }
 
  `;
