@@ -139,6 +139,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const updateQuota = async () => {
     const session = await getSession();
     if (!session) { hasSession = false; quotaRemaining = 0; cloudflareRemainingNeurons = 0; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; submit.disabled = true; return; }
+    hasSession = true;
     try {
       const q = await callArmexApi(session, "?action=image_edit_quota");
       quotaRemaining = Number(q.remaining || 0);
