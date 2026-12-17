@@ -54,6 +54,7 @@ test("five paid edit models use the existing editor selector and keep free FLUX 
   assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
   assert.match(editor, /const quotaBlocked = isFreeModel\(\)/);
   assert.match(index, /handleZharfImageEditApi/);
+  assert.match(index, /if \(body\.action === "zharf_image_edit"\)\s*\{\s*return await handleZharfImageEditApi\(db, userId, body, cors\);/);
   assert.match(migration, /p_reserved_toman/);
 });
 
