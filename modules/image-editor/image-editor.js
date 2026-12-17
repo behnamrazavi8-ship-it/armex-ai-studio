@@ -451,5 +451,6 @@ export function initImageEditor({ supabase, callArmexApi }) {
   setInterval(() => {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
   }, 5 * 60 * 1000);
+  updateSelectedModel();
   void updateQuota(); void loadHistory();
 }
