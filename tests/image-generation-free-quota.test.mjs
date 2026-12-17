@@ -27,6 +27,8 @@ test("FLUX prompt compilation and image inference reserve and settle shared Clou
 
   const compiler = api.slice(api.indexOf("const generateImage ="), api.indexOf("const getImageJobStatus ="));
   assert.match(compiler, /@cf\/zai-org\/glm-4\.7-flash/);
+  assert.ok(compiler.indexOf("existingImageJob") < compiler.indexOf("reserveCloudflareAi"));
+  assert.match(compiler, /crypto\.randomUUID\(\)/);
   assert.match(compiler, /reserveCloudflareAi/);
   assert.match(compiler, /settleCloudflareAi/);
   assert.doesNotMatch(compiler, /OPENROUTER_URL|openRouterKey/);
