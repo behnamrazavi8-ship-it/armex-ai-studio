@@ -7,7 +7,7 @@ const index = await readFile(new URL("../supabase/functions/armex-api/index.ts",
 const pricingEndpoint = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
 
 test("selected live video models are explicitly allow-listed and retain their input modalities", () => {
-  for (const id of ["seedance-2-5-flash-text-to-video-basic", "kling-v4-flash-text-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
+  for (const id of ["seedance-2-5-flash-text-to-video-basic", "seedance-2-5-flash-image-to-video-basic", "kling-v4-flash-text-to-video", "kling-v4-flash-image-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
     assert.ok(api.includes(`"${id}"`), `backend missing ${id}`);
     assert.ok(pricingEndpoint.includes(`"${id}"`), `public catalog missing ${id}`);
   }
