@@ -77,6 +77,15 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
   let completed = false;
 
   try {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(jobId) || !uuidPattern.test(userId) || !uuidPattern.test(requestId)) {
+      throw new Error("image_job_identity_invalid");
+    }
+    if (String(job.model || "") !== MODEL || String(job.aspect_ratio || "") !== "1:1" ||
+        String(job.resolution || "") !== "1K" || !String(job.prompt || "").trim() ||
+        String(job.prompt).length > 2048) {
+      throw new Error("unsupported_image_job_configuration");
+    }
     const reservationKey = jobId + ":attempt:" + String(job.attempt_count || 1) + ":flux1-schnell";
     const quota = await reserveCloudflareAi(db, {
       reservationKey,
