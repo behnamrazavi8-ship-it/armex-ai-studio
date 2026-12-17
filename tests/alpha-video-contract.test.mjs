@@ -48,7 +48,7 @@ test("worker never retries an ambiguous Alpha create request", async () => {
   assert.match(transfer, /isIpLiteral/);
   assert.match(worker, /fetchPinnedHttps/);
   assert.match(transfer, /download\.status !== 200/);
-  assert.match(transfer, /contentType !== "video\/mp4" && contentType !== "application\/octet-stream"/);
+  assert.match(transfer, /video_mp4_signature_invalid/);
   const pinned = await read("supabase/functions/alpha-video-worker/pinned-http.ts");
   assert.match(pinned, /Deno\.resolveDns\(host, "A"\)/);
   assert.doesNotMatch(pinned, /Deno\.resolveDns\(host, "AAAA"\)/);
@@ -235,16 +235,17 @@ test("pinned HTTP parser rejects ambiguous or malformed response framing", () =>
   assert.equal(valid.contentLength, 12);
   assert.equal(valid.headers.get("content-type"), "video/mp4");
 
-  const chunked = parsePinnedHttpHeaders(
-    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4"
-  );
-  assert.equal(chunked.chunked, true);
-  assert.equal(chunked.contentLength, null);
   assert.throws(
     () => parsePinnedHttpHeaders(
-      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 12"
+      "HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\nContent-Type: video/mp4"
     ),
-    /pinned_http_ambiguous_body_framing/
+    /pinned_http_transfer_encoding_unsupported/
+  );
+  assert.throws(
+    () => parsePinnedHttpHeaders(
+      "HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\nContent-Length: 12"
+    ),
+    /pinned_http_transfer_encoding_unsupported/
   );
 
   const invalid = [
