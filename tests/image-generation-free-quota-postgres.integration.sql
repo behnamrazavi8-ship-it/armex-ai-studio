@@ -136,5 +136,20 @@ begin
   if not has_table_privilege('service_role', 'public.armex_image_generation_worker_auth', 'SELECT') then
     raise exception 'service_role cannot read worker auth hashes';
   end if;
+  if has_function_privilege('anon', 'public.armex_enqueue_image_generation(uuid,uuid,text,text,text,text,bigint)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.armex_enqueue_image_generation(uuid,uuid,text,text,text,text,bigint)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.armex_enqueue_image_generation(uuid,uuid,text,text,text,text,bigint)', 'EXECUTE') then
+    raise exception 'image enqueue RPC ACL is not service-role-only';
+  end if;
+  if has_function_privilege('anon', 'public.armex_claim_image_job(uuid)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.armex_claim_image_job(uuid)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.armex_claim_image_job(uuid)', 'EXECUTE') then
+    raise exception 'image claim RPC ACL is not service-role-only';
+  end if;
+  if has_function_privilege('anon', 'public.armex_fail_image_job(uuid,uuid,text,boolean)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.armex_fail_image_job(uuid,uuid,text,boolean)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.armex_fail_image_job(uuid,uuid,text,boolean)', 'EXECUTE') then
+    raise exception 'image failure RPC ACL is not service-role-only';
+  end if;
 end;
 $$;
