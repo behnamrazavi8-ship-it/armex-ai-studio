@@ -46,11 +46,12 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
   const payload = object(await response.json()) || {};
   const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
   const row = models.find((item) => String(item.name || "") === config.name &&
-    Array.isArray(item.operations) && item.operations.includes("edit"));
+    item.available !== false && Array.isArray(item.operations) && item.operations.includes("edit"));
   if (!row?.id) throw new Error("IMAGE_EDIT_MODEL_UNAVAILABLE");
   const pricing = object(row.pricing) || {};
   const catalogPrice = Number(pricing.per_unit);
-  if (!Number.isFinite(catalogPrice) || Math.abs(catalogPrice - config.providerZharf) > 0.001) {
+  if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(catalogPrice) ||
+      Math.abs(catalogPrice - config.providerZharf) > 0.001) {
     throw new Error("IMAGE_EDIT_TARIFF_CHANGED");
   }
   return row;
