@@ -222,6 +222,27 @@ const generateImage = async (
     return fail("این مدل هنوز به موتور تولید تصویر متصل نشده است؛ هیچ اعتباری کسر نشده است.", 409, cors);
   }
 
+  // Recover an existing request before invoking the prompt compiler again.
+  // This keeps client retries idempotent and avoids spending Neurons twice.
+  const { data: existingImageJob, error: existingImageError } = await db
+    .from("armex_image_generations")
+    .select("id,status")
+    .eq("user_id", userId)
+    .eq("request_id", requestId)
+    .maybeSingle();
+  if (existingImageError) return fail("Could not recover the existing image request", 500, cors);
+  if (existingImageJob) {
+    return json({
+      success: true,
+      duplicate: true,
+      job: { id: existingImageJob.id, status: existingImageJob.status },
+      credits_charged: 0,
+      quota: "cloudflare_daily_neurons",
+      model: IMAGE_MODEL,
+      prompt_compiled: true,
+    }, 202, cors);
+  }
+
   // Compile mixed-language prompts with Cloudflare GLM. Prompt understanding
   // and FLUX inference both consume the shared daily Cloudflare Neuron quota.
   if (!cloudflareAccountId || !cloudflareApiToken) {
@@ -231,7 +252,7 @@ const generateImage = async (
   let compilerReservationId = "";
   try {
     const reservation = await reserveCloudflareAi(db, {
-      reservationKey: "image-prompt-compiler:" + requestId,
+      reservationKey: "image-prompt-compiler:" + requestId + ":" + crypto.randomUUID(),
       operation: "image_generation_prompt_compile",
       model: "@cf/zai-org/glm-4.7-flash",
       estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 500, 650),
