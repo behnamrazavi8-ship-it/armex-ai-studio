@@ -29,6 +29,7 @@ on:
       - "tests/video-image-upload-proxy.test.ts"
       - "tests/alpha-video-reconciliation.test.mjs"
       - "tests/zharf-video-provider-contract.test.mjs"
+      - "tests/zharf-image-catalog.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
       - "tests/alpha-video-transfer.integration.test.mjs"
       - "supabase/config.toml"
@@ -220,6 +221,9 @@ jobs:
 
       - name: Test Zharf video provider contract and safety gates
         run: node --test tests/zharf-video-provider-contract.test.mjs
+
+      - name: Test read-only live Zharf image catalog
+        run: node --test tests/zharf-image-catalog.test.mjs
 
       - name: Test public video tariff catalog and UI
         run: node --test tests/video-pricing-ui.test.mjs
