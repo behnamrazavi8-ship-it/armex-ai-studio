@@ -11,6 +11,11 @@ const ALLOWED_MODELS = new Set([
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
   "seedance-2-5-video-edit",
+  "seedance-2-5-flash-text-to-video-basic",
+  "kling-v4-flash-text-to-video",
+  "minimax-h3-hyper-text-to-video",
+  "minimax-h3-hyper-image-to-video",
+  "wan-2-7-pro-image-to-video",
 ]);
 const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
@@ -194,8 +199,11 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  const minDuration = model.startsWith("wan-3-0-") ? 2 : modelType(model) === "v2v" ? 4 : 5;
-  const maxDuration = 30;
+  const minDuration = model.startsWith("wan-3-0-") ? 2
+    : model === "kling-v4-flash-text-to-video" ? 3
+    : model === "seedance-2-5-flash-text-to-video-basic" || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
+    : 5;
+  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15 : 30;
   if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
