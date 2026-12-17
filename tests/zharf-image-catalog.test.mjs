@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const api = await readFile(new URL("../supabase/functions/armex-api/zharf-image-api.ts", import.meta.url), "utf8");
+const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 
 test("Zharf image catalog is read-only and uses the public live model endpoint", () => {
   assert.match(api, /action === "zharf_image_catalog"/);
+  assert.match(index, /"zharf_image_catalog"\.includes\(zharfImageGetAction\)/);
   assert.match(api, /BASE \+ "\/models"/);
   assert.match(api, /AbortSignal\.timeout\(15000\)/);
   assert.match(api, /prices_valid_until/);
