@@ -157,7 +157,7 @@ export async function handleZharfImageEditApi(
     form.set("n", "1");
     for (let index = 0; index < images.length; index++) {
       const item = images[index];
-      form.append("image", new Blob([item.bytes.buffer.slice(item.bytes.byteOffset, item.bytes.byteOffset + item.bytes.byteLength)], { type: item.mime }), "reference-" + (index + 1) + "." + item.ext);
+      form.append("image", new Blob([new Uint8Array(item.bytes).buffer as ArrayBuffer], { type: item.mime }), "reference-" + (index + 1) + "." + item.ext);
     }
     const response = await fetch(BASE + "/images/edits", {
       method: "POST",
