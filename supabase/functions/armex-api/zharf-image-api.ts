@@ -180,6 +180,47 @@ export async function handleZharfImageApi(
 ): Promise<Response> {
   if (action === "zharf_image_history") return await history(db,userId,cors);
   if (action === "zharf_image_status") return await status(db,userId,jobId,cors);
+  if (action === "zharf_image_catalog") {
+    try {
+      // Zharf's public model catalog is the source of truth for live model IDs,
+      // supported operations, options, and provider pricing. Never expose the API key.
+      const response = await fetch(BASE + "/models", {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) return fail("دریافت فهرست زنده مدل‌های تصویر ممکن نشد.",503,cors);
+      const payload = object(await response.json()) || {};
+      const models = Array.isArray(payload.data) ? payload.data.map(object).filter(Boolean) : [];
+      const requested = new Set([
+        "Recraft V4.1 Flash",
+        "Seedream 5.0 Flash",
+        "Qwen Image 2.1 Turbo",
+        "GPT Image 2.5 Sunburst",
+        "Grok Imagine Image 2.0",
+        "Muse Image (image-to-image)",
+        "Seedream V5.5 (image-to-image)",
+        "Grok Imagine — Edit",
+        "GPT Image 2.5 Sunburst (image-to-image)",
+        "MiniMax H3 Image (image-to-image)",
+      ]);
+      const catalog = models.filter((item) => requested.has(String(item.name || "")))
+        .map((item) => ({
+          id: String(item.id || ""),
+          name: String(item.name || ""),
+          operations: Array.isArray(item.operations) ? item.operations.filter((value) => typeof value === "string") : [],
+          modality: typeof item.modality === "string" ? item.modality : null,
+          available: item.available !== false,
+          pricing: object(item.pricing) || {},
+          params: object(item.params) || {},
+        })).filter((item) => item.id && item.operations.length);
+      return json({success:true,catalog,prices_valid_until:payload.prices_valid_until || null},200,cors);
+    } catch (error) {
+      console.error("Zharf image catalog lookup failed", {
+        code: error instanceof Error ? error.message.slice(0,80) : "catalog_lookup_failed",
+      });
+      return fail("فهرست زنده مدل‌ها موقتاً در دسترس نیست؛ قیمت یا شناسه‌ای حدس زده نشد.",503,cors);
+    }
+  }
   const model = String(body?.model || "");
   const resolution = String(body?.resolution || "");
   const quality = String(body?.quality || "medium");
