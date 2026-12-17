@@ -332,7 +332,7 @@ const generateImage = async (
           requestId, code: settleError instanceof Error ? settleError.message.slice(0, 80) : "unknown",
         }));
     }
-    return fail("پرامپت برای موتور تصویر آماده نشد؛ سهمیه مصرف‌شده در حساب روزانه ثبت شد و مبلغی از کیف پول کم نشد. دوباره تلاش کن.", 502, cors);
+    return fail("پرامپت برای موتور تصویر آماده نشد؛ ممکن است بخشی از سهمیه روزانه مصرف شده باشد، اما هیچ مبلغی از کیف پول کسر نشده است. وضعیت سهمیه را بررسی کن و دوباره تلاش کن.", 502, cors);
   }
   if (!compiledPrompt || compiledPrompt.length > 2048) {
     return fail("پرامپت نهایی برای موتور تصویر معتبر نیست؛ هیچ اعتباری رزرو نشده است.", 502, cors);
