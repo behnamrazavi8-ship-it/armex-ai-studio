@@ -43,6 +43,8 @@ on:
       - "supabase/functions/armex-api/**"
       - "supabase/functions/prompt-understanding-glm/**"
       - "tests/prompt-workshop-glm.test.mjs"
+      - "supabase/functions/prompt-understanding-terra/**"
+      - "tests/prompt-terra-pricing.test.mjs"
       - "tests/cloudflare-ai-daily-quota.test.mjs"
       - "tests/cloudflare-ai-quota-postgres.integration.sql"
       - "supabase/functions/cloudflare-ai-usage-sync/**"
@@ -195,6 +197,12 @@ jobs:
 
       - name: Test Prompt Workshop GLM isolation contracts
         run: node --test tests/prompt-workshop-glm.test.mjs
+
+      - name: Type-check isolated GPT-6.1 Terra Prompt Workshop endpoint
+        run: deno check supabase/functions/prompt-understanding-terra/index.ts
+
+      - name: Test independent GPT-6.1 Terra pricing and model isolation
+        run: node --test tests/prompt-terra-pricing.test.mjs
 
       - name: Test centralized Cloudflare AI daily quota
         run: node --test tests/cloudflare-ai-daily-quota.test.mjs
