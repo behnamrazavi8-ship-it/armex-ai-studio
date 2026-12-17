@@ -58,7 +58,8 @@ test("wallet UI submits receipt, displays history, and exposes a protected manua
   assert.match(html, /id="wallet-bank-tracking"/);
   assert.match(html, /id="wallet-receipt-file"/);
   assert.match(html, /id="wallet-admin-review"/);
-  assert.match(html, /حداکثر تا ۳۰ دقیقه/);
+  assert.match(html, /تحلیل هوشمند بلافاصله پس از ثبت رسید آغاز می‌شود/);
+  assert.match(html, /شارژ فقط پس از تأیید معتبر واریز انجام می‌شود/);
   assert.match(html, /بانک/);
   assert.match(module, /uploadToSignedUrl/);
   assert.match(module, /submit_bank_receipt/);
