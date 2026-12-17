@@ -8,6 +8,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const chatTranscript=document.getElementById("chat-transcript");
  const chatInput=document.getElementById("chat-input");
  const chatSend=document.getElementById("chat-send");
+ const chatModelSelect=document.getElementById("chat-model");
  const chatStatus=document.getElementById("chat-status");
  const chatTitle=document.getElementById("chat-title");
  const setChatTitle=(value)=>{if(chatTitle)chatTitle.textContent=value||""};
@@ -77,6 +78,8 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   @media(max-width:760px){.chat-workspace{grid-template-columns:1fr;min-height:0}.chat-history-panel{order:2}.chat-conversation{min-height:560px}.chat-transcript{max-height:420px}.chat-history-list{max-height:180px}}
   .chat-compose-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .chat-compose-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}
+  .chat-model-picker{display:flex;align-items:center;gap:6px;color:#91adb5;font-size:10px}
+  .chat-model-picker select{max-width:190px;min-height:32px;padding:5px 8px;border:1px solid #31515c;border-radius:9px;background:#102029;color:#e3f2f4;font-size:10px}
   #chat-attach{min-height:32px;padding:7px 11px}
   #chat-attachment-preview{display:flex;align-items:center;gap:7px;margin-top:5px;padding:5px;border:1px solid #29404a;border-radius:10px;background:#0b151b}
   #chat-attachment-preview[hidden]{display:none}
@@ -492,7 +495,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    setChatStatus(attachments.length?"در حال ارسال پیام همراه تصویر به سرویس…":"در حال ارسال پیام به سرویس…");
    const safeMessage=String(message||"").trim();
    if(!safeMessage||safeMessage.length>12000)throw new Error("متن پیام برای ارسال معتبر نیست؛ لطفاً دوباره تلاش کن.");
-   const payload={request_id:crypto.randomUUID(),message:safeMessage,model:"openai/gpt-4o-mini",max_tokens:1200};
+   const payload={request_id:crypto.randomUUID(),message:safeMessage,model:chatModelSelect?.value||"deepseek-v4.1-flash-1214",max_tokens:1200};
    if(activeChatConversationId)payload.conversation_id=activeChatConversationId;
    if(attachments.length)payload.attachment_ids=attachments.map(item=>item.id);
    const result=await callArmexApi(session,"",payload);
