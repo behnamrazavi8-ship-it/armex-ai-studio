@@ -884,7 +884,8 @@ else{
   const resolution=imageResolutionSelect?.value||"1K";
   const quality=imageQualitySelect?.value||"medium";
   const legacy=model==="flux-schnell";
-  const extraModel=Object.prototype.hasOwnProperty.call(extraImageFinalPrices,model);\n  if(imageResolutionWrap)imageResolutionWrap.hidden=legacy||extraModel;
+  const extraModel=Object.prototype.hasOwnProperty.call(extraImageFinalPrices,model);
+  if(imageResolutionWrap)imageResolutionWrap.hidden=legacy||extraModel;
   if(imageQualityWrap)imageQualityWrap.hidden=legacy||model!=="gpt-image-2";
   if(imageAspectWrap)imageAspectWrap.hidden=legacy;
   if(imageQualitySelect)imageQualitySelect.disabled=model!=="gpt-image-2";
@@ -898,15 +899,19 @@ else{
    for(const option of imageResolutionSelect.options)option.hidden=!legacy&&!allowed.includes(option.value);
    if(!legacy&&!allowed.includes(imageResolutionSelect.value))imageResolutionSelect.value=allowed[0];
   }
-  let base=0, label="FLUX.1 Schnell", ready=true;\n  if(extraModel)label=extraImageLabels[model];
+  let base=0, label="FLUX.1 Schnell", ready=true;
+  if(extraModel)label=extraImageLabels[model];
   if(model==="gpt-image-2"){
    base=imageBasePrices[model][resolution]?.[quality]||0;label="GPT Image 2";
    ready=true;
   }else if(model==="flux-3-klein"){
    base=imageBasePrices[model][resolution]||0;label="FLUX 3 Klein";
    ready=true;
+  }else if(extraModel){
+   base=extraImageFinalPrices[model];
+   ready=true;
   }
-  const total=base+(legacy?0:5000);
+  const total=extraModel?base:base+(legacy?0:5000);
   if(imageCostNote)imageCostNote.textContent=legacy
    ?"مدل: FLUX.1 Schnell · بدون کسر از کیف پول · سهمیه مشترک روزانه Cloudflare به وقت UTC"
    :"مدل: "+label+(extraModel?"":" · وضوح: "+resolution+(model==="gpt-image-2"?" · کیفیت: "+({low:"پایین",medium:"متوسط",high:"بالا"}[quality]||quality):""))+" · هزینه نهایی هر تصویر: "+formatImageToman(total)+" تومان";
