@@ -190,7 +190,7 @@ export async function handleZharfImageApi(
       });
       if (!response.ok) return fail("دریافت فهرست زنده مدل‌های تصویر ممکن نشد.",503,cors);
       const payload = object(await response.json()) || {};
-      const models = Array.isArray(payload.data) ? payload.data.map(object).filter(Boolean) : [];
+      const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
       const requested = new Set([
         "Recraft V4.1 Flash",
         "Seedream 5.0 Flash",
