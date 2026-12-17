@@ -87,6 +87,10 @@ export async function handleZharfImageEditApi(
       attachmentIds.some((id) => !validUuid(id))) {
     return fail("مدل، متن یا تصاویر ورودی برای ویرایش معتبر نیستند.", 400, cors);
   }
+  const { data: existingJob, error: existingJobError } = await db.from("armex_image_edit_jobs")
+    .select("id,status").eq("user_id", userId).eq("request_id", requestId).maybeSingle();
+  if (existingJobError) return fail("وضعیت درخواست قبلی قابل بررسی نیست؛ برای جلوگیری از تولید تکراری، دوباره ارسال نکن.", 503, cors);
+  if (existingJob) return json({ success: true, duplicate: true, job: { id: existingJob.id, status: existingJob.status } }, 202, cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
   let providerModel: Row;
@@ -126,7 +130,7 @@ export async function handleZharfImageEditApi(
   const inputPaths: string[] = [];
   for (let index = 0; index < images.length; index++) {
     const image = images[index];
-    const path = userId + "/edit/" + requestId + "-" + index + "-input." + image.ext;
+    const path = userId + "/edit/" + requestId + "-" + crypto.randomUUID() + "-" + index + "-input." + image.ext;
     const { error } = await db.storage.from(BUCKET).upload(path, image.bytes, { contentType: image.mime, upsert: false, cacheControl: "3600" });
     if (error) {
       if (inputPaths.length) await db.storage.from(BUCKET).remove(inputPaths);
@@ -139,7 +143,10 @@ export async function handleZharfImageEditApi(
     p_user_id: userId, p_request_id: requestId, p_prompt: prompt, p_model: alias,
     p_input_storage_paths: inputPaths, p_reserved_toman: finalToman,
   });
-  if (reserveError || !reservation?.success) {
+  if (reserveError) {
+    return fail("پاسخ رزرو اعتبار قطعی نیست؛ تصاویر ورودی حفظ شده‌اند. وضعیت کیف پول را بررسی کن و درخواست تازه‌ای نساز.", 503, cors);
+  }
+  if (!reservation?.success) {
     if (inputPaths.length) await db.storage.from(BUCKET).remove(inputPaths);
     if (reservation?.code === "insufficient_credits") return fail("موجودی اعتبار ویرایش تصویر کافی نیست.", 402, cors);
     return fail("رزرو امن اعتبار ویرایش تصویر انجام نشد.", 409, cors);
