@@ -30,9 +30,9 @@ begin
   if p_user_id is null or p_request_id is null
      or nullif(btrim(p_prompt), '') is null
      or char_length(p_prompt) > 2048
-     or p_model <> '@cf/black-forest-labs/flux-1-schnell'
-     or p_aspect_ratio <> '1:1'
-     or p_resolution <> '1K'
+     or p_model is distinct from '@cf/black-forest-labs/flux-1-schnell'
+     or p_aspect_ratio is distinct from '1:1'
+     or p_resolution is distinct from '1K'
      or p_credits is distinct from 0 then
     raise exception 'Invalid zero-cost FLUX image job parameters' using errcode = '22023';
   end if;
