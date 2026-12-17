@@ -45,6 +45,8 @@ on:
       - "tests/cloudflare-ai-quota-postgres.integration.sql"
       - "supabase/functions/cloudflare-ai-usage-sync/**"
       - "supabase/functions/image-edit-worker/**"
+      - "supabase/functions/image-generation-worker/**"
+      - "tests/image-generation-free-quota.test.mjs"
       - "lokal-config.js"
       - "supabase/staging/**"
       - "supabase/migrations/**"
@@ -191,8 +193,11 @@ jobs:
       - name: Test centralized Cloudflare AI daily quota
         run: node --test tests/cloudflare-ai-daily-quota.test.mjs
 
-      - name: Type-check Cloudflare AI quota and image edit worker
-        run: deno check supabase/functions/armex-api/cloudflare-ai-quota.ts supabase/functions/image-edit-worker/index.ts supabase/functions/cloudflare-ai-usage-sync/index.ts
+      - name: Test zero-cost FLUX generation and shared quota
+        run: node --test tests/image-generation-free-quota.test.mjs
+
+      - name: Type-check Cloudflare AI quota and image workers
+        run: deno check supabase/functions/armex-api/cloudflare-ai-quota.ts supabase/functions/image-edit-worker/index.ts supabase/functions/image-generation-worker/index.ts supabase/functions/cloudflare-ai-usage-sync/index.ts
 
       - name: Type-check armex-api
         run: deno check supabase/functions/armex-api/index.ts
