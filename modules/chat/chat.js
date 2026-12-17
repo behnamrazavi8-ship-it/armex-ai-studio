@@ -178,6 +178,19 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    .chat-compose-box textarea{min-height:34px;max-height:44px;font-size:12px;line-height:1.4;padding:0}
    .chat-history-drawer .chat-history-panel{width:min(340px,88vw);border-radius:0 16px 16px 0}
   }
+  /* Keep the model selector compact and the send button inside the composer on narrow screens. */
+  .chat-compose-tools{min-width:0;max-width:100%}
+  .chat-model-picker{min-width:0;max-width:100%}
+  .chat-model-picker select{width:min(150px,34vw);max-width:150px;min-width:0}
+  .chat-compose-tools>button{flex:0 0 auto;min-width:0;white-space:nowrap}
+  @media(max-width:560px){
+   .chat-compose-actions{width:100%;min-width:0}
+   .chat-compose-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;width:100%;min-width:0}
+   .chat-compose-tools>.chat-model-picker{grid-column:1/-1;width:100%;display:flex;justify-content:flex-start}
+   .chat-model-picker select{width:min(160px,42vw);max-width:160px}
+   #chat-history-toggle,#chat-attach,#chat-send{width:100%;max-width:100%;padding-inline:7px}
+  }
+
  `;
  const previousStyle=document.getElementById(style.id);
  if(previousStyle)previousStyle.textContent=style.textContent;
