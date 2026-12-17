@@ -13,7 +13,10 @@ test("new FLUX.1 Schnell jobs have zero wallet cost and retain legacy refund saf
   assert.match(api, /p_credits: IMAGE_CREDIT_COST/);
   assert.match(api, /credits_charged: 0/);
   assert.match(migration, /check \(credits_charged >= 0\)/);
-  assert.match(migration, /if p_credits > 0 then/);
+  const enqueue = migration.slice(migration.indexOf("create or replace function public.armex_enqueue_image_generation"), migration.indexOf("create or replace function public.armex_claim_image_job"));
+  assert.match(enqueue, /p_credits is distinct from 0/);
+  assert.match(enqueue, /p_model is distinct from/);
+  assert.doesNotMatch(enqueue, /update public\.armex_wallets|insert into public\.armex_credit_transactions/);
   assert.match(migration, /if v_job\.credits_charged > 0 then/);
   assert.match(migration, /if v_expired\.credits_charged > 0 then/);
   assert.match(worker, /armex_fail_image_job/);
