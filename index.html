@@ -887,7 +887,7 @@ else{
   const extraModel=Object.prototype.hasOwnProperty.call(extraImageFinalPrices,model);
   if(imageResolutionWrap)imageResolutionWrap.hidden=legacy||extraModel;
   if(imageQualityWrap)imageQualityWrap.hidden=legacy||model!=="gpt-image-2";
-  if(imageAspectWrap)imageAspectWrap.hidden=legacy;
+  if(imageAspectWrap)imageAspectWrap.hidden=legacy||extraModel;
   if(imageQualitySelect)imageQualitySelect.disabled=model!=="gpt-image-2";
   if(imageAspectSelect){
    const gptRatios=["1:1","3:2","16:9","1:9","9:16","2:3","3:4","4:3","4:5"];
