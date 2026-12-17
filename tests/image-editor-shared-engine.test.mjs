@@ -24,7 +24,7 @@ test("dedicated Image Editor uses the authenticated same-origin raw upload route
   assert.match(editor, /action: "chat_media_upload"/);
   assert.match(editor, /uploaded\.attachment\.status !== "ready"/);
   assert.doesNotMatch(editor, /uploadToSignedUrl|create_media_upload|complete_media_upload/);
-  assert.match(editor, /action: "edit_image"/);
+  assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
   assert.match(editor, /conversation_id: conversationId, attachment_ids:/);
   assert.match(chat, /action:"edit_image"/);
   assert.match(chat, /conversation_id:conversationId,attachment_ids:/);
