@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const imageApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-api.ts", import.meta.url), "utf8");
 const editApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
 const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
+const chat = await readFile(new URL("../modules/chat/chat.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261217110000_lokal_zharf_image_edit_models.sql", import.meta.url), "utf8");
@@ -63,4 +64,22 @@ test("existing image editor and generation pages are extended in place without n
   assert.match(editor, /value="flux-free"/);
   assert.match(editor, /value="muse-image-edit"/);
   assert.doesNotMatch(editor, /page-image-editor-premium/);
+});
+
+
+test("one concise tariff panel lists both generation and editing models in both studios", () => {
+  for (const source of [html, editor]) {
+    assert.match(source, /تعرفه ساخت و ویرایش تصویر/);
+    assert.match(source, /تولید تصویر/);
+    assert.match(source, /ویرایش تصویر/);
+    for (const price of ["۶٬۸۰۰", "۹٬۵۰۰", "۱۰٬۰۲۰", "۱۲٬۵۲۹", "۱۵٬۰۳۹", "۱۰٬۲۰۰", "۱۲٬۷۳۲", "۲۰٬۰۵۹"]) {
+      assert.ok(source.includes(price), "missing tariff " + price);
+    }
+  }
+});
+
+test("mobile chat model selector is constrained so composer actions stay inside the viewport", () => {
+  assert.match(chat, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) auto/);
+  assert.match(chat, /chat-model-picker select\{width:min\(160px,42vw\);max-width:160px/);
+  assert.match(chat, /chat-compose-tools>button\{flex:0 0 auto;min-width:0;white-space:nowrap/);
 });
