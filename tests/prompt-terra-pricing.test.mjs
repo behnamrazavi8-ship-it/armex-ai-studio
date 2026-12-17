@@ -12,49 +12,49 @@ const [html, config, terra, migration] = await Promise.all([
 ]);
 
 test("GPT-6.1 Terra is an additional Prompt Lab choice; existing GPT-4o-mini remains available", () => {
-  const promptPage = html.match(/<section class="page" id="page-prompt">([\\s\\S]*?)<\\/section>/)?.[1] || "";
-  assert.match(promptPage, /value="zharf-terra">GPT-6\\.1 Terra/);
+  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
+  assert.match(promptPage, /value="zharf-terra">GPT-6\.1 Terra/);
   assert.match(promptPage, /value="openrouter">GPT-4o-mini/);
-  assert.match(html, /selectedModel=d\\.modelProvider==="zharf-terra"\\?"zharf-terra":d\\.modelProvider==="openrouter"\\?"openrouter":"cloudflare-glm"/);
-  assert.match(html, /selectedModel==="zharf-terra"\\?"prompt-understanding-terra":"prompt-understanding-glm"/);
+  assert.match(html, /selectedModel=d\.modelProvider==="zharf-terra"\?"zharf-terra":d\.modelProvider==="openrouter"\?"openrouter":"cloudflare-glm"/);
+  assert.match(html, /selectedModel==="zharf-terra"\?"prompt-understanding-terra":"prompt-understanding-glm"/);
 });
 
 test("Terra runs only through the dedicated Prompt Workshop Staging endpoint", () => {
-  assert.match(config, /promptWorkshopSupabaseUrl: "https:\\/\\/pismnyrbbdrreugpxjcj\\.supabase\\.co"/);
-  assert.match(html, /url:config\\.promptWorkshopSupabaseUrl,key:config\\.promptWorkshopSupabaseAnonKey,slug:selectedModel==="zharf-terra"\\?"prompt-understanding-terra"/);
+  assert.match(config, /promptWorkshopSupabaseUrl: "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
+  assert.match(html, /url:config\.promptWorkshopSupabaseUrl,key:config\.promptWorkshopSupabaseAnonKey,slug:selectedModel==="zharf-terra"\?"prompt-understanding-terra"/);
   assert.match(terra, /PRODUCTION_SUPABASE_URL/);
   assert.match(terra, /SUPABASE_URL/);
   assert.match(terra, /SUPABASE_SECRET_KEY/);
 });
 
 test("Terra has its own live token pricing, accepted quote ceiling, and actual-cost settlement", () => {
-  assert.match(terra, /const MODEL = "gpt-6\\.1-terra"/);
-  assert.match(terra, /GET \\/v1\\/models/);
+  assert.match(terra, /const MODEL = "gpt-6\.1-terra"/);
+  assert.match(terra, /GET \/v1\/models/);
   assert.match(terra, /prompt_per_1m_tokens/);
   assert.match(terra, /completion_per_1m_tokens/);
-  assert.match(terra, /const MARKUP = 1\\.5/);
+  assert.match(terra, /const MARKUP = 1\.5/);
   assert.match(terra, /action === "quote"/);
   assert.match(terra, /quote_max_toman/);
-  assert.match(terra, /usage\\.cost_zharf/);
-  assert.match(terra, /if \\(first\\.costZharf === null\\) throw new Error\\("TERRA_PROVIDER_COST_MISSING"\\)/);
-  assert.match(terra, /if \\(second\\.costZharf === null\\) throw new Error\\("TERRA_PROVIDER_COST_MISSING"\\)/);
-  assert.match(terra, /customerCharge > Number\\(quote\\.quoteMax\\)/);
+  assert.match(terra, /usage\.cost_zharf/);
+  assert.match(terra, /if \(first\.costZharf === null\) throw new Error\("TERRA_PROVIDER_COST_MISSING"\)/);
+  assert.match(terra, /if \(second\.costZharf === null\) throw new Error\("TERRA_PROVIDER_COST_MISSING"\)/);
+  assert.match(terra, /customerCharge > Number\(quote\.quoteMax\)/);
   assert.match(terra, /customer_charge_toman:customerCharge/);
 });
 
 test("Terra accounting is isolated from the existing Prompt Intelligence and wallet ledgers", () => {
-  assert.match(terra, /\\/rest\\/v1\\/prompt_terra_usage/);
+  assert.match(terra, /\/rest\/v1\/prompt_terra_usage/);
   assert.doesNotMatch(terra, /armex_debit_credits|armex_grant_credits|armex_credit_transactions|armex_usage/);
-  assert.match(migration, /create table if not exists public\\.prompt_terra_usage/);
-  assert.match(migration, /unique \\(user_id, request_id\\)/);
+  assert.match(migration, /create table if not exists public\.prompt_terra_usage/);
+  assert.match(migration, /unique \(user_id, request_id\)/);
   assert.match(migration, /enable row level security/);
-  assert.match(migration, /revoke all on table public\\.prompt_terra_usage from anon, authenticated/);
-  assert.match(migration, /grant all on table public\\.prompt_terra_usage to service_role/);
+  assert.match(migration, /revoke all on table public\.prompt_terra_usage from anon, authenticated/);
+  assert.match(migration, /grant all on table public\.prompt_terra_usage to service_role/);
 });
 
 test("Terra quote cancellation and completion report independent calculated costs without wallet debit", () => {
   assert.match(html, /سقف هزینه این درخواست/);
-  assert.match(html, /if\\(!accepted\\)throw new Error\\("درخواست توسط شما لغو شد\\."/);
+  assert.match(html, /if\(!accepted\)throw new Error\("درخواست توسط شما لغو شد\."/);
   assert.match(html, /هزینه ژرف:/);
   assert.match(html, /سود لوکال:/);
   assert.match(html, /مبلغ محاسبه‌شده:/);
