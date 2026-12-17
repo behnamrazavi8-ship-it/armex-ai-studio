@@ -43,7 +43,7 @@ test("generation is dispatched to Supabase Edge Functions, not Weblines", async 
   const migration = await read("../supabase/migrations/20261217150000_lokal_free_image_generation_cloudflare_quota.sql");
   const worker = await read("../supabase/functions/image-generation-worker/index.ts");
 
-  assert.match(api, /action\) === "image_generation_worker"/);
+  assert.match(api, /searchParams\.get\("action"\) === "image_generation_worker"/);
   assert.match(api, /functions\/v1\/image-generation-worker/);
   assert.match(migration, /lokal_image_generation_worker_secret/);
   assert.match(migration, /lokal-image-generation-worker-retry/);
