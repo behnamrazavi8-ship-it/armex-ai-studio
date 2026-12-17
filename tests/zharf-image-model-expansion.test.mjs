@@ -74,7 +74,10 @@ test("homepage has one unified image tariff summary and studios contain no dupli
   const pricing = html.slice(pricingStart, pricingEnd);
   assert.match(pricing, /class="pricing-card pricing-featured image-pricing-summary"/);
   assert.match(pricing, /تعرفهٔ تولید و ویرایش تصویر/);
-  assert.equal((pricing.match(/class="video-tariff-row"/g) || []).length, 14);
+  assert.equal((pricing.match(/class="image-tariff-item"/g) || []).length, 14);
+  assert.match(pricing, /image-tariff-options/);
+  assert.match(html, /با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫/);
+  assert.match(html, /lokal-topup-message/);
   for (const price of ["۶٬۸۰۰", "۹٬۵۰۰", "۱۰٬۰۲۰", "۱۲٬۵۲۹", "۱۵٬۰۳۹", "۱۰٬۲۰۰", "۱۲٬۷۳۲", "۲۰٬۰۵۹"]) {
     assert.ok(pricing.includes(price), "missing homepage tariff " + price);
   }
