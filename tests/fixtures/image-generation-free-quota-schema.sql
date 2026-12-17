@@ -52,7 +52,7 @@ create or replace function net.http_post(
 declare v_id bigint;
 begin
   insert into net.calls(url, headers, body, timeout_milliseconds)
-  values (url, headers, body, timeout_milliseconds)
+  values ($1, $2, $3, $4)
   returning call_id into v_id;
   return v_id;
 end;
@@ -70,7 +70,7 @@ returns bigint language plpgsql as $$
 declare v_id bigint;
 begin
   insert into cron.job(jobname, schedule, command)
-  values (jobname, schedule, command)
+  values ($1, $2, $3)
   returning jobid into v_id;
   return v_id;
 end;
