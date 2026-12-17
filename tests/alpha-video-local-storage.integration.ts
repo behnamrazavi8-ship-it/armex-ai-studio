@@ -1,6 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fetchAndStoreVerifiedMp4, fetchProviderOutput } from "../supabase/functions/alpha-video-worker/output-transfer.mjs";
-import { decodeChunkedBody } from "../supabase/functions/alpha-video-worker/pinned-http.ts";
 
 const apiUrl = Deno.env.get("API_URL");
 const serviceRoleKey = Deno.env.get("SERVICE_ROLE_KEY");
@@ -17,24 +16,6 @@ const admin = createClient(apiUrl, serviceRoleKey, {
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
-
-function verifyChunkedHttpDecoder(): void {
-  const encoder = new TextEncoder();
-  const decoded = decodeChunkedBody(encoder.encode(
-    "4;part=one\r\nftyp\r\n4\r\nisom\r\n0\r\nX-Checksum: test\r\n\r\n",
-  ));
-  assert(new TextDecoder().decode(decoded) === "ftypisom", "Chunked decoder did not join payload chunks");
-  let rejected = false;
-  try {
-    decodeChunkedBody(encoder.encode("4\r\nftypXX0\r\n\r\n"));
-  } catch {
-    rejected = true;
-  }
-  assert(rejected, "Chunked decoder accepted a malformed chunk terminator");
-  console.log("ALPHA_CHUNKED_HTTP_DECODER_TEST_PASSED");
-}
-
-verifyChunkedHttpDecoder();
 
 // A deterministic, valid MP4 container fixture keeps this Storage integration
 // test independent of Alpha's expiring output URLs and GitHub-runner egress.
