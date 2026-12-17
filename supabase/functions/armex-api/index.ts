@@ -12,8 +12,10 @@ import { estimateGlm47FlashNeurons, reportedCloudflareNeurons, reserveCloudflare
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const ZHARF_URL = "https://platform.zharf.ai/v1";
 const ZHARF_CHAT_MODEL = "deepseek-v4.1-flash-1214";
+const ZHARF_BUDGET_CHAT_MODEL = "gemma-4-e2b";
 const LEGACY_CHAT_MODEL = "openai/gpt-4o-mini";
-const DEFAULT_MODEL = ZHARF_CHAT_MODEL;
+const ZHARF_CHAT_MODELS = new Set([ZHARF_CHAT_MODEL, ZHARF_BUDGET_CHAT_MODEL]);
+const DEFAULT_MODEL = ZHARF_BUDGET_CHAT_MODEL;
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_CONTEXT_MESSAGES = 30;
 const MAX_CONTEXT_CHARS = 30000;
@@ -102,7 +104,7 @@ const getModelInfo = async (
   return models.find((item) => item.id === modelId) ?? null;
 };
 
-const allowedModels = (): string[] => [DEFAULT_MODEL, LEGACY_CHAT_MODEL];
+const allowedModels = (): string[] => [DEFAULT_MODEL, ZHARF_CHAT_MODEL, LEGACY_CHAT_MODEL];
 
 const refundCredits = async (
   db: SupabaseClient,
@@ -1125,6 +1127,7 @@ const handle = async (request: Request): Promise<Response> => {
       success: true,
       default_model: DEFAULT_MODEL,
       models: [
+        { id: ZHARF_BUDGET_CHAT_MODEL, name: "Gemma 4 E2B", provider: "zharf" },
         { id: ZHARF_CHAT_MODEL, name: "DeepSeek V4.1 Flash 1214", provider: "zharf" },
         { id: LEGACY_CHAT_MODEL, name: "GPT-4o-mini", provider: "openrouter" },
       ].filter((item) => modelsAllowed.includes(item.id)),
@@ -1519,7 +1522,7 @@ const handle = async (request: Request): Promise<Response> => {
       { role: "user", content: userContent },
     ];
 
-    const useZharf = model === ZHARF_CHAT_MODEL;
+    const useZharf = ZHARF_CHAT_MODELS.has(model);
     if (useZharf && !zharfApiKey) return fail("اتصال امن ژرف روی سرور تنظیم نشده است.", 503, cors);
     if (!useZharf && !openRouterKey) return fail("اتصال مدل جایگزین روی سرور تنظیم نشده است.", 503, cors);
     const providerResponse = await fetch(
