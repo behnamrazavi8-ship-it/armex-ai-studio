@@ -1,61 +1,420 @@
-.wallet-shortcut{display:inline-flex;align-items:center;gap:7px;min-height:36px}
-.wallet-shortcut>span:first-child{font-size:19px;line-height:1;color:#8fffe1}
-.wallet-shortcut-label{font-size:11px}
-#page-wallet .wallet-overview{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 16px}
-#page-wallet .wallet-overview strong{display:block;font-size:clamp(22px,4vw,30px);margin-top:7px;color:#eafffa}
-.wallet-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.wallet-method{margin:0;min-width:0;position:relative;overflow:hidden}
-.wallet-method-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#19d9ae26,#268fdf29);border:1px solid #258d8980;color:#8fffe1;font-size:26px;margin-bottom:16px}
-.wallet-method .eyebrow{font-size:9px}
-.wallet-method h2{font-size:18px;margin:8px 0}
-.wallet-method>p{min-height:44px}
-.wallet-destination{display:flex;flex-direction:column;gap:8px;padding:14px;margin-top:14px;border:1px dashed #31584e;border-radius:13px;background:#071016;min-height:88px;justify-content:center}
-.wallet-destination-label{font-size:10px;color:#8ba8aa}
-.wallet-destination strong{font-size:12px;line-height:1.9;color:#d9eeeb;overflow-wrap:anywhere}
-.wallet-method-foot{display:flex;align-items:center;justify-content:flex-start;margin-top:13px}
-.wallet-safety{border-color:#31584e}
-.wallet-safety h3{margin-bottom:8px}
-@media(max-width:680px){
- .wallet-shortcut{padding:8px 10px}
- .wallet-shortcut-label{font-size:10px}
- .wallet-methods{grid-template-columns:1fr}
- #page-wallet .wallet-overview{align-items:flex-start}
+const $ = (selector, root = document) => root.querySelector(selector);
+const PENDING_KEY = "lokal_wallet_bank_transfer_pending_v1";
+const statusText = {
+  pending: "در انتظار بررسی رسید",
+  approved: "تأیید و موجودی شارژ شد",
+  rejected: "رد شده",
+};
+const formatNumber = (value) => Number(value || 0).toLocaleString("fa-IR");
+const normalizeDigits = (value) => String(value || "")
+  .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+  .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+const formatDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fa-IR", {
+    dateStyle: "medium", timeStyle: "short",
+  }).format(date);
+};
+const node = (tag, className, text) => {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+};
+
+export function initWalletPayments({ supabase, callArmexApi, loadWalletBalance }) {
+  const form = $("#wallet-bank-transfer-form");
+  const amountInput = $("#wallet-payment-amount");
+  const trackingInput = $("#wallet-bank-tracking");
+  const receiptInput = $("#wallet-receipt-file");
+  const receiptLabel = $("#wallet-receipt-file-label");
+  const receiptPicker = $(".wallet-receipt-picker");
+  const receiptPreview = $("#wallet-receipt-preview");
+  const submitButton = $("#wallet-send-receipt");
+  const status = $("#wallet-payment-status");
+  const history = $("#wallet-payment-history");
+  const adminPanel = $("#wallet-admin-review");
+  const adminQueue = $("#wallet-admin-queue");
+  const refreshHistoryButton = $("#wallet-refresh-history");
+  const refreshAdminButton = $("#wallet-admin-refresh");
+  const cryptoForm = $("#wallet-crypto-form");
+  const cryptoAsset = $("#wallet-crypto-asset");
+  const cryptoAmount = $("#wallet-crypto-amount");
+  const cryptoTxid = $("#wallet-crypto-txid");
+  const cryptoSubmit = $("#wallet-crypto-submit");
+  const cryptoStatus = $("#wallet-crypto-status");
+  let selectedFile = null;
+  let previewUrl = null;
+  let busy = false;
+  let paymentEnabled = false;
+  let cryptoEnabled = false;
+  let cryptoBusy = false;
+
+  const setStatus = (message, isError = false) => {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("error", isError);
+  };
+  const readPending = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
+      return value && typeof value === "object" ? value : null;
+    } catch { return null; }
+  };
+  const savePending = (value) => {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(value)); } catch {}
+  };
+  const clearPending = () => {
+    try { localStorage.removeItem(PENDING_KEY); } catch {}
+  };
+  const currentSession = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("برای ثبت درخواست شارژ ابتدا وارد حساب کاربری شو.");
+    return session;
+  };
+  const clearPreview = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    if (receiptPreview) {
+      receiptPreview.removeAttribute("src");
+      receiptPreview.hidden = true;
+    }
+  };
+  const setFile = (file) => {
+    selectedFile = file || null;
+    clearPreview();
+    if (!selectedFile) {
+      if (receiptLabel) receiptLabel.textContent = "برای انتخاب تصویر رسید کلیک کن";
+      if (submitButton) submitButton.disabled = true;
+      return;
+    }
+    const validMime = ["image/jpeg", "image/png", "image/webp"].includes(selectedFile.type);
+    if (!validMime || selectedFile.size <= 0 || selectedFile.size > 5 * 1024 * 1024) {
+      selectedFile = null;
+      if (receiptInput) receiptInput.value = "";
+      if (receiptLabel) receiptLabel.textContent = "فرمت یا حجم تصویر معتبر نیست.";
+      if (submitButton) submitButton.disabled = true;
+      setStatus("رسید باید تصویر JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.", true);
+      return;
+    }
+    previewUrl = URL.createObjectURL(selectedFile);
+    if (receiptPreview) {
+      receiptPreview.src = previewUrl;
+      receiptPreview.hidden = false;
+    }
+    if (receiptLabel) receiptLabel.textContent = selectedFile.name;
+    if (submitButton) submitButton.disabled = false;
+    setStatus("تصویر رسید آمادهٔ ارسال است.");
+  };
+
+  const renderPaymentHistory = (orders) => {
+    if (!history) return;
+    history.replaceChildren();
+    if (!orders?.length) {
+      history.append(node("div", "empty", "هنوز درخواست شارژی ثبت نکرده‌ای."));
+      return;
+    }
+    for (const order of orders) {
+      const row = node("article", "wallet-payment-row");
+      const meta = node("div", "wallet-payment-meta");
+      meta.append(
+        node("strong", "", order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") + " · " + formatNumber(order.credits) + " تومان شارژ" : formatNumber(order.amount_toman) + " تومان شارژ"),
+        node("small", "", formatDate(order.created_at)),
+      );
+      if (order.submitted_txid) meta.append(node("small", "", "شماره پیگیری: " + order.submitted_txid));
+      if (order.receipt_submitted_at) meta.append(node("small", "", "رسید ارسال شد: " + formatDate(order.receipt_submitted_at)));
+      if (order.receipt_url) {
+        const link = node("a", "wallet-receipt-link", "مشاهده تصویر رسید");
+        link.href = order.receipt_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        meta.append(link);
+      }
+      if (order.receipt_analysis?.status === "manual_review") {
+        meta.append(node("small", "", "تحلیل خودکار کامل نشد؛ رسید به‌صورت دستی بررسی می‌شود."));
+      } else if (order.receipt_analysis?.checks?.amount_match === false) {
+        meta.append(node("small", "", "مبلغ خوانده‌شده با مبلغ ثبت‌شده یکسان نیست؛ بررسی دستی لازم است."));
+      }
+      const pill = node("span", "wallet-status-pill " + (order.status || "pending"),
+        statusText[order.status] || "در حال بررسی");
+      row.append(meta, pill);
+      history.append(row);
+    }
+  };
+
+  const renderAnalysis = (analysis) => {
+    if (!analysis) return "تحلیل هوشمند هنوز در دسترس نیست؛ بررسی دستی لازم است.";
+    const extracted = analysis.extracted || {};
+    const checks = analysis.checks || {};
+    const lines = [
+      "وضعیت تحلیل: " + (analysis.status === "analyzed" ? "انجام شد" : "نیازمند بررسی دستی"),
+      "مبلغ خوانده‌شده: " + (extracted.amount_toman ? formatNumber(extracted.amount_toman) + " تومان" : "خوانا نبود"),
+      "شماره پیگیری خوانده‌شده: " + (extracted.tracking_number || "خوانا نبود"),
+      "چهار رقم آخر کارت مبدأ: " + (extracted.sender_card_last4 || "خوانا نبود"),
+      "چهار رقم آخر کارت مقصد: " + (extracted.recipient_card_last4 || "خوانا نبود"),
+      "نام صاحب کارت: " + (extracted.recipient_name || "خوانا نبود"),
+      "بانک مبدأ: " + (extracted.sender_bank || "خوانا نبود"),
+      "تطبیق مبلغ: " + (checks.amount_match === true ? "مطابق" : checks.amount_match === false ? "مغایرت" : "نامشخص"),
+      "تطبیق پیگیری: " + (checks.tracking_match === true ? "مطابق" : checks.tracking_match === false ? "مغایرت" : "نامشخص"),
+      "تطبیق کارت مقصد: " + (checks.recipient_card_match === true ? "مطابق" : checks.recipient_card_match === false ? "مغایرت" : "نامشخص"),
+      "اعتماد مدل: " + (analysis.confidence == null ? "نامشخص" : Math.round(analysis.confidence * 100) + "٪"),
+    ];
+    if (analysis.error_code) lines.push("جزئیات: " + analysis.error_code);
+    return lines.join("\n");
+  };
+
+  const loadHistory = async (session) => {
+    if (!session) {
+      paymentEnabled = false;
+      if (submitButton) submitButton.disabled = !selectedFile || busy;
+      renderPaymentHistory([]);
+      if (adminPanel) adminPanel.hidden = true;
+      return;
+    }
+    try {
+      const config = await callArmexApi(session, "?action=payment_config");
+      paymentEnabled = config?.bank_transfer?.enabled === true;
+      cryptoEnabled = config?.crypto?.enabled === true;
+      if (submitButton) submitButton.disabled = !selectedFile || busy;
+      if (cryptoSubmit) cryptoSubmit.disabled = !cryptoEnabled || cryptoBusy;
+    } catch {
+      paymentEnabled = false;
+      if (submitButton) submitButton.disabled = true;
+    }
+    try {
+      const result = await callArmexApi(session, "?action=payment_history");
+      renderPaymentHistory(result.orders || []);
+    } catch (error) {
+      if (history) history.replaceChildren(node("div", "empty", "دریافت تاریخچه پرداخت ناموفق بود. دوباره تلاش کن."));
+      console.warn("Payment history unavailable", error);
+    }
+    try {
+      const result = await callArmexApi(session, "?action=payment_admin_queue");
+      if (adminPanel) adminPanel.hidden = false;
+      renderAdminQueue(session, result.orders || []);
+    } catch (error) {
+      if (adminPanel) adminPanel.hidden = true;
+      if (error?.status !== 403) console.warn("Payment admin queue unavailable", error);
+    }
+  };
+
+  const renderAdminQueue = (session, orders) => {
+    if (!adminQueue) return;
+    adminQueue.replaceChildren();
+    if (!orders.length) {
+      adminQueue.append(node("div", "empty", "در حال حاضر رسیدی در صف بررسی نیست."));
+      return;
+    }
+    for (const order of orders) {
+      const card = node("article", "wallet-admin-row");
+      const head = node("div", "wallet-admin-row-head");
+      const title = node("strong", "", order.payment_method === "crypto" ? formatNumber(order.amount) + " " + String(order.currency || "") + " · " + formatNumber(order.credits) + " تومان شارژ" : formatNumber(order.amount_toman) + " تومان شارژ");
+      const date = node("small", "", formatDate(order.created_at));
+      head.append(title, date);
+      card.append(head);
+      card.append(node("small", "", "شناسه کاربر: " + order.user_id));
+      if (order.submitted_txid) card.append(node("small", "", "شماره پیگیری: " + order.submitted_txid));
+      card.append(node("small", "", "ثبت رسید: " + (order.receipt_submitted_at ? formatDate(order.receipt_submitted_at) : "رسید هنوز ارسال نشده")));
+      card.append(node("pre", "wallet-admin-analysis", renderAnalysis(order.receipt_analysis)));
+      if (order.receipt_url) {
+        const link = node("a", "wallet-receipt-link", "باز کردن تصویر رسید");
+        link.href = order.receipt_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        card.append(link);
+      }
+      const actions = node("div", "wallet-admin-actions");
+      const approve = node("button", "btn btn-small", "تأیید و شارژ کیف پول");
+      const reject = node("button", "btn btn-ghost btn-small", "رد رسید");
+      approve.type = "button";
+      reject.type = "button";
+      approve.addEventListener("click", async () => {
+        if (!window.confirm("پرداخت را در حساب بانکی بررسی کرده‌ای و از واریز واقعی این مبلغ مطمئنی؟ پس از تأیید، کیف پول کاربر شارژ می‌شود.")) return;
+        approve.disabled = reject.disabled = true;
+        try {
+          await callArmexApi(session, "", { action: "review_payment", order_id: order.id, decision: "approve" });
+          await loadHistory(session);
+          await loadWalletBalance(session);
+        } catch (error) {
+          window.alert(String(error?.message || "تأیید پرداخت ناموفق بود."));
+          approve.disabled = reject.disabled = false;
+        }
+      });
+      reject.addEventListener("click", async () => {
+        const reason = window.prompt("دلیل رد رسید را وارد کن:");
+        if (reason === null) return;
+        approve.disabled = reject.disabled = true;
+        try {
+          await callArmexApi(session, "", { action: "review_payment", order_id: order.id, decision: "reject", reason });
+          await loadHistory(session);
+        } catch (error) {
+          window.alert(String(error?.message || "رد پرداخت ناموفق بود."));
+          approve.disabled = reject.disabled = false;
+        }
+      });
+      actions.append(approve, reject);
+      card.append(actions);
+      adminQueue.append(card);
+    }
+  };
+
+  const submitReceipt = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const amountToman = Number(normalizeDigits(amountInput?.value?.trim()));
+    const tracking = normalizeDigits(trackingInput?.value?.trim() || "");
+    if (!Number.isSafeInteger(amountToman) || amountToman < 1000 || amountToman > 100000000) {
+      setStatus("مبلغ واریزی باید بین ۱٬۰۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تومان باشد.", true);
+      amountInput?.focus();
+      return;
+    }
+    if (!selectedFile) {
+      setStatus("تصویر رسید پرداخت را انتخاب کن؛ ارسال رسید اجباری است.", true);
+      receiptInput?.focus();
+      return;
+    }
+    if (tracking.length > 100) {
+      setStatus("شماره پیگیری نباید بیشتر از ۱۰۰ نویسه باشد.", true);
+      return;
+    }
+    busy = true;
+    if (submitButton) submitButton.disabled = true;
+    try {
+      const session = await currentSession();
+      // The create action is the authoritative server-side configuration check.
+      // Avoid a separate payment_config preflight that can block submission on a stale or inconsistent response.
+      let pending = readPending();
+      if (!pending || pending.amount_toman !== amountToman || pending.bank_tracking_number !== tracking) {
+        pending = { request_id: crypto.randomUUID(), amount_toman: amountToman, bank_tracking_number: tracking, order_id: null };
+        savePending(pending);
+      }
+      let orderId = pending.order_id;
+      if (!orderId) {
+        setStatus("مرحله ۱ از ۳ · ثبت درخواست شارژ…");
+        const created = await callArmexApi(session, "", {
+          action: "create_bank_payment",
+          request_id: pending.request_id,
+          amount_toman: amountToman,
+          bank_tracking_number: tracking,
+        });
+        if (!created.success || !created.order?.id) throw new Error(created.error || "ثبت درخواست شارژ ناموفق بود.");
+        orderId = created.order.id;
+        pending.order_id = orderId;
+        savePending(pending);
+      }
+      setStatus("مرحله ۲ از ۳ · بارگذاری امن تصویر رسید…");
+      const upload = await callArmexApi(session, "", {
+        action: "create_receipt_upload",
+        order_id: orderId,
+        mime_type: selectedFile.type,
+      });
+      if (!upload.success) throw new Error(upload.error || "آماده‌سازی بارگذاری رسید ناموفق بود.");
+      if (!upload.already_submitted) {
+        if (!upload.token || !upload.path) throw new Error("اطلاعات بارگذاری امن رسید کامل نیست.");
+        const { error: uploadError } = await supabase.storage.from("payment-receipts")
+          .uploadToSignedUrl(upload.path, upload.token, selectedFile, {
+            contentType: selectedFile.type,
+            upsert: false,
+          });
+        if (uploadError) throw new Error("بارگذاری رسید ناموفق بود: " + uploadError.message);
+      }
+      setStatus("مرحله ۳ از ۳ · تحلیل رسید و ارسال برای بررسی…");
+      const submitted = await callArmexApi(session, "", { action: "submit_bank_receipt", order_id: orderId });
+      if (!submitted.success) throw new Error(submitted.error || "ثبت نهایی رسید ناموفق بود.");
+      clearPending();
+      if (form) form.reset();
+      setFile(null);
+      setStatus(submitted.receipt_analysis?.status === "analyzed"
+        ? "رسید با موفقیت ارسال و تحلیل اولیه شد؛ پس از بررسی پرداخت، کیف پول شارژ می‌شود."
+        : "رسید ارسال شد؛ تحلیل خودکار در دسترس نبود و رسید به‌صورت دستی بررسی می‌شود.");
+      await loadHistory(session);
+      await loadWalletBalance(session);
+    } catch (error) {
+      setStatus(String(error?.message || "ارسال رسید ناموفق بود. اطلاعات درخواست حفظ شده تا بتوانی دوباره تلاش کنی."), true);
+    } finally {
+      busy = false;
+      if (submitButton) submitButton.disabled = !selectedFile;
+    }
+  };
+
+
+  const setCryptoStatus = (message, isError = false) => {
+    if (!cryptoStatus) return;
+    cryptoStatus.textContent = message;
+    cryptoStatus.classList.toggle("error", isError);
+  };
+  const submitCryptoPayment = async (event) => {
+    event.preventDefault();
+    if (cryptoBusy) return;
+    const asset = cryptoAsset?.value === "BNB" ? "BNB" : "USDT";
+    const amount = Number(normalizeDigits(cryptoAmount?.value?.trim()));
+    const txid = String(cryptoTxid?.value || "").trim();
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+      setCryptoStatus("مقدار واریزی معتبر نیست.", true);
+      cryptoAmount?.focus();
+      return;
+    }
+    if (!/^0x[a-fA-F0-9]{64}$/.test(txid)) {
+      setCryptoStatus("شناسه تراکنش باید یک TXID معتبر شبکه BEP20 باشد.", true);
+      cryptoTxid?.focus();
+      return;
+    }
+    cryptoBusy = true;
+    if (cryptoSubmit) cryptoSubmit.disabled = true;
+    try {
+      const session = await currentSession();
+      const config = await callArmexApi(session, "?action=payment_config");
+      if (config?.crypto?.enabled !== true) {
+        throw new Error("پرداخت رمزارزی هنوز در تنظیمات امن سرور فعال نشده است.");
+      }
+      setCryptoStatus("در حال ثبت تراکنش برای بررسی…");
+      const result = await callArmexApi(session, "", {
+        action: "submit_crypto_payment",
+        asset,
+        network: "BEP20",
+        amount,
+        txid,
+      });
+      if (!result?.success) throw new Error(result?.error || "ثبت تراکنش ناموفق بود.");
+      if (cryptoForm) cryptoForm.reset();
+      setCryptoStatus("تراکنش ثبت شد و در انتظار بررسی دستی است. پس از تأیید شبکه و واریز واقعی، اعتبار اضافه می‌شود.");
+      await loadHistory(session);
+      await loadWalletBalance(session);
+    } catch (error) {
+      setCryptoStatus(String(error?.message || "ثبت تراکنش ناموفق بود."), true);
+    } finally {
+      cryptoBusy = false;
+      if (cryptoSubmit) cryptoSubmit.disabled = !cryptoEnabled;
+    }
+  };
+  cryptoForm?.addEventListener("submit", (event) => void submitCryptoPayment(event));
+
+  receiptInput?.addEventListener("change", () => setFile(receiptInput.files?.[0] || null));
+  receiptPicker?.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    receiptPicker.classList.add("dragover");
+  });
+  receiptPicker?.addEventListener("dragleave", () => receiptPicker.classList.remove("dragover"));
+  receiptPicker?.addEventListener("drop", (event) => {
+    event.preventDefault();
+    receiptPicker.classList.remove("dragover");
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    if (receiptInput) receiptInput.files = transfer.files;
+    setFile(file);
+  });
+  form?.addEventListener("submit", (event) => void submitReceipt(event));
+  refreshHistoryButton?.addEventListener("click", async () => {
+    const session = await currentSession().catch(() => null);
+    await loadHistory(session);
+  });
+  refreshAdminButton?.addEventListener("click", async () => {
+    const session = await currentSession().catch(() => null);
+    await loadHistory(session);
+  });
+
+  window.lokalLoadPayments = (session) => void loadHistory(session);
+  void currentSession().then(loadHistory).catch(() => loadHistory(null));
 }
-
-.wallet-destination-value{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.wallet-destination-value strong{min-width:0;flex:1;direction:ltr;text-align:left;font-family:Arial,Tahoma,sans-serif;letter-spacing:.35px}
-.wallet-copy{flex:none;border:1px solid #31584e;border-radius:9px;background:#10251f;color:#a8ffe5;padding:7px 10px;font-size:10px;white-space:nowrap}
-.wallet-copy:hover{border-color:#28e2b4;background:#12372f}
-.wallet-copy-status{min-height:16px;color:#8fffe1;font-size:10px}
-
-.wallet-upload-receipt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 13px;border:1px solid #31584e;border-radius:11px;background:#10251f;color:#a8ffe5;font-size:11px;font-weight:700;}
-.wallet-upload-receipt>span{font-size:20px;line-height:1;}
-.wallet-upload-receipt:disabled{opacity:.62;cursor:not-allowed;}
-.wallet-upload-note{display:block;color:#91a8ad;font-size:10px;line-height:1.8;margin-top:5px;}
-
-.wallet-crypto-panel{margin-top:16px;border-color:#31584e}
-.wallet-crypto-panel h2{font-size:18px;margin:8px 0}
-.wallet-crypto-form{display:grid;gap:9px;margin-top:16px;max-width:620px}
-.wallet-crypto-form .field-label{margin:4px 0 0}
-.wallet-crypto-form .wallet-send-receipt{width:100%;margin-top:5px}
-.wallet-crypto-form .wallet-payment-status{min-height:20px}
-
-
-/* Toman wallet split: image gift is isolated from the paid video wallet. */
-.wallet-overview{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.wallet-balance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-width:min(100%,420px)}
-.wallet-balance-card{display:grid;gap:7px;min-width:0;padding:16px;border:1px solid #31584e;border-radius:15px;background:#071713}
-.wallet-balance-card.paid-wallet{border-color:#344b62;background:#091622}
-.wallet-balance-card span{font-size:11px;color:#a9c4c2}
-.wallet-balance-card strong{font-size:clamp(18px,2.4vw,25px);color:#a6f5dc;overflow-wrap:anywhere}
-.wallet-balance-card.paid-wallet strong{color:#b8d7ff}
-.wallet-balance-card small{font-size:10px;color:var(--muted);line-height:1.8}
-.workspace-credit{white-space:nowrap}
-@media(max-width:680px){.wallet-overview{align-items:stretch}.wallet-balance-grid{grid-template-columns:1fr;min-width:100%}.wallet-overview>.btn{width:100%}}
-
-.account-referral-panel{margin-top:16px;padding:18px;border:1px solid #31584e;border-radius:16px;background:linear-gradient(145deg,#10251f,#0a171d)}
-.account-referral-panel h3{margin:0 0 9px;font-size:14px}
-.account-referral-panel p{margin:8px 0}
-.account-referral-code-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px;border:1px dashed #3a7466;border-radius:12px;background:#071713}
-.account-referral-code-row strong{font-size:20px;letter-spacing:2px;color:#a6f5dc;direction:ltr}
-@media(max-width:680px){.account-referral-code-row{align-items:stretch}.account-referral-code-row .btn{width:100%}}
