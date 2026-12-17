@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const imageApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-api.ts", import.meta.url), "utf8");
+const editApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
+const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261217110000_lokal_zharf_image_edit_models.sql", import.meta.url), "utf8");
+
+test("five additional generation models have fixed 5,000 toman margin and live provider validation", () => {
+  const expected = [
+    ["recraft-v4-1-flash", "Recraft V4.1 Flash", 1.8, 6800],
+    ["seedream-5-0-flash", "Seedream 5.0 Flash", 4.5, 9500],
+    ["qwen-image-2-1-turbo", "Qwen Image 2.1 Turbo", 5.02, 10020],
+    ["gpt-image-2-5-sunburst", "GPT Image 2.5 Sunburst", 7.529, 12529],
+    ["grok-imagine-image-2-0", "Grok Imagine Image 2.0", 10.039, 15039],
+  ];
+  for (const [id, name, provider, finalPrice] of expected) {
+    assert.ok(imageApi.includes(JSON.stringify(id)));
+    assert.ok(imageApi.includes(JSON.stringify(name)));
+    assert.ok(imageApi.includes("providerZharf: " + provider));
+    assert.ok(html.includes('value="' + id + '"'));
+    assert.ok(html.includes(finalPrice.toLocaleString("fa-IR")));
+  }
+  assert.match(imageApi, /const MARKUP_TOMAN = 5_000/);
+  assert.match(imageApi, /pricing\.media_unit.*image/);
+  assert.match(imageApi, /IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED/);
+  assert.match(index, /"zharf_image_quote", "create_zharf_image"/);
+});
+
+test("five paid edit models use the existing editor selector and keep free FLUX routing", () => {
+  const expected = [
+    ["muse-image-edit", "Muse Image (image-to-image)", 5.2, 10200],
+    ["seedream-v5-5-edit", "Seedream V5.5 (image-to-image)", 7.529, 12529],
+    ["grok-imagine-edit", "Grok Imagine — Edit", 7.732, 12732],
+    ["gpt-image-2-5-sunburst-edit", "GPT Image 2.5 Sunburst (image-to-image)", 10.039, 15039],
+    ["minimax-h3-image-edit", "MiniMax H3 Image (image-to-image)", 15.059, 20059],
+  ];
+  for (const [id, name, provider, finalPrice] of expected) {
+    assert.ok(editApi.includes(JSON.stringify(id)));
+    assert.ok(editApi.includes(JSON.stringify(name)));
+    assert.ok(editApi.includes("providerZharf: " + provider));
+    assert.ok(editor.includes('value="' + id + '"'));
+    assert.ok(editor.includes(finalPrice.toLocaleString("fa-IR")));
+  }
+  assert.match(editApi, /BASE \+ "\/images\/edits"/);
+  assert.match(editApi, /armex_enqueue_zharf_image_edit/);
+  assert.match(editApi, /armex_complete_zharf_image_edit/);
+  assert.match(editApi, /armex_fail_zharf_image_edit/);
+  assert.match(editApi, /const finalToman = ceilToman\(config\.providerZharf\) \+ 5000/);
+  assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
+  assert.match(editor, /const quotaBlocked = isFreeModel\(\)/);
+  assert.match(index, /handleZharfImageEditApi/);
+  assert.match(migration, /p_reserved_toman/);
+});
+
+test("existing image editor and generation pages are extended in place without new routes", () => {
+  assert.match(html, /id="imageModel"/);
+  assert.match(html, /value="recraft-v4-1-flash"/);
+  assert.match(editor, /id="ie-model"/);
+  assert.match(editor, /value="flux-free"/);
+  assert.match(editor, /value="muse-image-edit"/);
+  assert.doesNotMatch(editor, /page-image-editor-premium/);
+});
