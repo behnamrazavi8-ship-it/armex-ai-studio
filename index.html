@@ -894,7 +894,7 @@ else{
    if(model==="gpt-image-2"&&!gptRatios.includes(imageAspectSelect.value))imageAspectSelect.value="1:1";
   }
   if(imageResolutionSelect){
-   const allowed=model==="gpt-image-2"?["1K","2K","4K"]:model==="flux-3-klein"?["768","1K","1.5K","2K","4K"]:[];
+   const allowed=model==="gpt-image-2"?["1K","2K","4K"]:model==="flux-3-klein"?["768","1K","1.5K","2K","4K"]:extraModel?["1K"]:[];
    for(const option of imageResolutionSelect.options)option.hidden=!legacy&&!allowed.includes(option.value);
    if(!legacy&&!allowed.includes(imageResolutionSelect.value))imageResolutionSelect.value=allowed[0];
   }
