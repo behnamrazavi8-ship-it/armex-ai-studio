@@ -272,8 +272,7 @@ export async function handleZharfImageApi(
     return null;
   }) : null;
   if (EXTRA_GENERATION_MODELS[model] && !extraModel) {
-    await failJob(db, id, "provider_model_unavailable").catch(() => null);
-    return fail("این مدل در فهرست فعال سرویس‌دهنده پیدا نشد؛ اعتبار رزروشده برگشت داده شد.", 503, cors);
+    return fail("این مدل در فهرست فعال سرویس‌دهنده پیدا نشد؛ هیچ اعتباری رزرو یا کسر نشد.", 503, cors);
   }
   const gptSize = model === "gpt-image-2" ? GPT_SIZE_BY_ASPECT[aspect] : undefined;
   if (model === "gpt-image-2" && !gptSize) return fail("اندازهٔ تصویر برای نسبت انتخاب‌شده معتبر نیست.",400,cors);
