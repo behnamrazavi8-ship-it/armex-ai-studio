@@ -56,7 +56,7 @@ begin
     );
   end if;
 
-  if p_credits > 0 and exists (
+  if exists (
     select 1 from public.armex_credit_transactions
     where user_id = p_user_id and idempotency_key = 'image_request:' || p_request_id::text
   ) then
