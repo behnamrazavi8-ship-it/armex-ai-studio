@@ -392,12 +392,20 @@ export function initImageEditor({ supabase, callArmexApi }) {
     throw new Error("پردازش هنوز تمام نشده است؛ می‌توانی چند لحظه بعد تاریخچه را به‌روزرسانی کنی.");
   };
 
+  const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(value);
+
   const resumePendingEdit = async (sessionArg = null, pendingArg = null) => {
     if (activeJob) return false;
     const session = sessionArg || await getSession();
     if (!session) return false;
     const pending = pendingArg || readPendingEdit(session.user.id);
     if (!pending) return false;
+    if (!isValidEditRequestId(pending.request_id)) {
+      clearPendingEdit(session.user.id);
+      hideProgress();
+      say("شناسه ذخیره‌شده درخواست قبلی معتبر نیست؛ پاک شد و هیچ درخواست تازه‌ای ارسال نشد. برای شروع دوباره، دکمه ویرایش را یک بار دیگر بزن.", true);
+      return true;
+    }
     activeJob = true; fileInput.disabled = true; promptInput.disabled = true; refreshButton();
     try {
       promptInput.value = String(pending.prompt || promptInput.value || "");
