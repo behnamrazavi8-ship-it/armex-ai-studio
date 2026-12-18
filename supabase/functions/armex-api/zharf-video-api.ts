@@ -560,7 +560,7 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,model,status,created_at,parameters")
+      .select("id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
       .eq("user_id", userId)
       .gte("created_at", since)
       .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
