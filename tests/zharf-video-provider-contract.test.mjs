@@ -519,3 +519,20 @@ test("Zharf polling keeps generation stages distinct without showing provider or
   assert.match(studios, /در حال نهایی‌سازی هزینه/);
   assert.doesNotMatch(studios, /تا تأیید لغو، رزرو آزاد نخواهد شد/);
 });
+
+
+test("Zharf live duration pricing reads per-clip arrays instead of reusing the base job price", () => {
+  assert.match(pricingEndpoint, /Array\.isArray\(pricing\?\.media_price_by_duration\)/);
+  assert.match(pricingEndpoint, /Number\(item\?\.seconds \?\? item\?\.duration_seconds \?\? item\?\.duration_sec\) === duration/);
+  assert.match(pricingEndpoint, /row\.per_clip_zharf/);
+  assert.match(api, /Array\.isArray\(durationPrices\)/);
+  assert.match(api, /Number\(item\?\.seconds \?\? item\?\.duration_seconds \?\? item\?\.duration_sec\) === duration/);
+  assert.match(api, /row\.per_clip_zharf/);
+});
+
+test("Zharf I2V creation accepts the live catalog minimum duration for Kling, Seedance, and MiniMax", () => {
+  assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 3/);
+  assert.match(api, /model\.startsWith\("seedance-2-5-flash-"\) \|\| model\.startsWith\("minimax-h3-hyper-"\) \|\| isV2V \? 4/);
+  assert.match(api, /const maxDuration = model\.startsWith\("minimax-h3-hyper-"\) \|\| model === "wan-2-7-pro-image-to-video" \? 15/);
+  assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 20/);
+});
