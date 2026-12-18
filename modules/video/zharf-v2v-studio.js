@@ -369,7 +369,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         if (pendingJobId) {
           const button = $(ui.button); if (button) button.disabled = true;
           setStatus("درخواست قبلی پیدا شد؛ وضعیت و نتیجهٔ همان درخواست در حال بازیابی است…");
-          void poll(pendingJobId, session);
+          void poll(pendingJobId, session, pending?.startedAt || pending?.savedAt);
+          return;
+        }
+        if (pending?.requestId) {
+          const button = $(ui.button); if (button) button.disabled = true;
+          setStatus("درخواست قبلی V2V با شناسه امن ذخیره شده اما Job قابل تأیید نیست؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، درخواست تازه غیرفعال است و نیاز به بررسی سروری دارد.", true);
           return;
         }
       }
