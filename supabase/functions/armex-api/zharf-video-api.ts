@@ -560,7 +560,7 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
+      .select("id,request_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
       .eq("user_id", userId)
       .gte("created_at", since)
       .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
@@ -572,7 +572,7 @@ export async function handleZharfVideoApi(
       .map((row: Record<string, unknown>) => {
         const params = record(row.parameters) || {};
         return {
-          id: row.id, model: row.model, status: row.status, created_at: row.created_at,
+          id: row.id, request_id: row.request_id, model: row.model, status: row.status, created_at: row.created_at,
           error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
           provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
           progress_stage: params._lokal_progress_stage || null,
@@ -706,17 +706,13 @@ export async function handleZharfVideoApi(
   // Keep the existing read-only reconciliation behavior for the other model families only.
   if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey);
 
-  // A provider-ID-less submission blocks only immediate repeat clicks while its
-  // outcome is still fresh. Keep older ambiguous reservations untouched for audit
-  // and later reconciliation, but never let an unresolvable historical row lock
-  // this user's T2V access indefinitely.
-  const submissionLockSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  // Never unlock a provider-ID-less paid submission merely because ten minutes elapsed.
+  // The provider may still be processing it; a new request could duplicate generation and billing.
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
     .eq("user_id", userId)
     .in("status", ["submitting", "submission_unknown"])
     .is("provider_job_id", null)
-    .gte("created_at", submissionLockSince)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -725,7 +721,7 @@ export async function handleZharfVideoApi(
     return json({
       success: false, error_code: "zharf_reconciliation_required",
       job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
-      error: "یک درخواست قبلی سامانه هنوز شناسهٔ تأییدشده ندارد؛ رزرو قبلی حفظ شده و تا تعیین‌تکلیف آن درخواست جدید یا رزرو دیگری انجام نمی‌شود.",
+      error: "درخواست قبلی هنوز از طرف ژرف تعیین تکلیف نشده است؛ رزرو قبلی حفظ شده و هیچ درخواست یا رزرو تازه‌ای مجاز نیست. این مورد به بررسی پشتیبانی نیاز دارد.",
     }, 409, cors);
   }
 
