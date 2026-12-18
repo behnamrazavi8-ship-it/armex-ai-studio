@@ -18,6 +18,34 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   let loadPromise = null;
   const activePolls = new Set();
   const pendingKey = (userId) => "lokal_zharf_video_pending_v1:i2v:" + userId;
+  const selectionKey = (userId, type) => "lokal_zharf_video_selection_v1:" + type + ":" + userId;
+  const saveSelection = (userId, type) => {
+    const config = studios[type];
+    if (!config) return;
+    try {
+      localStorage.setItem(selectionKey(userId, type), JSON.stringify({
+        model: $(config.model)?.value || "",
+        duration: $(config.duration)?.value || "",
+        ratio: $(config.ratio)?.value || "",
+        resolution: $(config.resolution)?.value || "",
+      }));
+    } catch {}
+  };
+  const restoreSelection = (userId, type) => {
+    const config = studios[type];
+    if (!config) return;
+    try {
+      const value = JSON.parse(localStorage.getItem(selectionKey(userId, type)) || "null");
+      if (!value || typeof value !== "object") return;
+      for (const [selector, selected] of [[config.model,value.model],[config.duration,value.duration],[config.ratio,value.ratio],[config.resolution,value.resolution]]) {
+        const target = $(selector);
+        if (target && selected && [...target.options].some((option) => option.value === String(selected))) target.value = String(selected);
+      }
+    } catch {}
+  };
+  const persistSelection = async (type) => {
+    try { const session = await currentSession(); saveSelection(session.user.id, type); } catch {}
+  };
   const savePending = (userId, jobId) => {
     try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
   };
@@ -358,9 +386,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     }
   };
   Object.entries(studios).forEach(([type, config]) => {
-    $(config.model)?.addEventListener("change", () => { if (catalog) renderStudio(config,type); });
-    $(config.duration)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
-    $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
+    $(config.model)?.addEventListener("change", () => { if (catalog) renderStudio(config,type); void persistSelection(type); });
+    $(config.duration)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
+    $(config.ratio)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
+    $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
     $(config.button)?.addEventListener("click", () => void submit(type));
     if (config.image && config.imageName) $(config.image)?.addEventListener("change", (event) => {
       const file = event.target.files?.[0];
@@ -373,10 +402,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ سامانه…");
     if (type === "t2v") { const progress = $(config.progress); if (progress) progress.hidden = true; }
     try {
-      await loadCatalog(); renderStudio(config,type);
+      const session = await currentSession();
+      await loadCatalog();
+      restoreSelection(session.user.id, type);
+      renderStudio(config,type);
       if (type === "t2v") {
         setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
-        const session = await currentSession();
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
         if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
         const completedJobs = recent.jobs.filter((job) => ["completed", "billing_review"].includes(job.status));
@@ -399,10 +430,24 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         const activeJobs = recent.jobs.filter((job) => job.status === "processing");
         const latestActive = activeJobs[0];
         if (latestActive?.id) {
+          const modelSelect = $(config.model);
+          if (modelSelect && modelsFor("t2v").some((model) => model.id === latestActive.model)) modelSelect.value = latestActive.model;
+          renderStudio(config, "t2v");
+          const selectIfSupported = (selector, value) => {
+            const target = $(selector);
+            if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+          };
+          selectIfSupported(config.duration, latestActive.duration_seconds);
+          selectIfSupported(config.ratio, latestActive.aspect_ratio);
+          selectIfSupported(config.resolution, latestActive.resolution);
+          renderPrice(config, "t2v");
+          saveSelection(session.user.id, "t2v");
+          const activeModel = modelsFor("t2v").find((model) => model.id === latestActive.model);
+          const modelName = activeModel?.name || latestActive.model;
           const button = $(config.button);
           if (button) button.disabled = true;
-          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست تأییدشدهٔ قبلی در حال پردازش است.");
-          setStatus(config, restoredCount ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی بازیابی شد؛ یک درخواست تأییدشده در حال پردازش است." : "");
+          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست قبلی با مدل " + modelName + " همچنان در حال پردازش است؛ تولید جدیدی آغاز نشده است.");
+          setStatus(config, "در حال ادامهٔ همان درخواست قبلی با مدل " + modelName + "؛ هیچ درخواست تازه‌ای ارسال نشده است.");
           void poll(config, latestActive.id, session, "t2v");
         } else {
           const button = $(config.button);
