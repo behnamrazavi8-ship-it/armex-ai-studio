@@ -21,7 +21,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
             <option value="muse-image-edit">Muse Image · ۱۰٬۰۴۳ تومان</option>
             <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۲٬۵۷۶ تومان</option>
             <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۵۶۶ تومان</option>
-            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۲۵٬۱۷۰ تومان</option>
+            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۸۵ تومان</option>
             <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۱۲۸ تومان</option>
           </select>
           <div class="ie-preserve" id="ie-model-price">ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند.</div>
@@ -161,7 +161,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     "muse-image-edit": { providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
     "seedream-v5-5-edit": { providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0 },
     "grok-imagine-edit": { providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
-    "gpt-image-2-5-sunburst-edit": { providerZharf: 20.1696, inputImageZharf: 0.00966, inputImagesIncluded: 1 },
+    "gpt-image-2-5-sunburst-edit": { providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
     "minimax-h3-image-edit": { providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
   };
   const editModelPrice = (model, inputCount) => {
