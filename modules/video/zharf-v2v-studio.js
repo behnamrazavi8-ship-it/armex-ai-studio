@@ -252,6 +252,16 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     setStatus("در حال بررسی حساب و آماده‌سازی فایل ویدئو…");
     try {
       const session = await currentSession();
+      const existingPending = readPending(session.user.id);
+      if (existingPending) {
+        if (existingPending.jobId) {
+          setStatus("درخواست قبلی هنوز تعیین تکلیف نشده؛ فقط همان Job پیگیری می‌شود و درخواست تازه‌ای ارسال نخواهد شد.");
+          void poll(existingPending.jobId, session, existingPending.startedAt || existingPending.savedAt);
+        } else {
+          setStatus("درخواست قبلی V2V با شناسه امن ذخیره شده اما Job قابل تأیید نیست؛ درخواست تازه غیرفعال است و نیاز به بررسی سروری دارد.", true);
+        }
+        return;
+      }
       await loadCatalog();
       const model = selectedModel();
       if (!model || model.id !== "seedance-2-5-video-edit") {
