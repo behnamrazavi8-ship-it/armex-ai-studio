@@ -240,7 +240,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       onStatus: (message, error = false) => setStatus(config, message, error),
     });
   };
-  const poll = async (config, jobId, session, type) => {
+  const poll = async (config, jobId, session, type, startedAt = null) => {
     const pollKey = type + ":" + jobId;
     if (activePolls.has(pollKey)) return;
     activePolls.add(pollKey);
@@ -263,7 +263,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
     };
     let completedWithoutUrlAttempts = 0;
-    const pollStartedAt = Date.now();
+    const parsedStartedAt = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt || ""));
+    const pollStartedAt = Number.isFinite(parsedStartedAt) && parsedStartedAt > 0 ? parsedStartedAt : Date.now();
     const maxBrowserPollMs = 15 * 60 * 1000;
     try {
       while (true) {
@@ -362,7 +363,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         attachmentId = await uploadI2VImage(session, file);
       }
       const requestId = crypto.randomUUID();
-      const pending = { requestId, jobId: "", model: model.id, prompt, duration, ratio, resolution, attachmentId, type };
+      const pending = { requestId, jobId: "", model: model.id, prompt, duration, ratio, resolution, attachmentId, type, startedAt: Date.now() };
       savePending(session.user.id, type, pending);
       const result = await callArmexApi(session, "", {
         action:"create_zharf_video", request_id:requestId, model:model.id, prompt,
@@ -375,7 +376,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
       if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
       else setStatus(config, "درخواست ثبت شد؛ در حال پیگیری وضعیت…");
-      await poll(config, result.job.id, session, type);
+      await poll(config, result.job.id, session, type, pending.startedAt);
     } catch (error) {
       const responsePayload = error?.payload || {};
       const ambiguousSubmissionCodes = new Set([
@@ -385,8 +386,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         "submission_transport_unknown",
       ]);
       if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
-        const prior = readPending(session?.user?.id || "", type) || {};
-        if (session?.user?.id) savePending(session.user.id, type, { ...prior, jobId: responsePayload.job?.id || prior.jobId || "" });
+        if (session?.user?.id && responsePayload.error_code === "zharf_reconciliation_required") {
+          clearPending(session.user.id, type);
+        } else {
+          const prior = readPending(session?.user?.id || "", type) || {};
+          if (session?.user?.id) savePending(session.user.id, type, { ...prior, jobId: responsePayload.job?.id || prior.jobId || "" });
+        }
         const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست سامانه نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
         if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", message);
         setStatus(config, type === "t2v" ? "" : message, true);
@@ -474,7 +479,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (progress) progress.hidden = false;
           if (latestAmbiguous.provider_job_confirmed === true) {
             setStatus(config, "شناسه درخواست قبلی در ژرف تأیید شده است؛ همان Job با مدل " + unresolvedModel + " در حال بررسی است. درخواست تازه‌ای ارسال نمی‌شود.");
-            void poll(config, latestAmbiguous.id, session, "t2v");
+            void poll(config, latestAmbiguous.id, session, "t2v", latestAmbiguous.created_at);
           } else {
             setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز از طرف ژرف تعیین تکلیف نشده است (" + ageMinutes.toLocaleString("fa-IR") + " دقیقه). مدل و تنظیمات قبلی بازیابی شد؛ شناسه پردازش تأیید نشده است. دکمه تولید غیرفعال است و درخواست تازه‌ای ارسال نمی‌شود؛ این مورد نیازمند بررسی سروری است.", true);
             renderGenerationProgress(config, "provider_check", "submission_unknown", "نتیجه درخواست قبلی هنوز تأیید نشده؛ رزرو محفوظ است و درخواست جدید ارسال نکن.");
@@ -498,7 +503,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (button) button.disabled = true;
           renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست قبلی با مدل " + modelName + " همچنان در حال پردازش است؛ تولید جدیدی آغاز نشده است.");
           setStatus(config, "در حال ادامهٔ همان درخواست قبلی با مدل " + modelName + "؛ هیچ درخواست تازه‌ای ارسال نشده است.");
-          void poll(config, latestActive.id, session, "t2v");
+          void poll(config, latestActive.id, session, "t2v", latestActive.created_at);
         } else {
           const button = $(config.button);
           if (button) button.disabled = false;
