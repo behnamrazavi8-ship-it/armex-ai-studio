@@ -207,7 +207,7 @@ async function history(db: SupabaseClient, userId: string, cors: HeadersInit) {
   const { data, error } = await db.from("armex_zharf_image_jobs")
     .select("id,model,prompt,parameters,reserved_toman,storage_path,created_at")
     .eq("user_id",userId).eq("status","completed").not("storage_path","is",null)
-    .order("created_at",{ascending:false}).limit(24);
+    .order("created_at",{ascending:false}).limit(100);
   if (error) return fail("دریافت گالری تصاویر ژرف ناموفق بود.",500,cors);
   const images = await Promise.all((data || []).map(async (item: Row) => {
     try {
@@ -373,7 +373,7 @@ export async function handleZharfImageApi(
     const response = await fetch(BASE + "/images/generations", {
       method:"POST",headers:{Authorization:"Bearer "+apiKey,Accept:"application/json",
         "Content-Type":"application/json","Idempotency-Key":id},
-      body:JSON.stringify(payload),signal:AbortSignal.timeout(110000),
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(130000),
     });
     const raw = await response.text();
     let result: unknown = null;
