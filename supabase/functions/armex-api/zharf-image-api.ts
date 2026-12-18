@@ -195,6 +195,11 @@ async function status(db: SupabaseClient, userId: string, jobId: string, cors: H
   const { data: job, error } = await db.from("armex_zharf_image_jobs").select("*").eq("id",jobId).eq("user_id",userId).maybeSingle();
   if (error || !job) return fail("درخواست تصویر پیدا نشد.",404,cors);
   if (job.status === "completed") return await completedJob(db,job,cors);
+  if (job.status === "submitting" && Date.now() - Date.parse(String(job.created_at || "")) > 180000) {
+    await mark(db, String(job.id), "submission_unknown", "stale_submission_no_provider_job_id").catch(() => null);
+    job.status = "submission_unknown";
+    job.error_code = "stale_submission_no_provider_job_id";
+  }
   return json({ success:true, job:{ id:job.id,status:job.status,model:job.model,
     credits_charged:job.reserved_toman,error_code:job.error_code } },200,cors);
 }
