@@ -63,7 +63,219 @@ async function markFailed(db: WorkerDb, jobId: string, code: string) {
   if (error) throw new Error("VIDEO_FAIL_RPC_" + error.code);
 }
 
+
+function alphaTime(value: unknown): number | null {
+  const parsed = typeof value === "number"
+    ? (value < 10_000_000_000 ? value * 1000 : value)
+    : Date.parse(String(value ?? ""));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function alphaPromptSimilarity(left: unknown, right: unknown): number {
+  const tokens = (value: unknown) => new Set(
+    String(value ?? "").normalize("NFKC").toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter((part) => part.length > 1)
+  );
+  const a = tokens(left);
+  const b = tokens(right);
+  if (!a.size || !b.size) return 0;
+  let overlap = 0;
+  for (const token of a) if (b.has(token)) overlap++;
+  return overlap / Math.max(a.size, b.size);
+}
+
+async function recoverUnknownSubmissions(db: WorkerDb, apiKey: string) {
+
+  // A prior worker version rejected Alpha's mislabeled MP4 Content-Type and
+  // marked these already-generated jobs failed/refunded. Resume only this
+  // exact transport-validation failure; never debit or refund credits here.
+  const { data: failedJobs, error: failedLookupError } = await db.from("armex_video_generations")
+    .select("id,alpha_generation_id")
+    .eq("model", "video-wan22")
+    .eq("status", "failed")
+    .eq("error_code", "invalid_video_output_content_type")
+    .not("alpha_generation_id", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(10);
+  if (!failedLookupError && failedJobs?.length) {
+    for (const failedJob of failedJobs) {
+      const alphaId = String(failedJob.alpha_generation_id || "");
+      if (!alphaId) continue;
+      try {
+        const detailResponse = await providerFetchJson(
+          "/generations/" + encodeURIComponent(alphaId), apiKey,
+        );
+        if (!detailResponse.response.ok) continue;
+        const root = detailResponse.payload && typeof detailResponse.payload === "object"
+          ? detailResponse.payload : {};
+        const detail = root.data && typeof root.data === "object" ? root.data
+          : root.generation && typeof root.generation === "object" ? root.generation : root;
+        const outputUrl = typeof detail.output?.url === "string" ? detail.output.url : "";
+        if (detail.id !== alphaId || detail.model !== "video-wan22" ||
+            !["ready", "completed"].includes(String(detail.status || "").toLowerCase()) ||
+            !outputUrl.startsWith("https://")) continue;
+        const now = new Date();
+        const { data: restored, error: restoreError } = await db.from("armex_video_generations")
+          .update({
+            status: "processing",
+            provider_status: "ready",
+            next_poll_at: now.toISOString(),
+            expires_at: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
+            error_code: null,
+            completed_at: null,
+            download_stage: null,
+            download_progress_percent: null,
+            locked_by: null,
+            lease_expires_at: null,
+            updated_at: now.toISOString(),
+          })
+          .eq("id", failedJob.id)
+          .eq("status", "failed")
+          .eq("error_code", "invalid_video_output_content_type")
+          .eq("alpha_generation_id", alphaId)
+          .select("id")
+          .maybeSingle();
+        if (!restoreError && restored?.id) {
+          console.info("Resumed existing Alpha video after MP4 content-type validation fix", {
+            jobId: failedJob.id, alphaId,
+          });
+        }
+      } catch (error) {
+        console.warn("Could not resume prior MP4 content-type failure", {
+          jobId: failedJob.id, code: String(error).slice(0, 80),
+        });
+      }
+    }
+  }
+
+  const { data: jobs, error: jobsError } = await db.from("armex_video_generations")
+    .select("id,prompt,model,created_at,status,alpha_generation_id")
+    .eq("model", "video-wan22")
+    .eq("status", "submission_unknown")
+    .is("alpha_generation_id", null)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  if (jobsError || !jobs?.length) return { recovered: 0 };
+
+  let payload: any;
+  try {
+    const listed = await providerFetchJson("/generations", apiKey);
+    if (!listed.response.ok) return { recovered: 0 };
+    payload = listed.payload;
+  } catch (error) {
+    console.warn("Alpha unknown-submission lookup unavailable", {
+      code: String(error).slice(0, 80),
+    });
+    return { recovered: 0 };
+  }
+
+  const root = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : null;
+  const rows = Array.isArray(payload) ? payload
+    : Array.isArray(root?.generations) ? root.generations
+    : Array.isArray(root?.data) ? root.data
+    : Array.isArray(root?.items) ? root.items
+    : Array.isArray(root?.requests) ? root.requests : [];
+  const generations = rows.filter((row: any) =>
+    row && typeof row.id === "string" &&
+    row.model === "video-wan22" &&
+    ["ready", "completed"].includes(String(row.status ?? "").toLowerCase()) &&
+    alphaTime(row.created_at) !== null
+  );
+  const rankedByJob = jobs.map((job: any) => {
+    const localTime = alphaTime(job.created_at);
+    if (localTime === null) return [];
+    return generations.map((generation: any) => ({
+      generation,
+      delta: Math.abs(alphaTime(generation.created_at)! - localTime) / 1000,
+      similarity: alphaPromptSimilarity(job.prompt, generation.prompt),
+    })).filter((candidate: any) => candidate.delta <= 480)
+      .sort((a: any, b: any) => a.delta - b.delta || b.similarity - a.similarity);
+  });
+
+  const candidateJobs = new Map<string, { index: number; delta: number; similarity: number }[]>();
+  rankedByJob.forEach((ranked: any[], index: number) => {
+    for (const candidate of ranked) {
+      const entries = candidateJobs.get(candidate.generation.id) ?? [];
+      entries.push({ index, delta: candidate.delta, similarity: candidate.similarity });
+      candidateJobs.set(candidate.generation.id, entries);
+    }
+  });
+
+  const matches: { job: any; generation: any; delta: number }[] = [];
+  for (let index = 0; index < jobs.length; index++) {
+    const ranked = rankedByJob[index];
+    const first = ranked?.[0];
+    if (!first) continue;
+    if (ranked[1] && ranked[1].delta - first.delta < 120) continue;
+    // Prompt similarity is useful when available. For translated/compiled prompts,
+    // a very close (<3 min), mutually unique timestamp match is sufficient.
+    if (first.similarity < 0.2 && first.delta > 180) continue;
+    const reverse = (candidateJobs.get(first.generation.id) ?? [])
+      .sort((a, b) => a.delta - b.delta || b.similarity - a.similarity);
+    if (!reverse.length || reverse[0].index !== index) continue;
+    if (reverse[1] && reverse[1].delta - reverse[0].delta < 120) continue;
+    matches.push({ job: jobs[index], generation: first.generation, delta: first.delta });
+  }
+
+  let recovered = 0;
+  for (const match of matches) {
+    let detailPayload: any;
+    try {
+      const detail = await providerFetchJson(
+        "/generations/" + encodeURIComponent(match.generation.id), apiKey,
+      );
+      if (!detail.response.ok) continue;
+      detailPayload = detail.payload;
+    } catch { continue; }
+    const detailRoot = detailPayload && typeof detailPayload === "object" &&
+      !Array.isArray(detailPayload) ? detailPayload : {};
+    const detail = detailRoot.data && typeof detailRoot.data === "object"
+      ? detailRoot.data : detailRoot.generation && typeof detailRoot.generation === "object"
+      ? detailRoot.generation : detailRoot;
+    const output = detail.output && typeof detail.output === "object" ? detail.output : null;
+    const outputUrl = typeof output?.url === "string" ? output.url : "";
+    if (detail.id !== match.generation.id ||
+        detail.model !== "video-wan22" ||
+        !["ready", "completed"].includes(String(detail.status ?? "").toLowerCase()) ||
+        !outputUrl.startsWith("https://")) continue;
+
+    const now = new Date();
+    const { data: updated, error: updateError } = await db.from("armex_video_generations")
+      .update({
+        status: "processing",
+        alpha_generation_id: match.generation.id,
+        provider_status: "ready",
+        next_poll_at: now.toISOString(),
+        expires_at: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
+        error_code: null,
+        locked_by: null,
+        lease_expires_at: null,
+        updated_at: now.toISOString(),
+      })
+      .eq("id", match.job.id)
+      .eq("status", "submission_unknown")
+      .is("alpha_generation_id", null)
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      console.error("Alpha accepted job recovery update failed", {
+        jobId: match.job.id, code: updateError.code,
+      });
+      continue;
+    }
+    if (updated?.id) {
+      recovered++;
+      console.info("Recovered accepted Alpha Wan 2.2 job for MP4 download", {
+        jobId: match.job.id, alphaId: match.generation.id,
+        timestampDeltaSeconds: Math.round(match.delta),
+      });
+    }
+  }
+  return { recovered };
+}
+
 async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<string>) {
+  await recoverUnknownSubmissions(db, apiKey);
   const { data: job, error: claimError } = await db.rpc("armex_claim_video_job", { p_worker_id: workerId });
   if (claimError) throw new Error("VIDEO_CLAIM_FAILED_" + claimError.code);
   if (!job) return { worked: false };
@@ -191,10 +403,29 @@ async function processOne(db: WorkerDb, apiKey: string, allowedOutputHosts: Set<
     await updateDownloadProgress("downloading", null);
     let lastProgressPercent = -1;
     let lastProgressAt = 0;
+    const rawOutputUrl = typeof statusData?.output?.url === "string" ? statusData.output.url : "";
+    try {
+      const outputTarget = new URL(rawOutputUrl);
+      console.info("Alpha video output target", {
+        host: outputTarget.hostname,
+        path: outputTarget.pathname.slice(0, 180),
+        queryKeys: [...outputTarget.searchParams.keys()].slice(0, 12),
+        outputType: statusData?.output?.type || null,
+      });
+    } catch {
+      console.warn("Alpha video output URL is missing or invalid");
+    }
     const transfer = await fetchAndStoreVerifiedMp4({
-      rawUrl: statusData?.output?.url,
+      rawUrl: rawOutputUrl,
       allowedHosts: allowedOutputHosts,
-      fetchOutput: (url: string, hosts: Set<string>) => fetchProviderOutput(url, hosts, fetchPinnedHttps),
+      fetchOutput: (url: string, hosts: Set<string>) => fetchProviderOutput(
+        url, hosts, (targetUrl: string) => {
+          const targetHost = new URL(targetUrl).hostname;
+          const alphaHost = targetHost === "appalpha.ir" || targetHost.endsWith(".appalpha.ir");
+          console.info("Alpha video output redirect target", { host: targetHost, alphaHost });
+          return fetchPinnedHttps(targetUrl, "Bearer " + apiKey);
+        },
+      ),
       storage: db.storage,
       bucket: BUCKET,
       storagePath: outputPath,
