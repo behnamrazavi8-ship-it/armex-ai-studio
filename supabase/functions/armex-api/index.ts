@@ -46,9 +46,21 @@ const allowedOrigins = (): string[] => {
   return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev", "https://fix-payment-receipt-five-min.armex-ai-studio.pages.dev", "https://feat-payment-risk-email-aler.armex-ai-studio.pages.dev"])];
 };
 
+const isAllowedOrigin = (origin: string | null): boolean => {
+  if (!origin) return false;
+  if (allowedOrigins().includes(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" &&
+      /^[a-z0-9-]+\.armex-ai-studio\.pages\.dev$/i.test(parsed.hostname) &&
+      parsed.origin === origin;
+  } catch {
+    return false;
+  }
+};
+
 const corsFor = (origin: string | null): HeadersInit => {
-  const allowed = allowedOrigins();
-  const accepted = origin && allowed.includes(origin) ? origin : "";
+  const accepted = isAllowedOrigin(origin) ? origin : "";
   return {
     ...(accepted ? { "Access-Control-Allow-Origin": accepted } : {}),
     "Access-Control-Allow-Headers":
@@ -742,8 +754,8 @@ const applyReferralCode = async (
     if (insertError) return fail("ثبت کد دعوت انجام نشد.", 500, cors);
   }
 
-  // Idempotent: the activation RPC rewards each qualified referral once,
-  // using stable transaction keys.
+  // Idempotent: the activation RPC grants the signup gift once and rewards each
+  // qualified referral once, using stable transaction keys.
   const { error: activationError } = await db.rpc("armex_activate_user", { p_user_id: userId });
   if (activationError) return fail("کد دعوت ثبت شد اما فعال‌سازی پاداش کامل نشد؛ دوباره تلاش کن.", 503, cors);
   return json({ success: true, referral_code_applied: true }, 200, cors);
@@ -838,13 +850,13 @@ const handle = async (request: Request): Promise<Response> => {
   const cors = corsFor(origin);
 
   if (request.method === "OPTIONS") {
-    if (origin && !allowedOrigins().includes(origin)) {
+    if (origin && !isAllowedOrigin(origin)) {
       return new Response(null, { status: 403, headers: cors });
     }
     return new Response(null, { status: 204, headers: cors });
   }
 
-  if (origin && !allowedOrigins().includes(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return fail("Origin not allowed", 403, cors);
   }
 
