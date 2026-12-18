@@ -83,3 +83,19 @@ test("Image Editor validates fresh UUIDs and removes malformed pending markers b
   assert.match(editor, /سرور شناسه درخواست قبلی را پیش از ثبت یا رزرو رد کرد/);
   assert.match(editor, /const requestId = createEditRequestId\(\)/);
 });
+
+
+test("Image Editor falls back when randomUUID throws and reports missing secure randomness without submitting", () => {
+  assert.match(editor, /try \{\s*if \(typeof cryptoApi\?\.randomUUID === "function"\) value = cryptoApi\.randomUUID\(\);\s*\} catch/);
+  assert.match(editor, /typeof cryptoApi\?\.getRandomValues !== "function"/);
+  assert.match(editor, /cryptoApi\.getRandomValues\(bytes\)/);
+  assert.match(editor, /هیچ درخواستی ارسال نشد/);
+});
+
+test("ambiguous Zharf video submissions do not display a generation animation or start automatic polling", async () => {
+  const video = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(video, /const awaitingProviderConfirmation = status === "submission_unknown" \|\| status === "submitting"/);
+  assert.match(video, /if \(progress\) progress\.hidden = true/);
+  const ambiguousBranch = video.slice(video.indexOf('if (latestPending && ["submitting", "submission_unknown"].includes(latestPending.status))'), video.indexOf("} else if (latestPending?.id)"));
+  assert.doesNotMatch(ambiguousBranch, /void poll\(/);
+});
