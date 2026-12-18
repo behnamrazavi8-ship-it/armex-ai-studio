@@ -206,7 +206,8 @@ test("Zharf T2V restores history but never auto-polls ambiguous submissions on s
   assert.match(studios, /const ambiguousJobs = recent\.jobs\.filter\(\(job\) => \["submitting", "submission_unknown"\]\.includes\(job\.status\)\)/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
-  assert.match(studios, /پیگیری خودکار آن متوقف است/);
+  assert.match(studios, /const ambiguousMessage = ambiguousJobs\.length/);
+  assert.match(studios, /درخواست‌های قدیمی با وضعیت نامشخص/);
   assert.doesNotMatch(studios.slice(studios.indexOf("const openStudio = async"), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"')), /poll\(config, .*submission_unknown/);
   assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
   assert.doesNotMatch(studios, /قیمت زنده:.*در حال بررسی و رزرو اعتبار کیف پول/);
