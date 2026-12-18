@@ -148,7 +148,7 @@ async function connectPinned(ip: string, host: string): Promise<Deno.TlsConn> {
   }
 }
 
-export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
+export async function fetchPinnedHttps(rawUrl: string, authorization?: string): Promise<Response> {
   const url = new URL(rawUrl);
   if (url.protocol !== "https:" || url.port && url.port !== "443" || url.username || url.password) {
     throw new Error("provider_output_url_rejected");
@@ -165,9 +165,14 @@ export async function fetchPinnedHttps(rawUrl: string): Promise<Response> {
       const abortSocket = () => { safeClose(socket); };
       timer = setTimeout(abortSocket, 30000);
       const writer = socket.writable.getWriter();
+      const alphaHost = host === "appalpha.ir" || host.endsWith(".appalpha.ir");
+      const authLine = alphaHost && authorization && !/[\\r\\n]/.test(authorization)
+        ? [`Authorization: ${authorization}`]
+        : [];
       const request = [
         `GET ${url.pathname || "/"}${url.search} HTTP/1.1`,
         `Host: ${host}`,
+        ...authLine,
         "Accept: video/mp4, application/octet-stream;q=0.9, */*;q=0.1",
         "Accept-Encoding: identity",
         "Connection: close",
