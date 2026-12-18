@@ -534,3 +534,22 @@ test("Zharf I2V creation accepts the live catalog minimum duration for Kling, Se
   assert.match(api, /const maxDuration = model\.startsWith\("minimax-h3-hyper-"\) \|\| model === "wan-2-7-pro-image-to-video" \? 15/);
   assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 20/);
 });
+
+
+test("Zharf T2V reopening restores the active job model and settings without submitting a new generation", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const recent = api.slice(api.indexOf('if (action === "zharf_video_recent")'), api.indexOf('if (action === "zharf_video_active")'));
+  assert.match(recent, /duration_seconds: Number\.isFinite\(Number\(params\.duration_seconds\)\)/);
+  assert.match(recent, /aspect_ratio: typeof params\.aspect_ratio === "string"/);
+  assert.match(recent, /resolution: typeof params\.resolution === "string"/);
+  assert.match(studios, /selectionKey\(userId, type\)/);
+  assert.match(studios, /restoreSelection\(session\.user\.id, type\)/);
+  assert.match(studios, /modelSelect\.value = latestActive\.model/);
+  assert.match(studios, /latestActive\.duration_seconds/);
+  assert.match(studios, /latestActive\.aspect_ratio/);
+  assert.match(studios, /latestActive\.resolution/);
+  assert.match(studios, /تولید جدیدی آغاز نشده است/);
+  const openStudio = studios.slice(studios.indexOf("const openStudio ="), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"'));
+  assert.match(openStudio, /void poll\(config, latestActive\.id, session, "t2v"\)/);
+  assert.doesNotMatch(openStudio, /submit\(/);
+});
