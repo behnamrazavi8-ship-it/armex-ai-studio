@@ -263,12 +263,13 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
     };
     let completedWithoutUrlAttempts = 0;
+    let checkedStatusOnce = false;
     const parsedStartedAt = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt || ""));
     const pollStartedAt = Number.isFinite(parsedStartedAt) && parsedStartedAt > 0 ? parsedStartedAt : Date.now();
     const maxBrowserPollMs = 15 * 60 * 1000;
     try {
       while (true) {
-        if (Date.now() - pollStartedAt >= maxBrowserPollMs) {
+        if (checkedStatusOnce && Date.now() - pollStartedAt >= maxBrowserPollMs) {
           const elapsedMinutes = Math.floor((Date.now() - pollStartedAt) / 60000);
           setStatus(config, "بیش از " + elapsedMinutes.toLocaleString("fa-IR") + " دقیقه از انتظار گذشت؛ پیگیری مرورگر متوقف شد، اما Job اصلی در سرور محفوظ است. تولید تازه یا تغییر مدل انجام نده؛ استودیو را بعداً باز کن تا همین درخواست بررسی شود.", true);
           if (type === "t2v") renderGenerationProgress(config, "provider_processing", "processing", "زمان انتظار از حد معمول گذشت؛ نتیجه هنوز از سرویس‌دهنده تأیید نشده است. درخواست تکراری ارسال نکن.");
@@ -278,11 +279,20 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const result = await callArmexApi(session, "?action=zharf_video_status&job_id="+encodeURIComponent(jobId));
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
+          checkedStatusOnce = true;
+          if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
+            const reviewMessage = job.message || "درخواست بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ رزرو محفوظ است و درخواست تازه‌ای ارسال نکن.";
+            setStatus(config, reviewMessage, true);
+            if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", reviewMessage);
+            return;
+          }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
           const refundConfirmed = job.refunded === true;
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
-          const statusMessage = refundTerminal
+          const statusMessage = job.needs_manual_review === true && job.message
+            ? job.message
+            : refundTerminal
             ? refundConfirmed
               ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
