@@ -384,6 +384,19 @@ test("ambiguous Alpha submissions are recovered by unique read-only matching wit
   assert.match(ui, /job\.status === "submission_unknown"[\s\S]*?continue;/);
 });
 
+test("legacy Alpha MP4 content-type failures recover only after provider-ID verification", async () => {
+  const worker = await read("supabase/functions/alpha-video-worker/index.ts");
+  const start = worker.indexOf("async function recoverUnknownSubmissions");
+  const end = worker.indexOf("async function processOne", start);
+  assert.ok(start >= 0 && end > start);
+  const recovery = worker.slice(start, end);
+  assert.match(recovery, /\.eq\("error_code", "invalid_video_output_content_type"\)/);
+  assert.match(recovery, /detail\.id !== alphaId/);
+  assert.match(recovery, /detail\.model !== "video-wan22"/);
+  assert.match(recovery, /\.eq\("alpha_generation_id", alphaId\)/);
+  assert.doesNotMatch(recovery, /armex_debit_credits|armex_grant_credits/);
+});
+
 test("video generation progress uses a top-down visual reveal instead of the linear bar", async () => {
   const ui = await read("modules/video/video-studio.js");
   const html = await read("index.html");
