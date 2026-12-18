@@ -348,7 +348,8 @@ export async function handleZharfImageApi(
     await failJob(db,id,"submission_start_failed").catch(()=>null);
     return fail("شروع درخواست تأیید نشد؛ وضعیت اعتبار را بررسی کن و درخواست تازه‌ای نساز.",503,cors);
   }
-  try {
+  const processJob = async (): Promise<Response> => {
+    try {
     const payload: Row = {
       model: extraModel ? String(extraModel.id) : model,
       prompt, n:1,
@@ -438,9 +439,18 @@ export async function handleZharfImageApi(
     }
     const { data: job } = await db.from("armex_zharf_image_jobs").select("*").eq("id",id).maybeSingle();
     return await completedJob(db,job || {id,status:"completed",model,prompt,parameters:params,reserved_toman:price.finalToman,storage_path:path},cors);
-  } catch (error) {
-    await mark(db,id,"submission_unknown",error instanceof Error ? error.name : "transport_unknown").catch(()=>null);
-    return json({success:false,error_code:"submission_transport_unknown",job:{id,status:"submission_unknown"},
-      error:"نتیجهٔ ارسال به ژرف نامشخص است؛ اعتبار رزروشده حفظ شده و برای جلوگیری از هزینهٔ تکراری درخواست را دوباره نفرست."},202,cors);
+    } catch (error) {
+      await mark(db,id,"submission_unknown",error instanceof Error ? error.name : "transport_unknown").catch(()=>null);
+      return json({success:false,error_code:"submission_transport_unknown",job:{id,status:"submission_unknown"},
+        error:"نتیجهٔ ارسال به ژرف نامشخص است؛ اعتبار رزروشده حفظ شده و برای جلوگیری از هزینهٔ تکراری درخواست را دوباره نفرست."},202,cors);
+    }
+  };
+  const task = processJob();
+  const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+  if (typeof runtime?.waitUntil === "function") {
+    runtime.waitUntil(task);
+    return json({success:true,job:{id,status:"submitting",model,credits_charged:price.finalToman},
+      message:"درخواست ثبت شد؛ پردازش در پس‌زمینه ادامه دارد."},202,cors);
   }
+  return await task;
 }
