@@ -43,6 +43,9 @@ test("five additional generation models have fixed 5,000 toman margin and live p
   assert.match(imageApi, /selectedTier/);
   assert.match(imageApi, /payload\.quality = EXTRA_GENERATION_MODELS\[model\]\.quality/);
   assert.match(index, /"zharf_image_quote", "create_zharf_image"/);
+  assert.match(imageApi, /resolveLegacyGenerationModel\(apiKey, model, resolution, quality\)/);
+  assert.match(imageApi, /IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED/);
+  assert.match(imageApi, /String\(item\.id \|\| ""\) === expectedId/);
 });
 
 test("five paid edit models use the existing editor selector and keep free FLUX routing", () => {
@@ -69,6 +72,11 @@ test("five paid edit models use the existing editor selector and keep free FLUX 
   assert.match(editApi, /catalogInputImage/);
   assert.match(editApi, /selectedTier/);
   assert.match(editApi, /form\.set\("quality", config\.quality\)/);
+  assert.match(editApi, /form\.set\("response_format", "b64_json"\)/);
+  assert.match(editApi, /AbortSignal\.timeout\(130000\)/);
+  assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_URL/);
+  assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_REDIRECT/);
+  assert.match(editApi, /IMAGE_EDIT_ARTIFACT_MIME_INVALID/);
   assert.match(editor, /Math\.max\(0, inputCount - rate\.inputImagesIncluded\) \* rate\.inputImageZharf/);
   assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
   assert.match(editor, /const quotaBlocked = isFreeModel\(\)/);
@@ -83,6 +91,9 @@ test("existing image editor and generation pages are extended in place without n
   assert.match(editor, /id="ie-model"/);
   assert.match(editor, /value="flux-free"/);
   assert.match(editor, /value="muse-image-edit"/);
+  assert.match(imageApi, /const GPT_ASPECTS = new Set\(\["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"\]\)/);
+  assert.match(html, /const gptRatios=\["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"\]/);
+  assert.doesNotMatch(html, /<option>1:9<\/option>/);
   assert.doesNotMatch(editor, /page-image-editor-premium/);
 });
 

@@ -14,8 +14,10 @@ test("Zharf image catalog is read-only and uses the public live model endpoint",
   assert.doesNotMatch(api.slice(api.indexOf('if (action === "zharf_image_catalog")'), api.indexOf('const model = String(body?.model')), /ZHARF_API_KEY|armex_reserve_zharf_image_job|create_zharf_image/);
 });
 
-test("Zharf live image catalog exposes only the ten requested image models", () => {
+test("Zharf live image catalog exposes all twelve paid image models connected to LOKAL AI", () => {
   const names = [
+    "GPT Image 2",
+    "FLUX 3 Klein",
     "Recraft V4.1 Flash",
     "Seedream 5.0 Flash",
     "Qwen Image 2.1 Turbo",

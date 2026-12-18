@@ -46,7 +46,9 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
   const payload = object(await response.json()) || {};
   const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
   const row = models.find((item) => String(item.name || "") === config.name &&
-    item.available !== false && Array.isArray(item.operations) && item.operations.includes("edit"));
+    String(item.modality || "") === "text->image" && item.available !== false &&
+    Array.isArray(item.operations) && item.operations.includes("edit") &&
+    Array.isArray(item.supported_parameters) && item.supported_parameters.includes("response_format"));
   if (!row?.id) throw new Error("IMAGE_EDIT_MODEL_UNAVAILABLE");
   const pricing = object(row.pricing) || {};
   const tiers = Array.isArray(pricing.tiers) ? pricing.tiers.map(object).filter((item): item is Row => item !== null) : [];
@@ -192,6 +194,7 @@ export async function handleZharfImageEditApi(
     form.set("model", String(providerModel.id));
     form.set("prompt", prompt);
     form.set("n", "1");
+    form.set("response_format", "b64_json");
     if (config.quality) form.set("quality", config.quality);
     for (let index = 0; index < images.length; index++) {
       const item = images[index];
@@ -201,7 +204,7 @@ export async function handleZharfImageEditApi(
       method: "POST",
       headers: { Authorization: "Bearer " + apiKey, Accept: "application/json", "Idempotency-Key": jobId },
       body: form,
-      signal: AbortSignal.timeout(110000),
+      signal: AbortSignal.timeout(130000),
     });
     const raw = await response.text();
     let result: unknown = null;
@@ -227,13 +230,20 @@ export async function handleZharfImageEditApi(
       bytes = imageBytes(encoded);
     } else {
       const outputUrl = typeof data?.url === "string" ? data.url : "";
-      if (!outputUrl || !/^https:\/\//i.test(outputUrl)) {
+      if (!outputUrl) {
         await markEditUnknown(db, jobId, requestId, "provider_output_unverified");
         return json({ success: false, error_code: "provider_output_unverified", job: { id: jobId, status: "processing" },
           error: "پاسخ موفق بود اما فایل خروجی قابل تأیید نیست؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
       }
-      const outputResponse = await fetch(outputUrl, { signal: AbortSignal.timeout(30000) });
+      const parsedUrl = new URL(outputUrl, BASE + "/");
+      if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "platform.zharf.ai" || !parsedUrl.pathname.startsWith("/v1/")) throw new Error("UNTRUSTED_IMAGE_EDIT_ARTIFACT_URL");
+      const outputResponse = await fetch(parsedUrl.toString(), { headers: { Accept: "image/*" }, signal: AbortSignal.timeout(30000) });
       if (!outputResponse.ok) throw new Error("IMAGE_EDIT_OUTPUT_DOWNLOAD_HTTP_" + outputResponse.status);
+      if (new URL(outputResponse.url).origin !== "https://platform.zharf.ai") throw new Error("UNTRUSTED_IMAGE_EDIT_ARTIFACT_REDIRECT");
+      const mime = (outputResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (!["image/png", "image/jpeg", "image/webp"].includes(mime)) throw new Error("IMAGE_EDIT_ARTIFACT_MIME_INVALID");
+      const contentLength = Number(outputResponse.headers.get("content-length") || 0);
+      if (contentLength > MAX_INPUT_BYTES) throw new Error("IMAGE_EDIT_OUTPUT_SIZE_INVALID");
       const outputBuffer = new Uint8Array(await outputResponse.arrayBuffer());
       if (!outputBuffer.length || outputBuffer.length > MAX_INPUT_BYTES) throw new Error("IMAGE_EDIT_OUTPUT_SIZE_INVALID");
       bytes = outputBuffer;
