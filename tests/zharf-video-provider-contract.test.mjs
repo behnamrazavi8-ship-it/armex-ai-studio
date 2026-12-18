@@ -392,7 +392,8 @@ test("Zharf ambiguous provider submissions return explicit error codes and never
 
 
 test("Zharf blocks rapid retries and requires explicit confirmation before a new job after 15 minutes", async () => {
-  const guard = api.slice(api.indexOf("// Never unlock a provider-ID-less paid submission"), api.indexOf("let reserveToman ="));
+  const guardStart = api.indexOf("// Guard rapid repeats, then require an explicit user confirmation");
+  const guard = api.slice(guardStart, api.indexOf("let reserveToman =", guardStart));
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
   assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
