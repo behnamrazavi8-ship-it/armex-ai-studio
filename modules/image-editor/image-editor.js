@@ -135,6 +135,19 @@ export function initImageEditor({ supabase, callArmexApi }) {
   let quotaRemaining = 0, cloudflareRemainingNeurons = 0, hasSession = false;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
+  const editPendingKey = (userId) => "lokal_image_edit_pending_v1:" + userId;
+  const readPendingEdit = (userId) => {
+    try {
+      const value = JSON.parse(localStorage.getItem(editPendingKey(userId)) || "null");
+      return value && typeof value === "object" && typeof value.request_id === "string" ? value : null;
+    } catch { return null; }
+  };
+  const savePendingEdit = (userId, value) => {
+    try { localStorage.setItem(editPendingKey(userId), JSON.stringify(value)); } catch {}
+  };
+  const clearPendingEdit = (userId) => {
+    try { localStorage.removeItem(editPendingKey(userId)); } catch {}
+  };
   const say = (message, bad = false) => { status.textContent = message; status.style.color = bad ? "#ff9c9c" : "#9bb9c1"; };
   const updateQuota = async () => {
     const session = await getSession();
@@ -352,7 +365,9 @@ export function initImageEditor({ supabase, callArmexApi }) {
       if (job.status === "completed" && outputUrls.length) {
         setProgress(3, "ویرایش تمام شد؛ در حال نمایش خروجی و تازه‌سازی تاریخچه…");
         currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0];
-        showComparison(inputUrls, outputUrls, job.processing_mode); actions.hidden = false;
+        const freshInputUrls = (Array.isArray(job.input_urls) ? job.input_urls : []).filter(Boolean);
+        showComparison(freshInputUrls.length ? freshInputUrls : inputUrls, outputUrls, job.processing_mode); actions.hidden = false;
+        clearPendingEdit(session.user.id);
         const expected = job.processing_mode === "composite" ? 1 : inputUrls.length;
         const countNote = outputUrls.length === 1 && inputUrls.length > 1
           ? "هر سه تصویر در یک خروجی ترکیبی نمایش داده شدند."
@@ -362,11 +377,61 @@ export function initImageEditor({ supabase, callArmexApi }) {
           : "سرور " + outputUrls.length + " خروجی از " + expected + " خروجی مورد انتظار برگرداند؛ موارد موجود نمایش داده شدند و این درخواست را دوباره ارسال نکن.");
         await loadHistory(); await updateQuota(); hideProgress(); return;
       }
-      if (job.status === "failed") { hideProgress(); throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن.")); }
+      if (job.status === "failed") {
+        hideProgress(); clearPendingEdit(session.user.id);
+        throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن."));
+      }
+      if (job.error_code && /provider_submission_unknown|submission_transport_unknown|provider_output_unverified|private_storage_failed|completion_not_confirmed/.test(String(job.error_code))) {
+        hideProgress();
+        say("پاسخ قطعی از ژرف دریافت نشد؛ وضعیت همان درخواست نگه داشته شده و اعتبار رزروشده حفظ می‌شود. درخواست تازه‌ای نساز. کد: " + job.error_code, true);
+        return null;
+      }
       setProgress(2, job.status === "processing" ? "مدل در حال ویرایش تصویر است…" : "درخواست در صف پردازش قرار دارد…");
       say(job.status === "processing" ? "مدل در حال ویرایش تصویر است…" : "درخواست در صف پردازش قرار دارد…");
     }
     throw new Error("پردازش هنوز تمام نشده است؛ می‌توانی چند لحظه بعد تاریخچه را به‌روزرسانی کنی.");
+  };
+
+  const resumePendingEdit = async (sessionArg = null, pendingArg = null) => {
+    if (activeJob) return false;
+    const session = sessionArg || await getSession();
+    if (!session) return false;
+    const pending = pendingArg || readPendingEdit(session.user.id);
+    if (!pending) return false;
+    activeJob = true; fileInput.disabled = true; promptInput.disabled = true; refreshButton();
+    try {
+      promptInput.value = String(pending.prompt || promptInput.value || "");
+      if (modelSelect && pending.model && [...modelSelect.options].some((option) => option.value === pending.model)) {
+        modelSelect.value = pending.model;
+        updateSelectedModel();
+      }
+      setProgress(2, "در حال بازیابی همان درخواست ویرایش قبلی…");
+      say("درخواست قبلی پیدا شد؛ برای جلوگیری از هزینه تکراری همان درخواست را پیگیری می‌کنم.");
+      let jobId = String(pending.job_id || "");
+      if (!jobId) {
+        const result = await callArmexApi(session, "", {
+          action: pending.paid ? "zharf_image_edit" : "edit_image",
+          request_id: pending.request_id, prompt: pending.prompt,
+          model: pending.paid ? pending.model : undefined,
+          conversation_id: pending.conversation_id,
+          attachment_ids: Array.isArray(pending.attachment_ids) ? pending.attachment_ids : [],
+        });
+        if (result.job?.id) {
+          jobId = String(result.job.id);
+          pending.job_id = jobId;
+          savePendingEdit(session.user.id, pending);
+        }
+        if (!result.success || !jobId) throw new Error(result.error || "بازیابی شناسه درخواست ویرایش ناموفق بود.");
+      }
+      await pollJob(session, jobId, []);
+      return true;
+    } catch (error) {
+      hideProgress();
+      say("درخواست قبلی هنوز تعیین‌تکلیف نشده است؛ شناسه آن حفظ شده و درخواست تازه‌ای ارسال نمی‌شود. " + String(error?.message || ""), true);
+      return false;
+    } finally {
+      activeJob = false; fileInput.disabled = false; promptInput.disabled = false; refreshButton();
+    }
   };
 
   fileInput.addEventListener("change", () => {
@@ -392,6 +457,11 @@ export function initImageEditor({ supabase, callArmexApi }) {
     if (!session) { say("برای استفاده از ویرایشگر ابتدا وارد حساب شو.", true); return; }
     const prompt = promptInput.value.trim();
     if (!selectedFiles.length || !prompt) return;
+    const existingPending = readPendingEdit(session.user.id);
+    if (existingPending) {
+      await resumePendingEdit(session, existingPending);
+      return;
+    }
     activeJob = true; fileInput.disabled = true; promptInput.disabled = true;
     refreshButton(); actions.hidden = true; setProgress(1, "در حال آماده‌سازی و بارگذاری امن " + selectedFiles.length + " تصویر…"); say("در حال آماده‌سازی امن " + selectedFiles.length + " تصویر…");
     try {
@@ -399,11 +469,21 @@ export function initImageEditor({ supabase, callArmexApi }) {
       setProgress(1, "تصاویر با موفقیت بارگذاری شدند؛ درخواست در حال ثبت است…");
       const selectedModel = modelSelect?.value || "flux-free";
       const paid = selectedModel !== "flux-free";
+      const requestId = crypto.randomUUID();
+      const pending = {
+        request_id: requestId, job_id: "", prompt, model: selectedModel, paid,
+        conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
+      };
+      savePendingEdit(session.user.id, pending);
       const result = await callArmexApi(session, "", {
         action: paid ? "zharf_image_edit" : "edit_image",
-        request_id: crypto.randomUUID(), prompt, model: paid ? selectedModel : undefined,
-        conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
+        request_id: requestId, prompt, model: paid ? selectedModel : undefined,
+        conversation_id: conversationId, attachment_ids: pending.attachment_ids,
       });
+      if (result.job?.id) {
+        pending.job_id = result.job.id;
+        savePendingEdit(session.user.id, pending);
+      }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
       if (!paid) quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1));
       refreshButton();
@@ -460,7 +540,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     } catch { say("بارگذاری خروجی برای مرحله بعد انجام نشد.", true); }
   });
   $("ie-refresh-history").addEventListener("click", loadHistory);
-  window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); });
+  window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); void resumePendingEdit(); });
   window.addEventListener("lokal:clear-private-data", () => {
     selectedFiles = []; currentOutputUrl = ""; currentOutputUrls = []; editorConversationId = null; fileInput.value = "";
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
@@ -472,5 +552,5 @@ export function initImageEditor({ supabase, callArmexApi }) {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
   }, 5 * 60 * 1000);
   updateSelectedModel();
-  void updateQuota(); void loadHistory();
+  void updateQuota(); void loadHistory(); void resumePendingEdit();
 }
