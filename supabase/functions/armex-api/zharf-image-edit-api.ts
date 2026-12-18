@@ -14,11 +14,11 @@ const fail = (error: string, status: number, cors: HeadersInit) => json({ succes
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(v);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
-const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number }> = {
+const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number; quality?: string }> = {
   "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
   "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0 },
   "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
-  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 20.1696, inputImageZharf: 0.00966, inputImagesIncluded: 1 },
+  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
   "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
 };
 function imageBytes(value: string): Uint8Array {
@@ -49,7 +49,12 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
     item.available !== false && Array.isArray(item.operations) && item.operations.includes("edit"));
   if (!row?.id) throw new Error("IMAGE_EDIT_MODEL_UNAVAILABLE");
   const pricing = object(row.pricing) || {};
-  const catalogPrice = Number(pricing.per_unit);
+  const tiers = Array.isArray(pricing.tiers) ? pricing.tiers.map(object).filter((item): item is Row => item !== null) : [];
+  const selectedTier = config.quality
+    ? tiers.find((item) => String(item.resolution || "") === "1K" &&
+        String(item.quality || "") === config.quality && String(item.unit || "") === "image")
+    : null;
+  const catalogPrice = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
   const catalogInputImage = Number(pricing.input_image ?? 0);
   const catalogImagesIncluded = Number(pricing.input_images_included ?? 0);
   if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(catalogPrice) ||
@@ -169,6 +174,7 @@ export async function handleZharfImageEditApi(
     form.set("model", String(providerModel.id));
     form.set("prompt", prompt);
     form.set("n", "1");
+    if (config.quality) form.set("quality", config.quality);
     for (let index = 0; index < images.length; index++) {
       const item = images[index];
       form.append("image", new Blob([new Uint8Array(item.bytes).buffer as ArrayBuffer], { type: item.mime }), "reference-" + (index + 1) + "." + item.ext);
