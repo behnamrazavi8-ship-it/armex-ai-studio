@@ -77,7 +77,7 @@ test("paid Image Editor clears malformed stale request IDs without retrying or s
 
 test("Image Editor validates fresh UUIDs and removes malformed pending markers before they can block another model", () => {
   assert.match(editor, /const createEditRequestId = \(\) =>/);
-  assert.match(editor, /window\.crypto\.getRandomValues\(bytes\)/);
+  assert.match(editor, /cryptoApi\.getRandomValues\(bytes\)/);
   assert.match(editor, /localStorage\.removeItem\(key\)/);
   assert.match(editor, /clearPendingEdit\(session\.user\.id\)/);
   assert.match(editor, /سرور شناسه درخواست قبلی را پیش از ثبت یا رزرو رد کرد/);
