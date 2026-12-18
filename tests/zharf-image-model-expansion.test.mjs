@@ -10,6 +10,18 @@ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261217110000_lokal_zharf_image_edit_models.sql", import.meta.url), "utf8");
 
+test("GPT Image 2 and FLUX 3 Klein use current live catalog prices", () => {
+  assert.match(imageApi, /"1K": \{ low: 5\.0424, medium: 17\.6484, high: 65\.5512 \}/);
+  assert.match(imageApi, /"2K": \{ low: 7\.5636, medium: 32\.7756, high: 126\.06 \}/);
+  assert.match(imageApi, /"4K": \{ low: 12\.606, medium: 52\.9452, high: 209\.2596 \}/);
+  assert.match(imageApi, /"768": 2\.017, "1K": 2\.2691, "1\.5K": 2\.7734, "2K": 3\.5297, "4K": 9\.0764/);
+  assert.match(html, /"gpt-image-2":\{"1K":\{low:5043,medium:17649,high:65552\}/);
+  assert.match(html, /"flux-3-klein":\{"768":2017,"1K":2270,"1\.5K":2774,"2K":3530,"4K":9077\}/);
+  for (const price of ["۱۰٬۰۴۳", "۲۲٬۶۴۹", "۷۰٬۵۵۲", "۱۲٬۵۶۴", "۳۷٬۷۷۶", "۱۳۱٬۰۶۰", "۱۷٬۶۰۶", "۵۷٬۹۴۶", "۲۱۴٬۲۶۰", "۷٬۰۱۷", "۷٬۲۷۰", "۷٬۷۷۴", "۸٬۵۳۰", "۱۴٬۰۷۷"]) {
+    assert.ok(html.includes(price), "missing live image tariff " + price);
+  }
+});
+
 test("five additional generation models have fixed 5,000 toman margin and live provider validation", () => {
   const expected = [
     ["recraft-v4-1-flash", "Recraft V4.1 Flash", 1.7649, 6765],
