@@ -15,7 +15,7 @@ test("five additional generation models have fixed 5,000 toman margin and live p
     ["recraft-v4-1-flash", "Recraft V4.1 Flash", 1.7649, 6765],
     ["seedream-5-0-flash", "Seedream 5.0 Flash", 4.5382, 9539],
     ["qwen-image-2-1-turbo", "Qwen Image 2.1 Turbo", 5.0424, 10043],
-    ["gpt-image-2-5-sunburst", "GPT Image 2.5 Sunburst", 17.6484, 22649],
+    ["gpt-image-2-5-sunburst", "GPT Image 2.5 Sunburst", 7.5636, 12564],
     ["grok-imagine-image-2-0", "Grok Imagine Image 2.0", 10.0848, 15085],
   ];
   for (const [id, name, provider, finalPrice] of expected) {
@@ -28,6 +28,8 @@ test("five additional generation models have fixed 5,000 toman margin and live p
   assert.match(imageApi, /const MARKUP_TOMAN = 5_000/);
   assert.match(imageApi, /pricing\.media_unit.*image/);
   assert.match(imageApi, /IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED/);
+  assert.match(imageApi, /selectedTier/);
+  assert.match(imageApi, /payload\.quality = EXTRA_GENERATION_MODELS\[model\]\.quality/);
   assert.match(index, /"zharf_image_quote", "create_zharf_image"/);
 });
 
@@ -36,7 +38,7 @@ test("five paid edit models use the existing editor selector and keep free FLUX 
     ["muse-image-edit", "Muse Image (image-to-image)", 5.0424, 10043],
     ["seedream-v5-5-edit", "Seedream V5.5 (image-to-image)", 7.5636, 12576],
     ["grok-imagine-edit", "Grok Imagine — Edit", 7.5636, 12566],
-    ["gpt-image-2-5-sunburst-edit", "GPT Image 2.5 Sunburst (image-to-image)", 20.1696, 25170],
+    ["gpt-image-2-5-sunburst-edit", "GPT Image 2.5 Sunburst (image-to-image)", 10.0848, 15085],
     ["minimax-h3-image-edit", "MiniMax H3 Image (image-to-image)", 15.1272, 20128],
   ];
   for (const [id, name, provider, finalPrice] of expected) {
@@ -53,6 +55,8 @@ test("five paid edit models use the existing editor selector and keep free FLUX 
   assert.match(editApi, /const finalToman = ceilToman\(providerCostZharf\) \+ 5000/);
   assert.match(editApi, /Math\.max\(0, attachmentIds\.length - config\.inputImagesIncluded\) \* config\.inputImageZharf/);
   assert.match(editApi, /catalogInputImage/);
+  assert.match(editApi, /selectedTier/);
+  assert.match(editApi, /form\.set\("quality", config\.quality\)/);
   assert.match(editor, /Math\.max\(0, inputCount - rate\.inputImagesIncluded\) \* rate\.inputImageZharf/);
   assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
   assert.match(editor, /const quotaBlocked = isFreeModel\(\)/);
@@ -81,7 +85,7 @@ test("homepage has one unified image tariff summary and studios contain no dupli
   assert.match(pricing, /image-tariff-options/);
   assert.match(html, /با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫/);
   assert.match(html, /lokal-topup-message/);
-  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۲۲٬۶۴۹", "۱۵٬۰۸۵", "۱۲٬۵۷۶", "۱۲٬۵۶۶", "۲۵٬۱۷۰", "۲۰٬۱۲۸"]) {
+  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۱۲٬۵۶۴", "۱۵٬۰۸۵", "۱۲٬۵۷۶", "۱۲٬۵۶۶", "۱۵٬۰۸۵", "۲۰٬۱۲۸"]) {
     assert.ok(pricing.includes(price), "missing homepage tariff " + price);
   }
   const imagePageStart = html.indexOf('id="page-image"');
