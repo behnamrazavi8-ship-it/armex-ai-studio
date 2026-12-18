@@ -195,6 +195,7 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
+  assert.match(api, /\.slice\(0, 50\)/); // completed outputs must not be evicted by newer failed/ambiguous jobs
   assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
   assert.match(api, /request_id: row\.request_id/);
   assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
