@@ -175,7 +175,7 @@ const listGeneratedImages = async (db: SupabaseClient, userId: string, cors: Hea
   const { data, error } = await db.from("armex_image_generations")
     .select("id,prompt,model,aspect_ratio,resolution,credits_charged,actual_cost_usd,storage_path,mime_type,created_at")
     .eq("user_id", userId).eq("status", "completed").not("storage_path", "is", null)
-    .order("created_at", { ascending: false }).limit(24);
+    .order("created_at", { ascending: false }).limit(100);
   if (error) {
     console.error("Image history query failed", { userId, code: error.code });
     return fail("Could not load image history", 500, cors);
@@ -212,7 +212,7 @@ const listGeneratedImages = async (db: SupabaseClient, userId: string, cors: Hea
   ]);
   const images = [...legacyImages, ...zharfImages].filter(Boolean) as Json[];
   images.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  return json({ success: true, images: images.slice(0, 24) }, 200, cors);
+  return json({ success: true, images: images.slice(0, 100) }, 200, cors);
 };
 
 const generateImage = async (
