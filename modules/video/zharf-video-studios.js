@@ -37,10 +37,16 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     try {
       const value = JSON.parse(localStorage.getItem(selectionKey(userId, type)) || "null");
       if (!value || typeof value !== "object") return;
-      for (const [selector, selected] of [[config.model,value.model],[config.duration,value.duration],[config.ratio,value.ratio],[config.resolution,value.resolution]]) {
+      const modelSelect = $(config.model);
+      if (modelSelect && value.model && [...modelSelect.options].some((option) => option.value === String(value.model))) {
+        modelSelect.value = String(value.model);
+      }
+      renderStudio(config, type);
+      for (const [selector, selected] of [[config.duration,value.duration],[config.ratio,value.ratio],[config.resolution,value.resolution]]) {
         const target = $(selector);
         if (target && selected && [...target.options].some((option) => option.value === String(selected))) target.value = String(selected);
       }
+      renderPrice(config, type);
     } catch {}
   };
   const persistSelection = async (type) => {
@@ -404,8 +410,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     try {
       const session = await currentSession();
       await loadCatalog();
-      restoreSelection(session.user.id, type);
       renderStudio(config,type);
+      restoreSelection(session.user.id, type);
       if (type === "t2v") {
         setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
