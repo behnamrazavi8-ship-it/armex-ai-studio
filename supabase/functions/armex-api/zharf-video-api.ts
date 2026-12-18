@@ -64,7 +64,17 @@ const costFor = (pricing: Record<string, unknown>, duration: number, resolution 
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
     return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
   }
-  const byDuration = record(pricing.media_price_by_duration);
+  const durationPrices = pricing.media_price_by_duration;
+  if (Array.isArray(durationPrices)) {
+    const row = durationPrices.map(record).find((item) =>
+      Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec) === duration
+    );
+    if (!row) return null;
+    const raw = row.per_clip_zharf ?? row.price_zharf ?? row.per_unit ?? row.price;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
+  }
+  const byDuration = record(durationPrices);
   if (byDuration) {
     const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
     const value = Number(raw);
@@ -610,8 +620,12 @@ export async function handleZharfVideoApi(
   const isV2V = modelType(model) === "v2v";
   const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
-  const minDuration = model.startsWith("wan-3-0-") ? 2 : isV2V ? 4 : 5;
-  const maxDuration = 30;
+  const minDuration = model.startsWith("wan-3-0-") ? 2
+    : model.startsWith("kling-v4-flash-") ? 3
+    : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || isV2V ? 4
+    : 5;
+  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15
+    : model.startsWith("kling-v4-flash-") ? 20 : 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
       !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
