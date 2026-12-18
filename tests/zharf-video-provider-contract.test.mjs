@@ -220,6 +220,9 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(studios, /error\?\.payload \|\| lastResponse \|\| \{\}/);
   assert.match(studios, /maxBrowserPollMs = 15 \* 60 \* 1000/);
   assert.match(studios, /checkedStatusOnce/);
+  assert.match(studios, /manualReviewT2vJob/);
+  assert.match(studios, /window\.confirm\(/);
+  assert.match(studios, /latestPending = \[latestAmbiguous, latestActive\]/);
   assert.match(studios, /job\.needs_manual_review === true && job\.provider_job_confirmed === false/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v", latestActive\.created_at\)/);
@@ -340,7 +343,8 @@ test("Zharf duplicate provider IDs remain reserved and unresolved jobs block dup
   const guard = api.slice(api.indexOf("// Never unlock a provider-ID-less paid submission"), api.indexOf("let reserveToman ="));
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
-  assert.doesNotMatch(guard, /submissionLockSince|10 \* 60 \* 1000|\.gte\("created_at"/);
+  assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
+  assert.match(guard, /const submissionLockSince = new Date\(Date\.now\(\) - 15 \* 60 \* 1000\)/);
   assert.match(api, /provider_job_confirmed: false/);
   assert.match(api, /p_error_code: "provider_job_id_conflict"/);
   const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
@@ -386,12 +390,14 @@ test("Zharf ambiguous provider submissions return explicit error codes and never
 });
 
 
-test("Zharf keeps every provider-ID-less ambiguous reservation locked until verified reconciliation", () => {
+test("Zharf blocks rapid retries and requires explicit confirmation before a new job after 15 minutes", () => {
   const guard = api.slice(api.indexOf("// Never unlock a provider-ID-less paid submission"), api.indexOf("let reserveToman ="));
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
-  assert.doesNotMatch(guard, /\.gte\("created_at"/);
-  assert.doesNotMatch(guard, /submissionLockSince|10 \* 60 \* 1000/);
+  assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
+  assert.match(guard, /15 \* 60 \* 1000/);
+  const studios = readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(studios, /window\.confirm\(/);
   assert.match(guard, /zharf_reconciliation_required/);
   assert.match(guard, /هیچ درخواست یا رزرو تازه‌ای مجاز نیست/);
   assert.ok(api.indexOf("unresolvedSubmission") < api.indexOf("armex_reserve_zharf_video_job"));
