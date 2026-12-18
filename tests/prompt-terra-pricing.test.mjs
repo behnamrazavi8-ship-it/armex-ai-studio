@@ -53,13 +53,15 @@ test("Terra accounting is isolated from the existing Prompt Intelligence and wal
 });
 
 test("Terra prompt generation hides all pricing and approval UI while preserving internal quote validation", () => {
-  assert.doesNotMatch(html, /window\\.confirm\\(/);
-  assert.doesNotMatch(html, /سقف هزینه این درخواست/);
-  assert.doesNotMatch(html, /quote_max_toman/);
-  assert.doesNotMatch(html, /customer_charge_toman/);
-  assert.doesNotMatch(html, /هزینه ژرف:|سود لوکال:|مبلغ محاسبه‌شده:/);
-  assert.match(html, /action:"quote"/);
-  assert.match(html, /quote\\.quote_token/);
-  assert.match(html, /action:"generate",quote_token:quote\\.quote_token/);
-  assert.match(html, /تحلیل با موفقیت انجام شد/);
+  assert.equal(html.includes("window.confirm("), false);
+  assert.equal(html.includes("سقف هزینه این درخواست"), false);
+  assert.equal(html.includes("quote_max_toman"), false);
+  assert.equal(html.includes("customer_charge_toman"), false);
+  assert.equal(html.includes("هزینه ژرف:"), false);
+  assert.equal(html.includes("سود لوکال:"), false);
+  assert.equal(html.includes("مبلغ محاسبه‌شده:"), false);
+  assert.equal(html.includes('action:"quote"'), true);
+  assert.equal(html.includes("quote.quote_token"), true);
+  assert.equal(html.includes('action:"generate",quote_token:quote.quote_token'), true);
+  assert.equal(html.includes("تحلیل با موفقیت انجام شد"), true);
 });
