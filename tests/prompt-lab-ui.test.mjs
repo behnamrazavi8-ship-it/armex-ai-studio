@@ -110,3 +110,13 @@ test("Prompt Lab transfers the selected aspect ratio into Image Studio and refre
  assert.match(module, /imageRatio\.value=selectedRatio/);
  assert.match(module, /imageRatio\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
 });
+
+
+test("Unknown synchronous Zharf image submissions stop the fake progress loop without clearing the reservation key", async () => {
+ const html = await read("index.html");
+ const unknownBranch = html.match(/if\(status==="submission_unknown"\)\{([\s\S]*?)\n    \}/)?.[1] || "";
+ assert.match(unknownBranch, /hideImageProgress\(\)/);
+ assert.match(unknownBranch, /مبلغ رزروشده حفظ می‌شود/);
+ assert.match(unknownBranch, /return null/);
+ assert.doesNotMatch(unknownBranch, /removeItem\(pendingImageJobKey/);
+});
