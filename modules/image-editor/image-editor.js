@@ -139,7 +139,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
   // This deliberately bypasses the Cloudflare Pages streaming proxy: create_conversation
   // succeeds through that proxy, but the raw File upload can fail before reaching Supabase.
   const callImageUploadApi = async (session, path, file) => {
-    const baseUrl = String(apiBaseUrl || "").replace(/\\/+$/, "");
+    const baseUrl = String(apiBaseUrl || "").replace(/\/+$/, "");
     const publishableKey = String(apiKey || "");
     if (!baseUrl || !publishableKey || !session?.access_token) {
       throw new Error("تنظیمات اتصال امن انتقال تصویر کامل نیست؛ هیچ درخواست ویرایش پولی ارسال نشد.");
