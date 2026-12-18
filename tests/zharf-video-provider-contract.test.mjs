@@ -384,7 +384,7 @@ test("Zharf keeps every provider-ID-less ambiguous reservation locked until veri
   assert.doesNotMatch(guard, /\.gte\("created_at"/);
   assert.doesNotMatch(guard, /submissionLockSince|10 \* 60 \* 1000/);
   assert.match(guard, /zharf_reconciliation_required/);
-  assert.match(guard, /درخواست جدید یا رزرو دیگری مجاز نیست/);
+  assert.match(guard, /هیچ درخواست یا رزرو تازه‌ای مجاز نیست/);
   assert.ok(api.indexOf("unresolvedSubmission") < api.indexOf("armex_reserve_zharf_video_job"));
 });
 
@@ -562,7 +562,7 @@ test("Zharf T2V reopening restores the active job model and settings without sub
   assert.match(studios, /latestActive\.resolution/);
   assert.match(studios, /تولید جدیدی آغاز نشده است/);
   const openStudio = studios.slice(studios.indexOf("const openStudio ="), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"'));
-  assert.match(openStudio, /void poll\(config, latestActive\.id, session, "t2v"\)/);
+  assert.match(openStudio, /void poll\(config, latestActive\.id, session, "t2v", latestActive\.created_at\)/);
   assert.doesNotMatch(openStudio, /submit\(/);
 });
 
