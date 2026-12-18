@@ -27,11 +27,11 @@ const GPT_PRICES: Record<string, Record<string, number>> = {
 
 // Fixed user-facing generation tariffs; values are provider ZHARF before the 5,000 toman margin.
 const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number }> = {
-  "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.8 },
-  "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5 },
-  "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.02 },
-  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.529 },
-  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.039 },
+  "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.7649 },
+  "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5382 },
+  "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.0424 },
+  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 17.6484 },
+  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.0848 },
 };
 
 const FLUX_PRICES: Record<string, number> = {
