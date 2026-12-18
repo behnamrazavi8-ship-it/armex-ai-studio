@@ -340,6 +340,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "در حال بررسی حساب و آماده‌سازی درخواست امن برای سامانه…");
     setStatus(config, type === "t2v" ? "" : "در حال بررسی حساب و آماده‌سازی درخواست امن…");
     let session = null;
+    let lastResponse = null;
     try {
       session = await currentSession();
       await loadCatalog();
@@ -372,13 +373,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(resolution ? { resolution } : {}),
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
+      lastResponse = result;
       if (result.job?.id) { pending.jobId = result.job.id; savePending(session.user.id, type, pending); }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
       if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
       else setStatus(config, "درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(config, result.job.id, session, type, pending.startedAt);
     } catch (error) {
-      const responsePayload = error?.payload || {};
+      const responsePayload = error?.payload || lastResponse || {};
       const ambiguousSubmissionCodes = new Set([
         "provider_job_id_conflict", "zharf_reconciliation_required",
         "provider_job_persistence_failed", "provider_submission_unknown",
