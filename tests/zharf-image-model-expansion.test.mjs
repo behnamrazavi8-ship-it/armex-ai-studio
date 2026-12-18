@@ -113,3 +113,15 @@ test("mobile chat keeps the model selector compact and all composer actions visi
   assert.match(chat, /#chat-send\{visibility:visible!important\}/);
   assert.doesNotMatch(chat, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) auto/);
 });
+
+
+test("the generic FLUX.2 edit worker cannot claim or process paid Zharf edit jobs", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20261218130000_lokal_image_edit_worker_model_isolation.sql", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../supabase/functions/image-edit-worker/index.ts", import.meta.url), "utf8");
+  const claim = migration.slice(migration.indexOf("create or replace function public.armex_claim_image_edit_job"), migration.indexOf("create or replace function public.armex_heartbeat_image_edit_job"));
+  assert.match(claim, /model='@cf\/black-forest-labs\/flux-2-klein-4b'/);
+  assert.equal((claim.match(/model='@cf\/black-forest-labs\/flux-2-klein-4b'/g) || []).length, 2);
+  assert.match(worker, /String\(job\.model \|\| ""\) !== MODEL/);
+  assert.match(worker, /unsupported_model_skipped/);
+  assert.match(worker, /locked_by: String\(job\.request_id \|\| ""\)/);
+});
