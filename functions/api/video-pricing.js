@@ -69,11 +69,21 @@ const costFor = (pricing, duration, resolution = "") => {
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
     return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rate, duration * 1000) : null;
   }
-  const byDuration = object(pricing?.media_price_by_duration);
+  const durationPrices = pricing?.media_price_by_duration;
+  if (Array.isArray(durationPrices)) {
+    const row = durationPrices.find((item) =>
+      Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec) === duration
+    );
+    if (!row) return null;
+    const raw = row.per_clip_zharf ?? row.price_zharf ?? row.per_unit ?? row.price;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
+  }
+  const byDuration = object(durationPrices);
   if (byDuration) {
     const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(value, 1000) : null;
+    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
   }
   const unitPrice = Number(pricing?.per_unit);
   if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
@@ -88,7 +98,7 @@ const modelType = (id, row) => id.includes("image-to-video") ? "i2v"
   : (id === "seedance-2-5-video-edit" || (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
   : null;
 const pricingBasis = (pricing) => {
-  if (object(pricing?.media_price_by_duration)) return "duration";
+  if (Array.isArray(pricing?.media_price_by_duration) || object(pricing?.media_price_by_duration)) return "duration";
   const unit = String(pricing?.media_unit || "").toLowerCase();
   return unit === "job" ? "job" : unit === "second" || unit === "minute" ? "duration" : "unknown";
 };
@@ -112,11 +122,16 @@ export async function onRequestGet({ request }) {
       const pricing = object(row.pricing) || {};
       const durationParam = params.duration_seconds ?? params.duration;
       const durationOptions = numericValues(durationParam);
-      const byDuration = object(pricing.media_price_by_duration);
+      const byDurationRaw = pricing.media_price_by_duration;
+      const byDuration = object(byDurationRaw);
+      const durationPriceOptions = Array.isArray(byDurationRaw)
+        ? byDurationRaw.map((item) => Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec))
+            .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+        : byDuration
+          ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, ""))).filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+          : [];
       const type = modelType(id, row);
-      const catalogDurations = durationOptions.length ? durationOptions : byDuration
-        ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, ""))).filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
-        : [];
+      const catalogDurations = durationOptions.length ? durationOptions : durationPriceOptions;
       const fallbackDurations = type === "v2v"
         ? Array.from({ length: 27 }, (_, index) => index + 4)
         : id === "wan-3-0-image-to-video"
