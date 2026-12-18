@@ -492,7 +492,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const ambiguousMessage = ambiguousJobs.length
             ? " همچنین " + ambiguousJobs.length.toLocaleString("fa-IR") + " درخواست قدیمی با وضعیت نامشخص وجود دارد؛ برای جلوگیری از هزینه تکراری، ارسال خودکار آن‌ها انجام نمی‌شود."
             : "";
-          setStatus(config, terminalMessage + ambiguousMessage + historyMessage);
+          setStatus(config, terminalMessage + ambiguousMessage + historyMessage, Boolean(latestTerminal || ambiguousJobs.length));
           const progress = $(config.progress);
           if (progress) progress.hidden = true;
         }
