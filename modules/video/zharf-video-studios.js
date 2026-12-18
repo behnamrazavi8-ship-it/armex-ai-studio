@@ -461,9 +461,23 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const historyMessage = restoredCount
             ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
             : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
+          const latestTerminal = recent.jobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
+          const terminalModel = latestTerminal ? (modelsFor("t2v").find((model) => model.id === latestTerminal.model)?.name || latestTerminal.model) : "";
+          const refundAmount = Number(latestTerminal?.reserved_toman || 0).toLocaleString("fa-IR");
+          const terminalMessage = latestTerminal
+            ? (latestTerminal.status === "expired" ? "آخرین درخواست " + terminalModel + " منقضی شد."
+              : latestTerminal.status === "canceled" ? "آخرین درخواست " + terminalModel + " لغو شد."
+              : "آخرین درخواست " + terminalModel + " ناموفق بود.")
+              + (latestTerminal.refund_confirmed === true
+                ? " بازگشت کامل " + refundAmount + " تومان به کیف پول تأیید شده است."
+                : latestTerminal.refund_confirmed === false
+                  ? " بازگشت اعتبار هنوز در گردش حساب تأیید نشده است."
+                  : " وضعیت بازگشت اعتبار هنوز قابل تأیید نیست.")
+              + " هیچ تولید تازه‌ای هنگام ورود به استودیو آغاز نشده است. "
+            : "";
           setStatus(config, ambiguousJobs.length
             ? "یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ پیگیری خودکار آن متوقف است و با باز کردن استودیو دوباره بررسی نمی‌شود. " + historyMessage
-            : historyMessage);
+            : terminalMessage + historyMessage);
           const progress = $(config.progress);
           if (progress) progress.hidden = true;
         }
