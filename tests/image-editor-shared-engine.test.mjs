@@ -36,7 +36,7 @@ test("dedicated Image Editor uploads raw reference bytes directly to the authent
 
 test("Image Editor preserves original image bytes and enforces the server's 20 MB image limit", () => {
   assert.match(editor, /file\.size > 20 \* 1024 \* 1024/);
-  assert.match(editor, /file, \{ raw: true \}/);
+  assert.match(editor, /body: file/);
   assert.doesNotMatch(editor, /prepareImage|canvas\.toBlob|toDataURL|base64/);
 });
 
