@@ -235,7 +235,7 @@ test("Zharf I2V studio restores the latest user-owned job after reopening withou
   assert.match(api, /action === "zharf_video_active"/);
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(studios, /\?action=zharf_video_active/);
-  assert.match(studios, /lokal_zharf_video_pending_v1:i2v:/);
+  assert.match(studios, /pendingKey = \(userId, type\) => "lokal_zharf_video_pending_v1:" \+ type/);
   assert.match(studios, /void poll\(config, previousJobId, session, "i2v"\)/);
 });
 
@@ -318,16 +318,16 @@ test("Zharf worker never claims submitting or provider-ID-less ambiguous jobs", 
 });
 
 
-test("Zharf duplicate provider IDs remain reserved for reconciliation without locking T2V forever", () => {
+test("Zharf duplicate provider IDs remain reserved and unresolved jobs block duplicate T2V requests", () => {
   assert.match(api, /provider_job_id_conflict/);
   assert.match(api, /zharf_reconciliation_required/);
   assert.match(api, /duplicate key/i);
   assert.match(api, /رزرو این درخواست حفظ شده/);
   assert.match(api, /بررسی دستی لازم است/);
-  assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
-  assert.match(api, /\.is\("provider_job_id", null\)/);
-  assert.match(api, /\.gte\("created_at", submissionLockSince\)/);
-  assert.match(api, /const submissionLockSince = new Date\(Date\.now\(\) - 10 \* 60 \* 1000\)\.toISOString\(\)/);
+  const guard = api.slice(api.indexOf("// Never unlock a provider-ID-less paid submission"), api.indexOf("let reserveToman ="));
+  assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
+  assert.match(guard, /\.is\("provider_job_id", null\)/);
+  assert.doesNotMatch(guard, /submissionLockSince|10 \* 60 \* 1000|\.gte\("created_at"/);
   assert.match(api, /if \(local\.error_code === "provider_job_id_conflict"\)/);
   assert.match(api, /p_error_code: "provider_job_id_conflict"/);
   const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
@@ -570,7 +570,7 @@ test("T2V studio reopening surfaces expired and failed jobs with ledger-confirme
   assert.match(recent, /refund_confirmed:/);
   assert.match(recent, /reserved_toman/);
   assert.match(recent, /provider_cost_zharf,final_cost_toman/);
-  assert.match(recent, /select\("id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman"\)/);
+  assert.match(recent, /select\("id,request_id,provider_job_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman"\)/);
   assert.match(studios, /const latestTerminal = recent\.jobs\.find/);
   assert.match(studios, /terminalSelect\.value = latestTerminal\.model/);
   assert.match(studios, /latestTerminal\.refund_confirmed === true/);
