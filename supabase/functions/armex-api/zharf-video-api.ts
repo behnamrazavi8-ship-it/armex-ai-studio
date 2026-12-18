@@ -713,13 +713,15 @@ export async function handleZharfVideoApi(
   // Keep the existing read-only reconciliation behavior for the other model families only.
   if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey);
 
-  // Never unlock a provider-ID-less paid submission merely because ten minutes elapsed.
-  // The provider may still be processing it; a new request could duplicate generation and billing.
+  // Guard rapid repeats, then require an explicit user confirmation in the studio
+  // before starting a new paid request while an older provider-ID-less job remains unknown.
+  const submissionLockSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
     .eq("user_id", userId)
     .in("status", ["submitting", "submission_unknown"])
     .is("provider_job_id", null)
+    .gte("created_at", submissionLockSince)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -728,7 +730,7 @@ export async function handleZharfVideoApi(
     return json({
       success: false, error_code: "zharf_reconciliation_required",
       job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
-      error: "درخواست قبلی هنوز از طرف ژرف تعیین تکلیف نشده است؛ رزرو قبلی حفظ شده و هیچ درخواست یا رزرو تازه‌ای مجاز نیست. این مورد به بررسی پشتیبانی نیاز دارد.",
+      error: "درخواست قبلی هنوز از طرف ژرف تعیین تکلیف نشده است؛ تا ۱۵ دقیقه درخواست جدید ارسال نمی‌شود. پس از آن فقط با تأیید صریح کاربر می‌توان درخواست دیگری ساخت.",
     }, 409, cors);
   }
 
