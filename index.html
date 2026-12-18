@@ -1110,8 +1110,13 @@ else{
      await Promise.allSettled([loadWalletBalance(session),refreshImageGenerationQuota(session)]);
      return false;
     }
-    setImageProgress(status==="finalizing"?3:2,status==="submission_unknown"?"پاسخ نهایی هنوز مشخص نیست؛ برای جلوگیری از هزینهٔ تکراری، درخواست دوباره ارسال نمی‌شود.":imageJobStatusLabel(status));
-    setImageStatus(status==="submission_unknown"?"پاسخ ژرف هنوز قطعی نیست؛ اعتبار رزروشده حفظ شده و درخواست تکراری ارسال نمی‌شود.":imageJobStatusLabel(status));
+    if(status==="submission_unknown"){
+     hideImageProgress();
+     setImageStatus("پاسخ قطعی از ژرف دریافت نشد؛ وضعیت درخواست نامشخص است و مبلغ رزروشده حفظ می‌شود. برای جلوگیری از هزینهٔ تکراری، این درخواست را دوباره اجرا نکن.",true);
+     return null;
+    }
+    setImageProgress(status==="finalizing"?3:2,imageJobStatusLabel(status));
+    setImageStatus(imageJobStatusLabel(status));
     await new Promise(resolve=>setTimeout(resolve,2000));
    }
    setImageStatus("ساخت تصویر هنوز ادامه دارد؛ شناسهٔ درخواست ذخیره شده و با بازکردن دوبارهٔ Image Studio پیگیری می‌شود.");
