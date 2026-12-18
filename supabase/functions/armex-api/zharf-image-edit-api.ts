@@ -14,12 +14,12 @@ const fail = (error: string, status: number, cors: HeadersInit) => json({ succes
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(v);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
-const MODELS: Record<string, { name: string; providerZharf: number }> = {
-  "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.2 },
-  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.529 },
-  "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.732 },
-  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 10.039 },
-  "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.059 },
+const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number }> = {
+  "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
+  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0 },
+  "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
+  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 20.1696, inputImageZharf: 0.00966, inputImagesIncluded: 1 },
+  "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
 };
 function imageBytes(value: string): Uint8Array {
   const clean = value.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
@@ -50,8 +50,13 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
   if (!row?.id) throw new Error("IMAGE_EDIT_MODEL_UNAVAILABLE");
   const pricing = object(row.pricing) || {};
   const catalogPrice = Number(pricing.per_unit);
+  const catalogInputImage = Number(pricing.input_image ?? 0);
+  const catalogImagesIncluded = Number(pricing.input_images_included ?? 0);
   if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(catalogPrice) ||
-      Math.abs(catalogPrice - config.providerZharf) > 0.001) {
+      Math.abs(catalogPrice - config.providerZharf) > 0.001 ||
+      !Number.isFinite(catalogInputImage) || catalogInputImage < 0 ||
+      Math.abs(catalogInputImage - config.inputImageZharf) > 0.000001 ||
+      catalogImagesIncluded !== config.inputImagesIncluded) {
     throw new Error("IMAGE_EDIT_TARIFF_CHANGED");
   }
   return row;
@@ -102,7 +107,9 @@ export async function handleZharfImageEditApi(
     if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ برای جلوگیری از کسر مبلغ نامعتبر، این مدل فعلاً متوقف شد.", 409, cors);
     return fail("مدل یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 503, cors);
   }
-  if (available + 1e-9 < config.providerZharf) {
+  const providerCostZharf = config.providerZharf +
+    Math.max(0, attachmentIds.length - config.inputImagesIncluded) * config.inputImageZharf;
+  if (available + 1e-9 < providerCostZharf) {
     return fail("اعتبار قابل‌مصرف کلید سرویس‌دهنده برای این ویرایش کافی نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 402, cors);
   }
   const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
@@ -138,7 +145,7 @@ export async function handleZharfImageEditApi(
     }
     inputPaths.push(path);
   }
-  const finalToman = ceilToman(config.providerZharf) + 5000;
+  const finalToman = ceilToman(providerCostZharf) + 5000;
   const { data: reservation, error: reserveError } = await db.rpc("armex_enqueue_zharf_image_edit", {
     p_user_id: userId, p_request_id: requestId, p_prompt: prompt, p_model: alias,
     p_input_storage_paths: inputPaths, p_reserved_toman: finalToman,
