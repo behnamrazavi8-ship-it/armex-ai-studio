@@ -125,3 +125,20 @@ test("the generic FLUX.2 edit worker cannot claim or process paid Zharf edit job
   assert.match(worker, /unsupported_model_skipped/);
   assert.match(worker, /locked_by: String\(job\.request_id \|\| ""\)/);
 });
+
+
+test("Zharf image generation and paid editing return immediately and retain recoverable job state", async () => {
+  const imageApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-api.ts", import.meta.url), "utf8");
+  const editApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
+  const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
+  assert.match(imageApi, /runtime\.waitUntil\(task\)/);
+  assert.match(imageApi, /status:"submitting"/);
+  assert.match(editApi, /runtime\.waitUntil\(task\)/);
+  assert.match(editApi, /markEditUnknown\(db, jobId, requestId, "submission_transport_unknown"\)/);
+  assert.match(editApi, /markEditUnknown\(db, jobId, requestId, "provider_submission_unknown"\)/);
+  assert.match(editor, /lokal_image_edit_pending_v1:/);
+  assert.match(editor, /resumePendingEdit/);
+  assert.match(editor, /savePendingEdit\(session\.user\.id, pending\)/);
+  assert.match(editor, /provider_submission_unknown\|submission_transport_unknown/);
+  assert.match(editor, /clearPendingEdit\(session\.user\.id\)/);
+});
