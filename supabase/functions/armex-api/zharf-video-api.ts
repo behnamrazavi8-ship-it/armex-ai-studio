@@ -560,7 +560,7 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,request_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
+      .select("id,request_id,provider_job_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
       .eq("user_id", userId)
       .gte("created_at", since)
       .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
@@ -572,7 +572,7 @@ export async function handleZharfVideoApi(
       .map((row: Record<string, unknown>) => {
         const params = record(row.parameters) || {};
         return {
-          id: row.id, request_id: row.request_id, model: row.model, status: row.status, created_at: row.created_at,
+          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, status: row.status, created_at: row.created_at,
           error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
           provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
           progress_stage: params._lokal_progress_stage || null,
