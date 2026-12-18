@@ -436,16 +436,22 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(String(local.created_at || ""))) / 1000));
+  const needsManualReview = Number.isFinite(elapsedSeconds) && elapsedSeconds >= 15 * 60;
   if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now() &&
       !["completed", "failed", "canceled", "expired", "billing_review"].includes(String(local.status))) {
     return json({ success: true, job: {
       id: local.id, status: local.status, error_code: local.error_code,
+      provider_job_confirmed: Boolean(local.provider_job_id),
+      elapsed_seconds: elapsedSeconds, needs_manual_review: needsManualReview,
       reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
       progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_check",
       progress_percent: Number.isFinite(Number(record(local.parameters)?._lokal_progress_percent)) ? Number(record(local.parameters)?._lokal_progress_percent) : null,
-      message: "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
+      message: needsManualReview
+        ? "تولید از ۱۵ دقیقه گذشته است؛ Worker پس‌زمینه هنوز وضعیت سرویس‌دهنده را بررسی می‌کند. درخواست جدید ارسال نکن."
+        : "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
     } }, 200, cors);
   }
   if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
@@ -482,14 +488,15 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     } }, 200, cors);
   }
   if (!local.provider_job_id) {
-    if (local.error_code === "provider_job_id_conflict") {
-      return json({ success: true, job: {
-        id: local.id, status: "submission_unknown", error_code: local.error_code,
-        reserved_toman: local.reserved_toman,
-        message: "شناسهٔ سامانه با درخواست دیگری تکراری است؛ رزرو حفظ شده و بررسی دستی لازم است. درخواست جدید ارسال نکن.",
-      } }, 200, cors);
-    }
-    return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
+    const manualMessage = needsManualReview
+      ? "بیش از ۱۵ دقیقه گذشته و شناسه پردازش از ژرف تأیید نشده است؛ رزرو محفوظ است و این Job نیازمند بررسی دستی است. درخواست تازه‌ای ارسال نکن."
+      : "شناسه پردازش هنوز از ژرف تأیید نشده؛ درخواست جدید ارسال نکن.";
+    return json({ success: true, job: {
+      id: local.id, status: local.status, error_code: local.error_code,
+      provider_job_confirmed: false, elapsed_seconds: elapsedSeconds,
+      needs_manual_review: needsManualReview,
+      reserved_toman: local.reserved_toman, message: manualMessage,
+    } }, 200, cors);
   }
   try {
     // If Zharf's returned estimate/ceiling exceeded the amount the user accepted,
