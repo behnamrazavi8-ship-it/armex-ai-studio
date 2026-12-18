@@ -31,14 +31,14 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let loadPromise = null;
   let activePolls = new Set();
   const pendingKey = (userId) => "lokal_zharf_video_pending_v1:v2v:" + userId;
-  const savePending = (userId, jobId) => {
-    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  const savePending = (userId, value) => {
+    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ ...value, savedAt: value.savedAt || Date.now() })); } catch {}
   };
   const readPending = (userId) => {
     try {
       const value = JSON.parse(localStorage.getItem(pendingKey(userId)) || "null");
-      return value && typeof value.jobId === "string" ? value.jobId : "";
-    } catch { return ""; }
+      return value && typeof value === "object" ? value : null;
+    } catch { return null; }
   };
   const clearPending = (userId) => {
     try { localStorage.removeItem(pendingKey(userId)); } catch {}
@@ -198,9 +198,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       onStatus: setStatus,
     });
   };
-  const poll = async (jobId, session) => {
+  const poll = async (jobId, session, startedAt = null) => {
     if (activePolls.has(jobId)) return;
     activePolls.add(jobId);
+    const parsedStartedAt = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt || ""));
+    const pollStartedAt = Number.isFinite(parsedStartedAt) && parsedStartedAt > 0 ? parsedStartedAt : Date.now();
+    const maxBrowserPollMs = 15 * 60 * 1000;
     const labels = {
       processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
       submission_unknown: "در حال بررسی وضعیت درخواست…",
@@ -212,6 +215,11 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     };
     try {
       while (true) {
+        if (Date.now() - pollStartedAt >= maxBrowserPollMs) {
+          const elapsedMinutes = Math.floor((Date.now() - pollStartedAt) / 60000);
+          setStatus("بیش از " + elapsedMinutes.toLocaleString("fa-IR") + " دقیقه از شروع ویرایش گذشت؛ پیگیری مرورگر متوقف شد اما Job اصلی در سرور محفوظ است. درخواست تازه‌ای ارسال نکن؛ استودیو را بعداً باز کن تا همان Job بررسی شود.", true);
+          return;
+        }
         try {
           const result = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(jobId));
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
@@ -267,9 +275,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const estimatedTotal = Number(quote.price_toman);
       setStatus("در حال آپلود امن و ثبت درخواست…");
       const inputVideoPath = await uploadVideo(session, file);
+      const requestId = crypto.randomUUID();
+      const pending = { requestId, jobId: "", model: model.id, prompt, durationSeconds, resolution, audio, inputVideoPath, startedAt: Date.now() };
+      savePending(session.user.id, pending);
       const result = await callArmexApi(session, "", {
         action: "create_zharf_video",
-        request_id: crypto.randomUUID(),
+        request_id: requestId,
         model: model.id,
         prompt,
         duration_seconds: durationSeconds,
@@ -282,9 +293,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         if (result.status) error.status = result.status;
         throw error;
       }
-      savePending(session.user.id, result.job.id);
+      pending.jobId = result.job.id;
+      savePending(session.user.id, pending);
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
-      await poll(result.job.id, session);
+      await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
       setStatus(String(error?.message || "ویرایش ویدئو ناموفق بود."), true);
       button.disabled = false;
@@ -338,7 +350,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       renderCatalog();
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        let pendingJobId = readPending(session.user.id);
+        const pending = readPending(session.user.id);
+        let pendingJobId = pending?.jobId || "";
         if (!pendingJobId) {
           let active = null;
           try { active = await callArmexApi(session, "?action=zharf_video_active"); } catch {}
@@ -350,7 +363,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit");
           if (match?.id) {
             pendingJobId = match.id;
-            savePending(session.user.id, pendingJobId);
+            savePending(session.user.id, { ...(pending || {}), jobId: pendingJobId, model: match.model });
           }
         }
         if (pendingJobId) {
