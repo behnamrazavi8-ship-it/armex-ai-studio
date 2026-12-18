@@ -1,7 +1,7 @@
 const MODEL_LABEL = "FLUX.2 Klein 4B";
 const STYLE_ID = "lokal-image-editor-styles";
 
-export function initImageEditor({ supabase, callArmexApi }) {
+export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) {
   const main = document.querySelector("#workspace-app .main");
   if (!main || document.getElementById("page-image-editor")) return;
   const page = document.createElement("section");
@@ -135,6 +135,42 @@ export function initImageEditor({ supabase, callArmexApi }) {
   let quotaRemaining = 0, cloudflareRemainingNeurons = 0, hasSession = false;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
+  // Upload reference bytes directly to the authenticated Supabase Edge Function.
+  // This deliberately bypasses the Cloudflare Pages streaming proxy: create_conversation
+  // succeeds through that proxy, but the raw File upload can fail before reaching Supabase.
+  const callImageUploadApi = async (session, path, file) => {
+    const baseUrl = String(apiBaseUrl || "").replace(/\\/+$/, "");
+    const publishableKey = String(apiKey || "");
+    if (!baseUrl || !publishableKey || !session?.access_token) {
+      throw new Error("تنظیمات اتصال امن انتقال تصویر کامل نیست؛ هیچ درخواست ویرایش پولی ارسال نشد.");
+    }
+    let response;
+    try {
+      response = await fetch(baseUrl + "/functions/v1/armex-api" + path, {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: "Bearer " + session.access_token,
+          "Content-Type": file.type || "application/octet-stream",
+          Accept: "application/json",
+        },
+        body: file,
+        signal: AbortSignal.timeout(150000),
+      });
+    } catch (error) {
+      const wrapped = new Error("ارتباط مستقیم با سرویس امن انتقال تصویر قطع شد؛ هنوز درخواست ویرایش پولی ثبت نشده است. دوباره تلاش کن.");
+      wrapped.cause = error;
+      throw wrapped;
+    }
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(payload.error || ("HTTP " + response.status));
+      error.status = response.status;
+      error.payload = payload;
+      throw error;
+    }
+    return payload;
+  };
   const editPendingKey = (userId) => "lokal_image_edit_pending_v1:" + userId;
   const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(value);
   const createEditRequestId = () => {
@@ -311,11 +347,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
         size_bytes: String(file.size),
       });
 
-      // Use the authenticated same-origin upload route. It was designed as the
-      // Android/network-safe path and avoids browser-to-Storage signed PUT stalls.
-      // The API validates the image bytes and stores the original file privately.
-      const uploaded = await callArmexApi(
-        session, "?" + params.toString(), file, { raw: true },
+      // Send raw bytes directly to the authenticated Edge Function. Avoid the
+      // Pages proxy for large File bodies; other JSON API calls still use callArmexApi.
+      const uploaded = await callImageUploadApi(
+        session, "?" + params.toString(), file,
       );
       if (uploaded.success !== true || !uploaded.attachment?.id ||
           uploaded.attachment.status !== "ready") {
