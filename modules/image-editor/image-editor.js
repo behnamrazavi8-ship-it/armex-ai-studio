@@ -136,11 +136,34 @@ export function initImageEditor({ supabase, callArmexApi }) {
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
   const editPendingKey = (userId) => "lokal_image_edit_pending_v1:" + userId;
+  const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(value);
+  const createEditRequestId = () => {
+    let value = typeof window.crypto?.randomUUID === "function" ? window.crypto.randomUUID() : "";
+    if (!isValidEditRequestId(value)) {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      value = hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20);
+    }
+    if (!isValidEditRequestId(value)) throw new Error("ساخت شناسه امن درخواست ویرایش ممکن نشد؛ هیچ درخواستی ارسال نشد.");
+    return value;
+  };
   const readPendingEdit = (userId) => {
+    const key = editPendingKey(userId);
     try {
-      const value = JSON.parse(localStorage.getItem(editPendingKey(userId)) || "null");
-      return value && typeof value === "object" && typeof value.request_id === "string" ? value : null;
-    } catch { return null; }
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      if (!value || typeof value !== "object") return null;
+      if (!isValidEditRequestId(value.request_id)) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return value;
+    } catch {
+      try { localStorage.removeItem(key); } catch {}
+      return null;
+    }
   };
   const savePendingEdit = (userId, value) => {
     try { localStorage.setItem(editPendingKey(userId), JSON.stringify(value)); } catch {}
@@ -392,8 +415,6 @@ export function initImageEditor({ supabase, callArmexApi }) {
     throw new Error("پردازش هنوز تمام نشده است؛ می‌توانی چند لحظه بعد تاریخچه را به‌روزرسانی کنی.");
   };
 
-  const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(value);
-
   const resumePendingEdit = async (sessionArg = null, pendingArg = null) => {
     if (activeJob) return false;
     const session = sessionArg || await getSession();
@@ -444,7 +465,15 @@ export function initImageEditor({ supabase, callArmexApi }) {
       return true;
     } catch (error) {
       hideProgress();
-      say("درخواست قبلی هنوز تعیین‌تکلیف نشده است؛ شناسه آن حفظ شده و درخواست تازه‌ای ارسال نمی‌شود. " + String(error?.message || ""), true);
+      const message = String(error?.message || "");
+      if (/شناسه درخواست ویرایش معتبر نیست|شناسه درخواست معتبر نیست/i.test(message)) {
+        // The API rejects malformed UUIDs before creating or reserving a job.
+        // Clearing this local marker is safe and prevents it blocking all future models.
+        clearPendingEdit(session.user.id);
+        say("سرور شناسه درخواست قبلی را پیش از ثبت یا رزرو رد کرد؛ نشانگر معیوب پاک شد. هیچ درخواست پولی تازه‌ای ارسال نشده است. حالا می‌توانی دوباره تلاش کنی.", true);
+        return true;
+      }
+      say("درخواست قبلی هنوز تعیین‌تکلیف نشده است؛ شناسه آن حفظ شده و درخواست تازه‌ای ارسال نمی‌شود. " + message, true);
       return false;
     } finally {
       activeJob = false; fileInput.disabled = false; promptInput.disabled = false; refreshButton();
@@ -486,7 +515,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
       setProgress(1, "تصاویر با موفقیت بارگذاری شدند؛ درخواست در حال ثبت است…");
       const selectedModel = modelSelect?.value || "flux-free";
       const paid = selectedModel !== "flux-free";
-      const requestId = crypto.randomUUID();
+      const requestId = createEditRequestId();
       const pending = {
         request_id: requestId, job_id: "", prompt, model: selectedModel, paid,
         conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
@@ -509,6 +538,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
     } catch (error) {
       hideProgress();
       const raw = String(error?.message || "");
+      if (/شناسه درخواست ویرایش معتبر نیست|شناسه درخواست معتبر نیست/i.test(raw)) {
+        // UUID validation happens before the backend can reserve or submit a paid edit.
+        clearPendingEdit(session.user.id);
+      }
       const friendly = raw.includes("IMAGE_EDIT_PROVIDER_HTTP_429")
         ? "ظرفیت یا سهمیه رایگان Cloudflare فعلاً در دسترس نیست. هیچ سرویس پولی جایگزین نمی‌شود؛ بعداً دوباره تلاش کن."
         : raw.includes("IMAGE_EDIT_PROVIDER_HTTP_5")
