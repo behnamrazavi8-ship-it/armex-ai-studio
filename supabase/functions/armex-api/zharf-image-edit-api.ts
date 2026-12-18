@@ -83,6 +83,14 @@ async function signedUrl(db: SupabaseClient, path: string): Promise<string> {
   return data.signedUrl;
 }
 
+async function markEditUnknown(db: SupabaseClient, jobId: string, requestId: string, code: string) {
+  const { error } = await db.from("armex_image_edit_jobs").update({
+    error_code: code.slice(0, 80), updated_at: new Date().toISOString(),
+  }).eq("id", jobId).eq("request_id", requestId).eq("status", "processing").eq("locked_by", requestId);
+  if (error) console.error("Zharf image edit ambiguity state persistence failed", { jobId, code: error.code });
+}
+
+
 export async function handleZharfImageEditApi(
   db: SupabaseClient, userId: string, body: Row, cors: HeadersInit,
 ): Promise<Response> {
@@ -169,7 +177,8 @@ export async function handleZharfImageEditApi(
     if (inputPaths.length) await db.storage.from(BUCKET).remove(inputPaths);
     return json({ success: true, duplicate: true, job: { id: jobId, status: reservation.status || "processing" } }, 202, cors);
   }
-  try {
+  const processEdit = async (): Promise<Response> => {
+    try {
     const form = new FormData();
     form.set("model", String(providerModel.id));
     form.set("prompt", prompt);
@@ -197,6 +206,7 @@ export async function handleZharfImageEditApi(
         await db.storage.from(BUCKET).remove(inputPaths);
         return fail("سرویس‌دهنده درخواست ویرایش را نپذیرفت؛ اعتبار رزروشده برگشت داده شد.", 502, cors);
       }
+      await markEditUnknown(db, jobId, requestId, "provider_submission_unknown");
       return json({ success: false, error_code: "provider_submission_unknown", job: { id: jobId, status: "processing" },
         error: "پاسخ قطعی از سرویس‌دهنده دریافت نشد؛ اعتبار رزروشده حفظ شده است و درخواست را دوباره ارسال نکن." }, 202, cors);
     }
@@ -209,6 +219,7 @@ export async function handleZharfImageEditApi(
     } else {
       const outputUrl = typeof data?.url === "string" ? data.url : "";
       if (!outputUrl || !/^https:\/\//i.test(outputUrl)) {
+        await markEditUnknown(db, jobId, requestId, "provider_output_unverified");
         return json({ success: false, error_code: "provider_output_unverified", job: { id: jobId, status: "processing" },
           error: "پاسخ موفق بود اما فایل خروجی قابل تأیید نیست؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
       }
@@ -223,24 +234,38 @@ export async function handleZharfImageEditApi(
     const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, bytes, {
       contentType: type.mime, upsert: false, cacheControl: "3600",
     });
-    if (uploadError) return json({ success: false, error_code: "private_storage_failed", job: { id: jobId, status: "processing" },
-      error: "ویرایش انجام شد اما ذخیره خصوصی خروجی تأیید نشد؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
+    if (uploadError) {
+      await markEditUnknown(db, jobId, requestId, "private_storage_failed");
+      return json({ success: false, error_code: "private_storage_failed", job: { id: jobId, status: "processing" },
+        error: "ویرایش انجام شد اما ذخیره خصوصی خروجی تأیید نشد؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
+    }
     const { data: completed, error: completeError } = await db.rpc("armex_complete_zharf_image_edit", {
       p_job_id: jobId, p_request_id: requestId, p_output_storage_paths: [outputPath],
     });
     if (completeError || completed !== true) {
       await db.storage.from(BUCKET).remove([outputPath]);
+      await markEditUnknown(db, jobId, requestId, "completion_not_confirmed");
       return json({ success: false, error_code: "completion_not_confirmed", job: { id: jobId, status: "processing" },
         error: "خروجی ساخته شد اما ثبت نهایی آن تأیید نشد؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
     }
     const { data: job } = await db.from("armex_image_edit_jobs").select("id,status").eq("id", jobId).eq("user_id", userId).maybeSingle();
     return json({ success: true, job: { id: jobId, status: job?.status || "completed" }, model: alias,
       credits_charged: finalToman, input_count: images.length }, 202, cors);
-  } catch (error) {
-    console.error("Zharf image edit submission unknown", {
-      jobId, model: alias, code: error instanceof Error ? error.name : "unknown",
-    });
-    return json({ success: false, error_code: "submission_transport_unknown", job: { id: jobId, status: "processing" },
-      error: "نتیجه ارسال به سرویس‌دهنده مشخص نیست؛ اعتبار رزروشده حفظ شده و درخواست را دوباره نفرست." }, 202, cors);
+    } catch (error) {
+      console.error("Zharf image edit submission unknown", {
+        jobId, model: alias, code: error instanceof Error ? error.name : "unknown",
+      });
+      await markEditUnknown(db, jobId, requestId, "submission_transport_unknown");
+      return json({ success: false, error_code: "submission_transport_unknown", job: { id: jobId, status: "processing" },
+        error: "نتیجه ارسال به سرویس‌دهنده مشخص نیست؛ اعتبار رزروشده حفظ شده و درخواست را دوباره نفرست." }, 202, cors);
+    }
+  };
+  const task = processEdit();
+  const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+  if (typeof runtime?.waitUntil === "function") {
+    runtime.waitUntil(task);
+    return json({ success: true, job: { id: jobId, status: "processing" }, model: alias,
+      credits_charged: finalToman, input_count: images.length }, 202, cors);
   }
+  return await task;
 }
