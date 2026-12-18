@@ -131,7 +131,11 @@ test("Zharf image generation and paid editing return immediately and retain reco
   const imageApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-api.ts", import.meta.url), "utf8");
   const editApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
   const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
+  const editStatusApi = await readFile(new URL("../supabase/functions/armex-api/image-edit-api.ts", import.meta.url), "utf8");
   assert.match(imageApi, /runtime\.waitUntil\(task\)/);
+  assert.match(imageApi, /stale_submission_no_provider_job_id/);
+  assert.match(editStatusApi, /stale_submission_no_provider_job_id/);
+  assert.match(editor, /stale_submission_no_provider_job_id/);
   assert.match(imageApi, /status:"submitting"/);
   assert.match(editApi, /runtime\.waitUntil\(task\)/);
   assert.match(editApi, /markEditUnknown\(db, jobId, requestId, "submission_transport_unknown"\)/);
