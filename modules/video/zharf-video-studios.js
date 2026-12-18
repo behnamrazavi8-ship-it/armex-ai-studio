@@ -111,8 +111,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       else track.removeAttribute("aria-valuenow");
     }
     if (bar) bar.style.width = complete ? "100%" : hasPercent ? numericPercent + "%" : "";
-    panel.hidden = failed || complete;
-    panel.classList.toggle("is-active", !failed && !complete);
+    const awaitingProviderConfirmation = status === "submission_unknown" || status === "submitting";
+    panel.hidden = failed || complete || awaitingProviderConfirmation;
+    panel.classList.toggle("is-active", !failed && !complete && !awaitingProviderConfirmation);
     panel.dataset.stage = stageName;
     panel.setAttribute("aria-label", message);
     panel.setAttribute("aria-hidden", String(failed || complete));
@@ -508,7 +509,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             savePending(session.user.id, "t2v", pending);
           }
           const progress = $(config.progress);
-          if (progress) progress.hidden = false;
+          // An ambiguous submission has no confirmed provider job to track.
+          // Keep the animated generation panel hidden; show only the static risk notice.
+          if (progress) progress.hidden = true;
           if (latestAmbiguous.provider_job_confirmed === true) {
             setStatus(config, "شناسه درخواست قبلی در ژرف تأیید شده است؛ همان Job با مدل " + unresolvedModel + " در حال بررسی است. درخواست تازه‌ای ارسال نمی‌شود.");
             void poll(config, latestAmbiguous.id, session, "t2v", latestAmbiguous.created_at);
