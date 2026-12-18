@@ -449,6 +449,7 @@ export async function handleZharfImageApi(
   const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void } }).EdgeRuntime;
   if (typeof runtime?.waitUntil === "function") {
     runtime.waitUntil(task);
+    console.info("Zharf image background task dispatched", { jobId: id, model, resolution, quality });
     return json({success:true,job:{id,status:"submitting",model,credits_charged:price.finalToman},
       message:"درخواست ثبت شد؛ پردازش در پس‌زمینه ادامه دارد."},202,cors);
   }
