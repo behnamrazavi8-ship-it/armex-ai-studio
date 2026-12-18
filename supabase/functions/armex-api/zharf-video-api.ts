@@ -64,6 +64,7 @@ const costFor = (pricing: Record<string, unknown>, duration: number, resolution 
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
     return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
   }
+  // Zharf job-priced models return duration tiers as [{ seconds, per_clip_zharf }].
   const durationPrices = pricing.media_price_by_duration;
   if (Array.isArray(durationPrices)) {
     const row = durationPrices.map(record).find((item) =>
@@ -211,6 +212,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
+  // Keep submission bounds aligned with the live catalog and quote validation.
   const minDuration = model.startsWith("wan-3-0-") ? 2
     : model.startsWith("kling-v4-flash-") ? 3
     : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
