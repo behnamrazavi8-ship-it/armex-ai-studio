@@ -216,6 +216,8 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(studios, /void poll\(config, latestAmbiguous\.id, session, "t2v", latestAmbiguous\.created_at\)/);
   assert.match(studios, /درخواست تازه‌ای ارسال نمی‌شود/);
   assert.match(studios, /savePending\(session\.user\.id, type, pending\)/);
+  assert.match(studios, /let lastResponse = null/);
+  assert.match(studios, /error\?\.payload \|\| lastResponse \|\| \{\}/);
   assert.match(studios, /maxBrowserPollMs = 15 \* 60 \* 1000/);
   assert.match(studios, /checkedStatusOnce/);
   assert.match(studios, /job\.needs_manual_review === true && job\.provider_job_confirmed === false/);
