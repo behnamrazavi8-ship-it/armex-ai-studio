@@ -64,7 +64,7 @@ const costFor = (pricing: Record<string, unknown>, duration: number, resolution 
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
     return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
   }
-  // Zharf job-priced models return duration tiers as [{ seconds, per_clip_zharf }].
+  // Zharf job-priced models return duration tiers as [{ seconds, per_clip_zharf }]; round each exact tier once.
   const durationPrices = pricing.media_price_by_duration;
   if (Array.isArray(durationPrices)) {
     const row = durationPrices.map(record).find((item) =>
