@@ -229,6 +229,10 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.doesNotMatch(openStudio, /submit\(/);
   assert.match(v2v, /zharf_video_active/);
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
+  assert.match(v2v, /maxBrowserPollMs = 15 \* 60 \* 1000/);
+  assert.match(v2v, /existingPending = readPending\(session\.user\.id\)/);
+  assert.match(v2v, /existingPending\.jobId/);
+  assert.match(v2v, /درخواست تازه‌ای ارسال نخواهد شد/);
 });
 test("Zharf I2V studio restores the latest user-owned job after reopening without resubmitting", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
