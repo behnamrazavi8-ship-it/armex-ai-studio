@@ -470,10 +470,15 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             pending.jobId = latestAmbiguous.id;
             savePending(session.user.id, "t2v", pending);
           }
-          setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز از طرف ژرف تعیین تکلیف نشده است (" + ageMinutes.toLocaleString("fa-IR") + " دقیقه). مدل و تنظیمات قبلی بازیابی شد؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، دکمه تولید غیرفعال است و درخواست تازه‌ای ارسال نمی‌شود.", true);
           const progress = $(config.progress);
           if (progress) progress.hidden = false;
-          renderGenerationProgress(config, "provider_check", "submission_unknown", "نتیجه درخواست قبلی هنوز تأیید نشده؛ در حال بررسی دستی/سروری لازم است. درخواست جدید ارسال نکن.");
+          if (latestAmbiguous.provider_job_confirmed === true) {
+            setStatus(config, "شناسه درخواست قبلی در ژرف تأیید شده است؛ همان Job با مدل " + unresolvedModel + " در حال بررسی است. درخواست تازه‌ای ارسال نمی‌شود.");
+            void poll(config, latestAmbiguous.id, session, "t2v");
+          } else {
+            setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز از طرف ژرف تعیین تکلیف نشده است (" + ageMinutes.toLocaleString("fa-IR") + " دقیقه). مدل و تنظیمات قبلی بازیابی شد؛ شناسه پردازش تأیید نشده است. دکمه تولید غیرفعال است و درخواست تازه‌ای ارسال نمی‌شود؛ این مورد نیازمند بررسی سروری است.", true);
+            renderGenerationProgress(config, "provider_check", "submission_unknown", "نتیجه درخواست قبلی هنوز تأیید نشده؛ رزرو محفوظ است و درخواست جدید ارسال نکن.");
+          }
         } else if (latestActive?.id) {
           const modelSelect = $(config.model);
           if (modelSelect && modelsFor("t2v").some((model) => model.id === latestActive.model)) modelSelect.value = latestActive.model;
