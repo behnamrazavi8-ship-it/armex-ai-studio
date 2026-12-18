@@ -65,3 +65,11 @@ test("Image Editor renders and downloads all returned results for a multi-image 
   assert.match(api, /image_urls: validOutputUrls/);
   assert.match(api, /processing_mode: modeMatch/);
 });
+
+
+test("paid Image Editor clears malformed stale request IDs without retrying or submitting a new paid job", () => {
+  assert.match(editor, /isValidEditRequestId\(pending\.request_id\)/);
+  assert.match(editor, /clearPendingEdit\(session\.user\.id\)/);
+  assert.match(editor, /هیچ درخواست تازه‌ای ارسال نشد/);
+  assert.match(editor, /شناسه ذخیره‌شده درخواست قبلی معتبر نیست/);
+});
