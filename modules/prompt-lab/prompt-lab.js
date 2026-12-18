@@ -15,7 +15,7 @@ export function initPromptLab(){
  if(dashboardCard){const h=dashboardCard.querySelector("h4");if(h)h.textContent="کارخانه پرامپت";const p=dashboardCard.querySelector("p");if(p)p.textContent="تحلیل و آماده‌سازی هوشمند پرامپت برای استودیوها";}
  const shell=document.createElement("section");
  shell.className="prompt-factory-shell";
- shell.innerHTML='<div class="prompt-factory-head"><div><div class="prompt-factory-kicker">LOKAL AI · PROMPT INTELLIGENCE WORKSPACE</div><h2>میزکار هوشمند پرامپت</h2><div class="prompt-factory-models"><h3>مدل‌های مختلف برای ساخت و بهبود پرامپت</h3><ul><li><strong>GLM-4.7-Flash</strong><span>رایگان · حداکثر ۱۰۰ درخواست در روز و ۸ درخواست در دقیقه</span></li><li><strong>GPT-4o-mini</strong><span>۱ اعتبار LOKAL برای هر درخواست · پشتیبانی از تصویر مرجع</span></li><li class="terra"><strong>GPT-6.1 Terra · ژرف</strong><span>تحلیل عمیق‌تر و بهبود دقیق‌تر پرامپت · ورودی ۱۲۹٬۰۰۰ و خروجی ۶۴۲٬۰۰۰ تومان به‌ازای هر ۱ میلیون توکن (تعرفه فعلی با ۵۰٪ افزایش)</span><small>هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود؛ سقف هزینه پیش از اجرا نمایش داده می‌شود.</small></li></ul></div></div><span class="prompt-factory-state">نسخه یکپارچه · پیش‌نمایش</span></div>';
+ shell.innerHTML='<div class="prompt-factory-head"><div><div class="prompt-factory-kicker">LOKAL AI · PROMPT INTELLIGENCE WORKSPACE</div><h2>میزکار هوشمند پرامپت</h2><div class="prompt-factory-models"><h3>مدل‌های مختلف برای ساخت و بهبود پرامپت</h3><ul><li><strong>GLM-4.7-Flash</strong><span>رایگان · حداکثر ۱۰۰ درخواست در روز و ۸ درخواست در دقیقه</span></li><li><strong>GPT-4o-mini</strong><span>۱ اعتبار LOKAL برای هر درخواست · پشتیبانی از تصویر مرجع</span></li><li class="terra"><strong>GPT-6.1 Terra · ژرف</strong><span>تحلیل عمیق‌تر و بهبود دقیق‌تر پرامپت</span></li></ul></div></div><span class="prompt-factory-state">نسخه یکپارچه · پیش‌نمایش</span></div>';
  const layout=document.createElement("div");
  layout.className="prompt-factory-layout";
  const main=document.createElement("div");main.className="prompt-factory-main";
@@ -56,7 +56,7 @@ export function initPromptLab(){
   if(detail.answer)promptPreview.textContent=safeText(detail.answer);
   if(detail.ir){irPreview.textContent=JSON.stringify(detail.ir,null,2);copyIr.disabled=false;}
   const status=document.getElementById("factory-engine-status");
-  if(status&&detail.usage){const usage=detail.usage;status.textContent="تحلیل معنایی انجام شد؛ مدل: "+safeText(usage.model||"نامشخص")+" · توکن ورودی: "+safeText(usage.prompt_tokens??"—")+" · توکن خروجی: "+safeText(usage.completion_tokens??"—")+". این مرحله اعتبار تولید رسانه مصرف نمی‌کند."}
+  if(status&&detail.usage){status.textContent="تحلیل معنایی با موفقیت انجام شد. این مرحله از اعتبار کیف پول یا اعتبار تولید رسانه کم نمی‌کند."}
  });
  renderRecent();
 }
