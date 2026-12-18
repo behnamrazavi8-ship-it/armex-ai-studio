@@ -340,7 +340,8 @@ test("Zharf duplicate provider IDs remain reserved and unresolved jobs block dup
   assert.match(api, /duplicate key/i);
   assert.match(api, /رزرو این درخواست حفظ شده/);
   assert.match(api, /بررسی دستی لازم است/);
-  const guard = api.slice(api.indexOf("// Guard rapid repeats, then require an explicit user confirmation"), api.indexOf("let reserveToman ="));
+  const guardStart = api.indexOf("// Guard rapid repeats, then require an explicit user confirmation");
+  const guard = api.slice(guardStart, api.indexOf("let reserveToman =", guardStart));
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
   assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
