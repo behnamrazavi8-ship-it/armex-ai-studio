@@ -339,7 +339,7 @@ test("Zharf duplicate provider IDs remain reserved and unresolved jobs block dup
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
   assert.doesNotMatch(guard, /submissionLockSince|10 \* 60 \* 1000|\.gte\("created_at"/);
-  assert.match(api, /if \(local\.error_code === "provider_job_id_conflict"\)/);
+  assert.match(api, /provider_job_confirmed: false/);
   assert.match(api, /p_error_code: "provider_job_id_conflict"/);
   const collision = api.slice(api.indexOf('if (duplicateProviderId)'), api.indexOf('const estimatedProviderCostToman'));
   assert.ok(collision.includes('status: "submission_unknown"'));
