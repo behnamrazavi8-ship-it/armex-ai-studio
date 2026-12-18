@@ -135,7 +135,7 @@ test("Zharf user-facing tariff amounts never render fractional toman", async () 
   const studio = await readFile("modules/video/zharf-video-studios.js", "utf8");
   assert.match(studio, /maximumFractionDigits: 0/);
   assert.match(endpoint, /ceilDecimalProduct\(rate, duration \* 1000\)/);
-  assert.match(endpoint, /ceilDecimalProduct\(value, 1000\)/);
+  assert.match(endpoint, /ceilDecimalProduct\(raw, 1000\)/);
   assert.match(ui, /maximumFractionDigits: 0/);
   assert.match(studio, /maximumFractionDigits: 0/);
 });
