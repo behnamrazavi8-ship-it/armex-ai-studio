@@ -569,10 +569,16 @@ export async function handleZharfVideoApi(
     if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
     const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
       .slice(0, 10)
-      .map((row: Record<string, unknown>) => ({
-        id: row.id, model: row.model, status: row.status, created_at: row.created_at,
-        progress_stage: record(row.parameters)?._lokal_progress_stage || null,
-      }));
+      .map((row: Record<string, unknown>) => {
+        const params = record(row.parameters) || {};
+        return {
+          id: row.id, model: row.model, status: row.status, created_at: row.created_at,
+          progress_stage: params._lokal_progress_stage || null,
+          duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
+          aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
+          resolution: typeof params.resolution === "string" ? params.resolution : null,
+        };
+      });
     return json({ success: true, jobs }, 200, cors);
   }
 
