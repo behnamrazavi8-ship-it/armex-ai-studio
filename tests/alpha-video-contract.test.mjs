@@ -310,7 +310,11 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(transfer, /export async function fetchProviderOutput/);
   assert.match(transfer, /safeOutputUrl\(next\.toString\(\), allowedHosts\)/);
   assert.match(worker, /fetchProviderOutput\(/);
-  assert.match(worker, /fetchOutput: \(url: string, hosts: Set<string>\) => fetchProviderOutput\(url, hosts, fetchPinnedHttps\)/);
+  assert.match(worker, /fetchOutput: \(url: string, hosts: Set<string>\) => fetchProviderOutput\(/);
+  assert.match(worker, /return fetchPinnedHttps\(targetUrl, "Bearer " \+ apiKey\)/);
+  const pinned = await read("supabase/functions/alpha-video-worker/pinned-http.ts");
+  assert.match(pinned, /alphaHost && authorization && !\/\[\\\\r\\\\n\]\/\.test\(authorization\)/);
+  assert.match(pinned, /\.\.\.authLine/);
   assert.match(api, /download_stage/);
   assert.match(api, /download_progress_percent/);
   assert.match(migration, /armex_video_update_download_progress/);
