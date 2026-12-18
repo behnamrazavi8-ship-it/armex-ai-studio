@@ -475,7 +475,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         // Only provider-confirmed processing jobs are eligible for automatic browser polling.
         // Ambiguous "submitting"/"submission_unknown" rows have no verified provider ID;
         // reopening must not submit or retry them. After 15 minutes, a new paid request
-        // is possible only through the explicit risk confirmation handled in submit().
+        // is possible only through the explicit risk confirmation handled by the submit handler.
         const ambiguousJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status));
         const activeJobs = recent.jobs.filter((job) => job.status === "processing");
         const latestAmbiguous = ambiguousJobs[0];
