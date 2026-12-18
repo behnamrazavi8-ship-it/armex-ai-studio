@@ -573,13 +573,24 @@ export async function handleZharfVideoApi(
         const params = record(row.parameters) || {};
         return {
           id: row.id, model: row.model, status: row.status, created_at: row.created_at,
+          error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
+          provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
           progress_stage: params._lokal_progress_stage || null,
           duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
           aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
           resolution: typeof params.resolution === "string" ? params.resolution : null,
         };
       });
-    return json({ success: true, jobs }, 200, cors);
+    const refundKeys = jobs.map((job: Record<string, unknown>) => "zharf_video_refund:" + String(job.id));
+    const { data: refundRows, error: refundError } = refundKeys.length
+      ? await db.from("armex_credit_transactions").select("idempotency_key").in("idempotency_key", refundKeys)
+      : { data: [], error: null };
+    const refunded = new Set((refundRows || []).map((row: Record<string, unknown>) => String(row.idempotency_key || "")));
+    const jobsWithRefund = jobs.map((job: Record<string, unknown>) => ({
+      ...job,
+      refund_confirmed: refundError ? null : refunded.has("zharf_video_refund:" + String(job.id)),
+    }));
+    return json({ success: true, jobs: jobsWithRefund }, 200, cors);
   }
 
   if (action === "zharf_video_active") {
