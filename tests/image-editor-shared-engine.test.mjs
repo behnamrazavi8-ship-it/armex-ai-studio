@@ -20,8 +20,11 @@ test("selected source images can be removed individually and final output downlo
   assert.match(editor, /localUrls\.forEach\(\(url\) => window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 60000\)\)/);
 });
 
-test("dedicated Image Editor uses the authenticated same-origin raw upload route and shared edit_image path", () => {
+test("dedicated Image Editor uploads raw reference bytes directly to the authenticated Edge Function", () => {
   assert.match(editor, /action: "chat_media_upload"/);
+  assert.match(editor, /const callImageUploadApi = async/);
+  assert.match(editor, /apiBaseUrl.*functions\/v1\/armex-api/s);
+  assert.match(editor, /callImageUploadApi\(\s*session, "\?" \+ params\.toString\(\), file,/);
   assert.match(editor, /uploaded\.attachment\.status !== "ready"/);
   assert.doesNotMatch(editor, /uploadToSignedUrl|create_media_upload|complete_media_upload/);
   assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
