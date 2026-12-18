@@ -475,9 +475,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
                   : " وضعیت بازگشت اعتبار هنوز قابل تأیید نیست.")
               + " هیچ تولید تازه‌ای هنگام ورود به استودیو آغاز نشده است. "
             : "";
-          setStatus(config, ambiguousJobs.length
-            ? "یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ پیگیری خودکار آن متوقف است و با باز کردن استودیو دوباره بررسی نمی‌شود. " + historyMessage
-            : terminalMessage + historyMessage);
+          const ambiguousMessage = ambiguousJobs.length
+            ? " همچنین " + ambiguousJobs.length.toLocaleString("fa-IR") + " درخواست قدیمی با وضعیت نامشخص وجود دارد؛ برای جلوگیری از هزینه تکراری، ارسال خودکار آن‌ها انجام نمی‌شود."
+            : "";
+          setStatus(config, terminalMessage + ambiguousMessage + historyMessage);
           const progress = $(config.progress);
           if (progress) progress.hidden = true;
         }
