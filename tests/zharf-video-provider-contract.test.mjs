@@ -210,12 +210,12 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(studios, /modelSelect\.value = latestAmbiguous\.model/);
   assert.match(studios, /button\.disabled = true/);
   assert.match(studios, /provider_job_confirmed === true/);
-  assert.match(studios, /void poll\(config, latestAmbiguous\.id, session, "t2v"\)/);
+  assert.match(studios, /void poll\(config, latestAmbiguous\.id, session, "t2v", latestAmbiguous\.created_at\)/);
   assert.match(studios, /درخواست تازه‌ای ارسال نمی‌شود/);
   assert.match(studios, /savePending\(session\.user\.id, type, pending\)/);
   assert.match(studios, /maxBrowserPollMs = 15 \* 60 \* 1000/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
-  assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
+  assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v", latestActive\.created_at\)/);
   assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
   assert.doesNotMatch(studios, /قیمت زنده:.*در حال بررسی و رزرو اعتبار کیف پول/);
   assert.match(studios, /item\.dataset\.zharfJobId === jobId/);
