@@ -18,11 +18,11 @@ export function initImageEditor({ supabase, callArmexApi }) {
           <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
           <select id="ie-model" class="input ie-model-select">
             <option value="flux-free">FLUX.2 Klein 4B · رایگان</option>
-            <option value="muse-image-edit">Muse Image · ۱۰٬۲۰۰ تومان</option>
-            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۲٬۵۲۹ تومان</option>
-            <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۷۳۲ تومان</option>
-            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۳۹ تومان</option>
-            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۰۵۹ تومان</option>
+            <option value="muse-image-edit">Muse Image · ۱۰٬۰۴۳ تومان</option>
+            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۲٬۵۷۶ تومان</option>
+            <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۵۶۶ تومان</option>
+            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۲۵٬۱۷۰ تومان</option>
+            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۱۲۸ تومان</option>
           </select>
           <div class="ie-preserve" id="ie-model-price">ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند.</div>
           <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
@@ -157,12 +157,19 @@ export function initImageEditor({ supabase, callArmexApi }) {
       say(error.message || "خواندن سهمیه ناموفق بود.", true);
     }
   };
-  const EDIT_MODEL_PRICES = {
-    "muse-image-edit": 10200,
-    "seedream-v5-5-edit": 12529,
-    "grok-imagine-edit": 12732,
-    "gpt-image-2-5-sunburst-edit": 15039,
-    "minimax-h3-image-edit": 20059,
+  const EDIT_MODEL_RATES = {
+    "muse-image-edit": { providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
+    "seedream-v5-5-edit": { providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0 },
+    "grok-imagine-edit": { providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
+    "gpt-image-2-5-sunburst-edit": { providerZharf: 20.1696, inputImageZharf: 0.00966, inputImagesIncluded: 1 },
+    "minimax-h3-image-edit": { providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
+  };
+  const editModelPrice = (model, inputCount) => {
+    const rate = EDIT_MODEL_RATES[model];
+    if (!rate) return 0;
+    const providerCost = rate.providerZharf +
+      Math.max(0, inputCount - rate.inputImagesIncluded) * rate.inputImageZharf;
+    return Math.ceil(providerCost * 1000 - 1e-9) + 5000;
   };
   const EDIT_MODEL_LABELS = {
     "muse-image-edit": "Muse Image",
@@ -175,14 +182,15 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const isFreeModel = () => !modelSelect || modelSelect.value === "flux-free";
   const updateSelectedModel = () => {
     const free = isFreeModel();
-    const price = EDIT_MODEL_PRICES[modelSelect?.value] || 0;
+    const inputCount = Math.max(1, selectedFiles.length);
+    const price = editModelPrice(modelSelect?.value, inputCount);
     if (modelPrice) modelPrice.textContent = free
       ? "ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند."
-      : "هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
+      : "هزینه نهایی با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
     if (submit) submit.textContent = free ? "شروع ویرایش رایگان" : "شروع ویرایش · " + formatToman(price) + " تومان";
     if (modelFootnote) modelFootnote.textContent = free
       ? "مدل: " + MODEL_LABEL + " · سهمیه روزانه به وقت UTC بازنشانی می‌شود. در صورت اتمام سهمیه، پردازش متوقف می‌شود."
-      : "مدل فعال: " + EDIT_MODEL_LABELS[modelSelect.value] + " · هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
+      : "مدل فعال: " + EDIT_MODEL_LABELS[modelSelect.value] + " · هزینه نهایی این درخواست با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
     refreshButton();
   };
   const refreshButton = () => {
@@ -221,6 +229,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     sourcePreview.hidden = !files.length;
     $("ie-upload").querySelector(".ie-upload-icon").hidden = files.length > 0;
     $("ie-upload").querySelector("b").textContent = files.length ? (files.length + " تصویر انتخاب شد · برای جایگزینی دوباره انتخاب کن") : "ارسال هم‌زمان تا ۳ تصویر";
+    updateSelectedModel();
   };
   let editorConversationId = null;
   const ensureEditorConversation = async (session) => {
@@ -457,7 +466,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
-    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; refreshButton();
+    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; updateSelectedModel(); refreshButton();
   });
   setInterval(() => {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
