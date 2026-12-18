@@ -553,3 +553,15 @@ test("Zharf T2V reopening restores the active job model and settings without sub
   assert.match(openStudio, /void poll\(config, latestActive\.id, session, "t2v"\)/);
   assert.doesNotMatch(openStudio, /submit\(/);
 });
+
+
+test("T2V studio reopening surfaces expired and failed jobs with ledger-confirmed refunds", async () => {
+  const recent = api.slice(api.indexOf('if (action === "zharf_video_recent")'), api.indexOf('if (action === "zharf_video_active")'));
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  assert.match(recent, /zharf_video_refund:/);
+  assert.match(recent, /refund_confirmed:/);
+  assert.match(recent, /reserved_toman/);
+  assert.match(studios, /const latestTerminal = recent\.jobs\.find/);
+  assert.match(studios, /latestTerminal\.refund_confirmed === true/);
+  assert.match(studios, /هیچ تولید تازه‌ای هنگام ورود به استودیو آغاز نشده است/);
+});
