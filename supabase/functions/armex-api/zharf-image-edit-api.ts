@@ -94,21 +94,30 @@ async function markEditUnknown(db: SupabaseClient, jobId: string, requestId: str
 export async function handleZharfImageEditApi(
   db: SupabaseClient, userId: string, body: Row, cors: HeadersInit,
 ): Promise<Response> {
+  const requestId = validUuid(body.request_id) ? body.request_id : "";
+  if (!requestId) return fail("شناسه درخواست ویرایش معتبر نیست.", 400, cors);
+
+  // Recover by idempotency key before validating transient form data. A mobile
+  // reload can lose attachment metadata even though the paid job was already
+  // reserved; never let that cause a second provider submission.
+  const { data: existingJob, error: existingJobError } = await db.from("armex_image_edit_jobs")
+    .select("id,status,error_code").eq("user_id", userId).eq("request_id", requestId).maybeSingle();
+  if (existingJobError) return fail("وضعیت درخواست قبلی قابل بررسی نیست؛ برای جلوگیری از تولید تکراری، دوباره ارسال نکن.", 503, cors);
+  if (existingJob) return json({ success: true, duplicate: true, job: {
+    id: existingJob.id, status: existingJob.status, error_code: existingJob.error_code,
+  } }, 202, cors);
+  if (body.recovery_check === true) return json({ success: true, request_not_found: true, request_id: requestId }, 200, cors);
+
   const alias = String(body.model || "");
   const config = MODELS[alias];
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  const requestId = validUuid(body.request_id) ? body.request_id : "";
   const attachmentIds = Array.isArray(body.attachment_ids) ? body.attachment_ids : [];
   const conversationId = body.conversation_id;
-  if (!config || !requestId || !prompt || prompt.length > 1600 ||
+  if (!config || !prompt || prompt.length > 1600 ||
       !validUuid(conversationId) || attachmentIds.length < 1 || attachmentIds.length > 3 ||
       attachmentIds.some((id) => !validUuid(id))) {
     return fail("مدل، متن یا تصاویر ورودی برای ویرایش معتبر نیستند.", 400, cors);
   }
-  const { data: existingJob, error: existingJobError } = await db.from("armex_image_edit_jobs")
-    .select("id,status").eq("user_id", userId).eq("request_id", requestId).maybeSingle();
-  if (existingJobError) return fail("وضعیت درخواست قبلی قابل بررسی نیست؛ برای جلوگیری از تولید تکراری، دوباره ارسال نکن.", 503, cors);
-  if (existingJob) return json({ success: true, duplicate: true, job: { id: existingJob.id, status: existingJob.status } }, 202, cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
   let providerModel: Row;
