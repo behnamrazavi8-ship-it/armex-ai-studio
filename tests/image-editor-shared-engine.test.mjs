@@ -97,7 +97,8 @@ test("ambiguous Zharf video submissions do not display a generation animation or
   assert.match(video, /const awaitingProviderConfirmation = status === "submission_unknown" \|\| status === "submitting"/);
   assert.match(video, /if \(progress\) progress\.hidden = true/);
   const ambiguousBranch = video.slice(video.indexOf('if (latestPending && ["submitting", "submission_unknown"].includes(latestPending.status))'), video.indexOf("} else if (latestPending?.id)"));
-  const unconfirmedBranch = ambiguousBranch.slice(ambiguousBranch.indexOf("} else {"));
+  const confirmedCheck = ambiguousBranch.indexOf("if (latestAmbiguous.provider_job_confirmed === true)");
+  const unconfirmedBranch = ambiguousBranch.slice(ambiguousBranch.indexOf("} else {", confirmedCheck));
   assert.doesNotMatch(unconfirmedBranch, /void poll\(/);
   assert.match(ambiguousBranch, /latestAmbiguous\.provider_job_confirmed === true/);
 });
