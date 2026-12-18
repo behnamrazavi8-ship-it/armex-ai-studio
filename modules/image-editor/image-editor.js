@@ -415,7 +415,16 @@ export function initImageEditor({ supabase, callArmexApi }) {
           model: pending.paid ? pending.model : undefined,
           conversation_id: pending.conversation_id,
           attachment_ids: Array.isArray(pending.attachment_ids) ? pending.attachment_ids : [],
+          // Paid recovery is lookup-only. It must never recreate a missing job
+          // from stale localStorage data or silently submit to Zharf again.
+          recovery_check: pending.paid === true,
         });
+        if (pending.paid && result.request_not_found === true) {
+          clearPendingEdit(session.user.id);
+          hideProgress();
+          say("درخواست قبلی در سرور ثبت نشده است و هیچ درخواست تازه‌ای ارسال نشد. تصاویر را دوباره انتخاب کن تا بتوانی آگاهانه شروع کنی.", true);
+          return true;
+        }
         if (result.job?.id) {
           jobId = String(result.job.id);
           pending.job_id = jobId;
