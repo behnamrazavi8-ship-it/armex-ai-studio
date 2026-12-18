@@ -26,12 +26,12 @@ const GPT_PRICES: Record<string, Record<string, number>> = {
 };
 
 // Fixed user-facing generation tariffs; values are provider ZHARF before the 5,000 toman margin.
-const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number }> = {
+const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number; quality?: string }> = {
   "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.7649 },
   "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5382 },
   "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.0424 },
-  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 17.6484 },
-  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.0848 },
+  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.5636, quality: "low" },
+  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.0848, quality: "low" },
 };
 
 const FLUX_PRICES: Record<string, number> = {
@@ -77,9 +77,14 @@ async function resolveGenerationModel(apiKey: string, alias: string): Promise<Ro
     String(item.modality || "") === "text->image" && item.available !== false &&
     Array.isArray(item.operations) && item.operations.includes("generate"));
   const pricing = object(model?.pricing) || {};
+  const tiers = Array.isArray(pricing.tiers) ? pricing.tiers.map(object).filter((item): item is Row => item !== null) : [];
+  const selectedTier = config.quality
+    ? tiers.find((item) => String(item.resolution || "") === "1K" &&
+        String(item.quality || "") === config.quality && String(item.unit || "") === "image")
+    : null;
+  const catalogPrice = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
   if (!model?.id || String(pricing.media_unit || "") !== "image" ||
-      !Number.isFinite(Number(pricing.per_unit)) ||
-      Math.abs(Number(pricing.per_unit) - config.providerZharf) > 0.001) {
+      !Number.isFinite(catalogPrice) || Math.abs(catalogPrice - config.providerZharf) > 0.001) {
     throw new Error("IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED");
   }
   return model;
@@ -351,6 +356,9 @@ export async function handleZharfImageApi(
     if (usesLegacyImageOptions) {
       payload.resolution = resolution;
       payload.aspect_ratio = aspect;
+    }
+    if (extraModel && EXTRA_GENERATION_MODELS[model]?.quality) {
+      payload.quality = EXTRA_GENERATION_MODELS[model].quality;
     }
     if (model === "gpt-image-2") {
       payload.quality = quality;
