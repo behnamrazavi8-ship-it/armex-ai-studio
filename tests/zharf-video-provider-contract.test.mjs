@@ -190,12 +190,14 @@ test("Zharf never silently increases a user's accepted reservation after provide
 });
 
 
-test("Zharf T2V restores history but never auto-polls ambiguous submissions on studio open", async () => {
+test("Zharf T2V restores the exact unresolved job and blocks duplicate generation on studio re-entry", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
   assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
+  assert.match(api, /request_id: row\.request_id/);
+  assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
   assert.match(studios, /\?action=zharf_video_recent/);
@@ -204,11 +206,16 @@ test("Zharf T2V restores history but never auto-polls ambiguous submissions on s
   assert.match(studios, /zharf_video_status&job_id=/);
   assert.match(studios, /showOutput\(config, restored\.job, previous\)/);
   assert.match(studios, /const ambiguousJobs = recent\.jobs\.filter\(\(job\) => \["submitting", "submission_unknown"\]\.includes\(job\.status\)\)/);
+  assert.match(studios, /const latestAmbiguous = ambiguousJobs\[0\]/);
+  assert.match(studios, /modelSelect\.value = latestAmbiguous\.model/);
+  assert.match(studios, /button\.disabled = true/);
+  assert.match(studios, /provider_job_confirmed === true/);
+  assert.match(studios, /void poll\(config, latestAmbiguous\.id, session, "t2v"\)/);
+  assert.match(studios, /درخواست تازه‌ای ارسال نمی‌شود/);
+  assert.match(studios, /savePending\(session\.user\.id, type, pending\)/);
+  assert.match(studios, /maxBrowserPollMs = 15 \* 60 \* 1000/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v"\)/);
-  assert.match(studios, /const ambiguousMessage = ambiguousJobs\.length/);
-  assert.match(studios, /درخواست قدیمی با وضعیت نامشخص/);
-  assert.doesNotMatch(studios.slice(studios.indexOf("const openStudio = async"), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"')), /poll\(config, .*submission_unknown/);
   assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
   assert.doesNotMatch(studios, /قیمت زنده:.*در حال بررسی و رزرو اعتبار کیف پول/);
   assert.match(studios, /item\.dataset\.zharfJobId === jobId/);
@@ -366,14 +373,14 @@ test("Zharf ambiguous provider submissions return explicit error codes and never
 });
 
 
-test("Zharf blocks only immediate duplicate submissions; stale unresolved rows do not lock T2V forever", () => {
-  const guard = api.slice(api.indexOf("// A provider-ID-less submission blocks only immediate repeat clicks"), api.indexOf("let reserveToman ="));
+test("Zharf keeps every provider-ID-less ambiguous reservation locked until verified reconciliation", () => {
+  const guard = api.slice(api.indexOf("// Never unlock a provider-ID-less paid submission"), api.indexOf("let reserveToman ="));
   assert.match(guard, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
   assert.match(guard, /\.is\("provider_job_id", null\)/);
-  assert.match(guard, /\.gte\("created_at", submissionLockSince\)/);
-  assert.match(guard, /10 \* 60 \* 1000/);
+  assert.doesNotMatch(guard, /\.gte\("created_at"/);
+  assert.doesNotMatch(guard, /submissionLockSince|10 \* 60 \* 1000/);
   assert.match(guard, /zharf_reconciliation_required/);
-  assert.match(guard, /رزرو قبلی حفظ شده/);
+  assert.match(guard, /درخواست جدید یا رزرو دیگری مجاز نیست/);
   assert.ok(api.indexOf("unresolvedSubmission") < api.indexOf("armex_reserve_zharf_video_job"));
 });
 
