@@ -381,7 +381,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
         hideProgress(); clearPendingEdit(session.user.id);
         throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن."));
       }
-      if (job.error_code && /provider_submission_unknown|submission_transport_unknown|provider_output_unverified|private_storage_failed|completion_not_confirmed/.test(String(job.error_code))) {
+      if (job.error_code && /provider_submission_unknown|submission_transport_unknown|provider_output_unverified|private_storage_failed|completion_not_confirmed|stale_submission_no_provider_job_id/.test(String(job.error_code))) {
         hideProgress();
         say("پاسخ قطعی از ژرف دریافت نشد؛ وضعیت همان درخواست نگه داشته شده و اعتبار رزروشده حفظ می‌شود. درخواست تازه‌ای نساز. کد: " + job.error_code, true);
         return null;
