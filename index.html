@@ -1407,7 +1407,7 @@ else{
   const results=await Promise.allSettled([
    import("./modules/chat/chat.js?v=lokal-smart-chat-image-rewrite-7").then(({initSmartChat})=>initSmartChat({supabase,callArmexApi,loadWalletBalance,ensureSecureApi})),
    import("./modules/support/support.js?v=lokal-support-1").then(({initLokalSupport})=>initLokalSupport({supabase,callArmexApi})),
-   import("./modules/image-editor/image-editor.js?v=lokal-image-editor-8").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi})),
+   import("./modules/image-editor/image-editor.js?v=lokal-image-editor-9").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi,apiBaseUrl:config.supabaseUrl,apiKey:config.supabaseAnonKey})),
    import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-video-studios.js?v=zharf-i2v-t2v-recovery-ui-3").then(({initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-v2v-studio.js?v=zharf-v2v-whole-toman-2").then(({initZharfV2VStudio})=>initZharfV2VStudio({supabase,callArmexApi,loadWalletBalance})),
