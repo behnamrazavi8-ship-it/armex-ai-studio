@@ -52,11 +52,14 @@ test("Terra accounting is isolated from the existing Prompt Intelligence and wal
   assert.match(migration, /grant all on table public\.prompt_terra_usage to service_role/);
 });
 
-test("Terra quote cancellation and completion report independent calculated costs without wallet debit", () => {
-  assert.match(html, /سقف هزینه این درخواست/);
-  assert.match(html, /if\(!accepted\)throw new Error\("درخواست توسط شما لغو شد\."/);
-  assert.match(html, /هزینه ژرف:/);
-  assert.match(html, /سود لوکال:/);
-  assert.match(html, /مبلغ محاسبه‌شده:/);
-  assert.match(html, /در نسخه آزمایشی برداشتی از کیف پول انجام نشد/);
+test("Terra prompt generation hides all pricing and approval UI while preserving internal quote validation", () => {
+  assert.doesNotMatch(html, /window\\.confirm\\(/);
+  assert.doesNotMatch(html, /سقف هزینه این درخواست/);
+  assert.doesNotMatch(html, /quote_max_toman/);
+  assert.doesNotMatch(html, /customer_charge_toman/);
+  assert.doesNotMatch(html, /هزینه ژرف:|سود لوکال:|مبلغ محاسبه‌شده:/);
+  assert.match(html, /action:"quote"/);
+  assert.match(html, /quote\\.quote_token/);
+  assert.match(html, /action:"generate",quote_token:quote\\.quote_token/);
+  assert.match(html, /تحلیل با موفقیت انجام شد/);
 });
