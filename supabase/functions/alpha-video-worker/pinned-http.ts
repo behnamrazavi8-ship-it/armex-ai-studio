@@ -166,7 +166,7 @@ export async function fetchPinnedHttps(rawUrl: string, authorization?: string): 
       timer = setTimeout(abortSocket, 30000);
       const writer = socket.writable.getWriter();
       const alphaHost = host === "appalpha.ir" || host.endsWith(".appalpha.ir");
-      const authLine = alphaHost && authorization && !/[\\r\\n]/.test(authorization)
+      const authLine = alphaHost && authorization && !/[\r\n]/.test(authorization)
         ? [`Authorization: ${authorization}`]
         : [];
       const request = [
