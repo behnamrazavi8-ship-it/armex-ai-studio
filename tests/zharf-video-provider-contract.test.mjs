@@ -198,6 +198,9 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
   assert.match(api, /request_id: row\.request_id/);
   assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
+  assert.match(api, /needs_manual_review: needsManualReview/);
+  assert.match(api, /provider_job_confirmed: false/);
+  assert.match(api, /elapsed_seconds: elapsedSeconds/);
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
   assert.match(studios, /\?action=zharf_video_recent/);
@@ -214,6 +217,8 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(studios, /درخواست تازه‌ای ارسال نمی‌شود/);
   assert.match(studios, /savePending\(session\.user\.id, type, pending\)/);
   assert.match(studios, /maxBrowserPollMs = 15 \* 60 \* 1000/);
+  assert.match(studios, /checkedStatusOnce/);
+  assert.match(studios, /job\.needs_manual_review === true && job\.provider_job_confirmed === false/);
   assert.match(studios, /const activeJobs = recent\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v", latestActive\.created_at\)/);
   assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
@@ -230,6 +235,8 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(v2v, /zharf_video_active/);
   assert.match(v2v, /lokal_zharf_video_pending_v1:v2v:/);
   assert.match(v2v, /maxBrowserPollMs = 15 \* 60 \* 1000/);
+  assert.match(v2v, /checkedStatusOnce/);
+  assert.match(v2v, /job\.needs_manual_review === true && job\.provider_job_confirmed === false/);
   assert.match(v2v, /existingPending = readPending\(session\.user\.id\)/);
   assert.match(v2v, /existingPending\.jobId/);
   assert.match(v2v, /درخواست تازه‌ای ارسال نخواهد شد/);
