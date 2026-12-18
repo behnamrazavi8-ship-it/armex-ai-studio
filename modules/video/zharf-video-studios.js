@@ -462,6 +462,20 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
             : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
           const latestTerminal = recent.jobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
+          if (latestTerminal?.model && modelsFor("t2v").some((model) => model.id === latestTerminal.model)) {
+            const terminalSelect = $(config.model);
+            if (terminalSelect) terminalSelect.value = latestTerminal.model;
+            renderStudio(config, "t2v");
+            const setTerminalOption = (selector, value) => {
+              const target = $(selector);
+              if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+            };
+            setTerminalOption(config.duration, latestTerminal.duration_seconds);
+            setTerminalOption(config.ratio, latestTerminal.aspect_ratio);
+            setTerminalOption(config.resolution, latestTerminal.resolution);
+            renderPrice(config, "t2v");
+            saveSelection(session.user.id, "t2v");
+          }
           const terminalModel = latestTerminal ? (modelsFor("t2v").find((model) => model.id === latestTerminal.model)?.name || latestTerminal.model) : "";
           const refundAmount = Number(latestTerminal?.reserved_toman || 0).toLocaleString("fa-IR");
           const terminalMessage = latestTerminal
