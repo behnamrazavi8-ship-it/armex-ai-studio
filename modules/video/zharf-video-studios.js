@@ -16,6 +16,7 @@ const unique = (values) => [...new Set((Array.isArray(values) ? values : []).map
 export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalance }) {
   let catalog = null;
   let loadPromise = null;
+  let manualReviewT2vJob = null;
   const activePolls = new Set();
   const pendingKey = (userId, type) => "lokal_zharf_video_pending_v1:" + type + ":" + userId;
   const selectionKey = (userId, type) => "lokal_zharf_video_selection_v1:" + type + ":" + userId;
@@ -353,6 +354,19 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     let lastResponse = null;
     try {
       session = await currentSession();
+      if (type === "t2v" && manualReviewT2vJob) {
+        const ageMs = Date.now() - Date.parse(String(manualReviewT2vJob.created_at || ""));
+        const ageMinutes = Math.max(0, Math.floor(ageMs / 60000));
+        if (manualReviewT2vJob.provider_job_confirmed === true || ageMs < 15 * 60 * 1000) {
+          button.disabled = true;
+          setStatus(config, "درخواست قبلی هنوز در بازه بررسی است؛ تا تعیین تکلیف آن درخواست جدید ارسال نمی‌شود.", true);
+          return;
+        }
+        const accepted = window.confirm("درخواست قبلی با مدل " + String(manualReviewT2vJob.model || "نامشخص") + " پس از " + ageMinutes.toLocaleString("fa-IR") + " دقیقه هنوز از ژرف تأیید نشده است. اگر ادامه بدهی ممکن است درخواست قبلی همچنان در سمت سرویس‌دهنده فعال باشد و هزینه جداگانه ایجاد کند. آیا با آگاهی از این ریسک، درخواست جدید را شروع می‌کنی؟");
+        if (!accepted) { button.disabled = false; return; }
+        manualReviewT2vJob = null;
+        clearPending(session.user.id, "t2v");
+      }
       await loadCatalog();
       const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
       if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ سامانه موجود نیست.");
@@ -465,7 +479,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         const activeJobs = recent.jobs.filter((job) => job.status === "processing");
         const latestAmbiguous = ambiguousJobs[0];
         const latestActive = activeJobs[0];
-        if (latestAmbiguous?.id) {
+        const latestPending = [latestAmbiguous, latestActive].filter(Boolean)
+          .sort((a, b) => Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")))[0];
+        manualReviewT2vJob = null;
+        if (latestPending && ["submitting", "submission_unknown"].includes(latestPending.status)) {
+          const latestAmbiguous = latestPending;
           const modelSelect = $(config.model);
           if (modelSelect && modelsFor("t2v").some((model) => model.id === latestAmbiguous.model)) modelSelect.value = latestAmbiguous.model;
           renderStudio(config, "t2v");
@@ -478,9 +496,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           restoreField(config.resolution, latestAmbiguous.resolution);
           renderPrice(config, "t2v");
           saveSelection(session.user.id, "t2v");
-          const button = $(config.button);
-          if (button) button.disabled = true;
           const ageMinutes = Math.max(0, Math.floor((Date.now() - Date.parse(latestAmbiguous.created_at || Date.now())) / 60000));
+          const button = $(config.button);
+          if (button) button.disabled = latestAmbiguous.provider_job_confirmed === true || ageMinutes < 15;
+          if (latestAmbiguous.provider_job_confirmed !== true && ageMinutes >= 15) manualReviewT2vJob = latestAmbiguous;
           const unresolvedModel = modelsFor("t2v").find((model) => model.id === latestAmbiguous.model)?.name || latestAmbiguous.model;
           const pending = readPending(session.user.id, "t2v");
           if (pending && pending.requestId === latestAmbiguous.request_id) {
@@ -493,10 +512,13 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             setStatus(config, "شناسه درخواست قبلی در ژرف تأیید شده است؛ همان Job با مدل " + unresolvedModel + " در حال بررسی است. درخواست تازه‌ای ارسال نمی‌شود.");
             void poll(config, latestAmbiguous.id, session, "t2v", latestAmbiguous.created_at);
           } else {
-            setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز از طرف ژرف تعیین تکلیف نشده است (" + ageMinutes.toLocaleString("fa-IR") + " دقیقه). مدل و تنظیمات قبلی بازیابی شد؛ شناسه پردازش تأیید نشده است. دکمه تولید غیرفعال است و درخواست تازه‌ای ارسال نمی‌شود؛ این مورد نیازمند بررسی سروری است.", true);
+            setStatus(config, ageMinutes < 15
+            ? "درخواست قبلی با مدل " + unresolvedModel + " هنوز از طرف ژرف تعیین تکلیف نشده است (" + ageMinutes.toLocaleString("fa-IR") + " دقیقه). مدل و تنظیمات قبلی بازیابی شد؛ تا پایان بازه بررسی، تولید جدید غیرفعال است."
+            : "درخواست قبلی با مدل " + unresolvedModel + " پس از " + ageMinutes.toLocaleString("fa-IR") + " دقیقه هنوز از ژرف تأیید نشده است. مدل و تنظیمات قبلی بازیابی شد؛ می‌توانی درخواست جدید را فقط پس از تأیید هشدار ریسک شروع کنی.", true);
             renderGenerationProgress(config, "provider_check", "submission_unknown", "نتیجه درخواست قبلی هنوز تأیید نشده؛ رزرو محفوظ است و درخواست جدید ارسال نکن.");
           }
-        } else if (latestActive?.id) {
+        } else if (latestPending?.id) {
+          const latestActive = latestPending;
           const modelSelect = $(config.model);
           if (modelSelect && modelsFor("t2v").some((model) => model.id === latestActive.model)) modelSelect.value = latestActive.model;
           renderStudio(config, "t2v");
