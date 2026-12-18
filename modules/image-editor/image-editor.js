@@ -138,16 +138,29 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const editPendingKey = (userId) => "lokal_image_edit_pending_v1:" + userId;
   const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(value);
   const createEditRequestId = () => {
-    let value = typeof window.crypto?.randomUUID === "function" ? window.crypto.randomUUID() : "";
+    const cryptoApi = window.crypto || globalThis.crypto;
+    let value = "";
+    // Some Android WebViews expose randomUUID but throw when it is invoked.
+    // Treat that as a capability failure and fall back to getRandomValues.
+    try {
+      if (typeof cryptoApi?.randomUUID === "function") value = cryptoApi.randomUUID();
+    } catch { /* use the secure random-bytes fallback below */ }
     if (!isValidEditRequestId(value)) {
-      const bytes = new Uint8Array(16);
-      window.crypto.getRandomValues(bytes);
-      bytes[6] = (bytes[6] & 0x0f) | 0x40;
-      bytes[8] = (bytes[8] & 0x3f) | 0x80;
-      const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      value = hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20);
+      if (typeof cryptoApi?.getRandomValues !== "function") {
+        throw new Error("مرورگر فعلی قابلیت تولید شناسه امن را در این صفحه فعال نکرده است؛ هیچ درخواستی ارسال نشد. صفحه را در مرورگر به‌روز و در نشانی HTTPS باز کن.");
+      }
+      try {
+        const bytes = new Uint8Array(16);
+        cryptoApi.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        value = hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20);
+      } catch {
+        throw new Error("مرورگر نتوانست شناسه تصادفی امن بسازد؛ هیچ درخواستی ارسال نشد.");
+      }
     }
-    if (!isValidEditRequestId(value)) throw new Error("ساخت شناسه امن درخواست ویرایش ممکن نشد؛ هیچ درخواستی ارسال نشد.");
+    if (!isValidEditRequestId(value)) throw new Error("شناسه تولیدشده معتبر نبود؛ هیچ درخواستی ارسال نشد.");
     return value;
   };
   const readPendingEdit = (userId) => {
