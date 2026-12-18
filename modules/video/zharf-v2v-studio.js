@@ -204,6 +204,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const parsedStartedAt = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt || ""));
     const pollStartedAt = Number.isFinite(parsedStartedAt) && parsedStartedAt > 0 ? parsedStartedAt : Date.now();
     const maxBrowserPollMs = 15 * 60 * 1000;
+    let checkedStatusOnce = false;
     const labels = {
       processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
       submission_unknown: "در حال بررسی وضعیت درخواست…",
@@ -215,7 +216,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     };
     try {
       while (true) {
-        if (Date.now() - pollStartedAt >= maxBrowserPollMs) {
+        if (checkedStatusOnce && Date.now() - pollStartedAt >= maxBrowserPollMs) {
           const elapsedMinutes = Math.floor((Date.now() - pollStartedAt) / 60000);
           setStatus("بیش از " + elapsedMinutes.toLocaleString("fa-IR") + " دقیقه از شروع ویرایش گذشت؛ پیگیری مرورگر متوقف شد اما Job اصلی در سرور محفوظ است. درخواست تازه‌ای ارسال نکن؛ استودیو را بعداً باز کن تا همان Job بررسی شود.", true);
           return;
@@ -224,10 +225,17 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const result = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(jobId));
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
+          checkedStatusOnce = true;
+          if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
+            setStatus(job.message || "درخواست V2V بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ درخواست تازه‌ای ارسال نکن.", true);
+            return;
+          }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
-          setStatus(mismatch
-            ? "درخواست در حال بررسی است."
-            : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
+          setStatus(job.needs_manual_review === true && job.message
+            ? job.message
+            : mismatch
+              ? "درخواست در حال بررسی است."
+              : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") showOutput(job);
           if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
             clearPending(session.user.id);
