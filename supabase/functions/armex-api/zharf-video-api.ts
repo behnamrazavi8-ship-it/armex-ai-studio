@@ -214,6 +214,20 @@ async function providerRequest(apiKey: string, path: string, init: RequestInit =
   });
 }
 
+/** Compare the provider's available ZHARF balance to a whole-toman quote without float rounding. */
+function providerBalanceCoversToman(availableZharf: unknown, requiredToman: number): boolean | null {
+  if (!Number.isSafeInteger(requiredToman) || requiredToman < 0) return null;
+  const match = String(availableZharf ?? "").trim().toLowerCase()
+    .match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+  if (!match || (match[3] || "").length > 24) return null;
+  const exponent = Number(match[4] || 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 24) return null;
+  let digits = BigInt((match[2] + (match[3] || "")) || "0");
+  let scale = (match[3] || "").length - exponent;
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  return digits * 1000n >= BigInt(requiredToman) * (10n ** BigInt(scale));
+}
+
 async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
@@ -739,6 +753,36 @@ export async function handleZharfVideoApi(
       job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
       error: "درخواست قبلی هنوز از طرف ژرف تعیین تکلیف نشده است؛ تا ۱۵ دقیقه درخواست جدید ارسال نمی‌شود. پس از آن فقط با تأیید صریح کاربر می‌توان درخواست دیگری ساخت.",
     }, 409, cors);
+  }
+
+  // Preflight the exact Zharf key's spendable balance before reserving customer credits.
+  // This prevents a known provider-balance/key-limit refusal from becoming a paid-looking failed job.
+  let balancePayload: unknown = null;
+  let balanceResponse: Response;
+  try {
+    balanceResponse = await providerRequest(apiKey, "/balance", {
+      method: "GET", signal: AbortSignal.timeout(10000),
+    });
+    if (!balanceResponse.ok) {
+      console.warn("Zharf provider balance preflight unavailable", { status: balanceResponse.status });
+      return fail("اعتبار قابل‌مصرف کلید ژرف قابل بررسی نیست؛ برای جلوگیری از رزرو بی‌نتیجه، درخواست ارسال نشد.", 503, cors);
+    }
+    balancePayload = await balanceResponse.json().catch(() => null);
+  } catch (error) {
+    console.warn("Zharf provider balance preflight failed", { code: error instanceof Error ? error.name : "unknown" });
+    return fail("ارتباط با بخش بررسی اعتبار ژرف برقرار نشد؛ هیچ اعتباری از کیف پول تو رزرو نشد.", 503, cors);
+  }
+  const availableZharf = record(balancePayload)?.available;
+  const providerBalanceSufficient = providerBalanceCoversToman(availableZharf, providerCost);
+  if (providerBalanceSufficient === null) {
+    console.warn("Zharf provider balance response invalid", { availableFieldPresent: availableZharf !== undefined && availableZharf !== null });
+    return fail("موجودی قابل‌مصرف کلید ژرف با پاسخ معتبر تأیید نشد؛ درخواست ارسال نشد و کیف پول LOKAL دست‌نخورده ماند.", 503, cors);
+  }
+  if (!providerBalanceSufficient) {
+    return json({
+      success: false, error_code: "zharf_provider_balance_insufficient",
+      error: "اعتبار قابل‌مصرف حساب یا سقف خرج کلید ژرف برای این مدل کافی نیست؛ درخواست به ژرف ارسال نشد و از کیف پول LOKAL مبلغی رزرو نشد. ابتدا حساب تأمین‌کننده را شارژ یا سقف کلید را اصلاح کن.",
+    }, 503, cors);
   }
 
   let reserveToman = providerCost + MARKUP_TOMAN;
