@@ -27,7 +27,7 @@ test("Cloudflare GLM Prompt Workshop endpoint is retired before provider invocat
 });
 
 test("GLM path fails closed for reference images and never falls back to another provider", () => {
-  assert.match(endpoint, /GLM-4\.7-Flash is text-only/);
+  assert.match(endpoint, /GLM-4\.7-Flash is retired/);
   assert.match(endpoint, /No paid fallback is enabled/);
   assert.doesNotMatch(endpoint, /OPENROUTER_API_KEY|OPENROUTER_URL/);
 });
