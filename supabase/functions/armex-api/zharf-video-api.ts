@@ -218,7 +218,7 @@ async function providerRequest(apiKey: string, path: string, init: RequestInit =
 function providerBalanceCoversToman(availableZharf: unknown, requiredToman: number): boolean | null {
   if (!Number.isSafeInteger(requiredToman) || requiredToman < 0) return null;
   const match = String(availableZharf ?? "").trim().toLowerCase()
-    .match(/^([+]?)(\\d+)(?:\\.(\\d*))?(?:e([+-]?\\d+))?$/);
+    .match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
   if (!match || (match[3] || "").length > 24) return null;
   const exponent = Number(match[4] || 0);
   if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 24) return null;
