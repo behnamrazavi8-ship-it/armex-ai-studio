@@ -106,7 +106,7 @@ const getModelInfo = async (
   return models.find((item) => item.id === modelId) ?? null;
 };
 
-const allowedModels = (): string[] => [DEFAULT_MODEL, ZHARF_CHAT_MODEL, LEGACY_CHAT_MODEL];
+const allowedModels = (): string[] => [DEFAULT_MODEL, ZHARF_CHAT_MODEL];
 
 const refundCredits = async (
   db: SupabaseClient,
@@ -244,6 +244,8 @@ const generateImage = async (
       prompt_compiled: true,
     }, 202, cors);
   }
+
+  return fail("مدل رایگان Cloudflare برای تولید تصویر غیرفعال شده است؛ از مدل‌های تجاری ژرف استفاده کن.", 410, cors);
 
   // Compile mixed-language prompts with Cloudflare GLM. Prompt understanding
   // and FLUX inference both consume the shared daily Cloudflare Neuron quota.
@@ -1131,7 +1133,6 @@ const handle = async (request: Request): Promise<Response> => {
       models: [
         { id: ZHARF_BUDGET_CHAT_MODEL, name: "Gemma 4 E2B", provider: "zharf" },
         { id: ZHARF_CHAT_MODEL, name: "DeepSeek V4.1 Flash 1214", provider: "zharf" },
-        { id: LEGACY_CHAT_MODEL, name: "GPT-4o-mini", provider: "openrouter" },
       ].filter((item) => modelsAllowed.includes(item.id)),
     }, 200, cors);
   }
