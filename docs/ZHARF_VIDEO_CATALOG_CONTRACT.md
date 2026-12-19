@@ -27,9 +27,12 @@ The shared contract owns:
    publishes only available models and only final LOKAL prices.
 2. The authenticated quote action resolves the selected model from that same
    catalog and uses the same pricing resolver.
-3. Before any wallet reservation, generation re-fetches the catalog, checks
-   availability, validates the selected parameters, and calculates provider
-   cost through the same resolver.
+3. The studio sends the exact final price displayed to the user as
+   `accepted_price_toman`. Before any balance check or wallet reservation,
+   generation re-fetches the catalog, validates the selected parameters,
+   recalculates the price through the same resolver, and rejects the request if
+   the accepted amount no longer matches. The UI clears the stale pending
+   request and asks the user to review the refreshed price.
 4. Existing wallet reservation, provider-balance preflight, idempotency,
    cancellation, output download, and actual-cost settlement safeguards remain
    in the backend. A catalog failure never triggers a guessed price or a
