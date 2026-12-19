@@ -68,7 +68,10 @@ test("five paid edit models use the existing editor selector and keep free FLUX 
   assert.match(editApi, /armex_complete_zharf_image_edit/);
   assert.match(editApi, /armex_fail_zharf_image_edit/);
   assert.match(editApi, /const finalToman = ceilToman\(providerCostZharf\) \+ 5000/);
-  assert.match(editApi, /Math\.max\(0, attachmentIds\.length - config\.inputImagesIncluded\) \* config\.inputImageZharf/);
+  assert.match(editApi, /\(config\.billingProviderZharf \?\? config\.providerZharf\)/);
+  assert.match(editApi, /attachmentIds\.length - \(config\.billingInputImagesIncluded \?\? config\.inputImagesIncluded\)/);
+  assert.match(editApi, /"seedream-v5-5-edit": \{[^}]*billingProviderZharf: 10\.83, billingInputImagesIncluded: 1/s);
+  assert.match(editor, /"seedream-v5-5-edit": \{ providerZharf: 10\.83, inputImageZharf: 0\.011999, inputImagesIncluded: 1 \}/);
   assert.match(editApi, /catalogInputImage/);
   assert.match(editApi, /selectedTier/);
   assert.match(editApi, /form\.set\("quality", config\.quality\)/);
