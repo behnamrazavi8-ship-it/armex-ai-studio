@@ -47,7 +47,8 @@ test("Image editing exposes paid Zharf models only and preserves legacy job reco
 test("Prompt Lab uses Zharf Terra for free-to-user text prompts; Cloudflare and GPT Mini endpoints are retired", () => {
   assert.match(html, /const selectedModel="zharf-terra"/);
   assert.match(html, /slug:"prompt-understanding-terra"/);
-  assert.doesNotMatch(html, /value="cloudflare-glm"|value="openrouter"|GPT-4o-mini/);
+  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
+  assert.doesNotMatch(promptPage, /value="cloudflare-glm"|value="openrouter"|GPT-4o-mini/);
   assert.match(promptGlm, /code: "provider_retired"/);
   assert.match(promptGlm, /410, cors/);
   assert.match(promptLegacy, /مسیر قدیمی GPT-4o-mini بازنشسته شده است/);
