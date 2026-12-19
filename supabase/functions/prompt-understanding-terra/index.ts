@@ -313,7 +313,7 @@ Deno.serve(async (request: Request) => {
       console.error("Terra quote ledger insert failed",saved.status,saved.data);
       return reply({success:false,error:"ثبت پیش‌فاکتور ناموفق بود؛ درخواست اجرا نشد."},503,headers);
     }
-    return reply({success:true,action:"quote",request_id:requestId,model:MODEL,quote_max_toman:quoteMax,markup_percent:50,pricing_fetched_at:pricing.fetchedAt,quote_token:quoteToken},200,headers);
+    return reply({success:true,action:"quote",request_id:requestId,model:MODEL,pricing_fetched_at:pricing.fetchedAt,quote_token:quoteToken},200,headers);
   }
 
   const quoteToken = typeof body.quote_token === "string" ? body.quote_token : "";
