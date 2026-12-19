@@ -4,9 +4,10 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-const [html, chatApi, imageEditor, imageEditApi, promptGlm, promptLegacy, promptTerra] = await Promise.all([
+const [html, chatApi, chatUi, imageEditor, imageEditApi, promptGlm, promptLegacy, promptTerra] = await Promise.all([
   read("index.html"),
   read("supabase/functions/armex-api/index.ts"),
+  read("modules/chat/chat.js"),
   read("modules/image-editor/image-editor.js"),
   read("supabase/functions/armex-api/image-edit-api.ts"),
   read("supabase/functions/prompt-understanding-glm/index.ts"),
