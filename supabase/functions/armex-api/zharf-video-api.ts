@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
+  ceilDecimalProduct,
   fetchZharfVideoCatalog,
   findAvailableVideoModel,
   modelType,
@@ -24,19 +25,6 @@ const hasVideoSignature = (bytes: Uint8Array, mime: string) => mime === "video/m
   : mime === "video/webm"
     ? bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3
     : false;
-// Exact decimal multiplication followed by one ceiling to the smallest wallet unit (one toman).
-const ceilDecimalProduct = (value: unknown, numerator: number, denominator = 1): number | null => {
-  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
-  if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
-      !Number.isSafeInteger(denominator) || denominator <= 0) return null;
-  let digits = BigInt((match[2] + (match[3] || "")) || "0");
-  let scale = (match[3] || "").length - Number(match[4] || 0);
-  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
-  const top = digits * BigInt(numerator);
-  const bottom = (10n ** BigInt(scale)) * BigInt(denominator);
-  const result = (top + bottom - 1n) / bottom;
-  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
-};
 const validUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const catalog = async () => await fetchZharfVideoCatalog({ timeoutMs: 12000 });
