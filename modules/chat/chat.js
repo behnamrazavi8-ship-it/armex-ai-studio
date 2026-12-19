@@ -438,8 +438,13 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const runChatImageEdit=async(session,prompt,attachments)=>{
   const imageList=Array.isArray(attachments)?attachments:attachments?[attachments]:[];
   if(imageList.length<1||imageList.length>3)throw new Error("برای ویرایش هم‌زمان باید ۱ تا ۳ تصویر انتخاب شود.");
-  setChatImageProgress(1,"در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع…");
-  setChatStatus("در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع برای موتور ویرایش…");
+  const quote=await callArmexApi(session,"",{action:"zharf_image_edit_quote",model:"muse-image-edit",input_count:imageList.length});
+  if(quote?.success!==true||!Number.isFinite(Number(quote.price_toman)))throw new Error(quote?.error||"تعرفه زنده ویرایش تصویر قابل تأیید نیست؛ هیچ اعتباری کسر نشد.");
+  const price=Number(quote.price_toman);
+  const approved=typeof window.confirm==="function"&&window.confirm("ویرایش "+imageList.length+" تصویر با Muse Image انجام می‌شود. هزینه نهایی: "+price.toLocaleString("fa-IR")+" تومان. ادامه می‌دهی؟");
+  if(!approved)throw new Error("درخواست ویرایش لغو شد؛ هیچ اعتباری کسر نشد.");
+  setChatImageProgress(1,"تعرفه تأیید شد؛ در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع…");
+  setChatStatus("ویرایش با Muse Image · "+price.toLocaleString("fa-IR")+" تومان · در حال آماده‌سازی تصاویر…");
   const conversationId=await ensureConversationForAttachment(session);
   const queued=await callArmexApi(session,"",{action:"zharf_image_edit",model:"muse-image-edit",request_id:crypto.randomUUID(),
    conversation_id:conversationId,attachment_ids:imageList.map(item=>item.id),prompt});
