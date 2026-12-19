@@ -18,8 +18,9 @@ The shared contract owns:
   blocks public tariffs, quotes, and paid generation.
 - Decimal-safe ZHARF-to-toman conversion and the fixed 10,000 toman markup.
 - The audited LongCat 5-second T2V price exception, kept in one place.
-- Provider parameter validation and centralized duration contracts used only
-  when the provider omits duration bounds.
+- Provider parameter validation, centralized duration contracts, V2V source
+  duration bounds, and provider resolution payload mapping (including fixed-
+  resolution models) used only when provider metadata requires a compatibility rule.
 
 ## Request lifecycle
 
