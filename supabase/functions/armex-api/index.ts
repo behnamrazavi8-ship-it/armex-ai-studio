@@ -1542,10 +1542,12 @@ const handle = async (request: Request): Promise<Response> => {
     const reportedCostZharf = useZharf
       ? safeNumber(usage.cost_zharf ?? providerResponse.headers.get("x-zharf-cost"), -1)
       : -1;
-    const actualUsd = null; // Zharf reports provider cost in ZHARF units; never mislabel it as USD.
+    const reportedCostUsd = safeNumber(usage.cost, -1);
+    const actualUsd = reportedCostUsd >= 0 ? reportedCostUsd : null; // Missing USD cost remains explicitly unknown; ZHARF cost is logged separately.
     if (useZharf) {
       console.info("Zharf chat usage", {
         requestId, model, inputTokens, outputTokens, totalTokens,
+        providerRequestId: providerResponse.headers.get("x-zharf-request-id"),
         costZharf: reportedCostZharf >= 0 ? reportedCostZharf : null,
       });
     }
