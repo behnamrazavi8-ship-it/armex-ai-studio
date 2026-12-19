@@ -132,7 +132,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
   const hideProgress = () => { if (progress) { progress.hidden = true; progress.classList.remove("is-busy"); } };
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
   let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
-  let quotaRemaining = 0, cloudflareRemainingNeurons = 0, hasSession = false;
+  let hasSession = false;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
   // Upload reference bytes directly to the authenticated Supabase Edge Function.
@@ -252,7 +252,6 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     "minimax-h3-image-edit": "MiniMax H3 Image Edit",
   };
   const formatToman = (value) => Number(value).toLocaleString("fa-IR");
-  const isFreeModel = () => false;
   const updateSelectedModel = () => {
     const inputCount = Math.max(1, selectedFiles.length);
     const price = editModelPrice(modelSelect?.value || "muse-image-edit", inputCount);
@@ -262,8 +261,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     refreshButton();
   };
   const refreshButton = () => {
-    const quotaBlocked = false;
-    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaBlocked;
+    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim();
   };
   modelSelect?.addEventListener("change", updateSelectedModel);
   const makePreview = (files) => {
@@ -626,7 +624,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
-    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای استفاده از ویرایشگر وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; updateSelectedModel(); refreshButton();
+    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای استفاده از ویرایشگر وارد حساب شو"; hasSession = false; updateSelectedModel(); refreshButton();
   });
   setInterval(() => {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
