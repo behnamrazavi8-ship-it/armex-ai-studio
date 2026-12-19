@@ -626,7 +626,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
-    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; updateSelectedModel(); refreshButton();
+    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای استفاده از ویرایشگر وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; updateSelectedModel(); refreshButton();
   });
   setInterval(() => {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
