@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const api = await readFile("supabase/functions/armex-api/zharf-audio-api.ts", "utf8");
 const dispatcher = await readFile("supabase/functions/armex-api/index.ts", "utf8");
 const migration = await readFile("supabase/migrations/20261213071436_lokal_zharf_audio_studio.sql", "utf8");
+const diagnosticMigration = await readFile("supabase/migrations/20261219090000_lokal_zharf_audio_failure_details.sql", "utf8");
 const ui = await readFile("modules/audio/sound-studio.js", "utf8");
 const html = await readFile("index.html", "utf8");
 
@@ -34,6 +35,10 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(migration, /'lokal-zharf-audio','lokal-zharf-audio',false/i);
   assert.match(api, /lokal-zharf-audio/);
   assert.match(api, /provider_usage_unverified/);
+  assert.match(api, /safeProviderFailureDetail/);
+  assert.match(api, /error_detail:\s*errorDetail/);
+  assert.match(api, /providerError:\s*errorDetail/);
+  assert.match(diagnosticMigration, /add column if not exists error_detail text/i);
   assert.doesNotMatch(api, /priced\.unit/);
   assert.match(api, /armex_reserve_zharf_audio_job/);
   assert.match(api, /armex_settle_zharf_audio_job/);
@@ -60,6 +65,8 @@ test("audio UI sends authenticated requests and presents generated files or tran
   assert.match(ui, /navigator\.clipboard/);
   assert.match(ui, /zharf_audio_history/);
   assert.match(ui, /zharf_audio_status/);
+  assert.match(ui, /row\.error_detail/);
+  assert.match(ui, /job\.error_detail/);
   assert.match(ui, /zharf_audio_health/);
   assert.match(ui, /voice_details/);
   assert.match(ui, /persian_support/);
