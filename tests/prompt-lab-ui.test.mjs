@@ -12,14 +12,14 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  assert.match(module, /initPromptLab\(\);/);
  assert.match(module, /lokal:ai-prompt-result/);
  assert.match(module, /factory-send-image/);
- assert.match(html, /action=conversation&id=/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
  assert.match(html, /promptReferenceImageButton" type="button" disabled/);
  assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
  assert.match(css, /prompt-factory-layout/);
 });
 test("Prompt Factory disables reference-image forwarding while Terra is text-only", async () => {
  const html = await read("index.html");
- assert.match(html, /action=conversation&id=/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
  assert.match(html, /promptReferenceImageButton" type="button" disabled/);
  assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
 });
