@@ -791,7 +791,7 @@ const handleSupportChat = async (
     return json({
       success: true,
       answer: answer.trim().slice(0, 12000),
-      model: result.model || "openai/gpt-4o-mini",
+      model: result.model || "gemma-4-e2b",
       request_id: requestId,
       credits_charged: 0,
     }, 200, cors);
