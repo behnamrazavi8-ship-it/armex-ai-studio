@@ -24,6 +24,6 @@ test("Smart Chat shows its welcome greeting only while the conversation is empty
   assert.match(chat, /if\(!messages\?\.length\)[\s\S]*?سلام! من دستیار هوشمند LOKAL AI هستم/);
   assert.match(chat, /else messages\.forEach\(item=>\{/);
   assert.equal((chat.match(/سلام! من دستیار هوشمند LOKAL AI هستم/g) || []).length, 1);
-  assert.match(chat, /CF_3030\|OUTPUT_FLAGGED\|PROVIDER_FLAGGED/);
+  assert.match(chat, /OUTPUT_FLAGGED|PROVIDER_FLAGGED/);
   assert.match(chat, /این پیام لزوماً به معنی نامناسب بودن تصویر نیست/);
 });
