@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
+  durationBoundsForModel,
   fetchZharfVideoCatalog,
   findAvailableVideoModel,
   modelType,
@@ -158,14 +159,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  // Keep submission bounds aligned with the live catalog and quote validation.
-  const minDuration = model.startsWith("wan-3-0-") ? 2
-    : model.startsWith("kling-v4-flash-") ? 3
-    : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
-    : 5;
-  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15
-    : model.startsWith("kling-v4-flash-") ? 20 : 30;
-  if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
+  if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration <= 0) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
   try {
@@ -593,14 +587,8 @@ export async function handleZharfVideoApi(
   const isV2V = modelType(model) === "v2v";
   const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
-  const minDuration = model.startsWith("wan-3-0-") ? 2
-    : model.startsWith("kling-v4-flash-") ? 3
-    : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || isV2V ? 4
-    : 5;
-  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15
-    : model.startsWith("kling-v4-flash-") ? 20 : 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
-      !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
+      !Number.isInteger(duration) || duration <= 0) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
     return fail("مشخصات ساخت ویدئو معتبر نیست.", 400, cors);
   }
