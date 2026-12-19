@@ -42,6 +42,7 @@ on:
       - "tests/payment-unicode-env.test.mjs"
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
+      - "supabase/functions/_shared/**"
       - "supabase/functions/prompt-understanding-glm/**"
       - "tests/prompt-workshop-glm.test.mjs"
       - "supabase/functions/prompt-understanding-terra/**"
@@ -242,6 +243,9 @@ jobs:
 
       - name: Test Zharf video provider contract and safety gates
         run: node --test tests/zharf-video-provider-contract.test.mjs
+
+      - name: Test canonical shared Zharf video catalog
+        run: node --test tests/zharf-video-catalog.test.mjs
 
       - name: Test read-only live Zharf image catalog
         run: node --test tests/zharf-image-catalog.test.mjs
