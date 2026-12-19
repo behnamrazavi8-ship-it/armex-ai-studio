@@ -4,7 +4,7 @@ import { validateSemanticPromptIR } from "./validate-ir.mjs";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
-const PROMPT_CREDIT_COST = 1;
+const PROMPT_CREDIT_COST = 0;
 const MAX_PROMPT_CHARS = 8000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -197,18 +197,21 @@ const handle = async (request: Request): Promise<Response> => {
     return fail("Could not start Prompt Lab request", 500, cors);
   }
 
-  const { data: debited, error: debitError } = await db.rpc("armex_debit_credits", {
-    p_user_id: userId,
-    p_amount: PROMPT_CREDIT_COST,
-    p_idempotency_key: "prompt_understanding:" + requestId,
-    p_description: "تحلیل هوشمند و ساخت پرامپت",
-    p_metadata: { request_id: requestId, media_type: mediaType, reference_image_count: imageDataUrl ? 1 : imageUrls.length },
-  });
-  if (debitError || debited !== true) {
-    await db.from("armex_prompt_intelligence_requests").update({ status: "failed", error_code: debitError?.code || "insufficient_credits", updated_at: new Date().toISOString() })
-      .eq("user_id", userId).eq("request_id", requestId);
-    if (debitError) return fail("Could not reserve credits", 500, cors);
-    return fail("Insufficient credits", 402, cors);
+  if (PROMPT_CREDIT_COST > 0) {
+    const { data: debited, error: debitError } = await db.rpc("armex_debit_credits", {
+      p_user_id: userId,
+      p_amount: PROMPT_CREDIT_COST,
+      p_idempotency_key: "prompt_understanding:" + requestId,
+      p_description: "تحلیل هوشمند و ساخت پرامپت",
+      p_metadata: { request_id: requestId, media_type: mediaType, reference_image_count: imageDataUrl ? 1 : imageUrls.length },
+    });
+    if (debitError || debited !== true) {
+      await db.from("armex_prompt_intelligence_requests").update({ status: "failed", error_code: debitError?.code || "insufficient_credits", updated_at: new Date().toISOString() })
+        .eq("user_id", userId).eq("request_id", requestId);
+      if (debitError) return fail("Could not reserve credits", 500, cors);
+      return fail("Insufficient credits", 402, cors);
+    }
+  
   }
 
   const apiKey = Deno.env.get("OPENROUTER_API_KEY")?.trim();
