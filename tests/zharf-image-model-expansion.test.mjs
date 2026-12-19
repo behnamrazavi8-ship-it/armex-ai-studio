@@ -81,7 +81,7 @@ test("five paid edit models remain available and free FLUX editing is retired", 
   assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_REDIRECT/);
   assert.match(editApi, /IMAGE_EDIT_ARTIFACT_MIME_INVALID/);
   assert.match(editor, /Math\.max\(0, inputCount - rate\.inputImagesIncluded\) \* rate\.inputImageZharf/);
-  assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
+  assert.match(editor, /action: "zharf_image_edit"/);
   assert.match(editor, /const paid = true/);
   assert.doesNotMatch(editor, /value="flux-free"/);
   assert.match(editApi, /مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است/);
