@@ -401,7 +401,8 @@ async function status(db: SupabaseClient, userId: string, jobId: string, apiKey:
   if (job.status === "completed" || job.status === "billing_review") {
     return json({ success: true, job: { id: job.id, status: job.status, task: job.task, model: job.model,
       transcript: job.transcript_text, audio_url: job.output_storage_path ? await sign(db, String(job.output_storage_path)) : null,
-      mime_type: job.output_mime_type, final_cost_toman: job.final_cost_toman, error_code: job.error_code } }, 200, cors);
+      mime_type: job.output_mime_type, final_cost_toman: job.final_cost_toman, error_code: job.error_code,
+      error_detail: job.error_detail || null } }, 200, cors);
   }
   if (["failed", "canceled", "submission_unknown"].includes(job.status) || !job.provider_job_id) {
     return json({ success: true, job: { id: job.id, status: job.status, error_code: job.error_code,
