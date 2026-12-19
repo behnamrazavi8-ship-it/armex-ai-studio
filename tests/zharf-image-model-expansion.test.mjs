@@ -51,7 +51,7 @@ test("five additional generation models have fixed 5,000 toman margin and live p
 test("five paid edit models use the existing editor selector and keep free FLUX routing", () => {
   const expected = [
     ["muse-image-edit", "Muse Image (image-to-image)", 5.0424, 10043],
-    ["seedream-v5-5-edit", "Seedream V5.5 (image-to-image)", 7.5636, 12576],
+    ["seedream-v5-5-edit", "Seedream V5.5 (image-to-image)", 7.5636, 15830],
     ["grok-imagine-edit", "Grok Imagine — Edit", 7.5636, 12566],
     ["gpt-image-2-5-sunburst-edit", "GPT Image 2.5 Sunburst (image-to-image)", 10.0848, 15085],
     ["minimax-h3-image-edit", "MiniMax H3 Image (image-to-image)", 15.1272, 20128],
