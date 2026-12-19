@@ -48,7 +48,7 @@ test("five additional generation models have fixed 5,000 toman margin and live p
   assert.match(imageApi, /String\(item\.id \|\| ""\) === expectedId/);
 });
 
-test("five paid edit models use the existing editor selector and keep free FLUX routing", () => {
+test("five paid edit models remain available and free FLUX editing is retired", () => {
   const expected = [
     ["muse-image-edit", "Muse Image (image-to-image)", 5.0424, 10043],
     ["seedream-v5-5-edit", "Seedream V5.5 (image-to-image)", 7.5636, 15830],
@@ -82,7 +82,9 @@ test("five paid edit models use the existing editor selector and keep free FLUX 
   assert.match(editApi, /IMAGE_EDIT_ARTIFACT_MIME_INVALID/);
   assert.match(editor, /Math\.max\(0, inputCount - rate\.inputImagesIncluded\) \* rate\.inputImageZharf/);
   assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
-  assert.match(editor, /const quotaBlocked = isFreeModel\(\)/);
+  assert.match(editor, /const paid = true/);
+  assert.doesNotMatch(editor, /value="flux-free"/);
+  assert.match(editApi, /مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است/);
   assert.match(index, /handleZharfImageEditApi/);
   assert.match(index, /if \(body\.action === "zharf_image_edit"\)\s*\{\s*return await handleZharfImageEditApi\(db, userId, body, cors\);/);
   assert.match(migration, /p_reserved_toman/);
@@ -92,7 +94,7 @@ test("existing image editor and generation pages are extended in place without n
   assert.match(html, /id="imageModel"/);
   assert.match(html, /value="recraft-v4-1-flash"/);
   assert.match(editor, /id="ie-model"/);
-  assert.match(editor, /value="flux-free"/);
+  assert.doesNotMatch(editor, /value="flux-free"/);
   assert.match(editor, /value="muse-image-edit"/);
   assert.match(imageApi, /const GPT_ASPECTS = new Set\(\["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"\]\)/);
   assert.match(html, /const gptRatios=\["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"\]/);
@@ -107,7 +109,7 @@ test("homepage has one unified image tariff summary and studios contain no dupli
   const pricing = html.slice(pricingStart, pricingEnd);
   assert.match(pricing, /class="pricing-card pricing-featured image-pricing-summary"/);
   assert.match(pricing, /تعرفهٔ تولید و ویرایش تصویر/);
-  assert.equal((pricing.match(/class="image-tariff-item"/g) || []).length, 14);
+  assert.equal((pricing.match(/class="image-tariff-item"/g) || []).length, 12);
   assert.match(pricing, /image-tariff-options/);
   assert.match(html, /با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫/);
   assert.match(html, /lokal-topup-message/);
