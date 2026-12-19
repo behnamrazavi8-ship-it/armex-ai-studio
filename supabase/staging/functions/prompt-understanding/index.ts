@@ -131,6 +131,8 @@ Deno.serve(async (request: Request) => {
     return reply({ success: false, error: "A valid signed-in session is required" }, 401, cors);
   }
 
+  return reply({ success: false, code: "provider_retired", error: "مدل قدیمی GPT-4o-mini بازنشسته شده است؛ از مدل تجاری ژرف در Prompt Lab استفاده کن." }, 410, cors);
+
   let body: Record<string, unknown>;
   try {
     const rawBody = await request.text();

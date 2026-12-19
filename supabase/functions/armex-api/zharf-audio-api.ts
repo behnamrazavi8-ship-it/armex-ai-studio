@@ -19,6 +19,24 @@ const isUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const safeProviderId = (value: unknown) =>
   typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value) ? value : "";
+function safeProviderFailureDetail(payload: Row): string | null {
+  const error = object(payload.error) || object(payload.failure) || {};
+  const candidates = [
+    error.code, error.type, error.message, error.reason, error.detail,
+    typeof payload.error === "string" ? payload.error : null,
+    payload.error_code, payload.error_message, payload.error_description,
+    payload.failure_reason, payload.message_fa, payload.code, payload.detail, payload.message, payload.reason,
+  ];
+  const parts = [...new Set(candidates.map((value) => typeof value === "string" ? value.trim() : "")
+    .filter(Boolean))].slice(0, 3);
+  if (!parts.length) return null;
+  return parts.join(" · ")
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redacted]")
+    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|authorization)\s*[:=]\s*[^,;\s]+/gi, "$1=[redacted]")
+    .replace(/https?:\/\/[^\s]+/gi, "[URL]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 500);
+}
 const ceil = (value: number) => Math.ceil(value - 1e-9);
 const zharfToToman = (value: number) => ceil(value * 1000);
 const asRows = (payload: unknown): Row[] => {
@@ -237,6 +255,16 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
   try {
     const models = await getCatalog(), model = models.find((item) => String(item.id) === modelId && taskMatches(item, task));
     if (!model) return fail("مدل در کاتالوگ زندهٔ ژرف برای این قابلیت موجود نیست.", 400, cors);
+    const modelParams = object(model.params) || {};
+    const allowedDurations = asStrings(modelParams.duration_seconds || modelParams.duration)
+      .map(Number).filter((value) => Number.isInteger(value) && value > 0);
+    if ((task === "music" || task === "effects") && duration > 0 &&
+        allowedDurations.length && !allowedDurations.includes(duration)) {
+      return fail("مدت انتخاب‌شده در گزینه‌های همین مدل ژرف نیست؛ هیچ اعتباری رزرو نشد.", 400, cors);
+    }
+    if (task === "music" && body.instrumental === true && modelParams.force_instrumental === undefined) {
+      return fail("این مدل حالت بی‌کلام را پشتیبانی نمی‌کند؛ هیچ اعتباری رزرو نشد.", 400, cors);
+    }
     const price = priceFor(task, model, { text, duration_seconds: duration });
     if (!price) return fail("تعرفهٔ این درخواست قابل محاسبه نیست؛ هیچ اعتباری رزرو نشد.", 422, cors);
     let params: Row = { duration_seconds: duration, response_format: String(body.response_format || "mp3") };
@@ -302,7 +330,7 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
       return json({ success: true, job: { id: localId, status: settled.billingReview ? "billing_review" : "completed",
         transcript, final_cost_toman: settled.final_cost_toman } }, settled.billingReview ? 202 : 200, cors);
     }
-    const modelParams = object(model.params) || {};    const voice = String(body.voice || "");
+    const voice = String(body.voice || "");
     if (voice && !asStrings(modelParams.voice || modelParams.voices || model.voices).includes(voice)) {
       await failJob(db, localId, "unsupported_voice"); return fail("صدای انتخاب‌شده در مشخصات مدل موجود نیست؛ اعتبار آزاد شد.", 400, cors);
     }
@@ -334,10 +362,22 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
       return json({ success: true, job: { id: localId, status: settled.billingReview ? "billing_review" : "completed",
         audio_url: await sign(db, path), mime_type: mime, final_cost_toman: settled.final_cost_toman } }, settled.billingReview ? 202 : 200, cors);
     }
-    const payload: Row = { model: modelId, prompt: text, text, duration_seconds: duration,
-      ...(voice ? { voice } : {}), ...(body.response_format ? { format: String(body.response_format) } : {}), ...(modelParams.language && body.language ? { language: String(body.language) } : {}),
-      ...(typeof body.instrumental === "boolean" ? { instrumental: body.instrumental } : {}),
-      ...(typeof body.lyrics === "string" ? { lyrics: body.lyrics.slice(0, 5000) } : {}) };
+    // Zharf's music API accepts prompt, duration_seconds, lyrics_prompt,
+    // force_instrumental, voice and seed. Do not send UI-only fields such as
+    // text, response_format/format, volume or the legacy instrumental/lyrics names.
+    const payload: Row = {
+      model: modelId,
+      prompt: text,
+      ...(duration > 0 ? { duration_seconds: duration } : {}),
+      ...(typeof body.lyrics === "string" && body.lyrics.trim()
+        ? { lyrics_prompt: body.lyrics.trim().slice(0, 5000) } : {}),
+      ...(typeof body.instrumental === "boolean" && modelParams.force_instrumental !== undefined
+        ? { force_instrumental: body.instrumental } : {}),
+      ...(voice ? { voice } : {}),
+      ...(modelParams.seed !== undefined && body.seed !== null && body.seed !== undefined &&
+          body.seed !== "" && Number.isSafeInteger(Number(body.seed))
+        ? { seed: Number(body.seed) } : {}),
+    };
     const response = await provider(apiKey, "/music/generations", { method: "POST", headers: {
       "Content-Type": "application/json", "Idempotency-Key": localId,
     }, body: JSON.stringify(payload) });
@@ -349,7 +389,17 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
         if (!error && data === true) return json({ success: true, job: { id: localId, status: "processing" }, provider_job_id: providerId }, 202, cors);
       }
       if (response.status >= 400 && response.status < 500 && ![408, 409, 429].includes(response.status)) {
-        await failJob(db, localId, "provider_rejected_" + response.status); return fail("ژرف درخواست تولید را نپذیرفت؛ اعتبار آزاد شد.", 502, cors);
+        const errorDetail = safeProviderFailureDetail(result || {});
+        if (errorDetail) {
+          const { error: detailError } = await db.from("armex_zharf_audio_jobs")
+            .update({ error_detail: errorDetail, updated_at: new Date().toISOString() })
+            .eq("id", localId).eq("user_id", userId);
+          if (detailError) console.error("Zharf audio rejection detail persistence failed", { jobId: localId });
+        }
+        await failJob(db, localId, "provider_rejected_" + response.status);
+        return fail(errorDetail
+          ? "ژرف درخواست تولید را نپذیرفت: " + errorDetail + "؛ اعتبار آزاد شد."
+          : "ژرف درخواست تولید را نپذیرفت؛ اعتبار آزاد شد.", 502, cors);
       }
       await db.rpc("armex_mark_zharf_audio_submission", { p_job_id: localId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
       return json({ success: false, job: { id: localId, status: "submission_unknown" }, error: "پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد." }, 503, cors);
@@ -384,10 +434,12 @@ async function status(db: SupabaseClient, userId: string, jobId: string, apiKey:
   if (job.status === "completed" || job.status === "billing_review") {
     return json({ success: true, job: { id: job.id, status: job.status, task: job.task, model: job.model,
       transcript: job.transcript_text, audio_url: job.output_storage_path ? await sign(db, String(job.output_storage_path)) : null,
-      mime_type: job.output_mime_type, final_cost_toman: job.final_cost_toman, error_code: job.error_code } }, 200, cors);
+      mime_type: job.output_mime_type, final_cost_toman: job.final_cost_toman, error_code: job.error_code,
+      error_detail: job.error_detail || null } }, 200, cors);
   }
   if (["failed", "canceled", "submission_unknown"].includes(job.status) || !job.provider_job_id) {
-    return json({ success: true, job: { id: job.id, status: job.status, error_code: job.error_code } }, 200, cors);
+    return json({ success: true, job: { id: job.id, status: job.status, error_code: job.error_code,
+      error_detail: job.error_detail || null } }, 200, cors);
   }
   const response = await provider(apiKey, "/music/generations/" + encodeURIComponent(String(job.provider_job_id)), { method: "GET" });
   if (!response.ok) return fail("وضعیت پردازش ژرف دریافت نشد.", 502, cors);
@@ -395,8 +447,19 @@ async function status(db: SupabaseClient, userId: string, jobId: string, apiKey:
   const data = object(root?.data) || root || {};
   const state = String(data.status || data.state || data.job_status || "").toLowerCase();
   if (["failed", "error", "expired", "canceled", "cancelled"].includes(state)) {
+    const errorDetail = safeProviderFailureDetail(data) || safeProviderFailureDetail(root || {}) || null;
     await failJob(db, String(job.id), "provider_" + state);
-    return json({ success: true, job: { id: job.id, status: "failed", refunded: true } }, 200, cors);
+    if (errorDetail) {
+      const { error: detailError } = await db.from("armex_zharf_audio_jobs")
+        .update({ error_detail: errorDetail, updated_at: new Date().toISOString() })
+        .eq("id", job.id).eq("user_id", userId).eq("status", "failed");
+      if (detailError) console.error("Zharf audio failure detail persistence failed", { jobId: job.id });
+    }
+    console.error("Zharf audio provider job failed", {
+      jobId: job.id, model: job.model, providerStatus: state, providerError: errorDetail || "not_provided",
+    });
+    return json({ success: true, job: { id: job.id, status: "failed", refunded: true,
+      error_code: "provider_" + state, error_detail: errorDetail } }, 200, cors);
   }
   if (["succeeded", "completed", "ready", "success", "done", "finished"].includes(state)) {
     const outputs = Array.isArray(data.results) ? data.results : Array.isArray(data.artifacts) ? data.artifacts :
@@ -444,14 +507,25 @@ export async function handleZharfAudioApi(db: SupabaseClient, userId: string, ac
     return json({ success: true }, 200, cors);
   }
   if (action === "zharf_audio_history") {
-    const { data, error } = await db.from("armex_zharf_audio_jobs")
-      .select("id,task,model,status,transcript_text,output_storage_path,output_mime_type,final_cost_toman,error_code,created_at")
+    const primaryHistory = await db.from("armex_zharf_audio_jobs")
+      .select("id,task,model,status,transcript_text,output_storage_path,output_mime_type,final_cost_toman,error_code,error_detail,created_at")
       .eq("user_id", userId).order("created_at", { ascending: false }).limit(40);
-    if (error) return fail("کتابخانهٔ صدا در دسترس نیست.", 503, cors);
+    let data = primaryHistory.data as Row[] | null;
+    let historyError = primaryHistory.error;
+    // Keep history readable on an environment where the additive diagnostics migration is not applied yet.
+    if (historyError && /error_detail/i.test(historyError.message || "")) {
+      const fallbackHistory = await db.from("armex_zharf_audio_jobs")
+        .select("id,task,model,status,transcript_text,output_storage_path,output_mime_type,final_cost_toman,error_code,created_at")
+        .eq("user_id", userId).order("created_at", { ascending: false }).limit(40);
+      data = fallbackHistory.data as Row[] | null;
+      historyError = fallbackHistory.error;
+    }
+    if (historyError) return fail("کتابخانهٔ صدا در دسترس نیست.", 503, cors);
     const jobs = await Promise.all((data || []).map(async (item: Row) => ({
       id: item.id, task: item.task, model: item.model, status: item.status, transcript: item.transcript_text,
       audio_url: item.output_storage_path ? await sign(db, String(item.output_storage_path)).catch(() => null) : null,
-      mime_type: item.output_mime_type, final_cost_toman: item.final_cost_toman, error_code: item.error_code, created_at: item.created_at,    })));
+      mime_type: item.output_mime_type, final_cost_toman: item.final_cost_toman, error_code: item.error_code,
+      error_detail: item.error_detail || null, created_at: item.created_at,    })));
     return json({ success: true, jobs }, 200, cors);
   }
   if (action === "zharf_audio_status") {    const key = Deno.env.get("ZHARF_API_KEY")?.trim();

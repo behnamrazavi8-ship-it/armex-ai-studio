@@ -16,19 +16,61 @@ const unique = (values) => [...new Set((Array.isArray(values) ? values : []).map
 export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalance }) {
   let catalog = null;
   let loadPromise = null;
+  let manualReviewT2vJob = null;
   const activePolls = new Set();
-  const pendingKey = (userId) => "lokal_zharf_video_pending_v1:i2v:" + userId;
-  const savePending = (userId, jobId) => {
-    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  const pendingKey = (userId, type) => "lokal_zharf_video_pending_v1:" + type + ":" + userId;
+  const selectionKey = (userId, type) => "lokal_zharf_video_selection_v1:" + type + ":" + userId;
+  const outcomeNoticeKey = (userId, jobId) => "lokal_zharf_video_outcome_seen_v1:" + userId + ":" + jobId;
+  const markOutcomeSeen = (userId, jobId) => {
+    try { localStorage.setItem(outcomeNoticeKey(userId, jobId), "1"); } catch {}
   };
-  const readPending = (userId) => {
+  const hasSeenOutcome = (userId, jobId) => {
+    try { return localStorage.getItem(outcomeNoticeKey(userId, jobId)) === "1"; } catch { return false; }
+  };
+  const saveSelection = (userId, type) => {
+    const config = studios[type];
+    if (!config) return;
     try {
-      const value = JSON.parse(localStorage.getItem(pendingKey(userId)) || "null");
-      return value && typeof value.jobId === "string" ? value.jobId : "";
-    } catch { return ""; }
+      localStorage.setItem(selectionKey(userId, type), JSON.stringify({
+        model: $(config.model)?.value || "",
+        duration: $(config.duration)?.value || "",
+        ratio: $(config.ratio)?.value || "",
+        resolution: $(config.resolution)?.value || "",
+      }));
+    } catch {}
   };
-  const clearPending = (userId) => {
-    try { localStorage.removeItem(pendingKey(userId)); } catch {}
+  const restoreSelection = (userId, type) => {
+    const config = studios[type];
+    if (!config) return;
+    try {
+      const value = JSON.parse(localStorage.getItem(selectionKey(userId, type)) || "null");
+      if (!value || typeof value !== "object") return;
+      const modelSelect = $(config.model);
+      if (modelSelect && value.model && [...modelSelect.options].some((option) => option.value === String(value.model))) {
+        modelSelect.value = String(value.model);
+      }
+      renderStudio(config, type);
+      for (const [selector, selected] of [[config.duration,value.duration],[config.ratio,value.ratio],[config.resolution,value.resolution]]) {
+        const target = $(selector);
+        if (target && selected && [...target.options].some((option) => option.value === String(selected))) target.value = String(selected);
+      }
+      renderPrice(config, type);
+    } catch {}
+  };
+  const persistSelection = async (type) => {
+    try { const session = await currentSession(); saveSelection(session.user.id, type); } catch {}
+  };
+  const savePending = (userId, type, value) => {
+    try { localStorage.setItem(pendingKey(userId, type), JSON.stringify({ ...value, savedAt: Date.now() })); } catch {}
+  };
+  const readPending = (userId, type) => {
+    try {
+      const value = JSON.parse(localStorage.getItem(pendingKey(userId, type)) || "null");
+      return value && typeof value === "object" ? value : null;
+    } catch { return null; }
+  };
+  const clearPending = (userId, type) => {
+    try { localStorage.removeItem(pendingKey(userId, type)); } catch {}
   };
   const studios = {
     i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
@@ -76,8 +118,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       else track.removeAttribute("aria-valuenow");
     }
     if (bar) bar.style.width = complete ? "100%" : hasPercent ? numericPercent + "%" : "";
-    panel.hidden = failed || complete;
-    panel.classList.toggle("is-active", !failed && !complete);
+    const awaitingProviderConfirmation = status === "submission_unknown" || status === "submitting";
+    panel.hidden = failed || complete || awaitingProviderConfirmation;
+    panel.classList.toggle("is-active", !failed && !complete && !awaitingProviderConfirmation);
     panel.dataset.stage = stageName;
     panel.setAttribute("aria-label", message);
     panel.setAttribute("aria-hidden", String(failed || complete));
@@ -89,6 +132,26 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     }
     return model?.durations?.find((item) => Number(item.duration_seconds) === duration) || null;
   };
+  const renderProviderCost = (config, job) => {
+    const target = $(config.price);
+    if (!target || !job || config !== studios.t2v) return;
+    const estimate = Number(job.provider_estimated_cost_toman);
+    const ceiling = Number(job.provider_max_cost_toman);
+    const finalCost = Number(job.final_cost_toman);
+    const lines = [];
+    if (Number.isFinite(estimate) && estimate >= 0) lines.push("تخمین تأییدشده ژرف: " + format(estimate) + " تومان");
+    if (Number.isFinite(ceiling) && ceiling >= 0) lines.push("سقف اعلام‌شده ژرف: " + format(ceiling) + " تومان");
+    if (Number.isFinite(finalCost) && finalCost >= 0) lines.push("هزینه نهایی ثبت‌شده: " + format(finalCost) + " تومان");
+    if (!lines.length) return;
+    if (!target.dataset.providerBasePrice) target.dataset.providerBasePrice = target.textContent;
+    target.textContent = target.dataset.providerBasePrice + " · " + lines.join(" · ");
+  };
+  const renderProviderRejectionCeiling = (config, payload) => {
+    const target = $(config.price);
+    const ceiling = Number(payload?.provider_max_cost_toman);
+    if (!target || config !== studios.t2v || !Number.isFinite(ceiling) || ceiling < 0) return;
+    target.textContent += " · سقف هزینه‌ای که ژرف برای این درخواست اعلام کرد: " + format(ceiling) + " تومان (درخواست رد شد؛ این مبلغ هزینه نهایی نیست).";
+  };
   const renderPrice = (config, type) => {
     const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
     const duration = Number($(config.duration)?.value);
@@ -99,10 +162,13 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const button = $(config.button);
     if (!quote) {
       target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان.";
+    target.dataset.acceptedPriceToman = String(quote.price_toman);
+    target.dataset.providerBasePrice = target.textContent;
     if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
   };
   const renderStudio = (config, type) => {
@@ -206,7 +272,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       onStatus: (message, error = false) => setStatus(config, message, error),
     });
   };
-  const poll = async (config, jobId, session, type) => {
+  const poll = async (config, jobId, session, type, startedAt = null) => {
     const pollKey = type + ":" + jobId;
     if (activePolls.has(pollKey)) return;
     activePolls.add(pollKey);
@@ -229,17 +295,37 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
     };
     let completedWithoutUrlAttempts = 0;
+    let checkedStatusOnce = false;
+    const parsedStartedAt = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt || ""));
+    const pollStartedAt = Number.isFinite(parsedStartedAt) && parsedStartedAt > 0 ? parsedStartedAt : Date.now();
+    const maxBrowserPollMs = 15 * 60 * 1000;
     try {
       while (true) {
+        if (checkedStatusOnce && Date.now() - pollStartedAt >= maxBrowserPollMs) {
+          const elapsedMinutes = Math.floor((Date.now() - pollStartedAt) / 60000);
+          setStatus(config, "بیش از " + elapsedMinutes.toLocaleString("fa-IR") + " دقیقه از انتظار گذشت؛ پیگیری مرورگر متوقف شد، اما Job اصلی در سرور محفوظ است. تولید تازه یا تغییر مدل انجام نده؛ استودیو را بعداً باز کن تا همین درخواست بررسی شود.", true);
+          if (type === "t2v") renderGenerationProgress(config, "provider_processing", "processing", "زمان انتظار از حد معمول گذشت؛ نتیجه هنوز از سرویس‌دهنده تأیید نشده است. درخواست تکراری ارسال نکن.");
+          return;
+        }
         try {
           const result = await callArmexApi(session, "?action=zharf_video_status&job_id="+encodeURIComponent(jobId));
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
+          renderProviderCost(config, job);
+          checkedStatusOnce = true;
+          if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
+            const reviewMessage = job.message || "درخواست بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ رزرو محفوظ است و درخواست تازه‌ای ارسال نکن.";
+            setStatus(config, reviewMessage, true);
+            if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", reviewMessage);
+            return;
+          }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const refundTerminal = ["failed", "canceled", "expired"].includes(job.status);
           const refundConfirmed = job.refunded === true;
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
-          const statusMessage = refundTerminal
+          const statusMessage = job.needs_manual_review === true && job.message
+            ? job.message
+            : refundTerminal
             ? refundConfirmed
               ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
@@ -269,7 +355,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             }
           }
           if ((job.status === "completed" && Boolean(job.video_url)) || job.status === "billing_review" || (refundTerminal && refundConfirmed)) {
-            if (type === "i2v") clearPending(session.user.id);
+            clearPending(session.user.id, type);
             const button = $(config.button); if (button) button.disabled = false;
             await loadWalletBalance?.(session);
             return;
@@ -297,8 +383,23 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (type === "t2v") renderGenerationProgress(config, "provider_check", "processing", "در حال بررسی حساب و آماده‌سازی درخواست امن برای سامانه…");
     setStatus(config, type === "t2v" ? "" : "در حال بررسی حساب و آماده‌سازی درخواست امن…");
     let session = null;
+    let lastResponse = null;
     try {
       session = await currentSession();
+      if (type === "t2v" && manualReviewT2vJob) {
+        const ageMs = Date.now() - Date.parse(String(manualReviewT2vJob.created_at || ""));
+        const ageMinutes = Math.max(0, Math.floor(ageMs / 60000));
+        if (manualReviewT2vJob.provider_job_confirmed === true || ageMs < 15 * 60 * 1000) {
+          button.disabled = true;
+          setStatus(config, "درخواست قبلی هنوز در بازه بررسی است؛ تا تعیین تکلیف آن درخواست جدید ارسال نمی‌شود.", true);
+          return;
+        }
+        const accepted = window.confirm("درخواست قبلی با مدل " + String(manualReviewT2vJob.model || "نامشخص") + " پس از " + ageMinutes.toLocaleString("fa-IR") + " دقیقه هنوز از ژرف تأیید نشده است. اگر ادامه بدهی ممکن است درخواست قبلی همچنان در سمت سرویس‌دهنده فعال باشد و هزینه جداگانه ایجاد کند. آیا با آگاهی از این ریسک، درخواست جدید را شروع می‌کنی؟");
+        if (!accepted) { button.disabled = false; return; }
+        manualReviewT2vJob = null;
+        clearPending(session.user.id, "t2v");
+      }
+      const displayedAcceptedPrice = Number($(config.price)?.dataset.acceptedPriceToman);
       await loadCatalog();
       const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
       if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ سامانه موجود نیست.");
@@ -311,7 +412,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const supportedRatios = unique(model.aspect_ratios);
       const supportedResolutions = unique(model.resolutions);
       if (!quote || (supportedRatios.length && !supportedRatios.includes(ratio)) || (supportedResolutions.length && !supportedResolutions.includes(resolution))) {
+        renderPrice(config, type);
         throw new Error("مدت یا مشخصات انتخاب‌شده با کاتالوگ زندهٔ این مدل سازگار نیست.");
+      }
+      if (!Number.isSafeInteger(displayedAcceptedPrice) || displayedAcceptedPrice !== Number(quote.price_toman)) {
+        renderPrice(config, type);
+        throw new Error("تعرفه از زمان نمایش به‌روزرسانی شده است؛ قیمت جدید را بررسی کن و دوباره دکمهٔ ساخت را بزن.");
       }
       setStatus(config, "در حال ثبت درخواست و رزرو اعتبار…");
       let attachmentId = "";
@@ -320,20 +426,33 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         attachmentId = await uploadI2VImage(session, file);
       }
       const requestId = crypto.randomUUID();
+      const pending = { requestId, jobId: "", model: model.id, prompt, duration, ratio, resolution, attachmentId, acceptedPriceToman: Number(quote.price_toman), type, startedAt: Date.now() };
+      savePending(session.user.id, type, pending);
       const result = await callArmexApi(session, "", {
         action:"create_zharf_video", request_id:requestId, model:model.id, prompt,
+        accepted_price_toman:Number(quote.price_toman),
         duration_seconds:duration,
         ...(ratio ? { aspect_ratio:ratio } : {}),
         ...(resolution ? { resolution } : {}),
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
+      lastResponse = result;
+      renderProviderCost(config, result);
+      if (result.job?.id) { pending.jobId = result.job.id; savePending(session.user.id, type, pending); }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
-      if (type === "i2v") savePending(session.user.id, result.job.id);
       if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
       else setStatus(config, "درخواست ثبت شد؛ در حال پیگیری وضعیت…");
-      await poll(config, result.job.id, session, type);
+      await poll(config, result.job.id, session, type, pending.startedAt);
     } catch (error) {
-      const responsePayload = error?.payload || {};
+      const responsePayload = error?.payload || lastResponse || {};
+      if (responsePayload.error_code === "zharf_quote_changed") {
+        if (session?.user?.id) clearPending(session.user.id, type);
+        try { await loadCatalog(); renderPrice(config, type); } catch { /* retain the explicit no-reservation warning */ }
+        const message = String(responsePayload.error || error?.message || "قیمت تغییر کرده است؛ تعرفهٔ تازه را بررسی و دوباره تأیید کن.");
+        setStatus(config, message, true);
+        button.disabled = false;
+        return;
+      }
       const ambiguousSubmissionCodes = new Set([
         "provider_job_id_conflict", "zharf_reconciliation_required",
         "provider_job_persistence_failed", "provider_submission_unknown",
@@ -341,12 +460,19 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         "submission_transport_unknown",
       ]);
       if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
+        if (session?.user?.id && responsePayload.error_code === "zharf_reconciliation_required") {
+          clearPending(session.user.id, type);
+        } else {
+          const prior = readPending(session?.user?.id || "", type) || {};
+          if (session?.user?.id) savePending(session.user.id, type, { ...prior, jobId: responsePayload.job?.id || prior.jobId || "" });
+        }
         const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست سامانه نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
         if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", message);
         setStatus(config, type === "t2v" ? "" : message, true);
         try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
         return; // Keep generation disabled: the provider may already have accepted this paid request.
       }
+      renderProviderRejectionCeiling(config, responsePayload);
       const message = String(error?.message || "ساخت ویدئو ناموفق بود.");
       if (type === "t2v") renderGenerationProgress(config, "provider_check", "failed", message);
       setStatus(config, message, true);
@@ -358,9 +484,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     }
   };
   Object.entries(studios).forEach(([type, config]) => {
-    $(config.model)?.addEventListener("change", () => { if (catalog) renderStudio(config,type); });
-    $(config.duration)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
-    $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); });
+    $(config.model)?.addEventListener("change", () => { if (catalog) renderStudio(config,type); void persistSelection(type); });
+    $(config.duration)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
+    $(config.ratio)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
+    $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
     $(config.button)?.addEventListener("click", () => void submit(type));
     if (config.image && config.imageName) $(config.image)?.addEventListener("change", (event) => {
       const file = event.target.files?.[0];
@@ -373,10 +500,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ سامانه…");
     if (type === "t2v") { const progress = $(config.progress); if (progress) progress.hidden = true; }
     try {
-      await loadCatalog(); renderStudio(config,type);
+      const session = await currentSession();
+      await loadCatalog();
+      renderStudio(config,type);
+      restoreSelection(session.user.id, type);
       if (type === "t2v") {
         setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
-        const session = await currentSession();
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
         if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
         const completedJobs = recent.jobs.filter((job) => ["completed", "billing_review"].includes(job.status));
@@ -394,32 +523,121 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         }
         // Only provider-confirmed processing jobs are eligible for automatic browser polling.
         // Ambiguous "submitting"/"submission_unknown" rows have no verified provider ID;
-        // reopening the studio must never keep retrying their status forever.
+        // reopening must not submit or retry them. After 15 minutes, a new paid request
+        // is possible only through the explicit risk confirmation handled by the submit handler.
         const ambiguousJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status));
         const activeJobs = recent.jobs.filter((job) => job.status === "processing");
+        const latestAmbiguous = ambiguousJobs[0];
         const latestActive = activeJobs[0];
-        if (latestActive?.id) {
+        const latestPending = [latestAmbiguous, latestActive].filter(Boolean)
+          .sort((a, b) => Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")))[0];
+        manualReviewT2vJob = null;
+        if (latestPending && ["submitting", "submission_unknown"].includes(latestPending.status)) {
+          const latestAmbiguous = latestPending;
+          const ageMs = Math.max(0, Date.now() - Date.parse(latestAmbiguous.created_at || Date.now()));
+          const ageMinutes = Math.floor(ageMs / 60000);
+          const button = $(config.button);
+          const unresolvedModel = modelsFor("t2v").find((model) => model.id === latestAmbiguous.model)?.name || latestAmbiguous.model;
+          const progress = $(config.progress);
+          if (progress) progress.hidden = true;
+          if (latestAmbiguous.provider_job_confirmed === true) {
+            const modelSelect = $(config.model);
+            if (modelSelect && modelsFor("t2v").some((model) => model.id === latestAmbiguous.model)) modelSelect.value = latestAmbiguous.model;
+            renderStudio(config, "t2v");
+            const restoreField = (selector, value) => {
+              const target = $(selector);
+              if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+            };
+            restoreField(config.duration, latestAmbiguous.duration_seconds);
+            restoreField(config.ratio, latestAmbiguous.aspect_ratio);
+            restoreField(config.resolution, latestAmbiguous.resolution);
+            renderPrice(config, "t2v");
+            saveSelection(session.user.id, "t2v");
+            if (button) button.disabled = true;
+            setStatus(config, "شناسه درخواست قبلی در ژرف تأیید شده است؛ همان Job با مدل " + unresolvedModel + " در حال بررسی است. درخواست تازه‌ای ارسال نمی‌شود.");
+            void poll(config, latestAmbiguous.id, session, "t2v", latestAmbiguous.created_at);
+          } else if (ageMs < 15 * 60 * 1000) {
+            const modelSelect = $(config.model);
+            if (modelSelect && modelsFor("t2v").some((model) => model.id === latestAmbiguous.model)) modelSelect.value = latestAmbiguous.model;
+            renderStudio(config, "t2v");
+            const restoreField = (selector, value) => {
+              const target = $(selector);
+              if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+            };
+            restoreField(config.duration, latestAmbiguous.duration_seconds);
+            restoreField(config.ratio, latestAmbiguous.aspect_ratio);
+            restoreField(config.resolution, latestAmbiguous.resolution);
+            renderPrice(config, "t2v");
+            saveSelection(session.user.id, "t2v");
+            if (button) button.disabled = true;
+            const pending = readPending(session.user.id, "t2v");
+            if (pending && pending.requestId === latestAmbiguous.request_id) {
+              pending.jobId = latestAmbiguous.id;
+              savePending(session.user.id, "t2v", pending);
+            }
+            setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز در بازه بررسی ۱۵ دقیقه‌ای است؛ تا تعیین تکلیف آن تولید جدید غیرفعال است.", true);
+          } else {
+            // A stale provider-ID-less request remains a manual-review guard, not an active UI error.
+            // Keep the unresolved reservation protected, but do not hijack the user's
+            // current model/fields or show the same stale error on every studio visit.
+            manualReviewT2vJob = latestAmbiguous;
+            if (button) button.disabled = false;
+            // Do not repeat an unresolved old submission as an error on every visit.
+            // Its risk is surfaced only if the user explicitly starts another generation.
+            setStatus(config, "");
+          }
+        } else if (latestPending?.id) {
+          const latestActive = latestPending;
+          const modelSelect = $(config.model);
+          if (modelSelect && modelsFor("t2v").some((model) => model.id === latestActive.model)) modelSelect.value = latestActive.model;
+          renderStudio(config, "t2v");
+          const selectIfSupported = (selector, value) => {
+            const target = $(selector);
+            if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+          };
+          selectIfSupported(config.duration, latestActive.duration_seconds);
+          selectIfSupported(config.ratio, latestActive.aspect_ratio);
+          selectIfSupported(config.resolution, latestActive.resolution);
+          renderPrice(config, "t2v");
+          saveSelection(session.user.id, "t2v");
+          const activeModel = modelsFor("t2v").find((model) => model.id === latestActive.model);
+          const modelName = activeModel?.name || latestActive.model;
           const button = $(config.button);
           if (button) button.disabled = true;
-          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست تأییدشدهٔ قبلی در حال پردازش است.");
-          setStatus(config, restoredCount ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی بازیابی شد؛ یک درخواست تأییدشده در حال پردازش است." : "");
-          void poll(config, latestActive.id, session, "t2v");
+          renderGenerationProgress(config, latestActive.progress_stage, latestActive.status, "درخواست قبلی با مدل " + modelName + " همچنان در حال پردازش است؛ تولید جدیدی آغاز نشده است.");
+          setStatus(config, "در حال ادامهٔ همان درخواست قبلی با مدل " + modelName + "؛ هیچ درخواست تازه‌ای ارسال نشده است.");
+          void poll(config, latestActive.id, session, "t2v", latestActive.created_at);
         } else {
           const button = $(config.button);
           if (button) button.disabled = false;
           const historyMessage = restoredCount
             ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
             : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
-          setStatus(config, ambiguousJobs.length
-            ? "یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ پیگیری خودکار آن متوقف است و با باز کردن استودیو دوباره بررسی نمی‌شود. " + historyMessage
-            : historyMessage);
+          const latestTerminal = recent.jobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
+          const terminalModel = latestTerminal ? (modelsFor("t2v").find((model) => model.id === latestTerminal.model)?.name || latestTerminal.model) : "";
+          const refundAmount = Number(latestTerminal?.reserved_toman || 0).toLocaleString("fa-IR");
+          const terminalAlreadyShown = latestTerminal && hasSeenOutcome(session.user.id, latestTerminal.id);
+          const terminalMessage = latestTerminal && !terminalAlreadyShown
+            ? (latestTerminal.status === "expired" ? "درخواست قبلی " + terminalModel + " منقضی شد."
+              : latestTerminal.status === "canceled" ? "درخواست قبلی " + terminalModel + " لغو شد."
+              : "درخواست قبلی " + terminalModel + " ناموفق بود.")
+              + (latestTerminal.refund_confirmed === true
+                ? " بازگشت " + refundAmount + " تومان تأیید شده است."
+                : latestTerminal.refund_confirmed === false
+                  ? " بازگشت اعتبار هنوز در گردش حساب تأیید نشده است."
+                  : " وضعیت بازگشت اعتبار در گردش حساب هنوز تأیید نشده است.")
+            : "";
+          if (latestTerminal && !terminalAlreadyShown) markOutcomeSeen(session.user.id, latestTerminal.id);
+          // Old ambiguous submissions are retained as a safety guard for a new paid
+          // submission, but are never repeated as an entry-time error or banner.
+          setStatus(terminalMessage || historyMessage);
           const progress = $(config.progress);
           if (progress) progress.hidden = true;
         }
       } else {
         setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
         const session = await currentSession();
-        let previousJobId = readPending(session.user.id);
+        let previousJobId = readPending(session.user.id, "i2v")?.jobId || "";
         if (!previousJobId) {
           const active = await callArmexApi(session, "?action=zharf_video_active");
           if (!active?.success || !Array.isArray(active.jobs)) throw new Error(active?.error || "بازیابی درخواست فعال سامانه ناموفق بود.");

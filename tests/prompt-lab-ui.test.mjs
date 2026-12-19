@@ -12,14 +12,16 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  assert.match(module, /initPromptLab\(\);/);
  assert.match(module, /lokal:ai-prompt-result/);
  assert.match(module, /factory-send-image/);
- assert.match(html, /action=conversation&id=/);
- assert.match(html, /requestBody\.image_urls=freshImageUrls/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
+ assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
  assert.match(css, /prompt-factory-layout/);
 });
-test("Prompt Factory forwards private chat image IDs to the authenticated understanding endpoint", async () => {
+test("Prompt Factory disables reference-image forwarding while Terra is text-only", async () => {
  const html = await read("index.html");
- assert.match(html, /action=conversation&id=/);
- assert.match(html, /requestBody\.image_urls=freshImageUrls/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
+ assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
 });
 test("Staging Prompt Intelligence allows the verified preview origin", async () => {
  const source = await read("supabase/staging/functions/prompt-understanding/index.ts");
@@ -37,26 +39,28 @@ test("Semantic Prompt Intelligence prioritizes explicit scene constraints over s
  assert.match(source, /Do not infer a season, weather, location, or background from the subject alone/);
 });
 
-test("Prompt Lab keeps GPT on Production and isolates the optional GLM route to Staging", async () => {
+test("Prompt Lab routes only to the dedicated Staging Zharf Terra endpoint", async () => {
  const html = await read("index.html");
  const config = await read("lokal-config.js");
  assert.match(html, /config\.supabaseUrl/);
  assert.match(html, /config\.supabaseAnonKey/);
  assert.match(config, /supabaseUrl:\s*"https:\/\/znendbwkmcldttugvwnr\.supabase\.co"/);
  assert.match(config, /promptWorkshopSupabaseUrl:\s*"https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
- assert.match(html, /selectedModel==="cloudflare-glm"[\s\S]*?promptWorkshopSupabaseUrl/);
- assert.match(html, /slug:"prompt-understanding"/);
- assert.match(html, /slug:selectedModel==="zharf-terra"\?"prompt-understanding-terra":"prompt-understanding-glm"/);
+ assert.match(html, /const selectedModel="zharf-terra"/);
+ assert.match(html, /promptWorkshopSupabaseUrl[\s\S]*?slug:"prompt-understanding-terra"/);
+ const activePrompt = html.slice(html.indexOf('window.addEventListener("lokal:generate-ai-prompt"')).replace(/\/\*[\s\S]*?\*\//g, "");
+ assert.match(activePrompt, /slug:"prompt-understanding-terra"/);
+ assert.doesNotMatch(activePrompt, /prompt-understanding-glm|slug:"prompt-understanding"/);
  assert.doesNotMatch(html, /promptIntelligenceUrl|promptIntelligenceAnonKey/);
 });
 
-test("GLM is the default Prompt Lab model and remains isolated to Prompt Factory", async () => {
+test("Zharf Terra is the only Prompt Lab model and remains isolated to Prompt Factory", async () => {
  const html = await read("index.html");
  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
  const imagePage = html.match(/<section class="page" id="page-image">([\s\S]*?)<\/section>/)?.[1] || "";
  assert.match(promptPage, /id="promptModel"/);
- assert.match(promptPage, /<option value="cloudflare-glm" selected>GLM-4\.7-Flash · پیش‌فرض رایگان · فقط متنی<\/option>/);
- assert.match(promptPage, /value="openrouter">GPT-4o-mini · جایگزین با پشتیبانی تصویر/);
+ assert.match(promptPage, /<option value="zharf-terra" selected>GPT-6\.1 Terra/);
+ assert.doesNotMatch(promptPage, /cloudflare-glm|openrouter|GPT-4o-mini|GLM-4\.7/);
  assert.match(promptPage, /مدل تحلیل هوشمند/);
  assert.doesNotMatch(promptPage, /آزمایشی/);
  assert.doesNotMatch(imagePage, /promptModel|cloudflare-glm/);
@@ -100,4 +104,23 @@ test("Android hardware Back follows app routes and exits from public home withou
 test("Prompt Lab prefers the model-generated final prompt while retaining the validated Semantic IR", async () => {
  const html = await read("index.html");
  assert.match(html, /result\.generation_prompt==="string"[\s\S]*?renderPromptFromIR\(result\.ir/);
+});
+
+
+test("Prompt Lab transfers the selected aspect ratio into Image Studio and refreshes its quote", async () => {
+ const module = await read("modules/prompt-lab/prompt-lab.js");
+ assert.match(module, /document\.getElementById\("ratio"\)\?\.value/);
+ assert.match(module, /document\.getElementById\("imageAspectRatio"\)/);
+ assert.match(module, /imageRatio\.value=selectedRatio/);
+ assert.match(module, /imageRatio\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
+});
+
+
+test("Unknown synchronous Zharf image submissions stop the fake progress loop without clearing the reservation key", async () => {
+ const html = await read("index.html");
+ const unknownBranch = html.match(/if\(status==="submission_unknown"\)\{([\s\S]*?)\n    \}/)?.[1] || "";
+ assert.match(unknownBranch, /hideImageProgress\(\)/);
+ assert.match(unknownBranch, /مبلغ رزروشده حفظ می‌شود/);
+ assert.match(unknownBranch, /return null/);
+ assert.doesNotMatch(unknownBranch, /removeItem\(pendingImageJobKey/);
 });

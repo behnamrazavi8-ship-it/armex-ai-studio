@@ -12,14 +12,14 @@ const json = (data: Row, status = 200, cors: HeadersInit = {}) =>
   } });
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(v);
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
-const MODELS: Record<string, { name: string; providerZharf: number }> = {
-  "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.2 },
-  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.529 },
-  "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.732 },
-  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 10.039 },
-  "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.059 },
+const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number; billingProviderZharf?: number; billingInputImagesIncluded?: number; quality?: string }> = {
+  "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
+  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0, billingProviderZharf: 10.83, billingInputImagesIncluded: 1 },
+  "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
+  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
+  "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
 };
 function imageBytes(value: string): Uint8Array {
   const clean = value.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
@@ -46,12 +46,24 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
   const payload = object(await response.json()) || {};
   const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
   const row = models.find((item) => String(item.name || "") === config.name &&
-    item.available !== false && Array.isArray(item.operations) && item.operations.includes("edit"));
+    String(item.modality || "") === "text->image" && item.available !== false &&
+    Array.isArray(item.operations) && item.operations.includes("edit") &&
+    Array.isArray(item.supported_parameters) && item.supported_parameters.includes("response_format"));
   if (!row?.id) throw new Error("IMAGE_EDIT_MODEL_UNAVAILABLE");
   const pricing = object(row.pricing) || {};
-  const catalogPrice = Number(pricing.per_unit);
+  const tiers = Array.isArray(pricing.tiers) ? pricing.tiers.map(object).filter((item): item is Row => item !== null) : [];
+  const selectedTier = config.quality
+    ? tiers.find((item) => String(item.resolution || "") === "1K" &&
+        String(item.quality || "") === config.quality && String(item.unit || "") === "image")
+    : null;
+  const catalogPrice = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
+  const catalogInputImage = Number(pricing.input_image ?? 0);
+  const catalogImagesIncluded = Number(pricing.input_images_included ?? 0);
   if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(catalogPrice) ||
-      Math.abs(catalogPrice - config.providerZharf) > 0.001) {
+      Math.abs(catalogPrice - config.providerZharf) > 0.001 ||
+      !Number.isFinite(catalogInputImage) || catalogInputImage < 0 ||
+      Math.abs(catalogInputImage - config.inputImageZharf) > 0.000001 ||
+      catalogImagesIncluded !== config.inputImagesIncluded) {
     throw new Error("IMAGE_EDIT_TARIFF_CHANGED");
   }
   return row;
@@ -73,24 +85,70 @@ async function signedUrl(db: SupabaseClient, path: string): Promise<string> {
   return data.signedUrl;
 }
 
+async function markEditUnknown(db: SupabaseClient, jobId: string, requestId: string, code: string) {
+  const { error } = await db.from("armex_image_edit_jobs").update({
+    error_code: code.slice(0, 80), updated_at: new Date().toISOString(),
+  }).eq("id", jobId).eq("request_id", requestId).eq("status", "processing").eq("locked_by", requestId);
+  if (error) console.error("Zharf image edit ambiguity state persistence failed", { jobId, code: error.code });
+}
+
+
 export async function handleZharfImageEditApi(
   db: SupabaseClient, userId: string, body: Row, cors: HeadersInit,
 ): Promise<Response> {
+  if (body.action === "zharf_image_edit_quote") {
+    const alias = String(body.model || "");
+    const config = MODELS[alias];
+    const inputCount = Number(body.input_count);
+    if (!config || !Number.isInteger(inputCount) || inputCount < 1 || inputCount > 3) {
+      return fail("مدل یا تعداد تصاویر ورودی برای استعلام تعرفه معتبر نیست.", 400, cors);
+    }
+    const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
+    if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
+    let available: number;
+    try {
+      await resolveModel(apiKey, alias);
+      available = await spendableBalance(apiKey);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "provider_preflight_failed";
+      if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ این مدل تا بررسی تعرفه متوقف شد.", 409, cors);
+      return fail("تعرفه زنده یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست.", 503, cors);
+    }
+    const providerCostZharf = (config.billingProviderZharf ?? config.providerZharf) +
+      Math.max(0, inputCount - (config.billingInputImagesIncluded ?? config.inputImagesIncluded)) * config.inputImageZharf;
+    if (available + 1e-9 < providerCostZharf) return fail("اعتبار قابل‌مصرف سرویس‌دهنده برای این ویرایش کافی نیست.", 402, cors);
+    return json({
+      success: true, model: alias, input_count: inputCount,
+      provider_cost_zharf: providerCostZharf,
+      price_toman: ceilToman(providerCostZharf) + 5000,
+      markup_toman: 5000,
+    }, 200, cors);
+  }
+
+  const requestId = validUuid(body.request_id) ? body.request_id : "";
+  if (!requestId) return fail("شناسه درخواست ویرایش معتبر نیست.", 400, cors);
+
+  // Recover by idempotency key before validating transient form data. A mobile
+  // reload can lose attachment metadata even though the paid job was already
+  // reserved; never let that cause a second provider submission.
+  const { data: existingJob, error: existingJobError } = await db.from("armex_image_edit_jobs")
+    .select("id,status,error_code").eq("user_id", userId).eq("request_id", requestId).maybeSingle();
+  if (existingJobError) return fail("وضعیت درخواست قبلی قابل بررسی نیست؛ برای جلوگیری از تولید تکراری، دوباره ارسال نکن.", 503, cors);
+  if (existingJob) return json({ success: true, duplicate: true, job: {
+    id: existingJob.id, status: existingJob.status, error_code: existingJob.error_code,
+  } }, 202, cors);
+  if (body.recovery_check === true) return json({ success: true, request_not_found: true, request_id: requestId }, 200, cors);
+
   const alias = String(body.model || "");
   const config = MODELS[alias];
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  const requestId = validUuid(body.request_id) ? body.request_id : "";
   const attachmentIds = Array.isArray(body.attachment_ids) ? body.attachment_ids : [];
   const conversationId = body.conversation_id;
-  if (!config || !requestId || !prompt || prompt.length > 1600 ||
+  if (!config || !prompt || prompt.length > 1600 ||
       !validUuid(conversationId) || attachmentIds.length < 1 || attachmentIds.length > 3 ||
       attachmentIds.some((id) => !validUuid(id))) {
     return fail("مدل، متن یا تصاویر ورودی برای ویرایش معتبر نیستند.", 400, cors);
   }
-  const { data: existingJob, error: existingJobError } = await db.from("armex_image_edit_jobs")
-    .select("id,status").eq("user_id", userId).eq("request_id", requestId).maybeSingle();
-  if (existingJobError) return fail("وضعیت درخواست قبلی قابل بررسی نیست؛ برای جلوگیری از تولید تکراری، دوباره ارسال نکن.", 503, cors);
-  if (existingJob) return json({ success: true, duplicate: true, job: { id: existingJob.id, status: existingJob.status } }, 202, cors);
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
   let providerModel: Row;
@@ -102,7 +160,9 @@ export async function handleZharfImageEditApi(
     if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ برای جلوگیری از کسر مبلغ نامعتبر، این مدل فعلاً متوقف شد.", 409, cors);
     return fail("مدل یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 503, cors);
   }
-  if (available + 1e-9 < config.providerZharf) {
+  const providerCostZharf = (config.billingProviderZharf ?? config.providerZharf) +
+    Math.max(0, attachmentIds.length - (config.billingInputImagesIncluded ?? config.inputImagesIncluded)) * config.inputImageZharf;
+  if (available + 1e-9 < providerCostZharf) {
     return fail("اعتبار قابل‌مصرف کلید سرویس‌دهنده برای این ویرایش کافی نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 402, cors);
   }
   const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
@@ -138,7 +198,7 @@ export async function handleZharfImageEditApi(
     }
     inputPaths.push(path);
   }
-  const finalToman = ceilToman(config.providerZharf) + 5000;
+  const finalToman = ceilToman(providerCostZharf) + 5000;
   const { data: reservation, error: reserveError } = await db.rpc("armex_enqueue_zharf_image_edit", {
     p_user_id: userId, p_request_id: requestId, p_prompt: prompt, p_model: alias,
     p_input_storage_paths: inputPaths, p_reserved_toman: finalToman,
@@ -157,11 +217,14 @@ export async function handleZharfImageEditApi(
     if (inputPaths.length) await db.storage.from(BUCKET).remove(inputPaths);
     return json({ success: true, duplicate: true, job: { id: jobId, status: reservation.status || "processing" } }, 202, cors);
   }
-  try {
+  const processEdit = async (): Promise<Response> => {
+    try {
     const form = new FormData();
     form.set("model", String(providerModel.id));
     form.set("prompt", prompt);
     form.set("n", "1");
+    form.set("response_format", "b64_json");
+    if (config.quality) form.set("quality", config.quality);
     for (let index = 0; index < images.length; index++) {
       const item = images[index];
       form.append("image", new Blob([new Uint8Array(item.bytes).buffer as ArrayBuffer], { type: item.mime }), "reference-" + (index + 1) + "." + item.ext);
@@ -170,7 +233,7 @@ export async function handleZharfImageEditApi(
       method: "POST",
       headers: { Authorization: "Bearer " + apiKey, Accept: "application/json", "Idempotency-Key": jobId },
       body: form,
-      signal: AbortSignal.timeout(110000),
+      signal: AbortSignal.timeout(130000),
     });
     const raw = await response.text();
     let result: unknown = null;
@@ -184,6 +247,7 @@ export async function handleZharfImageEditApi(
         await db.storage.from(BUCKET).remove(inputPaths);
         return fail("سرویس‌دهنده درخواست ویرایش را نپذیرفت؛ اعتبار رزروشده برگشت داده شد.", 502, cors);
       }
+      await markEditUnknown(db, jobId, requestId, "provider_submission_unknown");
       return json({ success: false, error_code: "provider_submission_unknown", job: { id: jobId, status: "processing" },
         error: "پاسخ قطعی از سرویس‌دهنده دریافت نشد؛ اعتبار رزروشده حفظ شده است و درخواست را دوباره ارسال نکن." }, 202, cors);
     }
@@ -195,12 +259,20 @@ export async function handleZharfImageEditApi(
       bytes = imageBytes(encoded);
     } else {
       const outputUrl = typeof data?.url === "string" ? data.url : "";
-      if (!outputUrl || !/^https:\/\//i.test(outputUrl)) {
+      if (!outputUrl) {
+        await markEditUnknown(db, jobId, requestId, "provider_output_unverified");
         return json({ success: false, error_code: "provider_output_unverified", job: { id: jobId, status: "processing" },
           error: "پاسخ موفق بود اما فایل خروجی قابل تأیید نیست؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
       }
-      const outputResponse = await fetch(outputUrl, { signal: AbortSignal.timeout(30000) });
+      const parsedUrl = new URL(outputUrl, BASE + "/");
+      if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "platform.zharf.ai" || !parsedUrl.pathname.startsWith("/v1/")) throw new Error("UNTRUSTED_IMAGE_EDIT_ARTIFACT_URL");
+      const outputResponse = await fetch(parsedUrl.toString(), { headers: { Accept: "image/*" }, signal: AbortSignal.timeout(30000) });
       if (!outputResponse.ok) throw new Error("IMAGE_EDIT_OUTPUT_DOWNLOAD_HTTP_" + outputResponse.status);
+      if (new URL(outputResponse.url).origin !== "https://platform.zharf.ai") throw new Error("UNTRUSTED_IMAGE_EDIT_ARTIFACT_REDIRECT");
+      const mime = (outputResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (!["image/png", "image/jpeg", "image/webp"].includes(mime)) throw new Error("IMAGE_EDIT_ARTIFACT_MIME_INVALID");
+      const contentLength = Number(outputResponse.headers.get("content-length") || 0);
+      if (contentLength > MAX_INPUT_BYTES) throw new Error("IMAGE_EDIT_OUTPUT_SIZE_INVALID");
       const outputBuffer = new Uint8Array(await outputResponse.arrayBuffer());
       if (!outputBuffer.length || outputBuffer.length > MAX_INPUT_BYTES) throw new Error("IMAGE_EDIT_OUTPUT_SIZE_INVALID");
       bytes = outputBuffer;
@@ -210,24 +282,39 @@ export async function handleZharfImageEditApi(
     const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, bytes, {
       contentType: type.mime, upsert: false, cacheControl: "3600",
     });
-    if (uploadError) return json({ success: false, error_code: "private_storage_failed", job: { id: jobId, status: "processing" },
-      error: "ویرایش انجام شد اما ذخیره خصوصی خروجی تأیید نشد؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
+    if (uploadError) {
+      await markEditUnknown(db, jobId, requestId, "private_storage_failed");
+      return json({ success: false, error_code: "private_storage_failed", job: { id: jobId, status: "processing" },
+        error: "ویرایش انجام شد اما ذخیره خصوصی خروجی تأیید نشد؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
+    }
     const { data: completed, error: completeError } = await db.rpc("armex_complete_zharf_image_edit", {
       p_job_id: jobId, p_request_id: requestId, p_output_storage_paths: [outputPath],
     });
     if (completeError || completed !== true) {
       await db.storage.from(BUCKET).remove([outputPath]);
+      await markEditUnknown(db, jobId, requestId, "completion_not_confirmed");
       return json({ success: false, error_code: "completion_not_confirmed", job: { id: jobId, status: "processing" },
         error: "خروجی ساخته شد اما ثبت نهایی آن تأیید نشد؛ اعتبار رزروشده حفظ شده است." }, 202, cors);
     }
     const { data: job } = await db.from("armex_image_edit_jobs").select("id,status").eq("id", jobId).eq("user_id", userId).maybeSingle();
     return json({ success: true, job: { id: jobId, status: job?.status || "completed" }, model: alias,
       credits_charged: finalToman, input_count: images.length }, 202, cors);
-  } catch (error) {
-    console.error("Zharf image edit submission unknown", {
-      jobId, model: alias, code: error instanceof Error ? error.name : "unknown",
-    });
-    return json({ success: false, error_code: "submission_transport_unknown", job: { id: jobId, status: "processing" },
-      error: "نتیجه ارسال به سرویس‌دهنده مشخص نیست؛ اعتبار رزروشده حفظ شده و درخواست را دوباره نفرست." }, 202, cors);
+    } catch (error) {
+      console.error("Zharf image edit submission unknown", {
+        jobId, model: alias, code: error instanceof Error ? error.name : "unknown",
+      });
+      await markEditUnknown(db, jobId, requestId, "submission_transport_unknown");
+      return json({ success: false, error_code: "submission_transport_unknown", job: { id: jobId, status: "processing" },
+        error: "نتیجه ارسال به سرویس‌دهنده مشخص نیست؛ اعتبار رزروشده حفظ شده و درخواست را دوباره نفرست." }, 202, cors);
+    }
+  };
+  const task = processEdit();
+  const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+  if (typeof runtime?.waitUntil === "function") {
+    runtime.waitUntil(task);
+    console.info("Zharf image edit background task dispatched", { jobId, model: alias, inputCount: images.length });
+    return json({ success: true, job: { id: jobId, status: "processing" }, model: alias,
+      credits_charged: finalToman, input_count: images.length }, 202, cors);
   }
+  return await task;
 }

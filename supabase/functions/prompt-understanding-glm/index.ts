@@ -258,6 +258,8 @@ Deno.serve(async (request: Request) => {
     return reply({ success: false, error: "A valid signed-in session is required" }, 401, cors);
   }
 
+  return reply({ success: false, code: "provider_retired", error: "مدل رایگان Cloudflare برای تولید پرامپت غیرفعال شده است؛ از مدل تجاری ژرف استفاده کن." }, 410, cors);
+
   let body: Record<string, unknown>;
   try {
     const rawBody = await request.text();
@@ -308,7 +310,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (imageBase64 || imageUrls.length) {
-    return reply({ success: false, error: "GLM-4.7-Flash is text-only. Remove reference images or choose GPT-4o-mini." }, 415, cors);
+    return reply({ success: false, error: "GLM-4.7-Flash is retired; GLM-4.7-Flash is text-only. Use the commercial Zharf prompt model instead." }, 415, cors);
   }
   const configuredAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() ?? "";
   // Dashboard/exported values may include a leading "ID" label. The API path

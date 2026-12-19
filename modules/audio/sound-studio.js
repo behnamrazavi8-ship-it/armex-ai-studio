@@ -79,6 +79,7 @@ function renderLibrary(){
   const title=document.createElement("strong");title.textContent=row.title||row.model||tasks[row.task].title;
   const meta=document.createElement("small");const dateValue=row.savedAt||row.created_at;const dateLabel=dateValue?new Date(dateValue).toLocaleString("fa-IR"):"";const statusLabel=({processing:"در حال تولید",queued:"در صف",submitting:"در حال ارسال",submission_unknown:"نیازمند پیگیری",billing_review:"در حال بررسی تسویه",failed:"ناموفق",canceled:"لغوشده",completed:"تکمیل‌شده"})[row.status]||"ذخیره‌شده";meta.textContent=[dateLabel,statusLabel,row.final_cost_toman?money(row.final_cost_toman):""].filter(Boolean).join(" · ");
   item.append(title,meta);
+  if(row.error_detail){const detail=document.createElement("p");detail.className="sound-error-detail";detail.textContent="جزئیات خطا: "+row.error_detail;detail.style.whiteSpace="pre-wrap";item.append(detail);}
   if(row.audioUrl||row.audio_url){const a=document.createElement("audio");a.controls=true;a.preload="none";a.src=row.audioUrl||row.audio_url;a.style.width="100%";item.append(a);}
   if(row.transcript||row.transcript_text){const p=document.createElement("p");p.textContent=row.transcript||row.transcript_text;p.style.whiteSpace="pre-wrap";item.append(p);}
   target.append(item);
@@ -145,7 +146,7 @@ async function poll(jobId,session){
   const job=result.job;
   if(Number.isFinite(Number(job.progress_percent)))setProgress(Number(job.progress_percent),true);else setProgress(24,true);
   if(job.status==="completed"){setProgress(100,true);setStatus("تولید کامل شد؛ فایل در کتابخانه ذخیره شد. هزینه نهایی: "+money(job.final_cost_toman||0));showOutput(job);await loadWallet?.(session);await refreshHistory();return;}
-  if(["failed","canceled"].includes(job.status))throw new Error(job.refunded?"تولید ناموفق بود؛ اعتبار به کیف پول برگشت.":"تولید ناموفق بود؛ وضعیت بازگشت اعتبار در حال بررسی است.");
+  if(["failed","canceled"].includes(job.status))throw new Error(job.error_detail?("جزئیات خطای ژرف: "+job.error_detail):(job.refunded?"تولید ناموفق بود؛ اعتبار به کیف پول برگشت.":"تولید ناموفق بود؛ وضعیت بازگشت اعتبار در حال بررسی است."));
   if(job.status==="billing_review")throw new Error("فایل تولید شده اما تسویهٔ هزینه نیازمند بررسی است؛ رزرو اعتبار حفظ شده است.");
   if(job.status==="submission_unknown")throw new Error("پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شده است. درخواست را دوباره نفرست.");
   setStatus(labels[job.status]||"در حال پیگیری پردازش…");

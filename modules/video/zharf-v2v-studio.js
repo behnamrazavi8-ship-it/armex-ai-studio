@@ -31,14 +31,14 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let loadPromise = null;
   let activePolls = new Set();
   const pendingKey = (userId) => "lokal_zharf_video_pending_v1:v2v:" + userId;
-  const savePending = (userId, jobId) => {
-    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ jobId, savedAt: Date.now() })); } catch {}
+  const savePending = (userId, value) => {
+    try { localStorage.setItem(pendingKey(userId), JSON.stringify({ ...value, savedAt: value.savedAt || Date.now() })); } catch {}
   };
   const readPending = (userId) => {
     try {
       const value = JSON.parse(localStorage.getItem(pendingKey(userId)) || "null");
-      return value && typeof value.jobId === "string" ? value.jobId : "";
-    } catch { return ""; }
+      return value && typeof value === "object" ? value : null;
+    } catch { return null; }
   };
   const clearPending = (userId) => {
     try { localStorage.removeItem(pendingKey(userId)); } catch {}
@@ -105,21 +105,29 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (!target) return;
     if (!model || !rate) {
       target.textContent = "تعرفهٔ زنده برای این وضوح در دسترس نیست.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     if (!durationSeconds) {
-      target.textContent = "ویدئوی ۴ تا ۳۰ ثانیه‌ای MP4 را انتخاب کن تا قیمت دقیق محاسبه شود.";
+      const minSourceDuration = Number(model.source_duration_min_seconds);
+      const maxSourceDuration = Number(model.source_duration_max_seconds);
+      target.textContent = Number.isSafeInteger(minSourceDuration) && Number.isSafeInteger(maxSourceDuration)
+        ? "ویدئوی MP4 بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه را انتخاب کن تا قیمت دقیق محاسبه شود."
+        : "محدودهٔ مدت ورودی در کاتالوگ قابل تأیید نیست؛ قیمت‌گذاری غیرفعال است.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
     if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) {
       target.textContent = "قیمت نهایی برای این مدت در دسترس نیست.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     target.textContent = "قیمت نهایی LOKAL برای این ویدئو: " + format(quote.price_toman) + " تومان";
+    target.dataset.acceptedPriceToman = String(quote.price_toman);
     if (button) button.disabled = false;
   };
   const renderCatalog = () => {
@@ -198,9 +206,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       onStatus: setStatus,
     });
   };
-  const poll = async (jobId, session) => {
+  const poll = async (jobId, session, startedAt = null) => {
     if (activePolls.has(jobId)) return;
     activePolls.add(jobId);
+    const parsedStartedAt = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt || ""));
+    const pollStartedAt = Number.isFinite(parsedStartedAt) && parsedStartedAt > 0 ? parsedStartedAt : Date.now();
+    const maxBrowserPollMs = 15 * 60 * 1000;
+    let checkedStatusOnce = false;
     const labels = {
       processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
       submission_unknown: "در حال بررسی وضعیت درخواست…",
@@ -212,14 +224,26 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     };
     try {
       while (true) {
+        if (checkedStatusOnce && Date.now() - pollStartedAt >= maxBrowserPollMs) {
+          const elapsedMinutes = Math.floor((Date.now() - pollStartedAt) / 60000);
+          setStatus("بیش از " + elapsedMinutes.toLocaleString("fa-IR") + " دقیقه از شروع ویرایش گذشت؛ پیگیری مرورگر متوقف شد اما Job اصلی در سرور محفوظ است. درخواست تازه‌ای ارسال نکن؛ استودیو را بعداً باز کن تا همان Job بررسی شود.", true);
+          return;
+        }
         try {
           const result = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(jobId));
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
+          checkedStatusOnce = true;
+          if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
+            setStatus(job.message || "درخواست V2V بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ درخواست تازه‌ای ارسال نکن.", true);
+            return;
+          }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
-          setStatus(mismatch
-            ? "درخواست در حال بررسی است."
-            : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
+          setStatus(job.needs_manual_review === true && job.message
+            ? job.message
+            : mismatch
+              ? "درخواست در حال بررسی است."
+              : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") showOutput(job);
           if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
             clearPending(session.user.id);
@@ -244,6 +268,17 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     setStatus("در حال بررسی حساب و آماده‌سازی فایل ویدئو…");
     try {
       const session = await currentSession();
+      const existingPending = readPending(session.user.id);
+      if (existingPending) {
+        if (existingPending.jobId) {
+          setStatus("درخواست قبلی هنوز تعیین تکلیف نشده؛ فقط همان Job پیگیری می‌شود و درخواست تازه‌ای ارسال نخواهد شد.");
+          void poll(existingPending.jobId, session, existingPending.startedAt || existingPending.savedAt);
+        } else {
+          setStatus("درخواست قبلی V2V با شناسه امن ذخیره شده اما Job قابل تأیید نیست؛ درخواست تازه غیرفعال است و نیاز به بررسی سروری دارد.", true);
+        }
+        return;
+      }
+      const displayedAcceptedPrice = Number($(ui.price)?.dataset.acceptedPriceToman);
       await loadCatalog();
       const model = selectedModel();
       if (!model || model.id !== "seedance-2-5-video-edit") {
@@ -253,8 +288,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (!file || file.type !== "video/mp4" || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
         throw new Error("ویدئو باید MP4 و حداکثر ۵۰ مگابایت باشد.");
       }
-      if (durationExact < 4 || durationExact > 30 || !durationSeconds) {
-        throw new Error("مدت ویدئوی ورودی باید بین ۴ تا ۳۰ ثانیه باشد.");
+      const minSourceDuration = Number(model.source_duration_min_seconds);
+      const maxSourceDuration = Number(model.source_duration_max_seconds);
+      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+        throw new Error("محدودهٔ مدت ویدئوی ورودی در کاتالوگ قابل تأیید نیست.");
+      }
+      if (durationExact < minSourceDuration || durationExact > maxSourceDuration || !durationSeconds) {
+        throw new Error("مدت ویدئوی ورودی باید بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه باشد.");
       }
       const prompt = String($(ui.prompt)?.value || "").trim();
       if (!prompt || prompt.length > 1800) throw new Error("دستور ویرایش باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
@@ -265,14 +305,22 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
       if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) throw new Error("قیمت نهایی برای این مدت در دسترس نیست.");
       const estimatedTotal = Number(quote.price_toman);
+      if (!Number.isSafeInteger(displayedAcceptedPrice) || displayedAcceptedPrice !== estimatedTotal) {
+        renderPrice();
+        throw new Error("تعرفه از زمان نمایش به‌روزرسانی شده است؛ قیمت جدید را بررسی کن و دوباره دکمهٔ ویرایش را بزن.");
+      }
       setStatus("در حال آپلود امن و ثبت درخواست…");
       const inputVideoPath = await uploadVideo(session, file);
+      const requestId = crypto.randomUUID();
+      const pending = { requestId, jobId: "", model: model.id, prompt, durationSeconds, resolution, audio, inputVideoPath, acceptedPriceToman: estimatedTotal, startedAt: Date.now() };
+      savePending(session.user.id, pending);
       const result = await callArmexApi(session, "", {
         action: "create_zharf_video",
-        request_id: crypto.randomUUID(),
+        request_id: requestId,
         model: model.id,
         prompt,
         duration_seconds: durationSeconds,
+        accepted_price_toman: estimatedTotal,
         resolution,
         audio,
         input_video_path: inputVideoPath,
@@ -282,11 +330,16 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         if (result.status) error.status = result.status;
         throw error;
       }
-      savePending(session.user.id, result.job.id);
+      pending.jobId = result.job.id;
+      savePending(session.user.id, pending);
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
-      await poll(result.job.id, session);
+      await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
-      setStatus(String(error?.message || "ویرایش ویدئو ناموفق بود."), true);
+      if (error?.payload?.error_code === "zharf_quote_changed") {
+        clearPending(session?.user?.id || "");
+        try { await loadCatalog(); renderPrice(); } catch { /* retain the explicit no-reservation warning */ }
+      }
+      setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
       button.disabled = false;
       if (error?.status === 402) {
         const walletLink = document.querySelector('[data-page="wallet"]');
@@ -315,10 +368,14 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       durationExact = await readDuration(file);
       durationSeconds = Math.ceil(durationExact);
       const model = selectedModel();
-      if (durationExact < Number(model?.source_duration_min_seconds || 4) ||
-          durationExact > Number(model?.source_duration_max_seconds || 30)) {
+      const minSourceDuration = Number(model?.source_duration_min_seconds);
+      const maxSourceDuration = Number(model?.source_duration_max_seconds);
+      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
         durationSeconds = 0;
-        setStatus("مدت ویدئو باید بین ۴ تا ۳۰ ثانیه باشد.", true);
+        setStatus("محدودهٔ مدت ورودی در کاتالوگ قابل تأیید نیست.", true);
+      } else if (durationExact < minSourceDuration || durationExact > maxSourceDuration) {
+        durationSeconds = 0;
+        setStatus("مدت ویدئو باید بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه باشد.", true);
       } else {
         setStatus("ویدئوی ورودی آماده است؛ قیمت بر اساس مدت واقعی آن محاسبه شد.");
       }
@@ -338,7 +395,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       renderCatalog();
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        let pendingJobId = readPending(session.user.id);
+        const pending = readPending(session.user.id);
+        let pendingJobId = pending?.jobId || "";
         if (!pendingJobId) {
           let active = null;
           try { active = await callArmexApi(session, "?action=zharf_video_active"); } catch {}
@@ -350,17 +408,30 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit");
           if (match?.id) {
             pendingJobId = match.id;
-            savePending(session.user.id, pendingJobId);
+            savePending(session.user.id, { ...(pending || {}), jobId: pendingJobId, model: match.model });
           }
         }
         if (pendingJobId) {
           const button = $(ui.button); if (button) button.disabled = true;
           setStatus("درخواست قبلی پیدا شد؛ وضعیت و نتیجهٔ همان درخواست در حال بازیابی است…");
-          void poll(pendingJobId, session);
+          void poll(pendingJobId, session, pending?.startedAt || pending?.savedAt);
+          return;
+        }
+        if (pending?.requestId) {
+          const button = $(ui.button); if (button) button.disabled = true;
+          setStatus("درخواست قبلی V2V با شناسه امن ذخیره شده اما Job قابل تأیید نیست؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، درخواست تازه غیرفعال است و نیاز به بررسی سروری دارد.", true);
           return;
         }
       }
-      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 چهار تا سی ثانیه‌ای انتخاب کن.");
+      const model = selectedModel();
+      const minSourceDuration = Number(model?.source_duration_min_seconds);
+      const maxSourceDuration = Number(model?.source_duration_max_seconds);
+      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+        const button = $(ui.button); if (button) button.disabled = true;
+        setStatus("محدودهٔ مدت ویدئوی ورودی در کاتالوگ قابل تأیید نیست؛ تولید غیرفعال است.", true);
+        return;
+      }
+      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه‌ای انتخاب کن.");
     } catch (error) {
       setStatus(String(error?.message || "دریافت مدل‌های V2V ناموفق بود."), true);
       const button = $(ui.button);

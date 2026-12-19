@@ -80,6 +80,16 @@ export async function handleImageEditApi(
     const rows = action === "image_edit_status" ? (data?.[0] ? [data[0]] : []) : (data || []);
     if (action === "image_edit_status" && !rows.length) return fail("درخواست ویرایش پیدا نشد.", 404, cors);
     const items = await Promise.all(rows.map(async (row) => {
+      let errorCode = row.error_code;
+      const zharfEditModels = ["muse-image-edit","seedream-v5-5-edit","grok-imagine-edit","gpt-image-2-5-sunburst-edit","minimax-h3-image-edit"];
+      if (action === "image_edit_status" && zharfEditModels.includes(String(row.model || "")) &&
+          row.status === "processing" && !errorCode &&
+          Date.now() - Date.parse(String(row.created_at || "")) > 180000) {
+        const { error: staleError } = await db.from("armex_image_edit_jobs").update({
+          error_code: "stale_submission_no_provider_job_id", updated_at: new Date().toISOString(),
+        }).eq("id", row.id).eq("request_id", row.request_id).eq("locked_by", row.request_id).eq("status", "processing");
+        if (!staleError) errorCode = "stale_submission_no_provider_job_id";
+      }
       const paths = Array.isArray(row.input_storage_paths) && row.input_storage_paths.length
         ? row.input_storage_paths
         : [row.input_storage_path];
@@ -96,7 +106,7 @@ export async function handleImageEditApi(
         prompt: storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, ""),
         processing_mode: modeMatch?.[1]?.toLowerCase() || "independent",
         status: row.status,
-        error_code: row.error_code, created_at: row.created_at, completed_at: row.completed_at,
+        error_code: errorCode, created_at: row.created_at, completed_at: row.completed_at,
         input_url: inputUrls[0] || null, input_urls: inputUrls.filter(Boolean),
         image_url: validOutputUrls[0] || null, image_urls: validOutputUrls,
       };
@@ -124,6 +134,8 @@ export async function handleImageEditApi(
     .select("id,status").eq("user_id", userId).eq("request_id", requestId).maybeSingle();
   if (priorError) return fail("وضعیت درخواست قبلی بررسی نشد.", 500, cors);
   if (prior) return json({ success: true, duplicate: true, job: { id: prior.id, status: prior.status }, model: MODEL }, 202, cors);
+
+  return fail("مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است؛ یکی از مدل‌های تجاری ژرف را انتخاب کن.", 410, cors);
 
   const today = new Date().toISOString().slice(0, 10);
   const { data: quotaRow, error: quotaError } = await db.from("armex_image_edit_daily_usage")

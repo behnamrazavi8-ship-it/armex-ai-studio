@@ -1,24 +1,20 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import {
+  ceilDecimalProduct,
+  fetchZharfVideoCatalog,
+  findAvailableVideoModel,
+  modelType,
+  providerCostForModel,
+  providerResolutionPayload,
+  validateVideoSelection,
+  ALLOWED_VIDEO_MODELS as ALLOWED_MODELS,
+  VIDEO_MARKUP_TOMAN as MARKUP_TOMAN,
+} from "../_shared/zharf-video-catalog.js";
 
 const BASE_URL = "https://platform.zharf.ai/v1";
 const BUCKET = "lokal-zharf-videos";
-const MARKUP_TOMAN = 10_000;
 const MAX_PROMPT_CHARS = 1800;
-const ALLOWED_MODELS = new Set([
-  "longcat-distilled-text-to-video",
-  "wan-3-0-text-to-video",
-  "wan-3-0-image-to-video",
-  "longcat-distilled-image-to-video",
-  "longcat-image-to-video",
-  "seedance-2-5-video-edit",
-  "seedance-2-5-flash-text-to-video-basic",
-  "seedance-2-5-flash-image-to-video-basic",
-  "kling-v4-flash-text-to-video",
-  "kling-v4-flash-image-to-video",
-  "minimax-h3-hyper-text-to-video",
-  "minimax-h3-hyper-image-to-video",
-  "wan-2-7-pro-image-to-video",
-]);
+
 const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
@@ -29,73 +25,9 @@ const hasVideoSignature = (bytes: Uint8Array, mime: string) => mime === "video/m
   : mime === "video/webm"
     ? bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3
     : false;
-// Exact decimal multiplication followed by one ceiling to the smallest wallet unit (one toman).
-const ceilDecimalProduct = (value: unknown, numerator: number, denominator = 1): number | null => {
-  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
-  if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
-      !Number.isSafeInteger(denominator) || denominator <= 0) return null;
-  let digits = BigInt((match[2] + (match[3] || "")) || "0");
-  let scale = (match[3] || "").length - Number(match[4] || 0);
-  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
-  const top = digits * BigInt(numerator);
-  const bottom = (10n ** BigInt(scale)) * BigInt(denominator);
-  const result = (top + bottom - 1n) / bottom;
-  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
-};
 const validUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-const rowsFrom = (payload: unknown): Record<string, unknown>[] => {
-  const root = record(payload);
-  const rows = Array.isArray(payload) ? payload : Array.isArray(root?.data) ? root.data : Array.isArray(root?.models) ? root.models : [];
-  return rows.map(record).filter((row): row is Record<string, unknown> => !!row);
-};
-const catalog = async () => {
-  const response = await fetch(BASE_URL + "/models", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw new Error("CATALOG_UNAVAILABLE");
-  const payload = await response.json();
-  const root = record(payload);
-  return { root, models: rowsFrom(payload) };
-};
-const costFor = (pricing: Record<string, unknown>, duration: number, resolution = ""): number | null => {
-  const byResolution = Array.isArray(pricing.media_price_by_resolution)
-    ? pricing.media_price_by_resolution.map(record).find((row) => String(row?.resolution || "").toLowerCase() === resolution.toLowerCase())
-    : null;
-  if (byResolution) {
-    const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
-    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
-  }
-  const byDuration = record(pricing.media_price_by_duration);
-  if (byDuration) {
-    const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
-    const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
-  }
-  const unit = String(pricing.media_unit || "").toLowerCase();
-  const price = Number(pricing.per_unit);
-  if (!Number.isFinite(price) || price < 0) return null;
-  if (unit === "second") return ceilDecimalProduct(pricing.per_unit, duration * 1000);
-  if (unit === "minute") return ceilDecimalProduct(pricing.per_unit, duration * 1000, 60);
-  if (unit === "job") return ceilDecimalProduct(pricing.per_unit, 1000);
-  return null;
-};
-const allowedValues = (value: unknown): string[] => {
-  if (Array.isArray(value)) return value.map((item) => String(typeof item === "object" && item ? (item as Record<string, unknown>).value ?? item : item));
-  const row = record(value);
-  for (const key of ["enum", "options", "values", "allowed_values"]) {
-    if (Array.isArray(row?.[key])) return (row[key] as unknown[]).map((item) => String(typeof item === "object" && item ? (item as Record<string, unknown>).value ?? item : item));
-  }
-  return [];
-};
-// Confirmed by the Zharf wallet ledger: one 5-second LongCat T2V request was estimated at 26.714 Zharf.
-const providerCostForModel = (model: string, pricing: Record<string, unknown>, duration: number, resolution = ""): number | null =>
-  model === "longcat-distilled-text-to-video" && duration === 5
-    ? 26_714
-    : costFor(pricing, duration, resolution);
-
-const modelType = (model: string) => model.includes("image-to-video") ? "i2v"
-  : model.includes("text-to-video") ? "t2v"
-  : model.includes("video-edit") ? "v2v"
-  : null;
+const catalog = async () => await fetchZharfVideoCatalog({ timeoutMs: 12000 });
 const providerData = (payload: unknown) => {
   const root = record(payload);
   return record(root?.data) ?? root;
@@ -197,33 +129,41 @@ async function providerRequest(apiKey: string, path: string, init: RequestInit =
   });
 }
 
+/** Compare the provider's available ZHARF balance to a whole-toman quote without float rounding. */
+function providerBalanceCoversToman(availableZharf: unknown, requiredToman: number): boolean | null {
+  if (!Number.isSafeInteger(requiredToman) || requiredToman < 0) return null;
+  const match = String(availableZharf ?? "").trim().toLowerCase()
+    .match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
+  if (!match || (match[3] || "").length > 24) return null;
+  const exponent = Number(match[4] || 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 24) return null;
+  let digits = BigInt((match[2] + (match[3] || "")) || "0");
+  let scale = (match[3] || "").length - exponent;
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  return digits * 1000n >= BigInt(requiredToman) * (10n ** BigInt(scale));
+}
+
 async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
-  const minDuration = model.startsWith("wan-3-0-") ? 2
-    : model.startsWith("kling-v4-flash-") ? 3
-    : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
-    : 5;
-  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15
-    : model.startsWith("kling-v4-flash-") ? 20 : 30;
-  if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
+  if (!ALLOWED_MODELS.has(model) || !Number.isInteger(duration) || duration <= 0) {
     return fail("مدل یا مدت انتخاب‌شده معتبر نیست.", 400, cors);
   }
   try {
     const live = await catalog();
-    const row = live.models.find((item) => item.id === model);
-    const pricing = record(row?.pricing);
-    if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ سامانه در دسترس نیست.", 503, cors);
-    const resolutionValues = allowedValues(record(row.params)?.resolution);
-    if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) {
-      return fail("وضوح انتخاب‌شده برای این مدل معتبر نیست.", 400, cors);
+    const row = findAvailableVideoModel(live, model);
+    const selection = validateVideoSelection(row, { duration_seconds: duration, resolution });
+    if (!selection.ok) {
+      const message = selection.code === "DURATION_UNSUPPORTED"
+        ? "مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود."
+        : selection.code === "PARAMETER_SCHEMA_INCOMPLETE"
+          ? "تعریف پارامترهای این مدل در کاتالوگ کامل نیست؛ درخواست متوقف شد."
+          : "وضوح یا پارامتر انتخاب‌شده برای این مدل معتبر نیست.";
+      return fail(message, selection.code === "DURATION_UNSUPPORTED" ? 400 : 503, cors);
     }
-    const durationValues = allowedValues(record(row.params)?.duration_seconds ?? record(row.params)?.duration);
-    if (durationValues.length && !durationValues.includes(String(duration))) {
-      return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    }
-    const providerCost = providerCostForModel(model, pricing, duration, resolution);
+    const pricing = record(row.pricing);
+    const providerCost = providerCostForModel(model, pricing || {}, duration, resolution);
     if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از سامانه دریافت نشد.", 503, cors);
     return json({
       success: true, provider: "zharf", model, duration_seconds: duration, resolution: resolution || null,
@@ -424,16 +364,22 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(String(local.created_at || ""))) / 1000));
+  const needsManualReview = Number.isFinite(elapsedSeconds) && elapsedSeconds >= 15 * 60;
   if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now() &&
       !["completed", "failed", "canceled", "expired", "billing_review"].includes(String(local.status))) {
     return json({ success: true, job: {
       id: local.id, status: local.status, error_code: local.error_code,
+      provider_job_confirmed: Boolean(local.provider_job_id),
+      elapsed_seconds: elapsedSeconds, needs_manual_review: needsManualReview,
       reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
       progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_check",
       progress_percent: Number.isFinite(Number(record(local.parameters)?._lokal_progress_percent)) ? Number(record(local.parameters)?._lokal_progress_percent) : null,
-      message: "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
+      message: needsManualReview
+        ? "تولید از ۱۵ دقیقه گذشته است؛ Worker پس‌زمینه هنوز وضعیت سرویس‌دهنده را بررسی می‌کند. درخواست جدید ارسال نکن."
+        : "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
     } }, 200, cors);
   }
   if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
@@ -470,14 +416,15 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     } }, 200, cors);
   }
   if (!local.provider_job_id) {
-    if (local.error_code === "provider_job_id_conflict") {
-      return json({ success: true, job: {
-        id: local.id, status: "submission_unknown", error_code: local.error_code,
-        reserved_toman: local.reserved_toman,
-        message: "شناسهٔ سامانه با درخواست دیگری تکراری است؛ رزرو حفظ شده و بررسی دستی لازم است. درخواست جدید ارسال نکن.",
-      } }, 200, cors);
-    }
-    return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
+    const manualMessage = needsManualReview
+      ? "بیش از ۱۵ دقیقه گذشته و شناسه پردازش از ژرف تأیید نشده است؛ رزرو محفوظ است و این Job نیازمند بررسی دستی است. درخواست تازه‌ای ارسال نکن."
+      : "شناسه پردازش هنوز از ژرف تأیید نشده؛ درخواست جدید ارسال نکن.";
+    return json({ success: true, job: {
+      id: local.id, status: local.status, error_code: local.error_code,
+      provider_job_confirmed: false, elapsed_seconds: elapsedSeconds,
+      needs_manual_review: needsManualReview,
+      reserved_toman: local.reserved_toman, message: manualMessage,
+    } }, 200, cors);
   }
   try {
     // If Zharf's returned estimate/ceiling exceeded the amount the user accepted,
@@ -548,7 +495,7 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,model,status,created_at,parameters")
+      .select("id,request_id,provider_job_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
       .eq("user_id", userId)
       .gte("created_at", since)
       .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
@@ -556,12 +503,30 @@ export async function handleZharfVideoApi(
       .limit(50);
     if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
     const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
-      .slice(0, 10)
-      .map((row: Record<string, unknown>) => ({
-        id: row.id, model: row.model, status: row.status, created_at: row.created_at,
-        progress_stage: record(row.parameters)?._lokal_progress_stage || null,
-      }));
-    return json({ success: true, jobs }, 200, cors);
+      // Return the full bounded recent window: failed/ambiguous attempts must not evict older completed outputs.
+      .slice(0, 50)
+      .map((row: Record<string, unknown>) => {
+        const params = record(row.parameters) || {};
+        return {
+          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, status: row.status, created_at: row.created_at,
+          error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
+          provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
+          progress_stage: params._lokal_progress_stage || null,
+          duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
+          aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
+          resolution: typeof params.resolution === "string" ? params.resolution : null,
+        };
+      });
+    const refundKeys = jobs.map((job: Record<string, unknown>) => "zharf_video_refund:" + String(job.id));
+    const { data: refundRows, error: refundError } = refundKeys.length
+      ? await db.from("armex_credit_transactions").select("idempotency_key").in("idempotency_key", refundKeys)
+      : { data: [], error: null };
+    const refunded = new Set((refundRows || []).map((row: Record<string, unknown>) => String(row.idempotency_key || "")));
+    const jobsWithRefund = jobs.map((job: Record<string, unknown>) => ({
+      ...job,
+      refund_confirmed: refundError ? null : refunded.has("zharf_video_refund:" + String(job.id)),
+    }));
+    return json({ success: true, jobs: jobsWithRefund }, 200, cors);
   }
 
   if (action === "zharf_video_active") {
@@ -610,10 +575,8 @@ export async function handleZharfVideoApi(
   const isV2V = modelType(model) === "v2v";
   const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
-  const minDuration = model.startsWith("wan-3-0-") ? 2 : isV2V ? 4 : 5;
-  const maxDuration = 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
-      !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
+      !Number.isInteger(duration) || duration <= 0) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
     return fail("مشخصات ساخت ویدئو معتبر نیست.", 400, cors);
   }
@@ -649,19 +612,21 @@ export async function handleZharfVideoApi(
   let providerCost: number;
   try {
     const live = await catalog();
-    const found = live.models.find((item) => item.id === model);
-    if (!found || !ALLOWED_MODELS.has(String(found.id))) return fail("مدل انتخاب‌شده اکنون در کاتالوگ سامانه فعال نیست.", 409, cors);
+    const found = findAvailableVideoModel(live, model);
     const params = record(found.params) || {};
-    const durationValues = allowedValues(params.duration_seconds ?? params.duration);
-    const ratioValues = allowedValues(params.aspect_ratio);
-    const resolutionValues = allowedValues(params.resolution);
-    const audioValues = allowedValues(params.audio);
     const operations = Array.isArray(found.operations) ? found.operations.map(String) : [];
     if (isV2V && !operations.includes("video-to-video")) return fail("مدل انتخاب‌شده قابلیت V2V را در کاتالوگ زنده ندارد.", 409, cors);
-    if (durationValues.length && !durationValues.includes(String(duration))) return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    if (ratioValues.length && (!aspectRatio || !ratioValues.includes(aspectRatio))) return fail("نسبت تصویر برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
-    if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) return fail("وضوح برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
-    if (isV2V && audioValues.length && !audioValues.includes(String(audio))) return fail("تنظیم صدای انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
+    const selection = validateVideoSelection(found, {
+      duration_seconds: duration, aspect_ratio: aspectRatio, resolution, audio, require_audio: isV2V,
+    });
+    if (!selection.ok) {
+      const message = selection.code === "DURATION_UNSUPPORTED"
+        ? "مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود."
+        : selection.code === "PARAMETER_SCHEMA_INCOMPLETE"
+          ? "تعریف پارامترهای این مدل در کاتالوگ کامل نیست؛ درخواست متوقف شد."
+          : "نسبت تصویر، وضوح یا صدای انتخاب‌شده برای این مدل معتبر نیست.";
+      return fail(message, selection.code === "DURATION_UNSUPPORTED" ? 400 : 503, cors);
+    }
     const price = providerCostForModel(model, record(found.pricing) || {}, duration, resolution);
     if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ سامانه مشخص نیست.", 503, cors);
     providerCost = price;
@@ -673,11 +638,9 @@ export async function handleZharfVideoApi(
   // Keep the existing read-only reconciliation behavior for the other model families only.
   if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey);
 
-  // A provider-ID-less submission blocks only immediate repeat clicks while its
-  // outcome is still fresh. Keep older ambiguous reservations untouched for audit
-  // and later reconciliation, but never let an unresolvable historical row lock
-  // this user's T2V access indefinitely.
-  const submissionLockSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  // Guard rapid repeats, then require an explicit user confirmation in the studio
+  // before starting a new paid request while an older provider-ID-less job remains unknown.
+  const submissionLockSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
     .eq("user_id", userId)
@@ -692,8 +655,55 @@ export async function handleZharfVideoApi(
     return json({
       success: false, error_code: "zharf_reconciliation_required",
       job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
-      error: "یک درخواست قبلی سامانه هنوز شناسهٔ تأییدشده ندارد؛ رزرو قبلی حفظ شده و تا تعیین‌تکلیف آن درخواست جدید یا رزرو دیگری انجام نمی‌شود.",
+      error: "درخواست قبلی هنوز از طرف ژرف تعیین تکلیف نشده است؛ تا ۱۵ دقیقه درخواست جدید ارسال نمی‌شود. پس از آن فقط با تأیید صریح کاربر می‌توان درخواست دیگری ساخت.",
     }, 409, cors);
+  }
+
+  // The client must submit the exact final price it displayed and the user accepted.
+  // If the live catalog changed since that display, stop before balance checks, reservation, or provider POST.
+  const acceptedPriceToman = Number(body.accepted_price_toman);
+  const currentPriceToman = providerCost + MARKUP_TOMAN;
+  if (!Number.isSafeInteger(acceptedPriceToman) || acceptedPriceToman !== currentPriceToman) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+    return json({
+      success: false,
+      error_code: "zharf_quote_changed",
+      current_price_toman: currentPriceToman,
+      error: "قیمت این ترکیب از زمان نمایش تغییر کرده است. هیچ اعتباری رزرو نشده؛ تعرفهٔ تازه را بررسی و دوباره تأیید کن.",
+    }, 409, cors);
+  }
+
+  // Preflight the exact Zharf key's spendable balance before reserving customer credits.
+  // This prevents a known provider-balance/key-limit refusal from becoming a paid-looking failed job.
+  let balancePayload: unknown = null;
+  try {
+    const balanceResponse = await providerRequest(apiKey, "/balance", {
+      method: "GET", signal: AbortSignal.timeout(10000),
+    });
+    if (!balanceResponse.ok) {
+      if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+      console.warn("Zharf provider balance preflight unavailable", { status: balanceResponse.status });
+      return fail("اعتبار قابل‌مصرف کلید ژرف قابل بررسی نیست؛ برای جلوگیری از رزرو بی‌نتیجه، درخواست ارسال نشد.", 503, cors);
+    }
+    balancePayload = await balanceResponse.json().catch(() => null);
+  } catch (error) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+    console.warn("Zharf provider balance preflight failed", { code: error instanceof Error ? error.name : "unknown" });
+    return fail("ارتباط با بخش بررسی اعتبار ژرف برقرار نشد؛ هیچ اعتباری از کیف پول تو رزرو نشد.", 503, cors);
+  }
+  const availableZharf = record(balancePayload)?.available;
+  const providerBalanceSufficient = providerBalanceCoversToman(availableZharf, providerCost);
+  if (providerBalanceSufficient === null) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+    console.warn("Zharf provider balance response invalid", { availableFieldPresent: availableZharf !== undefined && availableZharf !== null });
+    return fail("موجودی قابل‌مصرف کلید ژرف با پاسخ معتبر تأیید نشد؛ درخواست ارسال نشد و کیف پول LOKAL دست‌نخورده ماند.", 503, cors);
+  }
+  if (!providerBalanceSufficient) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+    return json({
+      success: false, error_code: "zharf_provider_balance_insufficient",
+      error: "اعتبار قابل‌مصرف حساب یا سقف خرج کلید ژرف برای این مدل کافی نیست؛ درخواست به ژرف ارسال نشد و از کیف پول LOKAL مبلغی رزرو نشد. ابتدا حساب تأمین‌کننده را شارژ یا سقف کلید را اصلاح کن.",
+    }, 503, cors);
   }
 
   let reserveToman = providerCost + MARKUP_TOMAN;
@@ -732,13 +742,12 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
-        ? { model, message: prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
+        ? { model, message: prompt, video: videoUrl, ...providerResolutionPayload(model, resolution, "v2v"), audio }
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
-          // LongCat Distilled T2V is fixed at 720p; Wan 3.0 T2V accepts the
-          // catalog-selected resolution and must receive it in the provider request.
-          ...((!isT2V || model === "wan-3-0-text-to-video") && resolution ? { resolution } : {}),
+          // The shared model request contract preserves fixed-resolution provider behavior.
+          ...providerResolutionPayload(model, resolution, isT2V ? "t2v" : "i2v"),
           ...(isI2V ? { image_url: imageUrl } : {}),
         }),
       signal: AbortSignal.timeout(30000),
@@ -764,11 +773,26 @@ export async function handleZharfVideoApi(
         await refundJob(db, localJobId, "failed", errorCode);
         if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
         const paidOnly = response.status === 403 && /paid[_ -]?only/i.test(providerError.code + " " + providerError.message);
+        const providerCreditCode = String(providerError.code || "").toLowerCase();
         const message = response.status === 402
-          ? "اعتبار حساب سامانه کافی نیست؛ شارژ حساب تأمین‌کننده لازم است. مبلغ رزروشده آزاد شد."
+          ? providerCreditCode === "key_spend_limit"
+            ? "سقف خرج کلید API ژرف کافی نیست؛ سقف کلید را افزایش بده. مبلغ رزروشده آزاد شد."
+            : "اعتبار قابل‌مصرف حساب ژرف کافی نیست؛ حساب تأمین‌کننده باید شارژ شود. مبلغ رزروشده آزاد شد."
           : paidOnly
             ? "سامانه اعلام کرده این مدل فقط برای حساب‌های دارای پرداخت فعال است؛ حساب سامانه باید واجد شرایط تولید ویدئو باشد. مبلغ رزروشده آزاد شد."
             : "سامانه درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
+        if (response.status === 402) {
+          // Zharf may include its rejected request ceiling in the structured message.
+          // Preserve it as a provider ceiling (never as an estimate or final charge).
+          const ceilingMatch = providerError.message.match(/up to\s+([0-9]+(?:\.[0-9]+)?)\s+ZHARF/i);
+          const providerMaxCostZharf = ceilingMatch ? ceilingMatch[1] : null;
+          const providerMaxCostToman = providerMaxCostZharf === null ? null : ceilDecimalProduct(providerMaxCostZharf, 1000);
+          return json({
+            success: false, error: message, provider_code: providerError.code || null,
+            provider_max_cost_zharf: providerMaxCostZharf,
+            provider_max_cost_toman: providerMaxCostToman,
+          }, 502, cors);
+        }
         return fail(message, 502, cors);
       }
       await markSubmissionUnknown(db, localJobId, "provider_http_" + response.status);
