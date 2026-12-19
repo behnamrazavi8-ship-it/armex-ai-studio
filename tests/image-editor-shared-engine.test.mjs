@@ -78,6 +78,11 @@ test("paid Image Editor clears malformed stale request IDs without retrying or s
 });
 
 
+test("Image Editor client UUID validator matches the server RFC 4122 UUID layout", () => {
+  assert.match(editor, /\[89ab\]\[0-9a-f\]\{3\}-\[0-9a-f\]\{12\}/);
+  assert.doesNotMatch(editor, /\[89ab\]\[0-9a-f\]\{12\}/);
+});
+
 test("Image Editor validates fresh UUIDs and removes malformed pending markers before they can block another model", () => {
   assert.match(editor, /const createEditRequestId = \(\) =>/);
   assert.match(editor, /cryptoApi\.getRandomValues\(bytes\)/);
