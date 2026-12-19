@@ -241,17 +241,17 @@ jobs:
       - name: Test public Zharf audio catalog
         run: node --test tests/audio-catalog.test.mjs tests/zharf-audio-contract.test.mjs
 
-      - name: Test new Zharf image generation and editing models
-        run: node --test tests/zharf-image-model-expansion.test.mjs
-
-      - name: Test public video tariff catalog and UI
-        run: node --test tests/video-pricing-ui.test.mjs
-
       - name: Syntax-check Sound Studio audio catalog and live pricing modules
         run: |
           node --check functions/api/audio-catalog.js
           node --input-type=module --check < modules/audio/sound-studio.js
           node --input-type=module --check < modules/audio/audio-pricing.js
+
+      - name: Test new Zharf image generation and editing models
+        run: node --test tests/zharf-image-model-expansion.test.mjs
+
+      - name: Test public video tariff catalog and UI
+        run: node --test tests/video-pricing-ui.test.mjs
 
       - name: Syntax-check public video tariff endpoint and UI
         run: |
