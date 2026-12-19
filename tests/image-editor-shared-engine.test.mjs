@@ -116,3 +116,15 @@ test("paid Zharf Image Editor server accepts the standard RFC 4122 UUID layout",
   assert.match(zharfEditApi, /\[89ab\]\[0-9a-f\]\{3\}-\[0-9a-f\]\{12\}/i);
   assert.doesNotMatch(zharfEditApi, /\[89ab\]\[0-9a-f\]\{12\}/i);
 });
+
+
+test("Seedream V5.5 Edit reserves observed provider cost plus the fixed 5,000 toman margin", async () => {
+  const zharfEditApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
+  const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
+  assert.match(zharfEditApi, /providerZharf: 7\.5636[\s\S]*billingProviderZharf: 10\.83, billingInputImagesIncluded: 1/);
+  assert.match(zharfEditApi, /config\.billingProviderZharf \?\? config\.providerZharf/);
+  assert.match(zharfEditApi, /ceilToman\(providerCostZharf\) \+ 5000/);
+  assert.match(editor, /"seedream-v5-5-edit": \{ providerZharf: 10\.83, inputImageZharf: 0\.011999, inputImagesIncluded: 1 \}/);
+  assert.match(editor, /Seedream V5\.5 Edit · ۱۵٬۸۳۰ تومان/);
+  assert.match(editor, /"muse-image-edit": \{ providerZharf: 5\.0424, inputImageZharf: 0, inputImagesIncluded: 0 \}/);
+});
