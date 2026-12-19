@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildPublicVideoCatalog,
+  catalogFreshness,
+  costFor,
+  fetchZharfVideoCatalog,
+  findAvailableVideoModel,
+  normalizeVideoCatalog,
+  providerCostForModel,
+  validateVideoSelection,
+} from "../supabase/functions/_shared/zharf-video-catalog.js";
+
+const future = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+const fixture = (overrides = {}) => ({
+  prices_valid_until: future(),
+  data: [{
+    id: "wan-3-0-text-to-video",
+    name: "WAN 3.0 T2V",
+    available: true,
+    params: {
+      duration_seconds: { enum: [2, 5] },
+      aspect_ratio: { enum: ["16:9"], required: true },
+      resolution: { enum: ["720p"], required: true },
+    },
+    pricing: {
+      media_price_by_resolution: [{ resolution: "720p", per_second_zharf: "0.001" }],
+    },
+  }],
+  ...overrides,
+});
+
+test("canonical catalog requests unavailable models and normalizes provider availability", async () => {
+  let requested = "";
+  const result = await fetchZharfVideoCatalog({
+    fetchImpl: async (url) => {
+      requested = String(url);
+      return Response.json(fixture());
+    },
+  });
+  assert.match(requested, /include_unavailable=true/);
+  assert.equal(result.freshness, "fresh");
+  assert.equal(result.models[0].available, true);
+});
+
+test("expired or missing tariff validity is rejected closed", () => {
+  assert.equal(catalogFreshness({ prices_valid_until: "2000-01-01T00:00:00Z" }).state, "expired");
+  assert.equal(catalogFreshness({}).state, "unknown");
+  const expired = normalizeVideoCatalog(fixture({ prices_valid_until: "2000-01-01T00:00:00Z" }));
+  assert.throws(() => buildPublicVideoCatalog(expired), /CATALOG_PRICES_EXPIRED/);
+});
+
+test("unavailable and unknown-availability models cannot be quoted", () => {
+  const unavailable = normalizeVideoCatalog(fixture({
+    data: [{ ...fixture().data[0], available: false }],
+  }));
+  assert.throws(() => findAvailableVideoModel(unavailable, "wan-3-0-text-to-video"), /MODEL_UNAVAILABLE/);
+  const unknown = normalizeVideoCatalog(fixture({
+    data: [{ ...fixture().data[0], available: undefined }],
+  }));
+  assert.throws(() => findAvailableVideoModel(unknown, "wan-3-0-text-to-video"), /MODEL_AVAILABILITY_UNKNOWN/);
+});
+
+test("one shared parameter validator enforces the same catalog selection contract", () => {
+  const catalog = normalizeVideoCatalog(fixture());
+  const model = findAvailableVideoModel(catalog, "wan-3-0-text-to-video");
+  assert.equal(validateVideoSelection(model, {
+    duration_seconds: 2, aspect_ratio: "16:9", resolution: "720p",
+  }).ok, true);
+  assert.equal(validateVideoSelection(model, {
+    duration_seconds: 2, aspect_ratio: "16:9",
+  }).code, "PARAMETER_UNSUPPORTED");
+  assert.equal(validateVideoSelection(model, {
+    duration_seconds: 9, aspect_ratio: "16:9", resolution: "720p",
+  }).code, "DURATION_UNSUPPORTED");
+});
+
+test("decimal pricing and the audited LongCat tariff exception have one shared resolver", () => {
+  assert.equal(costFor({ media_unit: "second", per_unit: "0.001" }, 5), 5);
+  assert.equal(providerCostForModel("longcat-distilled-text-to-video", {}, 5), 26714);
+  assert.equal(providerCostForModel("wan-3-0-text-to-video", {
+    media_unit: "second", per_unit: "0.001",
+  }, 5), 5);
+});
+
+test("public catalog publishes only available models and adds the configured margin", () => {
+  const payload = fixture({
+    data: [
+      ...fixture().data,
+      { ...fixture().data[0], id: "wan-3-0-image-to-video", available: false },
+    ],
+  });
+  const result = buildPublicVideoCatalog(normalizeVideoCatalog(payload));
+  assert.deepEqual(result.models.map((row) => row.id), ["wan-3-0-text-to-video"]);
+  assert.equal(result.models[0].durations[0].price_toman, 10002);
+  assert.equal(result.models[0].available, true);
+});
