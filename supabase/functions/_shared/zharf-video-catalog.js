@@ -85,6 +85,44 @@ export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
     (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
   : null;
 
+/** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
+export const MODEL_DURATION_BOUNDS = Object.freeze({
+  "longcat-distilled-text-to-video": { min: 5, max: 30 },
+  "longcat-distilled-image-to-video": { min: 5, max: 30 },
+  "longcat-image-to-video": { min: 5, max: 30 },
+  "wan-3-0-text-to-video": { min: 2, max: 30 },
+  "wan-3-0-image-to-video": { min: 2, max: 30 },
+  "seedance-2-5-video-edit": { min: 4, max: 30 },
+  "seedance-2-5-flash-text-to-video-basic": { min: 4, max: 30 },
+  "seedance-2-5-flash-image-to-video-basic": { min: 4, max: 30 },
+  "kling-v4-flash-text-to-video": { min: 3, max: 20 },
+  "kling-v4-flash-image-to-video": { min: 3, max: 20 },
+  "minimax-h3-hyper-text-to-video": { min: 4, max: 15 },
+  "minimax-h3-hyper-image-to-video": { min: 4, max: 15 },
+  "wan-2-7-pro-image-to-video": { min: 5, max: 15 },
+});
+
+export const durationBoundsForModel = (modelId, row = {}) => {
+  const params = objectRecord(row?.params) || {};
+  const declared = numericValues(params.duration_seconds ?? params.duration);
+  if (declared.length) return {
+    min: Math.min(...declared), max: Math.max(...declared), values: declared, source: "provider_params",
+  };
+  const durationPricing = row?.pricing?.media_price_by_duration;
+  const priced = Array.isArray(durationPricing)
+    ? durationPricing.map((item) => Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec))
+      .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+    : objectRecord(durationPricing)
+      ? Object.keys(durationPricing).map((key) => Number(key.replace(/s$/i, "")))
+        .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+      : [];
+  if (priced.length) return {
+    min: Math.min(...priced), max: Math.max(...priced), values: priced, source: "provider_pricing",
+  };
+  const fallback = MODEL_DURATION_BOUNDS[modelId];
+  return fallback ? { ...fallback, values: [], source: "central_model_contract" } : null;
+};
+
 // Decimal arithmetic is performed with BigInt; the final amount is rounded up once to whole toman.
 export const ceilDecimalProduct = (value, numerator, denominator = 1) => {
   const match = String(value).trim().toLowerCase()
@@ -205,9 +243,9 @@ export const validateVideoSelection = (row, selection) => {
   const params = objectRecord(row?.params) || {};
   const duration = Number(selection?.duration_seconds);
   if (!Number.isInteger(duration) || duration <= 0) return { ok: false, code: "DURATION_INVALID" };
-  const durationSchema = params.duration_seconds ?? params.duration;
-  const durationOptions = allowedValues(durationSchema);
-  if (durationOptions.length && !durationOptions.includes(String(duration))) {
+  const bounds = durationBoundsForModel(String(row?.id || ""), row);
+  if (!bounds || duration < bounds.min || duration > bounds.max ||
+      (bounds.values.length > 0 && !bounds.values.includes(duration))) {
     return { ok: false, code: "DURATION_UNSUPPORTED" };
   }
   const requiredNames = Array.isArray(params.required) ? params.required.map(String) : [];
@@ -238,30 +276,11 @@ export const buildPublicVideoCatalog = (catalog) => {
     if (!type) return null;
     const params = objectRecord(row.params) || {};
     const pricing = objectRecord(row.pricing) || {};
-    const durationOptions = numericValues(params.duration_seconds ?? params.duration);
-    const byDurationRaw = pricing.media_price_by_duration;
-    const byDuration = objectRecord(byDurationRaw);
-    const durationPriceOptions = Array.isArray(byDurationRaw)
-      ? byDurationRaw.map((item) => Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec))
-        .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
-      : byDuration
-        ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, "")))
-          .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
-        : [];
-    const catalogDurations = durationOptions.length ? durationOptions : durationPriceOptions;
-    const fallbackDurations = type === "v2v"
-      ? Array.from({ length: 27 }, (_, index) => index + 4)
-      : id === "wan-3-0-image-to-video"
-        ? Array.from({ length: 29 }, (_, index) => index + 2)
-        : id.startsWith("seedance-2-5-flash-")
-          ? Array.from({ length: 27 }, (_, index) => index + 4)
-          : id.startsWith("kling-v4-flash-")
-            ? Array.from({ length: 18 }, (_, index) => index + 3)
-            : id.startsWith("minimax-h3-hyper-")
-              ? Array.from({ length: 12 }, (_, index) => index + 4)
-              : id === "wan-2-7-pro-image-to-video" ? [5, 10, 15] : [];
-    const durations = [...new Set(catalogDurations.length ? catalogDurations : fallbackDurations)]
-      .sort((a, b) => a - b);
+    const durationBounds = durationBoundsForModel(id, row);
+    const durations = durationBounds
+      ? durationBounds.values.length ? durationBounds.values
+        : Array.from({ length: durationBounds.max - durationBounds.min + 1 }, (_, index) => durationBounds.min + index)
+      : [];
     const resolutions = formatParam(params, "resolution");
     const defaultResolution = resolutions[0] || "";
     const quotes = durations.map((duration) => {
