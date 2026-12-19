@@ -409,7 +409,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     } catch (error) { host.textContent = error.message || "تاریخچه در دسترس نیست."; }
   };
   const pollJob = async (session, jobId, inputUrls) => {
-    setProgress(2, "درخواست در صف قرار گرفته؛ موتور FLUX.2 Klein در حال ویرایش تصویر است…");
+    setProgress(2, "درخواست در صف قرار گرفته؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
     const started = Date.now();
     while (Date.now() - started < 240000) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -564,7 +564,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
       if (!paid) quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1));
       refreshButton();
-      setProgress(2, paid ? "درخواست ثبت شد؛ مدل پیشرفته در حال ویرایش تصویر است…" : "درخواست ثبت شد؛ موتور FLUX.2 Klein در حال پردازش تصویر است…");
+      setProgress(2, paid ? "درخواست ثبت شد؛ مدل پیشرفته در حال ویرایش تصویر است…" : "درخواست ثبت شد؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
       await pollJob(session, result.job.id, currentInputUrls.slice());
     } catch (error) {
       hideProgress();
@@ -576,7 +576,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       const friendly = raw.includes("IMAGE_EDIT_PROVIDER_HTTP_429")
         ? "مدل ویرایش تجاری ژرف فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."
         : raw.includes("IMAGE_EDIT_PROVIDER_HTTP_5")
-        ? "سرویس رایگان ویرایش تصویر موقتاً پاسخ نمی‌دهد؛ بعداً دوباره تلاش کن."
+        ? "سرویس ویرایش تصویر ژرف موقتاً پاسخ نمی‌دهد؛ بعداً دوباره تلاش کن."
         : raw || "ویرایش تصویر ناموفق بود.";
       say(friendly, true); await updateQuota();
     }
