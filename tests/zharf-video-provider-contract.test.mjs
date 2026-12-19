@@ -564,6 +564,7 @@ test("catalog-supported T2V models send the selected resolution except fixed-res
   assert.match(api, /providerResolutionPayload\(model, resolution, isT2V \? "t2v" : "i2v"\)/);
   assert.match(catalogModule, /"longcat-distilled-text-to-video": \{ fixed_resolution: "720p", omit_resolution_parameter: true \}/);
   assert.match(catalogModule, /providerResolutionPayload/);
+  assert.match(api, /providerResolutionPayload\(model, resolution, "v2v"\)/);
   assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
 });
 
