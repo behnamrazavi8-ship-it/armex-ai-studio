@@ -135,6 +135,8 @@ export async function handleImageEditApi(
   if (priorError) return fail("وضعیت درخواست قبلی بررسی نشد.", 500, cors);
   if (prior) return json({ success: true, duplicate: true, job: { id: prior.id, status: prior.status }, model: MODEL }, 202, cors);
 
+  return fail("مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است؛ یکی از مدل‌های تجاری ژرف را انتخاب کن.", 410, cors);
+
   const today = new Date().toISOString().slice(0, 10);
   const { data: quotaRow, error: quotaError } = await db.from("armex_image_edit_daily_usage")
     .select("edits_used").eq("user_id", userId).eq("usage_date", today).maybeSingle();
