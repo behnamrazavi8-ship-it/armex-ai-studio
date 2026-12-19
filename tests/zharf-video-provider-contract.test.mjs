@@ -105,7 +105,8 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
 });
 
 test("Zharf accepts omitted optional aspect ratio and resolution when the live model does not declare them", () => {
-  assert.match(api, /!Number\.isInteger\(duration\) \|\| duration < minDuration \|\| duration > maxDuration\) \{/);
+  assert.match(api, /!Number\.isInteger\(duration\) \|\| duration <= 0/);
+  assert.match(catalogModule, /durationBoundsForModel/);
   assert.match(api, /aspectRatio \|\| "provider_default"/);
   assert.match(api, /\.\.\.\(aspectRatio \? \{ aspect_ratio: aspectRatio \} : \{\}\)/);
   assert.match(api, /\.\.\.\(resolution \? \{ resolution \} : \{\}\)/);
@@ -172,16 +173,15 @@ test("Zharf I2V, T2V, and V2V share the Alpha-style top-down reveal for real str
 });
 
 
-test("Wan 3.0 has its 2-second minimum while LongCat and V2V retain their existing duration limits", () => {
-  assert.match(api, /model.startsWith\("kling-v4-flash-"\) \? 3/);
-  assert.match(api, /model.startsWith\("seedance-2-5-flash-"\) \|\| model\.startsWith\("minimax-h3-hyper-"\)/);
-  assert.match(api, /const maxDuration = model\.startsWith\("minimax-h3-hyper-"\) \|\| model === "wan-2-7-pro-image-to-video" \? 15/);
-  assert.match(api, /model.startsWith\("kling-v4-flash-"\) \? 20 : 30/);
-  assert.match(api, /const minDuration = model\.startsWith\("wan-3-0-"\) \? 2/);
-  assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 3/);
-  assert.match(api, /model\.startsWith\("seedance-2-5-flash-"\) \|\| model\.startsWith\("minimax-h3-hyper-"\)/);
-  assert.doesNotMatch(api, /const minDuration = (?:modelType\(model\)|isV2V).*\? 4 : 1;/);
-  assert.doesNotMatch(api, /const maxDuration = .*\? 30 : 120;/);
+test("video duration bounds are centralized by model and no longer duplicated in the billing API", () => {
+  assert.match(catalogModule, /"wan-3-0-text-to-video": \{ min: 2, max: 30 \}/);
+  assert.match(catalogModule, /"kling-v4-flash-text-to-video": \{ min: 3, max: 20 \}/);
+  assert.match(catalogModule, /"seedance-2-5-flash-text-to-video-basic": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
+  assert.match(catalogModule, /"wan-2-7-pro-image-to-video": \{ min: 5, max: 15 \}/);
+  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /durationBoundsForModel/);
+  assert.doesNotMatch(api, /const minDuration|const maxDuration/);
 });
 
 
@@ -536,11 +536,11 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
 
 
 test("catalog-supported T2V models send the selected resolution except fixed-resolution LongCat", () => {
-  assert.match(api, /model\.startsWith\("wan-3-0-"\) \? 2/);
+  assert.match(catalogModule, /"wan-3-0-text-to-video": \{ min: 2, max: 30 \}/);
   assert.match(api, /validateVideoSelection\(found/);
   assert.match(catalogModule, /selectionRequired = key === "audio" \? required : required \|\| options\.length > 0/);
   assert.match(api, /\(\(!isT2V \|\| model !== "longcat-distilled-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
-  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
+  assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
 });
 
 
@@ -580,11 +580,12 @@ test("Zharf live duration pricing reads per-clip arrays instead of reusing the b
   assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
 });
 
-test("Zharf I2V creation accepts the live catalog minimum duration for Kling, Seedance, and MiniMax", () => {
-  assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 3/);
-  assert.match(api, /model\.startsWith\("seedance-2-5-flash-"\) \|\| model\.startsWith\("minimax-h3-hyper-"\) \|\| isV2V \? 4/);
-  assert.match(api, /const maxDuration = model\.startsWith\("minimax-h3-hyper-"\) \|\| model === "wan-2-7-pro-image-to-video" \? 15/);
-  assert.match(api, /model\.startsWith\("kling-v4-flash-"\) \? 20/);
+test("I2V and V2V duration bounds are read from the canonical model contracts", () => {
+  assert.match(catalogModule, /"kling-v4-flash-image-to-video": \{ min: 3, max: 20 \}/);
+  assert.match(catalogModule, /"seedance-2-5-flash-image-to-video-basic": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /"minimax-h3-hyper-image-to-video": \{ min: 4, max: 15 \}/);
+  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(api, /validateVideoSelection\(found/);
 });
 
 
