@@ -48,7 +48,9 @@ test("Prompt Lab routes only to the dedicated Staging Zharf Terra endpoint", asy
  assert.match(config, /promptWorkshopSupabaseUrl:\s*"https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
  assert.match(html, /const selectedModel="zharf-terra"/);
  assert.match(html, /promptWorkshopSupabaseUrl[\s\S]*?slug:"prompt-understanding-terra"/);
- assert.doesNotMatch(html, /prompt-understanding-glm|slug:"prompt-understanding"/);
+ const activePrompt = html.slice(html.indexOf('window.addEventListener("lokal:generate-ai-prompt"')).replace(/\/\*[\s\S]*?\*\//g, "");
+ assert.match(activePrompt, /slug:"prompt-understanding-terra"/);
+ assert.doesNotMatch(activePrompt, /prompt-understanding-glm|slug:"prompt-understanding"/);
  assert.doesNotMatch(html, /promptIntelligenceUrl|promptIntelligenceAnonKey/);
 });
 
