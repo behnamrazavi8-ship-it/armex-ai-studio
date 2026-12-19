@@ -758,9 +758,8 @@ export async function handleZharfVideoApi(
   // Preflight the exact Zharf key's spendable balance before reserving customer credits.
   // This prevents a known provider-balance/key-limit refusal from becoming a paid-looking failed job.
   let balancePayload: unknown = null;
-  let balanceResponse: Response;
   try {
-    balanceResponse = await providerRequest(apiKey, "/balance", {
+    const balanceResponse = await providerRequest(apiKey, "/balance", {
       method: "GET", signal: AbortSignal.timeout(10000),
     });
     if (!balanceResponse.ok) {
