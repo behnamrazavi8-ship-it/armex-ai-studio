@@ -20,6 +20,13 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   const activePolls = new Set();
   const pendingKey = (userId, type) => "lokal_zharf_video_pending_v1:" + type + ":" + userId;
   const selectionKey = (userId, type) => "lokal_zharf_video_selection_v1:" + type + ":" + userId;
+  const outcomeNoticeKey = (userId, jobId) => "lokal_zharf_video_outcome_seen_v1:" + userId + ":" + jobId;
+  const markOutcomeSeen = (userId, jobId) => {
+    try { localStorage.setItem(outcomeNoticeKey(userId, jobId), "1"); } catch {}
+  };
+  const hasSeenOutcome = (userId, jobId) => {
+    try { return localStorage.getItem(outcomeNoticeKey(userId, jobId)) === "1"; } catch { return false; }
+  };
   const saveSelection = (userId, type) => {
     const config = studios[type];
     if (!config) return;
@@ -558,7 +565,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             // current model/fields or show the same stale error on every studio visit.
             manualReviewT2vJob = latestAmbiguous;
             if (button) button.disabled = false;
-            setStatus(config, "یک درخواست قدیمی با مدل " + unresolvedModel + " هنوز از طرف ژرف تأیید نشده است. تنظیمات فعلی حفظ شده؛ اگر تولید تازه‌ای شروع کنی، ابتدا هشدار ریسک همان درخواست نمایش داده می‌شود.");
+            // Do not repeat an unresolved old submission as an error on every visit.
+            // Its risk is surfaced only if the user explicitly starts another generation.
+            setStatus(config, "");
           }
         } else if (latestPending?.id) {
           const latestActive = latestPending;
@@ -590,22 +599,21 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const latestTerminal = recent.jobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
           const terminalModel = latestTerminal ? (modelsFor("t2v").find((model) => model.id === latestTerminal.model)?.name || latestTerminal.model) : "";
           const refundAmount = Number(latestTerminal?.reserved_toman || 0).toLocaleString("fa-IR");
-          const terminalMessage = latestTerminal
-            ? (latestTerminal.status === "expired" ? "آخرین درخواست " + terminalModel + " منقضی شد."
-              : latestTerminal.status === "canceled" ? "آخرین درخواست " + terminalModel + " لغو شد."
-              : "آخرین درخواست " + terminalModel + " ناموفق بود.")
+          const terminalAlreadyShown = latestTerminal && hasSeenOutcome(session.user.id, latestTerminal.id);
+          const terminalMessage = latestTerminal && !terminalAlreadyShown
+            ? (latestTerminal.status === "expired" ? "درخواست قبلی " + terminalModel + " منقضی شد."
+              : latestTerminal.status === "canceled" ? "درخواست قبلی " + terminalModel + " لغو شد."
+              : "درخواست قبلی " + terminalModel + " ناموفق بود.")
               + (latestTerminal.refund_confirmed === true
-                ? " بازگشت " + refundAmount + " تومان به کیف پول تأیید شده است."
+                ? " بازگشت " + refundAmount + " تومان تأیید شده است."
                 : latestTerminal.refund_confirmed === false
                   ? " بازگشت اعتبار هنوز در گردش حساب تأیید نشده است."
-                  : " وضعیت بازگشت اعتبار هنوز قابل تأیید نیست.")
-              + " "
+                  : " وضعیت بازگشت اعتبار در گردش حساب هنوز تأیید نشده است.")
             : "";
-          const ambiguousMessage = ambiguousJobs.length
-            ? " یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ اگر درخواست تازه‌ای شروع کنی، ابتدا هشدار ریسک نمایش داده می‌شود. "
-            : "";
-          const needsAttention = Boolean((latestTerminal && latestTerminal.refund_confirmed !== true) || ambiguousJobs.length);
-          setStatus(terminalMessage + ambiguousMessage + historyMessage, needsAttention);
+          if (latestTerminal && !terminalAlreadyShown) markOutcomeSeen(session.user.id, latestTerminal.id);
+          // Old ambiguous submissions are retained as a safety guard for a new paid
+          // submission, but are never repeated as an entry-time error or banner.
+          setStatus(terminalMessage || historyMessage);
           const progress = $(config.progress);
           if (progress) progress.hidden = true;
         }
