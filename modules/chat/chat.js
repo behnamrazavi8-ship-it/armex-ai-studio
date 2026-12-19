@@ -492,7 +492,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     const conversationId=await ensureConversationForAttachment(session);
     const editMessageRequestId=crypto.randomUUID();
     const savedPrompt=await callArmexApi(session,"",{action:"save_chat_message",conversation_id:conversationId,
-     request_id:editMessageRequestId,role:"user",content:typedMessage,model:"openai/gpt-4o-mini",
+     request_id:editMessageRequestId,role:"user",content:typedMessage,model:"lokal-zharf-image-edit",
      attachment_ids:imageForEdit.map(item=>item.id)});
     if(savedPrompt?.success!==true)throw new Error(savedPrompt?.error||"ثبت درخواست ویرایش در تاریخچه گفتگو ناموفق بود.");
      const outputUrl=await runChatImageEdit(session,typedMessage,imageForEdit);
@@ -501,7 +501,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     hideChatImageProgress();
     const completionNote="انجام شد؛ این نسخه هم به تاریخچه گفتگوت اضافه شد.";
     const savedNote=await callArmexApi(session,"",{action:"save_chat_message",conversation_id:conversationId,
-     request_id:crypto.randomUUID(),role:"assistant",content:completionNote,model:"openai/gpt-4o-mini",attachment_id:savedOutput.id});
+     request_id:crypto.randomUUID(),role:"assistant",content:completionNote,model:"lokal-zharf-image-edit",attachment_id:savedOutput.id});
     addChatMessage("assistant",completionNote,savedOutput);
     lastImageContext=[savedOutput];
     window.LOKAL_PROMPT_REFERENCE_IMAGE_URL=savedOutput?.signed_url||"";
