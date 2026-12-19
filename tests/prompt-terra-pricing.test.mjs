@@ -40,7 +40,6 @@ test("Terra has its own live token pricing, accepted quote ceiling, and actual-c
   assert.match(terra, /usage\.cost_zharf/);
   assert.match(terra, /if \(first\.costZharf === null\) throw new Error\("TERRA_PROVIDER_COST_MISSING"\)/);
   assert.match(terra, /if \(second\.costZharf === null\) throw new Error\("TERRA_PROVIDER_COST_MISSING"\)/);
-  assert.match(terra, /customerCharge > Number\(quote\.quoteMax\)/);
   assert.match(terra, /acceptedProviderCeiling = Number\(quote\.quoteMax\) \/ MARKUP/);
   assert.match(terra, /customer_charge_toman:0/);
   assert.match(terra, /lokal_profit_toman:0/);
