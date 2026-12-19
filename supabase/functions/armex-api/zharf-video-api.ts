@@ -57,9 +57,12 @@ const catalog = async () => {
   return { root, models: rowsFrom(payload) };
 };
 const costFor = (pricing: Record<string, unknown>, duration: number, resolution = ""): number | null => {
-  const hasResolutionPricing = Array.isArray(pricing.media_price_by_resolution);
-  const byResolution = hasResolutionPricing
-    ? pricing.media_price_by_resolution.map(record).find((row) => String(row?.resolution || "").toLowerCase() === resolution.toLowerCase())
+  const resolutionRows = Array.isArray(pricing.media_price_by_resolution)
+    ? pricing.media_price_by_resolution as unknown[]
+    : null;
+  const hasResolutionPricing = resolutionRows !== null;
+  const byResolution = resolutionRows
+    ? resolutionRows.map(record).find((row) => String(row?.resolution || "").toLowerCase() === resolution.toLowerCase())
     : null;
   if (hasResolutionPricing) {
     if (!byResolution) return null;
