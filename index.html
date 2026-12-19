@@ -1179,7 +1179,7 @@ else{
   if(!session){location.hash="auth-section";return}
   const mediaType=({image:"image",video:"video",design:"design",social:"design"})[d.mediaType]||"image";
   const selectedModel="zharf-terra";
-  const imageBase64=String(d.imageBase64||""),imageMimeType=String(d.imageMimeType||"");
+  const imageBase64=String(d.imageBase64||"");
   let imageUrls=Array.isArray(d.imageUrls)?d.imageUrls.filter(url=>typeof url==="string"&&url.trim()).slice(0,3):[];
   if(!imageUrls.length&&d.imageUrl)imageUrls=[String(d.imageUrl)];
   let imageAttachmentIds=Array.isArray(d.imageAttachmentIds)?d.imageAttachmentIds.filter(id=>typeof id==="string").slice(0,3):[];
@@ -1193,7 +1193,7 @@ else{
   if(!pendingPromptRequest||pendingPromptRequest.key!==requestKey)pendingPromptRequest={key:requestKey,requestId:crypto.randomUUID()};
   aiButton.disabled=true;
   if(aiStatus){
-   aiStatus.textContent=(imageBase64||imageUrls.length||imageAttachmentIds.length)?"در حال تحلیل متن و "+(imageAttachmentIds.length||imageUrls.length||1)+" تصویر مرجع…":"در حال تحلیل معنایی و ساخت پرامپت هوشمند…";
+   aiStatus.textContent=(imageBase64||imageUrls.length||imageAttachmentIds.length)?"ورودی تصویر مرجع فعلاً پشتیبانی نمی‌شود.":"در حال تحلیل معنایی و ساخت پرامپت هوشمند…";
    aiStatus.style.display="block";
   }
   try{
@@ -1202,19 +1202,6 @@ else{
     request_id:pendingPromptRequest.requestId,prompt:idea,media_type:mediaType,
     output_language:d.language==="fa"?"fa":"en",visual_style:String(d.style||""),aspect_ratio:String(d.aspectRatio||"")
    };
-   if(imageBase64){requestBody.image_base64=imageBase64;requestBody.image_mime_type=imageMimeType}
-   else if(imageAttachmentIds.length){
-    const conversationId=String(d.conversationId||"");
-    if(!conversationId)throw new Error("شناسه گفتگوی تصاویر مرجع در دسترس نیست؛ گفتگو را دوباره باز کن.");
-    const conversation=await callArmexApi(session,"?action=conversation&id="+encodeURIComponent(conversationId));
-    if(conversation.success!==true||!Array.isArray(conversation.attachments))throw new Error("دریافت پیوند امن و تازه تصاویر گفتگو ناموفق بود.");
-    const attachmentsById=new Map(conversation.attachments.map(item=>[String(item.id),item]));
-    const freshImageUrls=imageAttachmentIds.map(id=>attachmentsById.get(id)?.signed_url);
-    if(freshImageUrls.some(url=>typeof url!=="string"||!url.trim()))throw new Error("یک یا چند تصویر مرجع دیگر در دسترس نیست؛ گفتگو را دوباره باز کن.");
-    requestBody.image_urls=freshImageUrls;
-   }
-   else if(imageUrls.length===1)requestBody.image_url=imageUrls[0];
-   else if(imageUrls.length>1)requestBody.image_urls=imageUrls;
    const promptEndpoint={url:config.promptWorkshopSupabaseUrl,key:config.promptWorkshopSupabaseAnonKey,slug:"prompt-understanding-terra"};
    if(!promptEndpoint.url||!promptEndpoint.key)throw new Error("اتصال امن Prompt Workshop ژرف در دسترس نیست.");
    const requestController=new AbortController();
@@ -1252,7 +1239,7 @@ else{
    window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];
    window.LOKAL_PROMPT_REFERENCE_CONVERSATION_ID="";
    if(promptReferenceInput)promptReferenceInput.value="";
-   if(promptReferenceStatus)promptReferenceStatus.textContent="تحلیل تصویر انجام شد؛ برای تصویر بعدی دوباره انتخاب کن.";
+   if(promptReferenceStatus)promptReferenceStatus.textContent="تحلیل پرامپت انجام شد؛ برای درخواست بعدی متن تازه وارد کن.";
    if(aiStatus)aiStatus.textContent="تحلیل با موفقیت انجام شد.";
    window.dispatchEvent(new CustomEvent("lokal:ai-prompt-result",{detail:{answer,ir:result.ir,usage:result.usage||null}}));
   }catch(e){
