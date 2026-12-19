@@ -62,12 +62,15 @@ const formatParam = (params, key) => {
   return [];
 };
 const costFor = (pricing, duration, resolution = "") => {
-  const byResolution = Array.isArray(pricing?.media_price_by_resolution)
+  const hasResolutionPricing = Array.isArray(pricing?.media_price_by_resolution);
+  const byResolution = hasResolutionPricing
     ? pricing.media_price_by_resolution.find((row) => String(row?.resolution || "").toLowerCase() === String(resolution).toLowerCase())
     : null;
-  if (byResolution) {
-    const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
-    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rate, duration * 1000) : null;
+  if (hasResolutionPricing) {
+    if (!byResolution) return null;
+    const rawRate = byResolution.per_second_zharf ?? byResolution.per_second;
+    const rate = Number(rawRate);
+    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rawRate, duration * 1000) : null;
   }
   const durationPrices = pricing?.media_price_by_duration;
   if (Array.isArray(durationPrices)) {
