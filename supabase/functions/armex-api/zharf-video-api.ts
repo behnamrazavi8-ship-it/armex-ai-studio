@@ -816,6 +816,18 @@ export async function handleZharfVideoApi(
           : paidOnly
             ? "سامانه اعلام کرده این مدل فقط برای حساب‌های دارای پرداخت فعال است؛ حساب سامانه باید واجد شرایط تولید ویدئو باشد. مبلغ رزروشده آزاد شد."
             : "سامانه درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
+        if (response.status === 402) {
+          // Zharf may include its rejected request ceiling in the structured message.
+          // Preserve it as a provider ceiling (never as an estimate or final charge).
+          const ceilingMatch = providerError.message.match(/up to\\s+([0-9]+(?:\\.[0-9]+)?)\\s+ZHARF/i);
+          const providerMaxCostZharf = ceilingMatch ? ceilingMatch[1] : null;
+          const providerMaxCostToman = providerMaxCostZharf === null ? null : ceilDecimalProduct(providerMaxCostZharf, 1000);
+          return json({
+            success: false, error: message, provider_code: providerError.code || null,
+            provider_max_cost_zharf: providerMaxCostZharf,
+            provider_max_cost_toman: providerMaxCostToman,
+          }, 502, cors);
+        }
         return fail(message, 502, cors);
       }
       await markSubmissionUnknown(db, localJobId, "provider_http_" + response.status);
