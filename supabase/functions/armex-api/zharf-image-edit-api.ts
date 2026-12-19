@@ -96,6 +96,35 @@ async function markEditUnknown(db: SupabaseClient, jobId: string, requestId: str
 export async function handleZharfImageEditApi(
   db: SupabaseClient, userId: string, body: Row, cors: HeadersInit,
 ): Promise<Response> {
+  if (body.action === "zharf_image_edit_quote") {
+    const alias = String(body.model || "");
+    const config = MODELS[alias];
+    const inputCount = Number(body.input_count);
+    if (!config || !Number.isInteger(inputCount) || inputCount < 1 || inputCount > 3) {
+      return fail("مدل یا تعداد تصاویر ورودی برای استعلام تعرفه معتبر نیست.", 400, cors);
+    }
+    const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
+    if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
+    let available: number;
+    try {
+      await resolveModel(apiKey, alias);
+      available = await spendableBalance(apiKey);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "provider_preflight_failed";
+      if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ این مدل تا بررسی تعرفه متوقف شد.", 409, cors);
+      return fail("تعرفه زنده یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست.", 503, cors);
+    }
+    const providerCostZharf = (config.billingProviderZharf ?? config.providerZharf) +
+      Math.max(0, inputCount - (config.billingInputImagesIncluded ?? config.inputImagesIncluded)) * config.inputImageZharf;
+    if (available + 1e-9 < providerCostZharf) return fail("اعتبار قابل‌مصرف سرویس‌دهنده برای این ویرایش کافی نیست.", 402, cors);
+    return json({
+      success: true, model: alias, input_count: inputCount,
+      provider_cost_zharf: providerCostZharf,
+      price_toman: ceilToman(providerCostZharf) + 5000,
+      markup_toman: 5000,
+    }, 200, cors);
+  }
+
   const requestId = validUuid(body.request_id) ? body.request_id : "";
   if (!requestId) return fail("شناسه درخواست ویرایش معتبر نیست.", 400, cors);
 
