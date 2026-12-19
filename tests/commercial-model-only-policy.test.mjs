@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-const [html, chatApi, chatUi, imageEditor, imageEditApi, promptGlm, promptLegacy, promptTerra] = await Promise.all([
+const [html, chatApi, chatUi, imageEditor, imageEditApi, promptGlm, promptLegacy, promptStagingLegacy, promptTerra] = await Promise.all([
   read("index.html"),
   read("supabase/functions/armex-api/index.ts"),
   read("modules/chat/chat.js"),
@@ -12,6 +12,7 @@ const [html, chatApi, chatUi, imageEditor, imageEditApi, promptGlm, promptLegacy
   read("supabase/functions/armex-api/image-edit-api.ts"),
   read("supabase/functions/prompt-understanding-glm/index.ts"),
   read("supabase/functions/prompt-understanding/index.ts"),
+  read("supabase/staging/functions/prompt-understanding/index.ts"),
   read("supabase/functions/prompt-understanding-terra/index.ts"),
 ]);
 
@@ -51,6 +52,8 @@ test("Prompt Lab uses Zharf Terra for free-to-user text prompts; Cloudflare and 
   assert.match(promptGlm, /410, cors/);
   assert.match(promptLegacy, /مسیر قدیمی GPT-4o-mini بازنشسته شده است/);
   assert.match(promptLegacy, /410, cors/);
+  assert.match(promptStagingLegacy, /code: "provider_retired"/);
+  assert.match(promptStagingLegacy, /410, cors/);
   assert.match(promptTerra, /customer_charge_toman:0/);
   assert.match(promptTerra, /provider_cost_toman:providerCost/);
   assert.doesNotMatch(promptTerra, /armex_debit_credits|armex_credit_transactions/);
