@@ -294,7 +294,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       setStatus("در حال آپلود امن و ثبت درخواست…");
       const inputVideoPath = await uploadVideo(session, file);
       const requestId = crypto.randomUUID();
-      const pending = { requestId, jobId: "", model: model.id, prompt, durationSeconds, resolution, audio, inputVideoPath, startedAt: Date.now() };
+      const pending = { requestId, jobId: "", model: model.id, prompt, durationSeconds, resolution, audio, inputVideoPath, acceptedPriceToman: estimatedTotal, startedAt: Date.now() };
       savePending(session.user.id, pending);
       const result = await callArmexApi(session, "", {
         action: "create_zharf_video",
@@ -302,6 +302,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         model: model.id,
         prompt,
         duration_seconds: durationSeconds,
+        accepted_price_toman: estimatedTotal,
         resolution,
         audio,
         input_video_path: inputVideoPath,
@@ -316,7 +317,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
-      setStatus(String(error?.message || "ویرایش ویدئو ناموفق بود."), true);
+      if (error?.payload?.error_code === "zharf_quote_changed") clearPending(session?.user?.id || "");
+      setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
       button.disabled = false;
       if (error?.status === 402) {
         const walletLink = document.querySelector('[data-page="wallet"]');
