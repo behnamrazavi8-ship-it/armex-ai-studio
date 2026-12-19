@@ -310,7 +310,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (imageBase64 || imageUrls.length) {
-    return reply({ success: false, error: "GLM-4.7-Flash is text-only. Remove reference images or choose GPT-4o-mini." }, 415, cors);
+    return reply({ success: false, error: "GLM-4.7-Flash is retired. Use the commercial Zharf prompt model instead." }, 415, cors);
   }
   const configuredAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() ?? "";
   // Dashboard/exported values may include a leading "ID" label. The API path
