@@ -400,6 +400,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213071436_lokal_zharf_audio_studio.sql
+      - name: Apply Zharf audio failure diagnostics migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261219090000_lokal_zharf_audio_failure_details.sql
       - name: Verify audio wallet settlement, refunds, privacy and RPC ACLs
         env:
           PGPASSWORD: postgres
