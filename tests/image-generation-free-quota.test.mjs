@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("new FLUX.1 Schnell jobs have zero wallet cost and retain legacy refund safety", async () => {
+test("legacy FLUX.1 Schnell jobs retain zero-wallet settlement while new requests are blocked", async () => {
   const api = await read("../supabase/functions/armex-api/index.ts");
   const migration = await read("../supabase/migrations/20261217150000_lokal_free_image_generation_cloudflare_quota.sql");
   const worker = await read("../supabase/functions/image-generation-worker/index.ts");
@@ -12,6 +12,8 @@ test("new FLUX.1 Schnell jobs have zero wallet cost and retain legacy refund saf
   assert.match(api, /const IMAGE_CREDIT_COST = 0/);
   assert.match(api, /p_credits: IMAGE_CREDIT_COST/);
   assert.match(api, /credits_charged: 0/);
+  const generate = api.slice(api.indexOf("const generateImage ="), api.indexOf("const getImageJobStatus ="));
+  assert.ok(generate.indexOf("if (existingImageJob)") < generate.indexOf("مدل رایگان Cloudflare برای تولید تصویر غیرفعال شده است"));
   assert.match(migration, /check \(credits_charged >= 0\)/);
   const enqueue = migration.slice(migration.indexOf("create or replace function public.armex_enqueue_image_generation"), migration.indexOf("create or replace function public.armex_claim_image_job"));
   assert.match(enqueue, /p_credits is distinct from 0/);
@@ -23,12 +25,13 @@ test("new FLUX.1 Schnell jobs have zero wallet cost and retain legacy refund saf
   assert.match(worker, /p_retryable: retryable/);
 });
 
-test("FLUX prompt compilation and image inference reserve and settle shared Cloudflare Neurons", async () => {
+test("legacy FLUX compiler and worker retain quota accounting but new API requests fail closed", async () => {
   const api = await read("../supabase/functions/armex-api/index.ts");
   const quota = await read("../supabase/functions/armex-api/cloudflare-ai-quota.ts");
   const worker = await read("../supabase/functions/image-generation-worker/index.ts");
 
   const compiler = api.slice(api.indexOf("const generateImage ="), api.indexOf("const getImageJobStatus ="));
+  assert.ok(compiler.indexOf("مدل رایگان Cloudflare برای تولید تصویر غیرفعال شده است") < compiler.indexOf("Compile mixed-language prompts with Cloudflare GLM"));
   assert.match(compiler, /@cf\/zai-org\/glm-4\.7-flash/);
   assert.ok(compiler.indexOf("existingImageJob") < compiler.indexOf("reserveCloudflareAi"));
   assert.match(compiler, /crypto\.randomUUID\(\)/);
