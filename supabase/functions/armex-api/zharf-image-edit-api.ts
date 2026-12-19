@@ -12,7 +12,7 @@ const json = (data: Row, status = 200, cors: HeadersInit = {}) =>
   } });
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(v);
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
 const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number; quality?: string }> = {
   "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
