@@ -42,7 +42,7 @@ test("audio billing and storage are private, idempotent and isolated from video 
   assert.match(api, /force_instrumental:\s*body\.instrumental/);
   assert.match(api, /duration_seconds:\s*duration/);
   assert.doesNotMatch(api, /prompt: text, text, duration_seconds: duration/);
-  assert.doesNotMatch(api, /\\binstrumental:\\s*body\\.instrumental/);
+  assert.doesNotMatch(api, /\binstrumental:\s*body\.instrumental/);
   assert.match(api, /payload\.error_code/);
   assert.match(api, /payload\.error_message/);
   assert.match(diagnosticMigration, /add column if not exists error_detail text/i);
