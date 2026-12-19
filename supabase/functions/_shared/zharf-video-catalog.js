@@ -87,6 +87,17 @@ export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
   : null;
 
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
+export const MODEL_REQUEST_CONTRACTS = Object.freeze({
+  "longcat-distilled-text-to-video": { fixed_resolution: "720p", omit_resolution_parameter: true },
+});
+
+export const providerResolutionPayload = (modelId, resolution, modality) => {
+  if (!resolution) return {};
+  const requestContract = MODEL_REQUEST_CONTRACTS[modelId];
+  if (modality === "t2v" && requestContract?.omit_resolution_parameter === true) return {};
+  return { resolution };
+};
+
 export const MODEL_DURATION_BOUNDS = Object.freeze({
   "longcat-distilled-text-to-video": { min: 5, max: 30 },
   "longcat-distilled-image-to-video": { min: 5, max: 30 },
@@ -315,8 +326,8 @@ export const buildPublicVideoCatalog = (catalog) => {
       resolutions,
       resolution_rates: resolutionRates,
       audio_options: formatParam(params, "audio"),
-      source_duration_min_seconds: type === "v2v" && id === "seedance-2-5-video-edit" ? 4 : null,
-      source_duration_max_seconds: type === "v2v" && id === "seedance-2-5-video-edit" ? 30 : null,
+      source_duration_min_seconds: type === "v2v" ? durationBounds?.min ?? null : null,
+      source_duration_max_seconds: type === "v2v" ? durationBounds?.max ?? null : null,
       params,
     };
   }).filter((row) => row && (row.type === "v2v" ? row.resolution_rates.length > 0 : row.durations.length > 0));
