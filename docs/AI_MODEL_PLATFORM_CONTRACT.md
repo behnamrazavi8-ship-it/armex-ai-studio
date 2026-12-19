@@ -73,6 +73,26 @@ The platform family inventory therefore includes:
 
 All families share canonical identity, provider attribution, usage evidence, internal cost accounting, and auditability. Customer billing remains an explicit product policy per feature and is not inferred from whether a provider call has a cost.
 
+## Provider strategy and final-product policy
+
+### Primary provider baseline
+- The final product's paid model supply is based on the commercial catalogs and APIs of Zharf and Alpha. This applies across image generation, image editing, audio, video, Smart Chat, and prompt intelligence wherever the required capability is offered by either provider.
+- Provider choice is explicit in the canonical model record and server-side adapter. UI labels or model display names must not be used to infer provider identity.
+- Do not silently route a request to a Cloudflare Workers AI free/default model when a Zharf or Alpha model is unavailable, rate-limited, or out of quota. Fail with a clear recoverable message or offer another supported Zharf/Alpha model.
+- Provider-specific adapters remain independent. A model being token-priced by Zharf does not imply customer token billing.
+
+### Free customer access for chat and prompt intelligence
+- Smart Chat and prompt-generation/intelligence features backed by token-metered Zharf models remain free to the customer for the current product policy.
+- These requests must not debit wallet credits, reserve customer funds, or create customer-facing charges.
+- LOKAL AI must record provider-side input/output/cached tokens where available, provider-reported cost, and tariff-derived cost when provider cost is not returned. Missing usage or cost must be represented as unknown/estimated, not zero.
+- Internal cost metering must be separate from customer wallet and customer billing ledgers. It must be idempotent and attributable by user, feature, model, provider, and request.
+
+### Retirement of Cloudflare free/default model dependencies
+- Cloudflare Workers AI free/default models with daily quotas are transitional dependencies, not the final provider baseline.
+- Retire these model routes only after each affected feature has a verified Zharf or Alpha replacement, parity tests, and a working Preview path. Then disable the old Cloudflare model selection/default and remove automatic fallback to it.
+- Do not disable Cloudflare model routes globally before the replacement is verified; this could break active features. The retirement must be tracked feature-by-feature with an explicit inventory and completion tests.
+- This policy concerns model inference dependencies and daily-quota behavior; it does not prohibit use of Cloudflare Pages, Workers, storage, or other infrastructure where still needed.
+
 ## Migration plan
 
 1. Keep the existing video catalog contract working; do not regress or replace it with a generic lowest-common-denominator schema.
