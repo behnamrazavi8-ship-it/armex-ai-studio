@@ -111,7 +111,7 @@ test("homepage has one unified image tariff summary and studios contain no dupli
   assert.match(pricing, /image-tariff-options/);
   assert.match(html, /با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫/);
   assert.match(html, /lokal-topup-message/);
-  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۱۲٬۵۶۴", "۱۵٬۰۸۵", "۱۲٬۵۷۶", "۱۲٬۵۶۶", "۱۵٬۰۸۵", "۲۰٬۱۲۸"]) {
+  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۱۲٬۵۶۴", "۱۵٬۰۸۵", "۱۵٬۸۳۰", "۱۲٬۵۶۶", "۱۵٬۰۸۵", "۲۰٬۱۲۸"]) {
     assert.ok(pricing.includes(price), "missing homepage tariff " + price);
   }
   const imagePageStart = html.indexOf('id="page-image"');
