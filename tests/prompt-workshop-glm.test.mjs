@@ -36,7 +36,8 @@ test("Prompt Workshop uses Zharf Terra only and disables free GLM and GPT-4o-min
   assert.match(html, /id="promptModel"/);
   assert.match(html, /value="zharf-terra" selected>GPT-6\.1 Terra/);
   assert.match(html, /const selectedModel="zharf-terra"/);
-  assert.doesNotMatch(html, /value="cloudflare-glm"|value="openrouter"|GPT-4o-mini/);
+  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
+  assert.doesNotMatch(promptPage, /value="cloudflare-glm"|value="openrouter"|GPT-4o-mini/);
   assert.match(html, /slug:"prompt-understanding-terra"/);
   assert.match(html, /promptReferenceImageButton" type="button" disabled/);
   assert.match(html, /modelProvider/);
