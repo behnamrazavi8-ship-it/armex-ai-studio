@@ -8,6 +8,7 @@ import {
   findAvailableVideoModel,
   normalizeVideoCatalog,
   providerCostForModel,
+  providerResolutionPayload,
   validateVideoSelection,
 } from "../supabase/functions/_shared/zharf-video-catalog.js";
 
@@ -73,6 +74,24 @@ test("one shared parameter validator enforces the same catalog selection contrac
   assert.equal(validateVideoSelection(model, {
     duration_seconds: 9, aspect_ratio: "16:9", resolution: "720p",
   }).code, "DURATION_UNSUPPORTED");
+});
+
+test("fixed-resolution and provider payload rules are centralized by model", () => {
+  assert.deepEqual(providerResolutionPayload("longcat-distilled-text-to-video", "720p", "t2v"), {});
+  assert.deepEqual(providerResolutionPayload("wan-3-0-text-to-video", "720p", "t2v"), { resolution: "720p" });
+  assert.deepEqual(providerResolutionPayload("seedance-2-5-video-edit", "720p", "v2v"), { resolution: "720p" });
+  const catalog = normalizeVideoCatalog(fixture({
+    data: [{
+      id: "seedance-2-5-video-edit",
+      available: true,
+      operations: ["video-to-video"],
+      params: { duration_seconds: { min: 4, max: 30 } },
+      pricing: { media_price_by_resolution: [{ resolution: "720p", per_second_zharf: "0.001" }] },
+    }],
+  }));
+  const result = buildPublicVideoCatalog(catalog);
+  assert.equal(result.models[0].source_duration_min_seconds, 4);
+  assert.equal(result.models[0].source_duration_max_seconds, 30);
 });
 
 test("decimal pricing and the audited LongCat tariff exception have one shared resolver", () => {
