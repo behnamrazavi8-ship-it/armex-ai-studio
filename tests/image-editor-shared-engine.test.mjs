@@ -27,7 +27,7 @@ test("dedicated Image Editor uploads raw reference bytes directly to the authent
   assert.match(editor, /callImageUploadApi\(\s*session, "\?" \+ params\.toString\(\), file,/);
   assert.match(editor, /uploaded\.attachment\.status !== "ready"/);
   assert.doesNotMatch(editor, /uploadToSignedUrl|create_media_upload|complete_media_upload/);
-  assert.match(editor, /action: paid \? "zharf_image_edit" : "edit_image"/);
+  assert.match(editor, /action: "zharf_image_edit"/);
   assert.match(editor, /conversation_id: conversationId, attachment_ids:/);
   assert.match(chat, /action:"zharf_image_edit",model:"muse-image-edit"/);
   assert.match(chat, /conversation_id:conversationId,attachment_ids:/);
