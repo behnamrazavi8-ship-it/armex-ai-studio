@@ -1217,15 +1217,12 @@ else{
     return parsed;
    };
    try{
-    if(selectedModel==="zharf-terra"){
-     if(imageBase64||imageUrls.length||imageAttachmentIds.length)throw new Error("مدل تجاری ژرف فعلی فقط متن می‌پذیرد؛ تحلیل تصویر مرجع پس از اتصال مدل چندوجهی فعال می‌شود.");
-     const quote=await sendPromptRequest({...requestBody,action:"quote"});
-     if(!quote.quote_token)throw new Error("تعذر آماده‌سازی درخواست Terra.");
-     // Keep the signed quote as an internal provider-cost guard; never expose pricing or ask the user to approve it.
-     result=await sendPromptRequest({...requestBody,action:"generate",quote_token:quote.quote_token});
-    }else{
-     result=await sendPromptRequest(requestBody);
-    }
+    if(selectedModel!=="zharf-terra")throw new Error("فقط مدل تجاری ژرف برای تولید پرامپت فعال است.");
+    if(imageBase64||imageUrls.length||imageAttachmentIds.length)throw new Error("مدل تجاری ژرف فعلی فقط متن می‌پذیرد؛ تحلیل تصویر مرجع پس از اتصال مدل چندوجهی فعال می‌شود.");
+    const quote=await sendPromptRequest({...requestBody,action:"quote"});
+    if(!quote.quote_token)throw new Error("تعذر آماده‌سازی درخواست Terra.");
+    // Keep the signed quote as an internal provider-cost guard; never expose pricing or ask the user to approve it.
+    result=await sendPromptRequest({...requestBody,action:"generate",quote_token:quote.quote_token});
    }catch(fetchError){
     if(requestController.signal.aborted)throw new Error("تحلیل بیش از زمان مجاز طول کشید؛ برای جلوگیری از اجرای تکراری، وضعیت درخواست را بررسی کن.");
     throw fetchError;
