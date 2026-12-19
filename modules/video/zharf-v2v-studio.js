@@ -110,7 +110,11 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       return;
     }
     if (!durationSeconds) {
-      target.textContent = "ویدئوی ۴ تا ۳۰ ثانیه‌ای MP4 را انتخاب کن تا قیمت دقیق محاسبه شود.";
+      const minSourceDuration = Number(model.source_duration_min_seconds);
+      const maxSourceDuration = Number(model.source_duration_max_seconds);
+      target.textContent = Number.isSafeInteger(minSourceDuration) && Number.isSafeInteger(maxSourceDuration)
+        ? "ویدئوی MP4 بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه را انتخاب کن تا قیمت دقیق محاسبه شود."
+        : "محدودهٔ مدت ورودی در کاتالوگ قابل تأیید نیست؛ قیمت‌گذاری غیرفعال است.";
       delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
@@ -284,8 +288,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (!file || file.type !== "video/mp4" || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
         throw new Error("ویدئو باید MP4 و حداکثر ۵۰ مگابایت باشد.");
       }
-      if (durationExact < 4 || durationExact > 30 || !durationSeconds) {
-        throw new Error("مدت ویدئوی ورودی باید بین ۴ تا ۳۰ ثانیه باشد.");
+      const minSourceDuration = Number(model.source_duration_min_seconds);
+      const maxSourceDuration = Number(model.source_duration_max_seconds);
+      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+        throw new Error("محدودهٔ مدت ویدئوی ورودی در کاتالوگ قابل تأیید نیست.");
+      }
+      if (durationExact < minSourceDuration || durationExact > maxSourceDuration || !durationSeconds) {
+        throw new Error("مدت ویدئوی ورودی باید بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه باشد.");
       }
       const prompt = String($(ui.prompt)?.value || "").trim();
       if (!prompt || prompt.length > 1800) throw new Error("دستور ویرایش باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
@@ -359,10 +368,14 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       durationExact = await readDuration(file);
       durationSeconds = Math.ceil(durationExact);
       const model = selectedModel();
-      if (durationExact < Number(model?.source_duration_min_seconds || 4) ||
-          durationExact > Number(model?.source_duration_max_seconds || 30)) {
+      const minSourceDuration = Number(model?.source_duration_min_seconds);
+      const maxSourceDuration = Number(model?.source_duration_max_seconds);
+      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
         durationSeconds = 0;
-        setStatus("مدت ویدئو باید بین ۴ تا ۳۰ ثانیه باشد.", true);
+        setStatus("محدودهٔ مدت ورودی در کاتالوگ قابل تأیید نیست.", true);
+      } else if (durationExact < minSourceDuration || durationExact > maxSourceDuration) {
+        durationSeconds = 0;
+        setStatus("مدت ویدئو باید بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه باشد.", true);
       } else {
         setStatus("ویدئوی ورودی آماده است؛ قیمت بر اساس مدت واقعی آن محاسبه شد.");
       }
@@ -410,7 +423,15 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           return;
         }
       }
-      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 چهار تا سی ثانیه‌ای انتخاب کن.");
+      const model = selectedModel();
+      const minSourceDuration = Number(model?.source_duration_min_seconds);
+      const maxSourceDuration = Number(model?.source_duration_max_seconds);
+      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+        const button = $(ui.button); if (button) button.disabled = true;
+        setStatus("محدودهٔ مدت ویدئوی ورودی در کاتالوگ قابل تأیید نیست؛ تولید غیرفعال است.", true);
+        return;
+      }
+      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه‌ای انتخاب کن.");
     } catch (error) {
       setStatus(String(error?.message || "دریافت مدل‌های V2V ناموفق بود."), true);
       const button = $(ui.button);
