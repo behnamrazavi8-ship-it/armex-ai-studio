@@ -78,8 +78,8 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
 
 test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
   assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
-  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
-  assert.match(api, /providerCostForModel\(model, record\(found\.pricing\)/);
+  assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
+  assert.match(api, /providerCostForModel\(model, record\(found\.pricing\) \|\| \{\}, duration, resolution\)/);
   assert.match(api, /!\(isT2V && duration === 5\) && maximumProviderCostToman > acceptedProviderCostToman/);
   assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
 });
@@ -132,7 +132,7 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 
 
 test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
-  assert.match(api, /seedance-2-5-video-edit/);
+  assert.match(catalogModule, /seedance-2-5-video-edit/);
   assert.match(api, /message:\s*prompt,\s*video:\s*videoUrl/);
   assert.match(api, /input_video_path/);
   assert.match(api, /duration < minDuration/);
