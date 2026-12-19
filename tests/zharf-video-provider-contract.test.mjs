@@ -609,7 +609,12 @@ test("T2V studio reopening surfaces expired and failed jobs with ledger-confirme
   assert.match(studios, /const latestTerminal = recent\.jobs\.find/);
   assert.doesNotMatch(studios, /terminalSelect\.value = latestTerminal\.model/);
   assert.match(studios, /latestTerminal\.refund_confirmed === true/);
-  assert.match(studios, /هیچ تولید تازه‌ای هنگام ورود به استودیو آغاز نشده است/);
+  assert.match(studios, /outcomeNoticeKey/);
+  assert.match(studios, /hasSeenOutcome\(session\.user\.id, latestTerminal\.id\)/);
+  assert.match(studios, /markOutcomeSeen\(session\.user\.id, latestTerminal\.id\)/);
+  assert.match(studios, /Old ambiguous submissions are retained as a safety guard/);
+  assert.match(studios, /setStatus\(config, ""\)/);
+  assert.doesNotMatch(studios, /ambiguousMessage/);
 });
 
 
