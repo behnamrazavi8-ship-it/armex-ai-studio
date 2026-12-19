@@ -1,24 +1,19 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import {
+  allowedValues,
+  fetchZharfVideoCatalog,
+  findAvailableVideoModel,
+  modelType,
+  providerCostForModel,
+  validateVideoSelection,
+  ALLOWED_VIDEO_MODELS as ALLOWED_MODELS,
+  VIDEO_MARKUP_TOMAN as MARKUP_TOMAN,
+} from "../_shared/zharf-video-catalog.js";
 
 const BASE_URL = "https://platform.zharf.ai/v1";
 const BUCKET = "lokal-zharf-videos";
-const MARKUP_TOMAN = 10_000;
 const MAX_PROMPT_CHARS = 1800;
-const ALLOWED_MODELS = new Set([
-  "longcat-distilled-text-to-video",
-  "wan-3-0-text-to-video",
-  "wan-3-0-image-to-video",
-  "longcat-distilled-image-to-video",
-  "longcat-image-to-video",
-  "seedance-2-5-video-edit",
-  "seedance-2-5-flash-text-to-video-basic",
-  "seedance-2-5-flash-image-to-video-basic",
-  "kling-v4-flash-text-to-video",
-  "kling-v4-flash-image-to-video",
-  "minimax-h3-hyper-text-to-video",
-  "minimax-h3-hyper-image-to-video",
-  "wan-2-7-pro-image-to-video",
-]);
+
 const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
 const fail = (error: string, status: number, cors: HeadersInit) => json({ success: false, error }, status, cors);
@@ -44,75 +39,7 @@ const ceilDecimalProduct = (value: unknown, numerator: number, denominator = 1):
 };
 const validUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-const rowsFrom = (payload: unknown): Record<string, unknown>[] => {
-  const root = record(payload);
-  const rows = Array.isArray(payload) ? payload : Array.isArray(root?.data) ? root.data : Array.isArray(root?.models) ? root.models : [];
-  return rows.map(record).filter((row): row is Record<string, unknown> => !!row);
-};
-const catalog = async () => {
-  const response = await fetch(BASE_URL + "/models", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw new Error("CATALOG_UNAVAILABLE");
-  const payload = await response.json();
-  const root = record(payload);
-  return { root, models: rowsFrom(payload) };
-};
-const costFor = (pricing: Record<string, unknown>, duration: number, resolution = ""): number | null => {
-  const resolutionRows = Array.isArray(pricing.media_price_by_resolution)
-    ? pricing.media_price_by_resolution as unknown[]
-    : null;
-  const hasResolutionPricing = resolutionRows !== null;
-  const byResolution = resolutionRows
-    ? resolutionRows.map(record).find((row) => String(row?.resolution || "").toLowerCase() === resolution.toLowerCase())
-    : null;
-  if (hasResolutionPricing) {
-    if (!byResolution) return null;
-    const rawRate = byResolution.per_second_zharf ?? byResolution.per_second;
-    const rate = Number(rawRate);
-    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rawRate, duration * 1000) : null;
-  }
-  // Zharf job-priced models return duration tiers as [{ seconds, per_clip_zharf }]; round each exact tier once.
-  const durationPrices = pricing.media_price_by_duration;
-  if (Array.isArray(durationPrices)) {
-    const row = durationPrices.map(record).find((item) =>
-      Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec) === duration
-    );
-    if (!row) return null;
-    const raw = row.per_clip_zharf ?? row.price_zharf ?? row.per_unit ?? row.price;
-    const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
-  }
-  const byDuration = record(durationPrices);
-  if (byDuration) {
-    const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
-    const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
-  }
-  const unit = String(pricing.media_unit || "").toLowerCase();
-  const price = Number(pricing.per_unit);
-  if (!Number.isFinite(price) || price < 0) return null;
-  if (unit === "second") return ceilDecimalProduct(pricing.per_unit, duration * 1000);
-  if (unit === "minute") return ceilDecimalProduct(pricing.per_unit, duration * 1000, 60);
-  if (unit === "job") return ceilDecimalProduct(pricing.per_unit, 1000);
-  return null;
-};
-const allowedValues = (value: unknown): string[] => {
-  if (Array.isArray(value)) return value.map((item) => String(typeof item === "object" && item ? (item as Record<string, unknown>).value ?? item : item));
-  const row = record(value);
-  for (const key of ["enum", "options", "values", "allowed_values"]) {
-    if (Array.isArray(row?.[key])) return (row[key] as unknown[]).map((item) => String(typeof item === "object" && item ? (item as Record<string, unknown>).value ?? item : item));
-  }
-  return [];
-};
-// Confirmed by the Zharf wallet ledger: one 5-second LongCat T2V request was estimated at 26.714 Zharf.
-const providerCostForModel = (model: string, pricing: Record<string, unknown>, duration: number, resolution = ""): number | null =>
-  model === "longcat-distilled-text-to-video" && duration === 5
-    ? 26_714
-    : costFor(pricing, duration, resolution);
-
-const modelType = (model: string) => model.includes("image-to-video") ? "i2v"
-  : model.includes("text-to-video") ? "t2v"
-  : model.includes("video-edit") ? "v2v"
-  : null;
+const catalog = async () => await fetchZharfVideoCatalog({ timeoutMs: 12000 });
 const providerData = (payload: unknown) => {
   const root = record(payload);
   return record(root?.data) ?? root;
@@ -244,18 +171,18 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   }
   try {
     const live = await catalog();
-    const row = live.models.find((item) => item.id === model);
-    const pricing = record(row?.pricing);
-    if (!row || !pricing) return fail("مدل یا تعرفهٔ زندهٔ سامانه در دسترس نیست.", 503, cors);
-    const resolutionValues = allowedValues(record(row.params)?.resolution);
-    if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) {
-      return fail("وضوح انتخاب‌شده برای این مدل معتبر نیست.", 400, cors);
+    const row = findAvailableVideoModel(live, model);
+    const selection = validateVideoSelection(row, { duration_seconds: duration, resolution });
+    if (!selection.ok) {
+      const message = selection.code === "DURATION_UNSUPPORTED"
+        ? "مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود."
+        : selection.code === "PARAMETER_SCHEMA_INCOMPLETE"
+          ? "تعریف پارامترهای این مدل در کاتالوگ کامل نیست؛ درخواست متوقف شد."
+          : "وضوح یا پارامتر انتخاب‌شده برای این مدل معتبر نیست.";
+      return fail(message, selection.code === "DURATION_UNSUPPORTED" ? 400 : 503, cors);
     }
-    const durationValues = allowedValues(record(row.params)?.duration_seconds ?? record(row.params)?.duration);
-    if (durationValues.length && !durationValues.includes(String(duration))) {
-      return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    }
-    const providerCost = providerCostForModel(model, pricing, duration, resolution);
+    const pricing = record(row.pricing);
+    const providerCost = providerCostForModel(model, pricing || {}, duration, resolution);
     if (providerCost === null || !Number.isSafeInteger(providerCost)) return fail("تعرفهٔ معتبر برای این مدت از سامانه دریافت نشد.", 503, cors);
     return json({
       success: true, provider: "zharf", model, duration_seconds: duration, resolution: resolution || null,
@@ -710,19 +637,21 @@ export async function handleZharfVideoApi(
   let providerCost: number;
   try {
     const live = await catalog();
-    const found = live.models.find((item) => item.id === model);
-    if (!found || !ALLOWED_MODELS.has(String(found.id))) return fail("مدل انتخاب‌شده اکنون در کاتالوگ سامانه فعال نیست.", 409, cors);
+    const found = findAvailableVideoModel(live, model);
     const params = record(found.params) || {};
-    const durationValues = allowedValues(params.duration_seconds ?? params.duration);
-    const ratioValues = allowedValues(params.aspect_ratio);
-    const resolutionValues = allowedValues(params.resolution);
-    const audioValues = allowedValues(params.audio);
     const operations = Array.isArray(found.operations) ? found.operations.map(String) : [];
     if (isV2V && !operations.includes("video-to-video")) return fail("مدل انتخاب‌شده قابلیت V2V را در کاتالوگ زنده ندارد.", 409, cors);
-    if (durationValues.length && !durationValues.includes(String(duration))) return fail("مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
-    if (ratioValues.length && (!aspectRatio || !ratioValues.includes(aspectRatio))) return fail("نسبت تصویر برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
-    if (resolutionValues.length && (!resolution || !resolutionValues.includes(resolution))) return fail("وضوح برای این مدل باید از گزینه‌های اعلام‌شده انتخاب شود.", 400, cors);
-    if (isV2V && audioValues.length && !audioValues.includes(String(audio))) return fail("تنظیم صدای انتخاب‌شده برای این مدل پشتیبانی نمی‌شود.", 400, cors);
+    const selection = validateVideoSelection(found, {
+      duration_seconds: duration, aspect_ratio: aspectRatio, resolution, audio,
+    });
+    if (!selection.ok) {
+      const message = selection.code === "DURATION_UNSUPPORTED"
+        ? "مدت انتخاب‌شده برای این مدل پشتیبانی نمی‌شود."
+        : selection.code === "PARAMETER_SCHEMA_INCOMPLETE"
+          ? "تعریف پارامترهای این مدل در کاتالوگ کامل نیست؛ درخواست متوقف شد."
+          : "نسبت تصویر، وضوح یا صدای انتخاب‌شده برای این مدل معتبر نیست.";
+      return fail(message, selection.code === "DURATION_UNSUPPORTED" ? 400 : 503, cors);
+    }
     const price = providerCostForModel(model, record(found.pricing) || {}, duration, resolution);
     if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ سامانه مشخص نیست.", 503, cors);
     providerCost = price;
