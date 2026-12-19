@@ -39,8 +39,11 @@ test("video submission must match the exact price shown and accepted before any 
   assert.ok(acceptedGate >= 0 && acceptedGate < balanceCheck);
   assert.ok(balanceCheck < reserve && reserve < providerPost);
   assert.match(studios, /accepted_price_toman:Number\(quote\.price_toman\)/);
+  assert.match(studios, /dataset\.acceptedPriceToman = String\(quote\.price_toman\)/);
+  assert.match(studios, /displayedAcceptedPrice !== Number\(quote\.price_toman\)/);
   assert.match(studios, /error_code === "zharf_quote_changed"/);
   assert.match(v2v, /accepted_price_toman: estimatedTotal/);
+  assert.match(v2v, /displayedAcceptedPrice !== estimatedTotal/);
   assert.match(v2v, /error_code === "zharf_quote_changed"/);
 });
 
