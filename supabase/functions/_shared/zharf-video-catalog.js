@@ -218,9 +218,11 @@ export const validateVideoSelection = (row, selection) => {
   ]) {
     const schema = params[key];
     const options = allowedValues(schema);
-    const required = objectRecord(schema)?.required === true || requiredNames.includes(key);
+    const requiredByMode = key === "audio" && selection?.require_audio === true;
+    const required = objectRecord(schema)?.required === true || requiredNames.includes(key) || requiredByMode;
     if (required && !options.length) return { ok: false, code: "PARAMETER_SCHEMA_INCOMPLETE", parameter: key };
-    if (options.length && (required || value != null && value !== "") &&
+    const selectionRequired = key === "audio" ? required : required || options.length > 0;
+    if (options.length && (selectionRequired || value != null && value !== "") &&
         (value == null || value === "" || !options.includes(String(value)))) {
       return { ok: false, code: "PARAMETER_UNSUPPORTED", parameter: key };
     }
