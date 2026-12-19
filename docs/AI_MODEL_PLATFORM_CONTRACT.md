@@ -124,8 +124,15 @@ The following changes are prepared on the existing feature branch only; they are
 - Image editing exposes the paid Zharf models only. New FLUX.2 Klein Cloudflare edit submissions are rejected after existing-job recovery checks; legacy workers/status paths remain for jobs already in progress.
 - Smart Chat image edits use Zharf Muse Image, obtain a live provider quote, and require explicit user confirmation before creating the paid job.
 - Prompt Lab uses GPT-6.1 Terra through the dedicated Prompt Workshop endpoint. It remains free to the customer; provider cost is recorded internally and customer charge/profit are stored as zero. Reference-image prompting is temporarily disabled because the current commercial Terra route is text-only.
-- The Cloudflare GLM Prompt Workshop endpoint and the legacy GPT-4o-mini Prompt Intelligence endpoint return a retired-provider response for new requests.
+- The Cloudflare GLM Prompt Workshop endpoint and both legacy GPT-4o-mini Prompt Intelligence endpoints (Production and Staging) return a retired-provider response for new requests.
 
 The Cloudflare image workers and quota accounting code are retained only to preserve the status/recovery lifecycle of jobs created before this change. They are not a fallback or a route for new user requests.
 
 **Release gate:** this checkpoint has source-level regression coverage but has not passed live Preview parity testing. The Preview frontend currently uses the existing production API configuration for Chat/Image/Wallet; therefore the new Edge Function behavior cannot be validated end-to-end without either an explicitly approved Production deployment or a separately approved isolated API environment. No Production code, database, secrets, wallet, or provider settings have been changed by this branch work.
+
+### Cost-metering release blocker identified during read-only schema inspection
+
+- Production `armex_usage` currently stores token counts and `actual_cost_usd`, but has no currency-aware provider-cost amount/source columns.
+- Chat persists token counts and a provider-reported USD cost only when the provider supplies one. Zharf's `cost_zharf` is logged with the provider request ID but is not yet persisted as a separate currency amount; it must never be written into `actual_cost_usd` as if it were USD.
+- Zharf image/audio/video job tables and the Terra prompt usage ledger already store provider-side costs in their provider-native or normalized units.
+- A follow-up migration is required to persist Zharf Chat/support cost amount, currency, source, and provider request ID idempotently. This migration has not been created or applied; Production remains read-only.
