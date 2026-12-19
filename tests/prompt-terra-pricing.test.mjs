@@ -11,17 +11,19 @@ const [html, config, terra, migration] = await Promise.all([
   read("supabase/migrations/20261216130841_prompt_terra_independent_pricing_ledger.sql"),
 ]);
 
-test("GPT-6.1 Terra is an additional Prompt Lab choice; existing GPT-4o-mini remains available", () => {
+test("GPT-6.1 Terra is the only Prompt Lab inference model and is free to the user", () => {
   const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
-  assert.match(promptPage, /value="zharf-terra">GPT-6\.1 Terra/);
-  assert.match(promptPage, /value="openrouter">GPT-4o-mini/);
-  assert.match(html, /selectedModel=d\.modelProvider==="zharf-terra"\?"zharf-terra":d\.modelProvider==="openrouter"\?"openrouter":"cloudflare-glm"/);
-  assert.match(html, /selectedModel==="zharf-terra"\?"prompt-understanding-terra":"prompt-understanding-glm"/);
+  assert.match(promptPage, /value="zharf-terra" selected>GPT-6\.1 Terra/);
+  assert.doesNotMatch(promptPage, /cloudflare-glm|openrouter|GPT-4o-mini|GLM-4\.7/);
+  assert.match(html, /const selectedModel="zharf-terra"/);
+  assert.match(html, /slug:"prompt-understanding-terra"/);
+  assert.match(html, /مدل تجاری ژرف/);
+  assert.match(html, /رایگان برای کاربر/);
 });
 
 test("Terra runs only through the dedicated Prompt Workshop Staging endpoint", () => {
   assert.match(config, /promptWorkshopSupabaseUrl: "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
-  assert.match(html, /url:config\.promptWorkshopSupabaseUrl,key:config\.promptWorkshopSupabaseAnonKey,slug:selectedModel==="zharf-terra"\?"prompt-understanding-terra"/);
+  assert.match(html, /url:config\.promptWorkshopSupabaseUrl,key:config\.promptWorkshopSupabaseAnonKey,slug:"prompt-understanding-terra"/);
   assert.match(terra, /PRODUCTION_SUPABASE_URL/);
   assert.match(terra, /SUPABASE_URL/);
   assert.match(terra, /SUPABASE_SECRET_KEY/);
@@ -39,7 +41,10 @@ test("Terra has its own live token pricing, accepted quote ceiling, and actual-c
   assert.match(terra, /if \(first\.costZharf === null\) throw new Error\("TERRA_PROVIDER_COST_MISSING"\)/);
   assert.match(terra, /if \(second\.costZharf === null\) throw new Error\("TERRA_PROVIDER_COST_MISSING"\)/);
   assert.match(terra, /customerCharge > Number\(quote\.quoteMax\)/);
-  assert.match(terra, /customer_charge_toman:customerCharge/);
+  assert.match(terra, /acceptedProviderCeiling = Number\(quote\.quoteMax\) \/ MARKUP/);
+  assert.match(terra, /customer_charge_toman:0/);
+  assert.match(terra, /lokal_profit_toman:0/);
+  assert.doesNotMatch(terra, /customer_charge_toman:customerCharge/);
 });
 
 test("Terra accounting is isolated from the existing Prompt Intelligence and wallet ledgers", () => {
