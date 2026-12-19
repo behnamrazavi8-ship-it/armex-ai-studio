@@ -481,6 +481,7 @@ jobs:
           cp supabase/config.toml /tmp/lokal-ai-storage-ci/supabase/config.toml
           mkdir -p /tmp/lokal-ai-storage-ci/supabase/functions
           cp -R supabase/functions/armex-api /tmp/lokal-ai-storage-ci/supabase/functions/armex-api
+          cp -R supabase/functions/_shared /tmp/lokal-ai-storage-ci/supabase/functions/_shared
           cp -R supabase/functions/image-generation-worker /tmp/lokal-ai-storage-ci/supabase/functions/image-generation-worker
           cp -R supabase/functions/zharf-video-worker /tmp/lokal-ai-storage-ci/supabase/functions/zharf-video-worker
           cp -R supabase/functions/prompt-understanding-glm /tmp/lokal-ai-storage-ci/supabase/functions/prompt-understanding-glm
