@@ -80,6 +80,9 @@ test("fixed-resolution and provider payload rules are centralized by model", () 
   assert.deepEqual(providerResolutionPayload("longcat-distilled-text-to-video", "720p", "t2v"), {});
   assert.deepEqual(providerResolutionPayload("wan-3-0-text-to-video", "720p", "t2v"), { resolution: "720p" });
   assert.deepEqual(providerResolutionPayload("seedance-2-5-video-edit", "720p", "v2v"), { resolution: "720p" });
+  assert.equal(providerCostForModel("longcat-distilled-text-to-video", {
+    media_price_by_resolution: [{ resolution: "720p", per_second_zharf: "0.001" }],
+  }, 10), 10);
   const catalog = normalizeVideoCatalog(fixture({
     data: [{
       id: "seedance-2-5-video-edit",
