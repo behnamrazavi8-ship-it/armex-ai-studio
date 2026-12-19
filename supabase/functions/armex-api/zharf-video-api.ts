@@ -764,21 +764,25 @@ export async function handleZharfVideoApi(
       method: "GET", signal: AbortSignal.timeout(10000),
     });
     if (!balanceResponse.ok) {
+      if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
       console.warn("Zharf provider balance preflight unavailable", { status: balanceResponse.status });
       return fail("اعتبار قابل‌مصرف کلید ژرف قابل بررسی نیست؛ برای جلوگیری از رزرو بی‌نتیجه، درخواست ارسال نشد.", 503, cors);
     }
     balancePayload = await balanceResponse.json().catch(() => null);
   } catch (error) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
     console.warn("Zharf provider balance preflight failed", { code: error instanceof Error ? error.name : "unknown" });
     return fail("ارتباط با بخش بررسی اعتبار ژرف برقرار نشد؛ هیچ اعتباری از کیف پول تو رزرو نشد.", 503, cors);
   }
   const availableZharf = record(balancePayload)?.available;
   const providerBalanceSufficient = providerBalanceCoversToman(availableZharf, providerCost);
   if (providerBalanceSufficient === null) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
     console.warn("Zharf provider balance response invalid", { availableFieldPresent: availableZharf !== undefined && availableZharf !== null });
     return fail("موجودی قابل‌مصرف کلید ژرف با پاسخ معتبر تأیید نشد؛ درخواست ارسال نشد و کیف پول LOKAL دست‌نخورده ماند.", 503, cors);
   }
   if (!providerBalanceSufficient) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
     return json({
       success: false, error_code: "zharf_provider_balance_insufficient",
       error: "اعتبار قابل‌مصرف حساب یا سقف خرج کلید ژرف برای این مدل کافی نیست؛ درخواست به ژرف ارسال نشد و از کیف پول LOKAL مبلغی رزرو نشد. ابتدا حساب تأمین‌کننده را شارژ یا سقف کلید را اصلاح کن.",
