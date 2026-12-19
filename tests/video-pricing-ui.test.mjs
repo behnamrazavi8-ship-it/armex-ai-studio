@@ -99,16 +99,16 @@ test("public tariff endpoint delegates to the canonical catalog and exposes only
 
 test("only the selected additional live Zharf models are added to existing video selectors", () => {
   for (const id of ["seedance-2-5-flash-text-to-video-basic", "kling-v4-flash-text-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
-    assert.ok(endpoint.includes(`"${id}"`), `missing model ${id}`);
+    assert.ok(catalogModule.includes(`"${id}"`), `missing shared model ${id}`);
   }
-  assert.match(endpoint, /MARKUP_TOMAN = 10000/);
-  assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
+  assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
+  assert.match(catalogModule, /price_toman: providerCost \+ VIDEO_MARKUP_TOMAN/);
 });
 
 test("only catalog-supported model duration prices are displayed", () => {
-  assert.match(endpoint, /media_price_by_duration/);
-  assert.match(endpoint, /durationOptions/);
-  assert.match(endpoint, /filter\(Boolean\)/);
+  assert.match(catalogModule, /media_price_by_duration/);
+  assert.match(catalogModule, /durationBoundsForModel/);
+  assert.match(catalogModule, /filter\(Boolean\)/);
   assert.match(ui, /model\.durations/);
 });
 
@@ -116,9 +116,9 @@ test("only catalog-supported model duration prices are displayed", () => {
 test("Zharf tariff and reservation paths round decimal provider costs to the same whole toman", async () => {
   const backend = await readFile("supabase/functions/armex-api/zharf-video-api.ts", "utf8");
   const studio = await readFile("modules/video/zharf-v2v-studio.js", "utf8");
-  assert.match(endpoint, /ceilDecimalProduct/);
-  assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
-  assert.match(endpoint, /prices_by_duration/);
+  assert.match(catalogModule, /ceilDecimalProduct/);
+  assert.match(catalogModule, /price_toman: providerCost \+ VIDEO_MARKUP_TOMAN/);
+  assert.match(catalogModule, /prices_by_duration/);
   assert.doesNotMatch(endpoint, /provider_cost_toman:|markup_toman:/);
   assert.match(backend, /ceilDecimalProduct/);
   assert.match(backend, /providerCost = price/);
