@@ -136,8 +136,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (Number.isFinite(ceiling) && ceiling >= 0) lines.push("سقف اعلام‌شده ژرف: " + format(ceiling) + " تومان");
     if (Number.isFinite(finalCost) && finalCost >= 0) lines.push("هزینه نهایی ثبت‌شده: " + format(finalCost) + " تومان");
     if (!lines.length) return;
-    target.textContent += " · " + lines.join(" · ");
-    target.dataset.providerCostShown = String(job.id || "current");
+    if (!target.dataset.providerBasePrice) target.dataset.providerBasePrice = target.textContent;
+    target.textContent = target.dataset.providerBasePrice + " · " + lines.join(" · ");
   };
   const renderProviderRejectionCeiling = (config, payload) => {
     const target = $(config.price);
@@ -159,6 +159,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       return;
     }
     target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان.";
+    target.dataset.providerBasePrice = target.textContent;
     if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
   };
   const renderStudio = (config, type) => {
