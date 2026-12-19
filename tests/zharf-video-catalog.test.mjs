@@ -93,6 +93,8 @@ test("fixed-resolution and provider payload rules are centralized by model", () 
   }));
   const longcat = findAvailableVideoModel(longcatCatalog, "longcat-distilled-text-to-video");
   assert.deepEqual(buildPublicVideoCatalog(longcatCatalog).models[0].resolutions, ["720p"]);
+  const longcatPublic = buildPublicVideoCatalog(longcatCatalog).models[0];
+  assert.equal(longcatPublic.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 5).price_toman, 36714);
   assert.equal(validateVideoSelection(longcat, { duration_seconds: 10, resolution: "480p" }).code, "PARAMETER_UNSUPPORTED");
   assert.equal(validateVideoSelection(longcat, { duration_seconds: 10, resolution: "720p" }).ok, true);
   const catalog = normalizeVideoCatalog(fixture({
