@@ -20,22 +20,22 @@ const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
 // established during the tariff review; the same values drive quotes,
 // reservations, and the spendability preflight.
 const GPT_PRICES: Record<string, Record<string, number>> = {
-  "1K": { low: 5.1549, medium: 18.0421, high: 67.0133 },
-  "2K": { low: 7.7323, medium: 33.5067, high: 128.8716 },
-  "4K": { low: 12.8872, medium: 54.1261, high: 213.9269 },
+  "1K": { low: 5.0424, medium: 17.6484, high: 65.5512 },
+  "2K": { low: 7.5636, medium: 32.7756, high: 126.06 },
+  "4K": { low: 12.606, medium: 52.9452, high: 209.2596 },
 };
 
 // Fixed user-facing generation tariffs; values are provider ZHARF before the 5,000 toman margin.
 const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number; quality?: string }> = {
-  "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.8 },
-  "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5 },
-  "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.02 },
-  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.529, quality: "low" },
-  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.039, quality: "low" },
+  "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.7649 },
+  "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5382 },
+  "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.0424 },
+  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.5636, quality: "low" },
+  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.0848, quality: "low" },
 };
 
 const FLUX_PRICES: Record<string, number> = {
-  "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
+  "768": 2.017, "1K": 2.2691, "1.5K": 2.7734, "2K": 3.5297, "4K": 9.0764,
 };
 const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5","2:1","7:5","4:3","5:4","5:7"]);
 const GPT_ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
