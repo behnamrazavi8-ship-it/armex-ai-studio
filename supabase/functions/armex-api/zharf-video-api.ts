@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
-  allowedValues,
   fetchZharfVideoCatalog,
   findAvailableVideoModel,
   modelType,
@@ -642,7 +641,7 @@ export async function handleZharfVideoApi(
     const operations = Array.isArray(found.operations) ? found.operations.map(String) : [];
     if (isV2V && !operations.includes("video-to-video")) return fail("مدل انتخاب‌شده قابلیت V2V را در کاتالوگ زنده ندارد.", 409, cors);
     const selection = validateVideoSelection(found, {
-      duration_seconds: duration, aspect_ratio: aspectRatio, resolution, audio,
+      duration_seconds: duration, aspect_ratio: aspectRatio, resolution, audio, require_audio: isV2V,
     });
     if (!selection.ok) {
       const message = selection.code === "DURATION_UNSUPPORTED"
