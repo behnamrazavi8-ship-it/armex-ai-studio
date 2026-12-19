@@ -5,23 +5,23 @@ import { readFile } from "node:fs/promises";
 const api = await readFile(new URL("../supabase/functions/armex-api/zharf-video-api.ts", import.meta.url), "utf8");
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const pricingEndpoint = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
+const catalogModule = await readFile(new URL("../supabase/functions/_shared/zharf-video-catalog.js", import.meta.url), "utf8");
 
 test("selected live video models are explicitly allow-listed and retain their input modalities", () => {
   for (const id of ["seedance-2-5-flash-text-to-video-basic", "seedance-2-5-flash-image-to-video-basic", "kling-v4-flash-text-to-video", "kling-v4-flash-image-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
-    assert.ok(api.includes(`"${id}"`), `backend missing ${id}`);
-    assert.ok(pricingEndpoint.includes(`"${id}"`), `public catalog missing ${id}`);
+    assert.ok(catalogModule.includes(`"${id}"`), `shared catalog missing ${id}`);
   }
-  assert.match(api, /modelType = \(model: string\) => model\.includes\("image-to-video"\)/);
+  assert.match(catalogModule, /modelType = \(id, row = \{\}\) => id\.includes\("image-to-video"\)/);
   assert.match(api, /model\.startsWith\("minimax-h3-hyper-"\)/);
 });
 
 test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /https:\/\/platform\.zharf\.ai\/v1/);
   assert.match(api, /\/video\/generations/);
-  assert.match(api, /longcat-distilled-text-to-video/);
-  assert.match(api, /wan-3-0-text-to-video/);
-  assert.match(api, /longcat-distilled-image-to-video/);
-  assert.match(api, /longcat-image-to-video/);
+  assert.match(catalogModule, /longcat-distilled-text-to-video/);
+  assert.match(catalogModule, /wan-3-0-text-to-video/);
+  assert.match(catalogModule, /longcat-distilled-image-to-video/);
+  assert.match(catalogModule, /longcat-image-to-video/);
   assert.match(api, /duration_seconds/);
   assert.match(api, /aspect_ratio/);
   assert.match(api, /resolution/);
@@ -77,20 +77,22 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
 });
 
 test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
-  assert.match(api, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
+  assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
   assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
   assert.match(api, /providerCostForModel\(model, record\(found\.pricing\)/);
   assert.match(api, /!\(isT2V && duration === 5\) && maximumProviderCostToman > acceptedProviderCostToman/);
-  assert.match(pricingEndpoint, /id === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26714/);
+  assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
 });
 
 test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
-  assert.ok(api.includes("MARKUP_TOMAN = 10_000"));
-  assert.ok(api.includes('BASE_URL + "/models"'));
-  assert.ok(api.includes("prices_valid_until"));
-  assert.ok(api.includes("media_price_by_duration"));
-  assert.ok(api.includes('pricing.media_unit'));
-  assert.ok(api.includes("ceilDecimalProduct"));
+  assert.ok(catalogModule.includes("VIDEO_MARKUP_TOMAN = 10_000"));
+  assert.ok(catalogModule.includes("include_unavailable=true"));
+  assert.ok(catalogModule.includes("prices_valid_until"));
+  assert.ok(catalogModule.includes("media_price_by_duration"));
+  assert.ok(catalogModule.includes("pricing?.media_unit"));
+  assert.ok(catalogModule.includes("ceilDecimalProduct"));
+  assert.ok(api.includes("fetchZharfVideoCatalog"));
+  assert.ok(api.includes("findAvailableVideoModel"));
   assert.ok(api.includes("providerCost = price"));
   assert.ok(api.includes("price_toman: providerCost + MARKUP_TOMAN"));
   assert.ok(api.includes("provider_cost_exceeds_accepted_quote"));
@@ -535,7 +537,8 @@ test("Zharf T2V has a dedicated provider-generation progress panel below Generat
 
 test("catalog-supported T2V models send the selected resolution except fixed-resolution LongCat", () => {
   assert.match(api, /model\.startsWith\("wan-3-0-"\) \? 2/);
-  assert.match(api, /resolutionValues\.length && \(!resolution \|\| !resolutionValues\.includes\(resolution\)\)/);
+  assert.match(api, /validateVideoSelection\(found/);
+  assert.match(catalogModule, /selectionRequired = key === "audio" \? required : required \|\| options\.length > 0/);
   assert.match(api, /\(\(!isT2V \|\| model !== "longcat-distilled-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
   assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
 });
@@ -545,7 +548,8 @@ test("Zharf live quotes expose and display only the final LOKAL price", async ()
   const pricing = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
-  assert.match(pricing, /price_toman: providerCost \+ MARKUP_TOMAN/);
+  assert.match(pricing, /buildPublicVideoCatalog/);
+  assert.match(catalogModule, /price_toman: providerCost \+ VIDEO_MARKUP_TOMAN/);
   assert.doesNotMatch(pricing, /provider_cost_toman:|markup_toman:/);
   assert.match(studios, /قیمت نهایی LOKAL:/);
   assert.doesNotMatch(studios, /برآورد هزینهٔ ژرف|سهم LOKAL|سقف هزینهٔ ژرف فقط پس از پذیرش درخواست|برداشت اضافه انجام نمی‌شود|رزرو \+format/);
@@ -569,12 +573,11 @@ test("Zharf polling keeps generation stages distinct without showing provider or
 
 
 test("Zharf live duration pricing reads per-clip arrays instead of reusing the base job price", () => {
-  assert.match(pricingEndpoint, /Array\.isArray\(pricing\?\.media_price_by_duration\)/);
-  assert.match(pricingEndpoint, /Number\(item\?\.seconds \?\? item\?\.duration_seconds \?\? item\?\.duration_sec\) === duration/);
-  assert.match(pricingEndpoint, /row\.per_clip_zharf/);
-  assert.match(api, /Array\.isArray\(durationPrices\)/);
-  assert.match(api, /Number\(item\?\.seconds \?\? item\?\.duration_seconds \?\? item\?\.duration_sec\) === duration/);
-  assert.match(api, /row\.per_clip_zharf/);
+  assert.match(catalogModule, /Array\.isArray\(durationPrices\)/);
+  assert.match(catalogModule, /Number\(item\?\.seconds \?\? item\?\.duration_seconds \?\? item\?\.duration_sec\) === duration/);
+  assert.match(catalogModule, /row\.per_clip_zharf/);
+  assert.match(pricingEndpoint, /buildPublicVideoCatalog/);
+  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
 });
 
 test("Zharf I2V creation accepts the live catalog minimum duration for Kling, Seedance, and MiniMax", () => {
