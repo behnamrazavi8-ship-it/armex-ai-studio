@@ -441,13 +441,12 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   setChatImageProgress(1,"در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع…");
   setChatStatus("در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع برای موتور ویرایش…");
   const conversationId=await ensureConversationForAttachment(session);
-  const queued=await callArmexApi(session,"",{action:"edit_image",request_id:crypto.randomUUID(),
+  const queued=await callArmexApi(session,"",{action:"zharf_image_edit",model:"muse-image-edit",request_id:crypto.randomUUID(),
    conversation_id:conversationId,attachment_ids:imageList.map(item=>item.id),prompt});
   if(queued?.success!==true||!queued?.job?.id){
-   if(queued?.code==="daily_quota_exceeded"||queued?.status===429)throw new Error("سهمیه رایگان ویرایش تصویر امروز تمام شده است.");
-   throw new Error(queued?.error||"ثبت درخواست ویرایش تصویر ناموفق بود.");
+   throw new Error(queued?.error||"ثبت درخواست ویرایش تصویر با مدل ژرف ناموفق بود.");
   }
-  setChatImageProgress(2,"درخواست ثبت شد؛ موتور FLUX.2 Klein در حال ویرایش تصویر است…");
+  setChatImageProgress(2,"درخواست ثبت شد؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
   const started=Date.now();
   while(Date.now()-started<240000){
    await new Promise(resolve=>setTimeout(resolve,3000));
@@ -461,8 +460,8 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     if(/CF_3030|OUTPUT_FLAGGED|PROVIDER_FLAGGED/i.test(code))throw new Error("این ترکیب تصویر و متن توسط فیلتر ایمنی مدل پذیرفته نشد. این پیام لزوماً به معنی نامناسب بودن تصویر نیست؛ متن درخواست یا تصویر مرجع را کمی تغییر بده و دوباره تلاش کن.");
     throw new Error("موتور ویرایش نتوانست تصویر را پردازش کند. لطفاً دوباره تلاش کن.");
    }
-   setChatImageProgress(2,job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
-   setChatStatus(job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
+   setChatImageProgress(2,job.status==="processing"?"مدل تجاری ژرف در حال ویرایش تصویر است…":"درخواست ویرایش تصویر ژرف در صف پردازش است…");
+   setChatStatus(job.status==="processing"?"مدل تجاری ژرف در حال ویرایش تصویر است…":"درخواست ویرایش تصویر ژرف در صف پردازش است…");
   }
   throw new Error("پردازش تصویر طول کشید؛ نتیجه را از تاریخچه ویرایش تصویر پیگیری کن.");
  };
