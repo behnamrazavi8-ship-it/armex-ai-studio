@@ -24,7 +24,8 @@ function safeProviderFailureDetail(payload: Row): string | null {
   const candidates = [
     error.code, error.type, error.message, error.reason, error.detail,
     typeof payload.error === "string" ? payload.error : null,
-    payload.error_description, payload.message, payload.reason,
+    payload.error_code, payload.error_message, payload.error_description,
+    payload.failure_reason, payload.message_fa, payload.code, payload.detail, payload.message, payload.reason,
   ];
   const parts = [...new Set(candidates.map((value) => typeof value === "string" ? value.trim() : "")
     .filter(Boolean))].slice(0, 3);
@@ -254,6 +255,16 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
   try {
     const models = await getCatalog(), model = models.find((item) => String(item.id) === modelId && taskMatches(item, task));
     if (!model) return fail("مدل در کاتالوگ زندهٔ ژرف برای این قابلیت موجود نیست.", 400, cors);
+    const modelParams = object(model.params) || {};
+    const allowedDurations = asStrings(modelParams.duration_seconds || modelParams.duration)
+      .map(Number).filter((value) => Number.isInteger(value) && value > 0);
+    if ((task === "music" || task === "effects") && duration > 0 &&
+        allowedDurations.length && !allowedDurations.includes(duration)) {
+      return fail("مدت انتخاب‌شده در گزینه‌های همین مدل ژرف نیست؛ هیچ اعتباری رزرو نشد.", 400, cors);
+    }
+    if (task === "music" && body.instrumental === true && modelParams.force_instrumental === undefined) {
+      return fail("این مدل حالت بی‌کلام را پشتیبانی نمی‌کند؛ هیچ اعتباری رزرو نشد.", 400, cors);
+    }
     const price = priceFor(task, model, { text, duration_seconds: duration });
     if (!price) return fail("تعرفهٔ این درخواست قابل محاسبه نیست؛ هیچ اعتباری رزرو نشد.", 422, cors);
     let params: Row = { duration_seconds: duration, response_format: String(body.response_format || "mp3") };
@@ -319,7 +330,7 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
       return json({ success: true, job: { id: localId, status: settled.billingReview ? "billing_review" : "completed",
         transcript, final_cost_toman: settled.final_cost_toman } }, settled.billingReview ? 202 : 200, cors);
     }
-    const modelParams = object(model.params) || {};    const voice = String(body.voice || "");
+    const voice = String(body.voice || "");
     if (voice && !asStrings(modelParams.voice || modelParams.voices || model.voices).includes(voice)) {
       await failJob(db, localId, "unsupported_voice"); return fail("صدای انتخاب‌شده در مشخصات مدل موجود نیست؛ اعتبار آزاد شد.", 400, cors);
     }
@@ -351,10 +362,22 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
       return json({ success: true, job: { id: localId, status: settled.billingReview ? "billing_review" : "completed",
         audio_url: await sign(db, path), mime_type: mime, final_cost_toman: settled.final_cost_toman } }, settled.billingReview ? 202 : 200, cors);
     }
-    const payload: Row = { model: modelId, prompt: text, text, duration_seconds: duration,
-      ...(voice ? { voice } : {}), ...(body.response_format ? { format: String(body.response_format) } : {}), ...(modelParams.language && body.language ? { language: String(body.language) } : {}),
-      ...(typeof body.instrumental === "boolean" ? { instrumental: body.instrumental } : {}),
-      ...(typeof body.lyrics === "string" ? { lyrics: body.lyrics.slice(0, 5000) } : {}) };
+    // Zharf's music API accepts prompt, duration_seconds, lyrics_prompt,
+    // force_instrumental, voice and seed. Do not send UI-only fields such as
+    // text, response_format/format, volume or the legacy instrumental/lyrics names.
+    const payload: Row = {
+      model: modelId,
+      prompt: text,
+      ...(duration > 0 ? { duration_seconds: duration } : {}),
+      ...(typeof body.lyrics === "string" && body.lyrics.trim()
+        ? { lyrics_prompt: body.lyrics.trim().slice(0, 5000) } : {}),
+      ...(typeof body.instrumental === "boolean" && modelParams.force_instrumental !== undefined
+        ? { force_instrumental: body.instrumental } : {}),
+      ...(voice ? { voice } : {}),
+      ...(modelParams.seed !== undefined && body.seed !== null && body.seed !== undefined &&
+          body.seed !== "" && Number.isSafeInteger(Number(body.seed))
+        ? { seed: Number(body.seed) } : {}),
+    };
     const response = await provider(apiKey, "/music/generations", { method: "POST", headers: {
       "Content-Type": "application/json", "Idempotency-Key": localId,
     }, body: JSON.stringify(payload) });
@@ -366,7 +389,17 @@ async function create(db: SupabaseClient, userId: string, body: Row, cors: Heade
         if (!error && data === true) return json({ success: true, job: { id: localId, status: "processing" }, provider_job_id: providerId }, 202, cors);
       }
       if (response.status >= 400 && response.status < 500 && ![408, 409, 429].includes(response.status)) {
-        await failJob(db, localId, "provider_rejected_" + response.status); return fail("ژرف درخواست تولید را نپذیرفت؛ اعتبار آزاد شد.", 502, cors);
+        const errorDetail = safeProviderFailureDetail(result || {});
+        if (errorDetail) {
+          const { error: detailError } = await db.from("armex_zharf_audio_jobs")
+            .update({ error_detail: errorDetail, updated_at: new Date().toISOString() })
+            .eq("id", localId).eq("user_id", userId);
+          if (detailError) console.error("Zharf audio rejection detail persistence failed", { jobId: localId });
+        }
+        await failJob(db, localId, "provider_rejected_" + response.status);
+        return fail(errorDetail
+          ? "ژرف درخواست تولید را نپذیرفت: " + errorDetail + "؛ اعتبار آزاد شد."
+          : "ژرف درخواست تولید را نپذیرفت؛ اعتبار آزاد شد.", 502, cors);
       }
       await db.rpc("armex_mark_zharf_audio_submission", { p_job_id: localId, p_status: "submission_unknown", p_error_code: "provider_http_" + response.status });
       return json({ success: false, job: { id: localId, status: "submission_unknown" }, error: "پاسخ قطعی از ژرف دریافت نشد؛ رزرو حفظ شد." }, 503, cors);
