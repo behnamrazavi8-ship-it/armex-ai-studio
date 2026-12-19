@@ -56,18 +56,15 @@ test("generation is dispatched to Supabase Edge Functions, not Weblines", async 
   assert.doesNotMatch(worker, /weblines|lokal-ai-medium-worker/i);
 });
 
-test("daily quota status is visible and FLUX UI no longer advertises 5000 toman", async () => {
+test("Cloudflare free image generation is no longer offered; Zharf commercial models are the user-facing path", async () => {
   const api = await read("../supabase/functions/armex-api/index.ts");
   const html = await read("../index.html");
 
-  assert.match(api, /image_generation_quota/);
-  assert.match(api, /armex_get_cloudflare_ai_quota/);
-  assert.match(html, /سهمیه مشترک روزانه Cloudflare/);
-  assert.match(html, /بدون کسر از کیف پول/);
-  assert.match(html, /id="generateImage" type="button" disabled/);
-  assert.match(html, /نسخه جدید سهمیه هنوز روی سرور فعال نیست/);
-  assert.match(html, /imageQuotaReady=false/);
-  assert.match(html, /imageQuotaRemaining<=0/);
-  assert.doesNotMatch(html, /هزینه هر تصویر: ۵٬۰۰۰ تومان/);
-  assert.doesNotMatch(html, /ساخت تصویر · ۵٬۰۰۰ تومان/);
+  assert.match(api, /مدل رایگان Cloudflare برای تولید تصویر غیرفعال شده است/);
+  assert.match(html, /مدل‌های تجاری ژرف فعال‌اند؛ تولید تصویر از سهمیه روزانه Cloudflare استفاده نمی‌کند/);
+  assert.doesNotMatch(html, /<option value="flux-schnell"/);
+  assert.match(html, /<option value="gpt-image-2">GPT Image 2 · ژرف/);
+  assert.match(html, /action:"zharf_image_quote"/);
+  assert.doesNotMatch(html, /سهمیه روزانهٔ مشترک Cloudflare/);
+  assert.doesNotMatch(html, /ساخت تصویر · سهمیه روزانه/);
 });
