@@ -33,7 +33,8 @@ export const rowsFrom = (payload) => {
 
 export const numericValues = (value) => {
   if (Array.isArray(value)) {
-    return value.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n <= 120);
+    return value.map((item) => Number(typeof item === "object" && item ? item.value : item))
+      .filter((n) => Number.isInteger(n) && n > 0 && n <= 120);
   }
   const row = objectRecord(value);
   for (const key of ["enum", "options", "values", "allowed_values"]) {
