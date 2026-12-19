@@ -110,3 +110,9 @@ test("ambiguous Zharf video submissions do not display a generation animation or
   assert.doesNotMatch(unconfirmedBranch, /void poll\(/);
   assert.match(ambiguousBranch, /latestAmbiguous\.provider_job_confirmed === true/);
 });
+
+test("paid Zharf Image Editor server accepts the standard RFC 4122 UUID layout", async () => {
+  const zharfEditApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
+  assert.match(zharfEditApi, /\[89ab\]\[0-9a-f\]\{3\}-\[0-9a-f\]\{12\}/i);
+  assert.doesNotMatch(zharfEditApi, /\[89ab\]\[0-9a-f\]\{12\}/i);
+});
