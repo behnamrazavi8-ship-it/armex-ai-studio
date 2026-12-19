@@ -604,7 +604,7 @@ test("Zharf exposes the accepted provider estimate and clearly separates rejecte
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   assert.match(api, /provider_max_cost_zharf: providerMaxCostZharf/);
   assert.match(api, /provider_max_cost_toman: providerMaxCostToman/);
-  assert.match(api, /up to\\s\+\(\[0-9\]\+\(\?:\\\.[0-9]\+\)\?\)\\s\+ZHARF/i);
+  assert.ok(api.includes(String.raw`/up to\s+([0-9]+(?:\.[0-9]+)?)\s+ZHARF/i`));
   assert.match(api, /provider_estimated_cost_toman: local\.provider_estimated_cost_zharf/);
   assert.match(studios, /تخمین تأییدشده ژرف/);
   assert.match(studios, /سقف اعلام‌شده ژرف/);
