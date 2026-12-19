@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
-  durationBoundsForModel,
   fetchZharfVideoCatalog,
   findAvailableVideoModel,
   modelType,
