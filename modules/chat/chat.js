@@ -461,7 +461,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    if(job.status==="completed"&&job.image_url){setChatImageProgress(3,"ویرایش تمام شد؛ خروجی در حال انتقال به تاریخچه گفتگو است…");return job.image_url;}
    if(job.status==="failed"){
     const code=String(job.error_code||"");
-    if(/429|quota|capacity/i.test(code))throw new Error("ظرفیت رایگان موتور ویرایش تصویر فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن.");
+    if(/429|quota|capacity/i.test(code))throw new Error("ظرفیت مدل تجاری ژرف برای ویرایش تصویر فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن.");
     if(/CF_3030|OUTPUT_FLAGGED|PROVIDER_FLAGGED/i.test(code))throw new Error("این ترکیب تصویر و متن توسط فیلتر ایمنی مدل پذیرفته نشد. این پیام لزوماً به معنی نامناسب بودن تصویر نیست؛ متن درخواست یا تصویر مرجع را کمی تغییر بده و دوباره تلاش کن.");
     throw new Error("موتور ویرایش نتوانست تصویر را پردازش کند. لطفاً دوباره تلاش کن.");
    }
