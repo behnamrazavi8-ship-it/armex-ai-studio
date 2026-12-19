@@ -191,7 +191,7 @@ export const costFor = (pricing, duration, resolution = "") => {
 export const providerCostForModel = (model, pricing, duration, resolution = "") =>
   model === "longcat-distilled-text-to-video" && duration === 5
     ? 26_714
-    : costFor(pricing, duration, resolution);
+    : costFor(pricing, duration, resolution || MODEL_REQUEST_CONTRACTS[model]?.fixed_resolution || "");
 
 export const catalogFreshness = (root, now = Date.now()) => {
   const raw = typeof root?.prices_valid_until === "string" ? root.prices_valid_until : "";
@@ -294,7 +294,7 @@ export const buildPublicVideoCatalog = (catalog) => {
         : Array.from({ length: durationBounds.max - durationBounds.min + 1 }, (_, index) => durationBounds.min + index)
       : [];
     const resolutions = formatParam(params, "resolution");
-    const defaultResolution = resolutions[0] || "";
+    const defaultResolution = resolutions[0] || MODEL_REQUEST_CONTRACTS[id]?.fixed_resolution || "";
     const quotes = durations.map((duration) => {
       const providerCost = providerCostForModel(id, pricing, duration, defaultResolution);
       return providerCost == null ? null : {
