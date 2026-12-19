@@ -474,17 +474,20 @@ export async function handleZharfAudioApi(db: SupabaseClient, userId: string, ac
     return json({ success: true }, 200, cors);
   }
   if (action === "zharf_audio_history") {
-    let historyQuery = await db.from("armex_zharf_audio_jobs")
+    const primaryHistory = await db.from("armex_zharf_audio_jobs")
       .select("id,task,model,status,transcript_text,output_storage_path,output_mime_type,final_cost_toman,error_code,error_detail,created_at")
       .eq("user_id", userId).order("created_at", { ascending: false }).limit(40);
+    let data = primaryHistory.data as Row[] | null;
+    let historyError = primaryHistory.error;
     // Keep history readable on an environment where the additive diagnostics migration is not applied yet.
-    if (historyQuery.error && /error_detail/i.test(historyQuery.error.message || "")) {
-      historyQuery = await db.from("armex_zharf_audio_jobs")
+    if (historyError && /error_detail/i.test(historyError.message || "")) {
+      const fallbackHistory = await db.from("armex_zharf_audio_jobs")
         .select("id,task,model,status,transcript_text,output_storage_path,output_mime_type,final_cost_toman,error_code,created_at")
         .eq("user_id", userId).order("created_at", { ascending: false }).limit(40);
+      data = fallbackHistory.data as Row[] | null;
+      historyError = fallbackHistory.error;
     }
-    const { data, error } = historyQuery;
-    if (error) return fail("کتابخانهٔ صدا در دسترس نیست.", 503, cors);
+    if (historyError) return fail("کتابخانهٔ صدا در دسترس نیست.", 503, cors);
     const jobs = await Promise.all((data || []).map(async (item: Row) => ({
       id: item.id, task: item.task, model: item.model, status: item.status, transcript: item.transcript_text,
       audio_url: item.output_storage_path ? await sign(db, String(item.output_storage_path)).catch(() => null) : null,
