@@ -149,7 +149,7 @@ test("Wan 3.0 T2V appears alongside LongCat with live duration and per-resolutio
   const backend = await readFile("supabase/functions/armex-api/zharf-video-api.ts", "utf8");
   assert.match(catalogModule, /"wan-3-0-text-to-video"/);
   assert.match(catalogModule, /durationBoundsForModel/);
-  assert.match(catalogModule, /costFor\(pricing, duration, resolution\)/);
+  assert.match(catalogModule, /providerCostForModel\(id, pricing, duration, resolution\)/);
   assert.match(catalogModule, /prices_by_duration/);
   assert.match(catalogModule, /"wan-3-0-text-to-video": \{ min: 2, max: 30 \}/);
   assert.match(backend, /findAvailableVideoModel/);
