@@ -105,21 +105,25 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (!target) return;
     if (!model || !rate) {
       target.textContent = "تعرفهٔ زنده برای این وضوح در دسترس نیست.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     if (!durationSeconds) {
       target.textContent = "ویدئوی ۴ تا ۳۰ ثانیه‌ای MP4 را انتخاب کن تا قیمت دقیق محاسبه شود.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
     if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) {
       target.textContent = "قیمت نهایی برای این مدت در دسترس نیست.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     target.textContent = "قیمت نهایی LOKAL برای این ویدئو: " + format(quote.price_toman) + " تومان";
+    target.dataset.acceptedPriceToman = String(quote.price_toman);
     if (button) button.disabled = false;
   };
   const renderCatalog = () => {
@@ -270,6 +274,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         }
         return;
       }
+      const displayedAcceptedPrice = Number($(ui.price)?.dataset.acceptedPriceToman);
       await loadCatalog();
       const model = selectedModel();
       if (!model || model.id !== "seedance-2-5-video-edit") {
@@ -291,6 +296,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const quote = rate.prices_by_duration?.find((item) => Number(item.duration_seconds) === durationSeconds);
       if (!quote || !Number.isSafeInteger(Number(quote.price_toman))) throw new Error("قیمت نهایی برای این مدت در دسترس نیست.");
       const estimatedTotal = Number(quote.price_toman);
+      if (!Number.isSafeInteger(displayedAcceptedPrice) || displayedAcceptedPrice !== estimatedTotal) {
+        renderPrice();
+        throw new Error("تعرفه از زمان نمایش به‌روزرسانی شده است؛ قیمت جدید را بررسی کن و دوباره دکمهٔ ویرایش را بزن.");
+      }
       setStatus("در حال آپلود امن و ثبت درخواست…");
       const inputVideoPath = await uploadVideo(session, file);
       const requestId = crypto.randomUUID();
@@ -317,7 +326,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
-      if (error?.payload?.error_code === "zharf_quote_changed") clearPending(session?.user?.id || "");
+      if (error?.payload?.error_code === "zharf_quote_changed") {
+        clearPending(session?.user?.id || "");
+        try { await loadCatalog(); renderPrice(); } catch { /* retain the explicit no-reservation warning */ }
+      }
       setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
       button.disabled = false;
       if (error?.status === 402) {
