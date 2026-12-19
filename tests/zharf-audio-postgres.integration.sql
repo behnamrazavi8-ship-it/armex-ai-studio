@@ -7,6 +7,10 @@ declare
  v_req constant uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  v_job uuid; v_result jsonb; v_balance bigint; v_ok boolean; v_count integer;
 begin
+ if not exists (
+   select 1 from information_schema.columns
+   where table_schema='public' and table_name='armex_zharf_audio_jobs' and column_name='error_detail'
+ ) then raise exception 'audio provider error detail column missing'; end if;
  v_result:=public.armex_reserve_zharf_audio_job(v_user,v_req,'tts','kokoro-tts','hello','{"voice":"af_heart"}'::jsonb,18000);
  if v_result->>'success'<>'true' then raise exception 'audio reservation failed: %',v_result; end if;
  v_job:=(v_result->>'job_id')::uuid;
