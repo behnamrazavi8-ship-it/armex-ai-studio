@@ -19,7 +19,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <select id="ie-model" class="input ie-model-select">
             <option value="flux-free">FLUX.2 Klein 4B · رایگان</option>
             <option value="muse-image-edit">Muse Image · ۱۰٬۰۴۳ تومان</option>
-            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۲٬۵۷۶ تومان</option>
+            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۵٬۸۳۰ تومان</option>
             <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۵۶۶ تومان</option>
             <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۸۵ تومان</option>
             <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۱۲۸ تومان</option>
@@ -244,7 +244,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
   };
   const EDIT_MODEL_RATES = {
     "muse-image-edit": { providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
-    "seedream-v5-5-edit": { providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0 },
+    "seedream-v5-5-edit": { providerZharf: 10.83, inputImageZharf: 0.011999, inputImagesIncluded: 1 },
     "grok-imagine-edit": { providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
     "gpt-image-2-5-sunburst-edit": { providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
     "minimax-h3-image-edit": { providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
