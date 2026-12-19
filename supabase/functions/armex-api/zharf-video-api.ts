@@ -775,9 +775,11 @@ export async function handleZharfVideoApi(
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
-          // LongCat Distilled T2V is fixed at 720p; Wan 3.0 T2V accepts the
-          // catalog-selected resolution and must receive it in the provider request.
-          ...((!isT2V || model === "wan-3-0-text-to-video") && resolution ? { resolution } : {}),
+          // LongCat Distilled T2V is fixed at 720p. Other models that expose
+          // resolution in the live catalog must receive the same selection used
+          // for pricing and reservation; otherwise the provider may use a more
+          // expensive default resolution than the amount the user approved.
+          ...((!isT2V || model !== "longcat-distilled-text-to-video") && resolution ? { resolution } : {}),
           ...(isI2V ? { image_url: imageUrl } : {}),
         }),
       signal: AbortSignal.timeout(30000),
