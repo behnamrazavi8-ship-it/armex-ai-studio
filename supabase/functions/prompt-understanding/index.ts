@@ -78,6 +78,8 @@ const handle = async (request: Request): Promise<Response> => {
   const db = context?.supabaseAdmin;
   if (authError || !userId || !db) return fail(authError?.message || "Invalid or expired session", authError?.status || 401, cors);
 
+  return fail("مسیر قدیمی GPT-4o-mini بازنشسته شده است؛ از مدل تجاری ژرف در Prompt Lab استفاده کن.", 410, cors);
+
   let rawBody = "";
   let body: Record<string, unknown>;
   try {
