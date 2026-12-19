@@ -13,13 +13,15 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  assert.match(module, /lokal:ai-prompt-result/);
  assert.match(module, /factory-send-image/);
  assert.match(html, /action=conversation&id=/);
- assert.match(html, /requestBody\.image_urls=freshImageUrls/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
+ assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
  assert.match(css, /prompt-factory-layout/);
 });
 test("Prompt Factory disables reference-image forwarding while Terra is text-only", async () => {
  const html = await read("index.html");
  assert.match(html, /action=conversation&id=/);
- assert.match(html, /requestBody\.image_urls=freshImageUrls/);
+ assert.match(html, /promptReferenceImageButton" type="button" disabled/);
+ assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
 });
 test("Staging Prompt Intelligence allows the verified preview origin", async () => {
  const source = await read("supabase/staging/functions/prompt-understanding/index.ts");
@@ -55,8 +57,8 @@ test("Zharf Terra is the only Prompt Lab model and remains isolated to Prompt Fa
  const promptPage = html.match(/<section class="page" id="page-prompt">([\s\S]*?)<\/section>/)?.[1] || "";
  const imagePage = html.match(/<section class="page" id="page-image">([\s\S]*?)<\/section>/)?.[1] || "";
  assert.match(promptPage, /id="promptModel"/);
- assert.match(promptPage, /<option value="cloudflare-glm" selected>GLM-4\.7-Flash · پیش‌فرض رایگان · فقط متنی<\/option>/);
- assert.match(promptPage, /value="openrouter">GPT-4o-mini · جایگزین با پشتیبانی تصویر/);
+ assert.match(promptPage, /<option value="zharf-terra" selected>GPT-6\.1 Terra/);
+ assert.doesNotMatch(promptPage, /cloudflare-glm|openrouter|GPT-4o-mini|GLM-4\.7/);
  assert.match(promptPage, /مدل تحلیل هوشمند/);
  assert.doesNotMatch(promptPage, /آزمایشی/);
  assert.doesNotMatch(imagePage, /promptModel|cloudflare-glm/);
