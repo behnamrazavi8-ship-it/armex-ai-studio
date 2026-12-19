@@ -1,4 +1,4 @@
-const MODEL_LABEL = "FLUX.2 Klein 4B";
+const MODEL_LABEL = "Muse Image";
 const STYLE_ID = "lokal-image-editor-styles";
 
 export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) {
@@ -11,20 +11,20 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     <div class="welcome"><div class="eyebrow">LOKAL AI · IMAGE EDITOR</div><h1>ویرایش هوشمند تصویر</h1>
       <p class="muted-copy">عکس را وارد کن، تغییر دلخواهت را توضیح بده و نسخه ویرایش‌شده را دریافت کن. موتور تا حد ممکن سوژه و جزئیات ناخواسته را حفظ می‌کند.</p></div>
     <div class="ie-shell">
-      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>FLUX.2 Klein رایگان با سهمیه روزانه؛ مدل‌های پیشرفته با هزینه مشخص</small></div>
+      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>مدل‌های تجاری ژرف؛ بدون وابستگی به سهمیه روزانه Cloudflare</small></div>
         <div class="ie-quota"><span id="ie-quota-label">در حال بررسی سهمیه…</span><div class="ie-meter"><i id="ie-quota-meter"></i></div></div></div>
       <div class="ie-grid">
         <div class="ie-input-panel">
           <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
           <select id="ie-model" class="input ie-model-select">
-            <option value="flux-free">FLUX.2 Klein 4B · رایگان</option>
-            <option value="muse-image-edit">Muse Image · ۱۰٬۰۴۳ تومان</option>
+            
+            <option value="muse-image-edit" selected>Muse Image · ۱۰٬۰۴۳ تومان</option>
             <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۵٬۸۳۰ تومان</option>
             <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۵۶۶ تومان</option>
             <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۸۵ تومان</option>
             <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۱۲۸ تومان</option>
           </select>
-          <div class="ie-preserve" id="ie-model-price">ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند.</div>
+          <div class="ie-preserve" id="ie-model-price">هزینه ویرایش با مدل Muse Image: ۱۰٬۰۴۳ تومان.</div>
           <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
           <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
             <span class="ie-upload-icon">＋</span><b>ارسال هم‌زمان تا ۳ تصویر</b><small>JPG، PNG یا WebP · انتخاب چند عکس در یک مرحله</small>
@@ -32,7 +32,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <label class="ie-label" for="ie-prompt">۲. دقیقاً چه تغییری می‌خواهی؟</label>
           <textarea id="ie-prompt" class="textarea ie-prompt" maxlength="1600" placeholder="مثلاً: پس‌زمینه را کاملاً سفید کن، نور و سایه طبیعی بماند و تمام جزئیات سوژه بدون تغییر حفظ شود."></textarea>
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
-          <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش رایگان</button>
+          <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش · ۱۰٬۰۴۳ تومان</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
           <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="ie-progress-head"><b>روند ویرایش تصویر</b><small id="ie-progress-stage">مرحله ۱ از ۳</small></div><div class="ie-progress-steps"><span data-ie-step="1">۱ · بارگذاری امن</span><span data-ie-step="2">۲ · پردازش هوش مصنوعی</span><span data-ie-step="3">۳ · آماده‌سازی خروجی</span></div><div class="ie-progress-track"><i id="ie-progress-fill"></i></div><small class="ie-progress-note" id="ie-progress-note">در حال آماده‌سازی…</small></div>
         </div>
@@ -46,7 +46,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
         </div>
       </div>
       <div class="ie-history-wrap"><div class="ie-history-head"><strong>تاریخچه ویرایش‌ها</strong><button class="btn btn-ghost btn-small" id="ie-refresh-history" type="button">به‌روزرسانی</button></div><div class="ie-history" id="ie-history"><small>تاریخچه پس از ورود بارگذاری می‌شود.</small></div></div>
-      <small class="ie-footnote" id="ie-model-footnote">مدل: ${MODEL_LABEL} · سهمیه روزانه به وقت UTC بازنشانی می‌شود. اگر سهمیه رایگان مشترک Cloudflare تمام شود، پردازش متوقف می‌شود و به سرویس پولی دیگری منتقل نخواهد شد.</small>
+      <small class="ie-footnote" id="ie-model-footnote">مدل فعال: ${MODEL_LABEL} · تعرفه پیش از ثبت درخواست نمایش داده می‌شود.</small>
     </div>`;
   main.append(page);
 
@@ -223,24 +223,12 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
   const say = (message, bad = false) => { status.textContent = message; status.style.color = bad ? "#ff9c9c" : "#9bb9c1"; };
   const updateQuota = async () => {
     const session = await getSession();
-    if (!session) { hasSession = false; quotaRemaining = 0; cloudflareRemainingNeurons = 0; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; submit.disabled = true; return; }
-    hasSession = true;
-    try {
-      const q = await callArmexApi(session, "?action=image_edit_quota");
-      quotaRemaining = Number(q.remaining || 0);
-      const cloudflareStatus = q.cloudflare_daily_quota?.analytics_status || "pending";
-      cloudflareRemainingNeurons = Number(q.cloudflare_daily_quota?.remaining_neurons || 0);
-      const cloudflareLabel = cloudflareStatus === "stale" ? "همگام‌سازی قدیمی"
-        : cloudflareStatus === "pending" ? "در انتظار همگام‌سازی"
-        : `${cloudflareRemainingNeurons.toLocaleString("fa-IR")} نورون باقی‌مانده`;
-      quotaLabel.textContent = `ویرایش: ${q.used}/${q.limit} · Cloudflare: ${cloudflareLabel}`;
-      meter.style.width = Math.min(100, Number(q.used || 0) / 5 * 100) + "%";
-      if (!quotaRemaining) say("سهمیه رایگان امروز تمام شده است؛ سهمیه بعد از بازنشانی UTC دوباره فعال می‌شود.");
-      refreshButton();
-    } catch (error) {
-      quotaLabel.textContent = "سهمیه هنوز آماده نیست";
-      say(error.message || "خواندن سهمیه ناموفق بود.", true);
-    }
+    hasSession = Boolean(session);
+    if (quotaLabel) quotaLabel.textContent = session
+      ? "مدل‌های تجاری ژرف فعال‌اند؛ سهمیه روزانه Cloudflare اعمال نمی‌شود."
+      : "برای استفاده از ویرایشگر وارد حساب شو";
+    if (meter) meter.style.width = "0%";
+    refreshButton();
   };
   const EDIT_MODEL_RATES = {
     "muse-image-edit": { providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
@@ -264,22 +252,17 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     "minimax-h3-image-edit": "MiniMax H3 Image Edit",
   };
   const formatToman = (value) => Number(value).toLocaleString("fa-IR");
-  const isFreeModel = () => !modelSelect || modelSelect.value === "flux-free";
+  const isFreeModel = () => false;
   const updateSelectedModel = () => {
-    const free = isFreeModel();
     const inputCount = Math.max(1, selectedFiles.length);
-    const price = editModelPrice(modelSelect?.value, inputCount);
-    if (modelPrice) modelPrice.textContent = free
-      ? "ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند."
-      : "هزینه نهایی با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
-    if (submit) submit.textContent = free ? "شروع ویرایش رایگان" : "شروع ویرایش · " + formatToman(price) + " تومان";
-    if (modelFootnote) modelFootnote.textContent = free
-      ? "مدل: " + MODEL_LABEL + " · سهمیه روزانه به وقت UTC بازنشانی می‌شود. در صورت اتمام سهمیه، پردازش متوقف می‌شود."
-      : "مدل فعال: " + EDIT_MODEL_LABELS[modelSelect.value] + " · هزینه نهایی این درخواست با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
+    const price = editModelPrice(modelSelect?.value || "muse-image-edit", inputCount);
+    if (modelPrice) modelPrice.textContent = "هزینه نهایی با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
+    if (submit) submit.textContent = "شروع ویرایش · " + formatToman(price) + " تومان";
+    if (modelFootnote) modelFootnote.textContent = "مدل فعال: " + (EDIT_MODEL_LABELS[modelSelect?.value] || MODEL_LABEL) + " · هزینه نهایی این درخواست با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
     refreshButton();
   };
   const refreshButton = () => {
-    const quotaBlocked = isFreeModel() && (quotaRemaining <= 0 || cloudflareRemainingNeurons <= 0);
+    const quotaBlocked = false;
     submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaBlocked;
   };
   modelSelect?.addEventListener("change", updateSelectedModel);
@@ -561,8 +544,8 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     try {
       const { conversationId, attachments } = await uploadEditorImages(session);
       setProgress(1, "تصاویر با موفقیت بارگذاری شدند؛ درخواست در حال ثبت است…");
-      const selectedModel = modelSelect?.value || "flux-free";
-      const paid = selectedModel !== "flux-free";
+      const selectedModel = modelSelect?.value || "muse-image-edit";
+      const paid = true;
       const requestId = createEditRequestId();
       const pending = {
         request_id: requestId, job_id: "", prompt, model: selectedModel, paid,
@@ -591,7 +574,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
         clearPendingEdit(session.user.id);
       }
       const friendly = raw.includes("IMAGE_EDIT_PROVIDER_HTTP_429")
-        ? "ظرفیت یا سهمیه رایگان Cloudflare فعلاً در دسترس نیست. هیچ سرویس پولی جایگزین نمی‌شود؛ بعداً دوباره تلاش کن."
+        ? "مدل ویرایش تجاری ژرف فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."
         : raw.includes("IMAGE_EDIT_PROVIDER_HTTP_5")
         ? "سرویس رایگان ویرایش تصویر موقتاً پاسخ نمی‌دهد؛ بعداً دوباره تلاش کن."
         : raw || "ویرایش تصویر ناموفق بود.";
