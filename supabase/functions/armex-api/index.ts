@@ -1293,7 +1293,7 @@ const handle = async (request: Request): Promise<Response> => {
     return await handleImageEditApi(db, userId, "edit_image", body, "", cloudflareAccountId, cloudflareApiToken, cors);
   }
 
-  if (body.action === "zharf_image_edit") {
+  if (body.action === "zharf_image_edit" || body.action === "zharf_image_edit_quote") {
     return await handleZharfImageEditApi(db, userId, body, cors);
   }
 
