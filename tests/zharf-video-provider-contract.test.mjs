@@ -223,7 +223,9 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(studios, /const ambiguousJobs = recent\.jobs\.filter\(\(job\) => \["submitting", "submission_unknown"\]\.includes\(job\.status\)\)/);
   assert.match(studios, /const latestAmbiguous = ambiguousJobs\[0\]/);
   assert.match(studios, /modelSelect\.value = latestAmbiguous\.model/);
-  assert.match(studios, /button\.disabled = latestAmbiguous\.provider_job_confirmed === true \|\| ageMinutes < 15/);
+  assert.match(studios, /ageMs < 15 \* 60 \* 1000/);
+  assert.match(studios, /manualReviewT2vJob = latestAmbiguous/);
+  assert.doesNotMatch(studios, /مدل و تنظیمات قبلی بازیابی شد؛ می‌توانی درخواست جدید را فقط پس از تأیید هشدار ریسک شروع کنی/);
   assert.match(studios, /provider_job_confirmed === true/);
   assert.match(studios, /void poll\(config, latestAmbiguous\.id, session, "t2v", latestAmbiguous\.created_at\)/);
   assert.match(studios, /درخواست تازه‌ای ارسال نمی‌شود/);
