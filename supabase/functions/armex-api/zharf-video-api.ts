@@ -819,7 +819,7 @@ export async function handleZharfVideoApi(
         if (response.status === 402) {
           // Zharf may include its rejected request ceiling in the structured message.
           // Preserve it as a provider ceiling (never as an estimate or final charge).
-          const ceilingMatch = providerError.message.match(/up to\\s+([0-9]+(?:\\.[0-9]+)?)\\s+ZHARF/i);
+          const ceilingMatch = providerError.message.match(/up to\s+([0-9]+(?:\.[0-9]+)?)\s+ZHARF/i);
           const providerMaxCostZharf = ceilingMatch ? ceilingMatch[1] : null;
           const providerMaxCostToman = providerMaxCostZharf === null ? null : ceilDecimalProduct(providerMaxCostZharf, 1000);
           return json({
