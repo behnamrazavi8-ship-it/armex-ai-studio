@@ -125,6 +125,26 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     }
     return model?.durations?.find((item) => Number(item.duration_seconds) === duration) || null;
   };
+  const renderProviderCost = (config, job) => {
+    const target = $(config.price);
+    if (!target || !job || config !== studios.t2v) return;
+    const estimate = Number(job.provider_estimated_cost_toman);
+    const ceiling = Number(job.provider_max_cost_toman);
+    const finalCost = Number(job.final_cost_toman);
+    const lines = [];
+    if (Number.isFinite(estimate) && estimate >= 0) lines.push("تخمین تأییدشده ژرف: " + format(estimate) + " تومان");
+    if (Number.isFinite(ceiling) && ceiling >= 0) lines.push("سقف اعلام‌شده ژرف: " + format(ceiling) + " تومان");
+    if (Number.isFinite(finalCost) && finalCost >= 0) lines.push("هزینه نهایی ثبت‌شده: " + format(finalCost) + " تومان");
+    if (!lines.length) return;
+    target.textContent += " · " + lines.join(" · ");
+    target.dataset.providerCostShown = String(job.id || "current");
+  };
+  const renderProviderRejectionCeiling = (config, payload) => {
+    const target = $(config.price);
+    const ceiling = Number(payload?.provider_max_cost_toman);
+    if (!target || config !== studios.t2v || !Number.isFinite(ceiling) || ceiling < 0) return;
+    target.textContent += " · سقف هزینه‌ای که ژرف برای این درخواست اعلام کرد: " + format(ceiling) + " تومان (درخواست رد شد؛ این مبلغ هزینه نهایی نیست).";
+  };
   const renderPrice = (config, type) => {
     const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
     const duration = Number($(config.duration)?.value);
@@ -281,6 +301,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const result = await callArmexApi(session, "?action=zharf_video_status&job_id="+encodeURIComponent(jobId));
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
+          renderProviderCost(config, job);
           checkedStatusOnce = true;
           if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
             const reviewMessage = job.message || "درخواست بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ رزرو محفوظ است و درخواست تازه‌ای ارسال نکن.";
@@ -399,6 +420,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
       });
       lastResponse = result;
+      renderProviderCost(config, result);
       if (result.job?.id) { pending.jobId = result.job.id; savePending(session.user.id, type, pending); }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویدئو ناموفق بود.");
       if (type === "t2v") { renderGenerationProgress(config, "provider_check", "processing"); setStatus(config, ""); }
