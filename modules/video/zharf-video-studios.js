@@ -418,10 +418,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         attachmentId = await uploadI2VImage(session, file);
       }
       const requestId = crypto.randomUUID();
-      const pending = { requestId, jobId: "", model: model.id, prompt, duration, ratio, resolution, attachmentId, type, startedAt: Date.now() };
+      const pending = { requestId, jobId: "", model: model.id, prompt, duration, ratio, resolution, attachmentId, acceptedPriceToman: Number(quote.price_toman), type, startedAt: Date.now() };
       savePending(session.user.id, type, pending);
       const result = await callArmexApi(session, "", {
         action:"create_zharf_video", request_id:requestId, model:model.id, prompt,
+        accepted_price_toman:Number(quote.price_toman),
         duration_seconds:duration,
         ...(ratio ? { aspect_ratio:ratio } : {}),
         ...(resolution ? { resolution } : {}),
@@ -436,6 +437,13 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       await poll(config, result.job.id, session, type, pending.startedAt);
     } catch (error) {
       const responsePayload = error?.payload || lastResponse || {};
+      if (responsePayload.error_code === "zharf_quote_changed") {
+        if (session?.user?.id) clearPending(session.user.id, type);
+        const message = String(responsePayload.error || error?.message || "قیمت تغییر کرده است؛ تعرفهٔ تازه را بررسی و دوباره تأیید کن.");
+        setStatus(config, message, true);
+        button.disabled = false;
+        return;
+      }
       const ambiguousSubmissionCodes = new Set([
         "provider_job_id_conflict", "zharf_reconciliation_required",
         "provider_job_persistence_failed", "provider_submission_unknown",
