@@ -858,8 +858,11 @@ export async function handleZharfVideoApi(
         await refundJob(db, localJobId, "failed", errorCode);
         if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
         const paidOnly = response.status === 403 && /paid[_ -]?only/i.test(providerError.code + " " + providerError.message);
+        const providerCreditCode = String(providerError.code || "").toLowerCase();
         const message = response.status === 402
-          ? "اعتبار حساب سامانه کافی نیست؛ شارژ حساب تأمین‌کننده لازم است. مبلغ رزروشده آزاد شد."
+          ? providerCreditCode === "key_spend_limit"
+            ? "سقف خرج کلید API ژرف کافی نیست؛ سقف کلید را افزایش بده. مبلغ رزروشده آزاد شد."
+            : "اعتبار قابل‌مصرف حساب ژرف کافی نیست؛ حساب تأمین‌کننده باید شارژ شود. مبلغ رزروشده آزاد شد."
           : paidOnly
             ? "سامانه اعلام کرده این مدل فقط برای حساب‌های دارای پرداخت فعال است؛ حساب سامانه باید واجد شرایط تولید ویدئو باشد. مبلغ رزروشده آزاد شد."
             : "سامانه درخواست را رد کرد (HTTP " + response.status + (providerError.code ? " · " + providerError.code : "") + "). مبلغ رزروشده آزاد شد." + (providerError.message ? " جزئیات: " + providerError.message : "");
