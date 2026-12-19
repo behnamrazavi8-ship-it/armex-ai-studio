@@ -594,7 +594,8 @@ test("Zharf live duration pricing reads per-clip arrays instead of reusing the b
   assert.match(catalogModule, /Number\(item\?\.seconds \?\? item\?\.duration_seconds \?\? item\?\.duration_sec\) === duration/);
   assert.match(catalogModule, /row\.per_clip_zharf/);
   assert.match(pricingEndpoint, /buildPublicVideoCatalog/);
-  assert.match(api, /providerCostForModel\(model, pricing, duration, resolution\)/);
+  assert.match(catalogModule, /providerCostForModel/);
+  assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
 });
 
 test("I2V and V2V duration bounds are read from the canonical model contracts", () => {
