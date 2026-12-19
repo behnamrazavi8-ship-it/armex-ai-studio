@@ -190,6 +190,17 @@ test("Zharf never silently increases a user's accepted reservation after provide
 });
 
 
+test("Old unresolved LongCat jobs no longer hijack T2V selection or repeat a red error on every visit", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const openStudio = studios.slice(studios.indexOf("const openStudio = async"), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"'));
+  assert.match(openStudio, /ageMs < 15 \* 60 \* 1000/);
+  assert.match(openStudio, /manualReviewT2vJob = latestAmbiguous/);
+  assert.match(openStudio, /تنظیمات فعلی حفظ شده/);
+  assert.doesNotMatch(openStudio, /مدل و تنظیمات قبلی بازیابی شد؛ می‌توانی درخواست جدید را فقط پس از تأیید هشدار ریسک شروع کنی/);
+  assert.doesNotMatch(openStudio, /Boolean\(latestTerminal \|\| ambiguousJobs\.length\)/);
+  assert.match(openStudio, /latestTerminal\.refund_confirmed !== true/);
+  assert.doesNotMatch(openStudio, /terminalSelect\.value = latestTerminal\.model/);
+});
 test("Zharf T2V restores the exact unresolved job and blocks duplicate generation on studio re-entry", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
