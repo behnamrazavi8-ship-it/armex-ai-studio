@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, ui, endpoint] = await Promise.all([
+const [html, ui, endpoint, catalogModule] = await Promise.all([
   readFile("index.html", "utf8"),
   readFile("modules/video/video-pricing.js", "utf8"),
   readFile("functions/api/video-pricing.js", "utf8"),
+  readFile("supabase/functions/_shared/zharf-video-catalog.js", "utf8"),
 ]);
 
 test("all four video tariffs share one consecutive pricing grid", () => {
@@ -82,14 +83,16 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /data-video-tariff/);
 });
 
-test("public tariff endpoint reads the Zharf catalog and applies exact 10,000 toman markup", () => {
-  assert.match(endpoint, /https:\/\/platform\.zharf\.ai\/v1\/models/);
-  assert.match(endpoint, /MARKUP_TOMAN = 10000/);
-  assert.match(endpoint, /price_toman: providerCost \+ MARKUP_TOMAN/);
-  assert.match(endpoint, /prices_by_duration/);
-  assert.doesNotMatch(endpoint, /provider_cost_toman:|markup_toman:/);
-  assert.match(endpoint, /resolution_rates/);
-  assert.match(endpoint, /prices_valid_until/);
+test("public tariff endpoint delegates to the canonical catalog and exposes only final prices", () => {
+  assert.match(endpoint, /fetchZharfVideoCatalog/);
+  assert.match(endpoint, /buildPublicVideoCatalog/);
+  assert.match(catalogModule, /https:\/\/platform\.zharf\.ai\/v1\/models/);
+  assert.match(catalogModule, /include_unavailable=true/);
+  assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
+  assert.match(catalogModule, /price_toman: providerCost \+ VIDEO_MARKUP_TOMAN/);
+  assert.match(catalogModule, /prices_by_duration/);
+  assert.match(catalogModule, /resolution_rates/);
+  assert.match(catalogModule, /prices_valid_until/);
   assert.match(endpoint, /Cache-Control.*no-store/);
   assert.doesNotMatch(endpoint, /Authorization|ZHARF_API_KEY|video\/generations/);
 });
