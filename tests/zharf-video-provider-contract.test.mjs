@@ -199,7 +199,9 @@ test("Old unresolved LongCat jobs no longer hijack T2V selection or repeat a red
   assert.doesNotMatch(openStudio, /تنظیمات فعلی حفظ شده/);
   assert.doesNotMatch(openStudio, /مدل و تنظیمات قبلی بازیابی شد؛ می‌توانی درخواست جدید را فقط پس از تأیید هشدار ریسک شروع کنی/);
   assert.doesNotMatch(openStudio, /Boolean\(latestTerminal \|\| ambiguousJobs\.length\)/);
-  assert.match(openStudio, /latestTerminal\.refund_confirmed !== true/);
+  assert.match(openStudio, /latestTerminal\.refund_confirmed === true/);
+  assert.match(openStudio, /latestTerminal\.refund_confirmed === false/);
+  assert.match(openStudio, /وضعیت بازگشت اعتبار در گردش حساب هنوز تأیید نشده است/);
   assert.doesNotMatch(openStudio, /terminalSelect\.value = latestTerminal\.model/);
 });
 test("Zharf T2V restores the exact unresolved job and blocks duplicate generation on studio re-entry", async () => {
