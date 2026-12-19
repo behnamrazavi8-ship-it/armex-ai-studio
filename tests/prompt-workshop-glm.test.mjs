@@ -42,7 +42,9 @@ test("Prompt Workshop uses Zharf Terra only and disables free GLM and GPT-4o-min
   assert.match(html, /promptReferenceImageButton" type="button" disabled/);
   assert.match(html, /modelProvider/);
   assert.match(html, /promptWorkshopSupabaseUrl/);
-  assert.doesNotMatch(html, /slug:"prompt-understanding"/);
+  const activePrompt = html.slice(html.indexOf('window.addEventListener("lokal:generate-ai-prompt"')).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(activePrompt, /slug:"prompt-understanding-terra"/);
+  assert.doesNotMatch(activePrompt, /slug:"prompt-understanding"|prompt-understanding-glm/);
   assert.match(productionEndpoint, /مسیر قدیمی GPT-4o-mini بازنشسته شده است/);
   assert.match(productionEndpoint, /410, cors/);
 });
