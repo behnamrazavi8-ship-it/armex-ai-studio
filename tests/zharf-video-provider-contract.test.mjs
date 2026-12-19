@@ -195,7 +195,8 @@ test("Old unresolved LongCat jobs no longer hijack T2V selection or repeat a red
   const openStudio = studios.slice(studios.indexOf("const openStudio = async"), studios.indexOf('window.addEventListener("lokal:open-zharf-video-studio"'));
   assert.match(openStudio, /ageMs < 15 \* 60 \* 1000/);
   assert.match(openStudio, /manualReviewT2vJob = latestAmbiguous/);
-  assert.match(openStudio, /تنظیمات فعلی حفظ شده/);
+  assert.match(openStudio, /setStatus\(config, ""\)/);
+  assert.doesNotMatch(openStudio, /تنظیمات فعلی حفظ شده/);
   assert.doesNotMatch(openStudio, /مدل و تنظیمات قبلی بازیابی شد؛ می‌توانی درخواست جدید را فقط پس از تأیید هشدار ریسک شروع کنی/);
   assert.doesNotMatch(openStudio, /Boolean\(latestTerminal \|\| ambiguousJobs\.length\)/);
   assert.match(openStudio, /latestTerminal\.refund_confirmed !== true/);
