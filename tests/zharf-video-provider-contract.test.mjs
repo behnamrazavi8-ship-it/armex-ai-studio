@@ -652,6 +652,7 @@ test("Zharf checks the exact API key's available balance before reserving custom
   assert.ok(reserveStart < providerPostStart, "wallet reservation must still precede provider submission");
   const balanceGuard = api.slice(api.indexOf("const providerBalanceSufficient"), api.indexOf("let reserveToman"));
   assert.doesNotMatch(balanceGuard, /armex_reserve_zharf_video_job|method: "POST"/);
-  assert.ok(balanceGuard.split('if (isV2V) await removeInputVideo').length - 1 >= 4,
+  const balancePreflight = api.slice(api.indexOf("let balancePayload"), api.indexOf("let reserveToman"));
+  assert.ok(balancePreflight.split('if (isV2V) await removeInputVideo').length - 1 >= 4,
     "V2V temporary uploads must be removed on every balance preflight rejection path");
 });
