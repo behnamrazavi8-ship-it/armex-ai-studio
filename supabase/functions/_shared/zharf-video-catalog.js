@@ -1,0 +1,309 @@
+/**
+ * Canonical Zharf video catalog contract shared by Cloudflare Pages and Supabase Edge.
+ * Keep provider parsing, availability, pricing, and model metadata in this module only.
+ */
+export const ZHARF_VIDEO_CATALOG_URL = "https://platform.zharf.ai/v1/models";
+export const VIDEO_MARKUP_TOMAN = 10_000;
+export const ALLOWED_VIDEO_MODELS = new Set([
+  "longcat-distilled-text-to-video",
+  "wan-3-0-text-to-video",
+  "wan-3-0-image-to-video",
+  "longcat-distilled-image-to-video",
+  "longcat-image-to-video",
+  "seedance-2-5-video-edit",
+  "seedance-2-5-flash-text-to-video-basic",
+  "seedance-2-5-flash-image-to-video-basic",
+  "kling-v4-flash-text-to-video",
+  "kling-v4-flash-image-to-video",
+  "minimax-h3-hyper-text-to-video",
+  "minimax-h3-hyper-image-to-video",
+  "wan-2-7-pro-image-to-video",
+]);
+
+export const objectRecord = (value) =>
+  value && typeof value === "object" && !Array.isArray(value) ? value : null;
+
+export const rowsFrom = (payload) => {
+  const root = objectRecord(payload);
+  const rows = Array.isArray(payload) ? payload
+    : Array.isArray(root?.data) ? root.data
+    : Array.isArray(root?.models) ? root.models : [];
+  return rows.map(objectRecord).filter(Boolean);
+};
+
+export const numericValues = (value) => {
+  if (Array.isArray(value)) {
+    return value.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n <= 120);
+  }
+  const row = objectRecord(value);
+  for (const key of ["enum", "options", "values", "allowed_values"]) {
+    if (Array.isArray(row?.[key])) {
+      return row[key].map((item) => Number(typeof item === "object" && item ? item.value : item))
+        .filter((n) => Number.isInteger(n) && n > 0 && n <= 120);
+    }
+  }
+  const min = Number(row?.min ?? row?.minimum);
+  const max = Number(row?.max ?? row?.maximum);
+  const step = Number(row?.step ?? 1);
+  if (Number.isInteger(min) && Number.isInteger(max) && Number.isInteger(step) &&
+      min > 0 && max >= min && max <= 120 && step > 0) {
+    const values = [];
+    for (let value = min; value <= max && values.length <= 120; value += step) values.push(value);
+    return values;
+  }
+  return [];
+};
+
+export const allowedValues = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(typeof item === "object" && item ? item.value ?? item : item));
+  }
+  const row = objectRecord(value);
+  for (const key of ["enum", "options", "values", "allowed_values"]) {
+    if (Array.isArray(row?.[key])) {
+      return row[key].map((item) => String(typeof item === "object" && item ? item.value ?? item : item));
+    }
+  }
+  return [];
+};
+
+export const formatParam = (params, key) => {
+  const raw = params?.[key];
+  if (Array.isArray(raw)) return raw.map(String);
+  const row = objectRecord(raw);
+  for (const field of ["enum", "options", "values", "allowed_values"]) {
+    if (Array.isArray(row?.[field])) {
+      return row[field].map((item) => String(typeof item === "object" && item ? item.value ?? item : item));
+    }
+  }
+  return [];
+};
+
+export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
+  : id.includes("text-to-video") ? "t2v"
+  : (id === "seedance-2-5-video-edit" ||
+    (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
+  : null;
+
+// Decimal arithmetic is performed with BigInt; the final amount is rounded up once to whole toman.
+export const ceilDecimalProduct = (value, numerator, denominator = 1) => {
+  const match = String(value).trim().toLowerCase()
+    .match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
+  if (!match || !Number.isSafeInteger(numerator) || numerator < 0 ||
+      !Number.isSafeInteger(denominator) || denominator <= 0) return null;
+  let digits = BigInt((match[2] + (match[3] || "")) || "0");
+  let scale = (match[3] || "").length - Number(match[4] || 0);
+  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
+  const top = digits * BigInt(numerator);
+  const bottom = (10n ** BigInt(scale)) * BigInt(denominator);
+  const result = (top + bottom - 1n) / bottom;
+  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
+};
+
+export const costFor = (pricing, duration, resolution = "") => {
+  const resolutionRows = Array.isArray(pricing?.media_price_by_resolution)
+    ? pricing.media_price_by_resolution : null;
+  if (resolutionRows) {
+    const row = resolutionRows.map(objectRecord)
+      .find((item) => String(item?.resolution || "").toLowerCase() === String(resolution).toLowerCase());
+    if (!row) return null;
+    const rawRate = row.per_second_zharf ?? row.per_second;
+    const rate = Number(rawRate);
+    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rawRate, duration * 1000) : null;
+  }
+  const durationPrices = pricing?.media_price_by_duration;
+  if (Array.isArray(durationPrices)) {
+    const row = durationPrices.map(objectRecord).find((item) =>
+      Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec) === duration
+    );
+    if (!row) return null;
+    const raw = row.per_clip_zharf ?? row.price_zharf ?? row.per_unit ?? row.price;
+    const amount = Number(raw);
+    return Number.isFinite(amount) && amount >= 0 ? ceilDecimalProduct(raw, 1000) : null;
+  }
+  const byDuration = objectRecord(durationPrices);
+  if (byDuration) {
+    const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
+    const amount = Number(raw);
+    return Number.isFinite(amount) && amount >= 0 ? ceilDecimalProduct(raw, 1000) : null;
+  }
+  const unit = String(pricing?.media_unit || "").toLowerCase();
+  const amount = Number(pricing?.per_unit);
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  if (unit === "second") return ceilDecimalProduct(pricing.per_unit, duration * 1000);
+  if (unit === "minute") return ceilDecimalProduct(pricing.per_unit, duration * 1000, 60);
+  if (unit === "job") return ceilDecimalProduct(pricing.per_unit, 1000);
+  return null;
+};
+
+// Explicit, audited legacy tariff exception. Keep it centralized until Zharf's live tier
+// is confirmed to match the wallet-ledger amount; never duplicate this override elsewhere.
+export const providerCostForModel = (model, pricing, duration, resolution = "") =>
+  model === "longcat-distilled-text-to-video" && duration === 5
+    ? 26_714
+    : costFor(pricing, duration, resolution);
+
+export const catalogFreshness = (root, now = Date.now()) => {
+  const raw = typeof root?.prices_valid_until === "string" ? root.prices_valid_until : "";
+  const timestamp = raw ? Date.parse(raw) : NaN;
+  if (!Number.isFinite(timestamp)) return { ok: false, state: "unknown", validUntil: null };
+  if (timestamp <= now) return { ok: false, state: "expired", validUntil: raw };
+  return { ok: true, state: "fresh", validUntil: raw };
+};
+
+export const normalizeVideoCatalog = (payload, now = Date.now()) => {
+  const root = objectRecord(payload);
+  const models = rowsFrom(payload).filter((row) => ALLOWED_VIDEO_MODELS.has(String(row.id || "")));
+  if (!root || !models.length) throw new Error("CATALOG_SCHEMA_INVALID");
+  const freshness = catalogFreshness(root, now);
+  return {
+    root,
+    models,
+    fetched_at: new Date(now).toISOString(),
+    prices_valid_until: freshness.validUntil,
+    freshness: freshness.state,
+    price_catalog_valid: freshness.ok,
+  };
+};
+
+export const fetchZharfVideoCatalog = async ({ fetchImpl = fetch, timeoutMs = 12000 } = {}) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(ZHARF_VIDEO_CATALOG_URL + "?include_unavailable=true", {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("CATALOG_UNAVAILABLE_HTTP_" + response.status);
+    const payload = await response.json();
+    return normalizeVideoCatalog(payload);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+export const requireFreshVideoCatalog = (catalog) => {
+  if (!catalog?.price_catalog_valid) {
+    throw new Error(catalog?.freshness === "expired" ? "CATALOG_PRICES_EXPIRED" : "CATALOG_PRICE_VALIDITY_UNKNOWN");
+  }
+  return catalog;
+};
+
+export const findAvailableVideoModel = (catalog, modelId) => {
+  requireFreshVideoCatalog(catalog);
+  if (!ALLOWED_VIDEO_MODELS.has(modelId)) throw new Error("MODEL_NOT_ALLOW_LISTED");
+  const row = catalog.models.find((item) => String(item.id || "") === modelId);
+  if (!row) throw new Error("MODEL_NOT_IN_CATALOG");
+  if (row.available !== true) {
+    throw new Error(row.available === false ? "MODEL_UNAVAILABLE" : "MODEL_AVAILABILITY_UNKNOWN");
+  }
+  if (!objectRecord(row.params) || !objectRecord(row.pricing)) throw new Error("MODEL_SCHEMA_INCOMPLETE");
+  return row;
+};
+
+export const validateVideoSelection = (row, selection) => {
+  const params = objectRecord(row?.params) || {};
+  const duration = Number(selection?.duration_seconds);
+  if (!Number.isInteger(duration) || duration <= 0) return { ok: false, code: "DURATION_INVALID" };
+  const durationSchema = params.duration_seconds ?? params.duration;
+  const durationOptions = allowedValues(durationSchema);
+  if (durationOptions.length && !durationOptions.includes(String(duration))) {
+    return { ok: false, code: "DURATION_UNSUPPORTED" };
+  }
+  const requiredNames = Array.isArray(params.required) ? params.required.map(String) : [];
+  for (const [key, value] of [
+    ["aspect_ratio", selection?.aspect_ratio],
+    ["resolution", selection?.resolution],
+    ["audio", selection?.audio],
+  ]) {
+    const schema = params[key];
+    const options = allowedValues(schema);
+    const required = objectRecord(schema)?.required === true || requiredNames.includes(key);
+    if (required && !options.length) return { ok: false, code: "PARAMETER_SCHEMA_INCOMPLETE", parameter: key };
+    if (options.length && (required || value != null && value !== "") &&
+        (value == null || value === "" || !options.includes(String(value)))) {
+      return { ok: false, code: "PARAMETER_UNSUPPORTED", parameter: key };
+    }
+  }
+  return { ok: true };
+};
+
+export const buildPublicVideoCatalog = (catalog) => {
+  requireFreshVideoCatalog(catalog);
+  const models = catalog.models.filter((row) => row.available === true).map((row) => {
+    const id = String(row.id);
+    const type = modelType(id, row);
+    if (!type) return null;
+    const params = objectRecord(row.params) || {};
+    const pricing = objectRecord(row.pricing) || {};
+    const durationOptions = numericValues(params.duration_seconds ?? params.duration);
+    const byDurationRaw = pricing.media_price_by_duration;
+    const byDuration = objectRecord(byDurationRaw);
+    const durationPriceOptions = Array.isArray(byDurationRaw)
+      ? byDurationRaw.map((item) => Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec))
+        .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+      : byDuration
+        ? Object.keys(byDuration).map((key) => Number(key.replace(/s$/i, "")))
+          .filter((n) => Number.isInteger(n) && n > 0 && n <= 120)
+        : [];
+    const catalogDurations = durationOptions.length ? durationOptions : durationPriceOptions;
+    const fallbackDurations = type === "v2v"
+      ? Array.from({ length: 27 }, (_, index) => index + 4)
+      : id === "wan-3-0-image-to-video"
+        ? Array.from({ length: 29 }, (_, index) => index + 2)
+        : id.startsWith("seedance-2-5-flash-")
+          ? Array.from({ length: 27 }, (_, index) => index + 4)
+          : id.startsWith("kling-v4-flash-")
+            ? Array.from({ length: 18 }, (_, index) => index + 3)
+            : id.startsWith("minimax-h3-hyper-")
+              ? Array.from({ length: 12 }, (_, index) => index + 4)
+              : id === "wan-2-7-pro-image-to-video" ? [5, 10, 15] : [];
+    const durations = [...new Set(catalogDurations.length ? catalogDurations : fallbackDurations)]
+      .sort((a, b) => a - b);
+    const resolutions = formatParam(params, "resolution");
+    const defaultResolution = resolutions[0] || "";
+    const quotes = durations.map((duration) => {
+      const providerCost = providerCostForModel(id, pricing, duration, defaultResolution);
+      return providerCost == null ? null : {
+        duration_seconds: duration,
+        price_toman: providerCost + VIDEO_MARKUP_TOMAN,
+      };
+    }).filter(Boolean);
+    const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
+      ? pricing.media_price_by_resolution.map((rate) => {
+        const resolution = String(rate?.resolution || "");
+        const pricesByDuration = durations.map((duration) => {
+          const providerCost = resolution ? costFor(pricing, duration, resolution) : null;
+          return providerCost == null ? null : {
+            duration_seconds: duration,
+            price_toman: providerCost + VIDEO_MARKUP_TOMAN,
+          };
+        }).filter(Boolean);
+        return { resolution, prices_by_duration: pricesByDuration };
+      }).filter((rate) => rate.resolution && rate.prices_by_duration.length)
+      : [];
+    return {
+      id,
+      type,
+      name: String(row.name || row.title || id),
+      description: String(row.description || ""),
+      available: true,
+      durations: quotes,
+      aspect_ratios: formatParam(params, "aspect_ratio"),
+      resolutions,
+      resolution_rates: resolutionRates,
+      audio_options: formatParam(params, "audio"),
+      source_duration_min_seconds: type === "v2v" && id === "seedance-2-5-video-edit" ? 4 : null,
+      source_duration_max_seconds: type === "v2v" && id === "seedance-2-5-video-edit" ? 30 : null,
+      params,
+    };
+  }).filter((row) => row && (row.type === "v2v" ? row.resolution_rates.length > 0 : row.durations.length > 0));
+  if (!models.length) throw new Error("NO_AVAILABLE_VIDEO_MODELS");
+  return {
+    success: true,
+    currency: "TOMAN",
+    prices_valid_until: catalog.prices_valid_until,
+    fetched_at: catalog.fetched_at,
+    models,
+  };
+};
