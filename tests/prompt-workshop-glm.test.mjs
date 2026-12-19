@@ -9,7 +9,10 @@ const config = await readFile(new URL("../lokal-config.js", import.meta.url), "u
 const productionEndpoint = await readFile(new URL("../supabase/functions/prompt-understanding/index.ts", import.meta.url), "utf8");
 const supabaseConfig = await readFile(new URL("../supabase/config.toml", import.meta.url), "utf8");
 
-test("GLM experiment is isolated behind its own Staging-only Edge Function and dedicated secret", () => {
+test("Cloudflare GLM Prompt Workshop endpoint is retired before provider invocation", () => {
+  assert.match(endpoint, /code: "provider_retired"/);
+  assert.match(endpoint, /}, 410, cors\)/);
+  assert.ok(endpoint.indexOf("provider_retired") < endpoint.indexOf("const configuredAccountId"));
   assert.match(endpoint, /PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN/);
   assert.match(endpoint, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(endpoint, /configuredAccountId\.replace\(\/\^ID\(\?=\[0-9a-f\]\{32\}\$\)\/i, ""\)/);
@@ -29,17 +32,18 @@ test("GLM path fails closed for reference images and never falls back to another
   assert.doesNotMatch(endpoint, /OPENROUTER_API_KEY|OPENROUTER_URL/);
 });
 
-test("Prompt Workshop makes GLM the default and retains GPT-4o-mini as the Production image-capable alternative", () => {
+test("Prompt Workshop uses Zharf Terra only and disables free GLM and GPT-4o-mini choices", () => {
   assert.match(html, /id="promptModel"/);
-  assert.match(html, /value="cloudflare-glm" selected>GLM-4\.7-Flash/);
-  assert.equal(html.includes("modelProvider:$('#promptModel')?.value||'cloudflare-glm'"), true);
-  assert.match(html, /value="openrouter">GPT-4o-mini/);
-  assert.match(html, /selectedModel=d\.modelProvider==="zharf-terra"\?"zharf-terra":d\.modelProvider==="openrouter"\?"openrouter":"cloudflare-glm"/);
-  assert.match(html, /prompt-understanding-glm/);
+  assert.match(html, /value="zharf-terra" selected>GPT-6\.1 Terra/);
+  assert.match(html, /const selectedModel="zharf-terra"/);
+  assert.doesNotMatch(html, /value="cloudflare-glm"|value="openrouter"|GPT-4o-mini/);
+  assert.match(html, /slug:"prompt-understanding-terra"/);
+  assert.match(html, /promptReferenceImageButton" type="button" disabled/);
   assert.match(html, /modelProvider/);
   assert.match(html, /promptWorkshopSupabaseUrl/);
-  assert.match(html, /config\.supabaseUrl,key:config\.supabaseAnonKey,slug:"prompt-understanding"/);
-  assert.match(productionEndpoint, /createSupabaseContext\(request, \{ auth: "user" \}\)/);
+  assert.doesNotMatch(html, /slug:"prompt-understanding"/);
+  assert.match(productionEndpoint, /مسیر قدیمی GPT-4o-mini بازنشسته شده است/);
+  assert.match(productionEndpoint, /410, cors/);
 });
 
 test("browser config contains only the Staging public key, never the Cloudflare token", () => {
