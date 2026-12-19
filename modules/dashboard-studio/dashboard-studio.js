@@ -178,12 +178,13 @@ export function initDashboardStudio() {
   hero.autoplay=true;
   hero.loop=true;
   hero.playsInline=true;
-  hero.preload="metadata";
+  hero.preload="auto";
   const reveal=()=>{hero.classList.add("is-ready");hero.dataset.videoJobId=heroId};
-  ["loadedmetadata","loadeddata","canplay","playing"].forEach(name=>hero.addEventListener(name,reveal,{once:true}));
+  if(hero.readyState>=2)reveal();
+  else ["loadedmetadata","loadeddata","canplay","playing"].forEach(name=>hero.addEventListener(name,reveal,{once:true}));
   hero.addEventListener("error",()=>{hero.classList.remove("is-ready");delete hero.dataset.videoJobId;console.warn("LOKAL fixed Hero video could not be decoded",{code:hero.error?.code||null})},{once:true});
-  hero.src=staticVideoUrl(heroId);
-  hero.load();
+  // The public hero source is declared in index.html so the browser starts fetching it immediately.
+  if(!hero.getAttribute("src")){hero.src=staticVideoUrl(heroId);hero.load()}
   const play=hero.play();
   if(play&&typeof play.catch==="function")play.catch(()=>{});
  };
