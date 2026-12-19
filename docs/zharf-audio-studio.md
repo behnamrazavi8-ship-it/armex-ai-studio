@@ -17,7 +17,11 @@
 - STT submit: `POST /v1/audio/transcriptions`
 - Music/effects submit: `POST /v1/music/generations`
 
-The adapter currently expects the asynchronous music/effects status resource at `GET /v1/music/generations/{id}` and reads the returned artifact URL from `results[0].url`, `results[0].audio_url`, `audio_url`, or `url`. This status/artifact response contract must be confirmed against current Zharf documentation or a permitted test response before production activation. Artifact downloads are restricted to `https://platform.zharf.ai` and the `/v1/` path.
+The adapter follows Zharf's documented asynchronous music-job contract:
+- Submit with `POST /v1/music/generations`. Send only documented fields: `model`, `prompt`, `duration_seconds`, `lyrics_prompt`, `force_instrumental`, `voice`, and `seed`, and only when supported by the selected model's live `params`.
+- A queued submission returns HTTP 202 and a job `id`; poll `GET /v1/music/generations/{id}` until `succeeded`, `failed`, `canceled`, or `expired`.
+- A completed job exposes `results[].url` and `usage.cost_zharf`. Fetch the artifact with the same server-side key; provider files are retained for about three hours.
+- Artifact downloads remain restricted to `https://platform.zharf.ai` and the `/v1/` path.
 
 ## Billing and recovery
 - Reserve the quoted provider amount plus the fixed 10,000 toman margin before calling Zharf.
