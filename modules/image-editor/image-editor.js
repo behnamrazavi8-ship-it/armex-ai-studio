@@ -12,7 +12,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       <p class="muted-copy">عکس را وارد کن، تغییر دلخواهت را توضیح بده و نسخه ویرایش‌شده را دریافت کن. موتور تا حد ممکن سوژه و جزئیات ناخواسته را حفظ می‌کند.</p></div>
     <div class="ie-shell">
       <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>مدل‌های تجاری ژرف؛ بدون وابستگی به سهمیه روزانه Cloudflare</small></div>
-        <div class="ie-quota"><span id="ie-quota-label">در حال بررسی سهمیه…</span><div class="ie-meter"><i id="ie-quota-meter"></i></div></div></div>
+        <div class="ie-quota"><span id="ie-quota-label">مدل‌های تجاری ژرف فعال‌اند</span></div></div>
       <div class="ie-grid">
         <div class="ie-input-panel">
           <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
