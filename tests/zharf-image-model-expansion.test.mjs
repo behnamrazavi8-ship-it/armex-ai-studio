@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const imageApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-api.ts", import.meta.url), "utf8");
 const editApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
+const legacyEditApi = await readFile(new URL("../supabase/functions/armex-api/image-edit-api.ts", import.meta.url), "utf8");
 const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
 const chat = await readFile(new URL("../modules/chat/chat.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -84,7 +85,7 @@ test("five paid edit models remain available and free FLUX editing is retired", 
   assert.match(editor, /action: "zharf_image_edit"/);
   assert.match(editor, /const paid = true/);
   assert.doesNotMatch(editor, /value="flux-free"/);
-  assert.match(editApi, /مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است/);
+  assert.match(legacyEditApi, /مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است/);
   assert.match(index, /handleZharfImageEditApi/);
   assert.match(index, /if \(body\.action === "zharf_image_edit" \|\| body\.action === "zharf_image_edit_quote"\)\s*\{\s*return await handleZharfImageEditApi\(db, userId, body, cors\);/);
   assert.match(migration, /p_reserved_toman/);
