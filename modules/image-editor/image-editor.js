@@ -553,8 +553,8 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       };
       savePendingEdit(session.user.id, pending);
       const result = await callArmexApi(session, "", {
-        action: paid ? "zharf_image_edit" : "edit_image",
-        request_id: requestId, prompt, model: paid ? selectedModel : undefined,
+        action: "zharf_image_edit",
+        request_id: requestId, prompt, model: selectedModel,
         conversation_id: conversationId, attachment_ids: pending.attachment_ids,
       });
       if (result.job?.id) {
@@ -562,9 +562,8 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
         savePendingEdit(session.user.id, pending);
       }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
-      if (!paid) quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1));
       refreshButton();
-      setProgress(2, paid ? "درخواست ثبت شد؛ مدل پیشرفته در حال ویرایش تصویر است…" : "درخواست ثبت شد؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
+      setProgress(2, "درخواست ثبت شد؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
       await pollJob(session, result.job.id, currentInputUrls.slice());
     } catch (error) {
       hideProgress();
