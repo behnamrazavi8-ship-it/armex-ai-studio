@@ -108,7 +108,7 @@ test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores 
 
 test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
   assert.match(api, /ceilDecimalProduct/);
-  assert.doesNotMatch(api, /const ceilDecimalProduct\\s*=/);
+  assert.doesNotMatch(api, /const ceilDecimalProduct\s*=/);
   assert.ok(catalogModule.includes("VIDEO_MARKUP_TOMAN = 10_000"));
   assert.ok(catalogModule.includes("include_unavailable=true"));
   assert.ok(catalogModule.includes("prices_valid_until"));
