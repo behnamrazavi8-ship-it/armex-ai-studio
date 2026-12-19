@@ -57,12 +57,15 @@ const catalog = async () => {
   return { root, models: rowsFrom(payload) };
 };
 const costFor = (pricing: Record<string, unknown>, duration: number, resolution = ""): number | null => {
-  const byResolution = Array.isArray(pricing.media_price_by_resolution)
+  const hasResolutionPricing = Array.isArray(pricing.media_price_by_resolution);
+  const byResolution = hasResolutionPricing
     ? pricing.media_price_by_resolution.map(record).find((row) => String(row?.resolution || "").toLowerCase() === resolution.toLowerCase())
     : null;
-  if (byResolution) {
-    const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
-    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
+  if (hasResolutionPricing) {
+    if (!byResolution) return null;
+    const rawRate = byResolution.per_second_zharf ?? byResolution.per_second;
+    const rate = Number(rawRate);
+    return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(rawRate, duration * 1000) : null;
   }
   // Zharf job-priced models return duration tiers as [{ seconds, per_clip_zharf }]; round each exact tier once.
   const durationPrices = pricing.media_price_by_duration;
