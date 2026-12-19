@@ -14,9 +14,9 @@ const fail = (error: string, status: number, cors: HeadersInit) => json({ succes
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
-const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number; quality?: string }> = {
+const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number; billingProviderZharf?: number; billingInputImagesIncluded?: number; quality?: string }> = {
   "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
-  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0 },
+  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0, billingProviderZharf: 10.83, billingInputImagesIncluded: 1 },
   "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
   "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
   "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
@@ -131,8 +131,8 @@ export async function handleZharfImageEditApi(
     if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ برای جلوگیری از کسر مبلغ نامعتبر، این مدل فعلاً متوقف شد.", 409, cors);
     return fail("مدل یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 503, cors);
   }
-  const providerCostZharf = config.providerZharf +
-    Math.max(0, attachmentIds.length - config.inputImagesIncluded) * config.inputImageZharf;
+  const providerCostZharf = (config.billingProviderZharf ?? config.providerZharf) +
+    Math.max(0, attachmentIds.length - (config.billingInputImagesIncluded ?? config.inputImagesIncluded)) * config.inputImageZharf;
   if (available + 1e-9 < providerCostZharf) {
     return fail("اعتبار قابل‌مصرف کلید سرویس‌دهنده برای این ویرایش کافی نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 402, cors);
   }
