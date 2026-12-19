@@ -12,7 +12,7 @@ test("selected live video models are explicitly allow-listed and retain their in
     assert.ok(catalogModule.includes(`"${id}"`), `shared catalog missing ${id}`);
   }
   assert.match(catalogModule, /modelType = \(id, row = \{\}\) => id\.includes\("image-to-video"\)/);
-  assert.match(api, /model\.startsWith\("minimax-h3-hyper-"\)/);
+  assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
 });
 
 test("Zharf I2V and T2V use the documented server-side video API", () => {
@@ -153,8 +153,8 @@ test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL
   assert.match(catalogModule, /seedance-2-5-video-edit/);
   assert.match(api, /message:\s*prompt,\s*video:\s*videoUrl/);
   assert.match(api, /input_video_path/);
-  assert.match(api, /duration < minDuration/);
-  assert.match(api, /duration > maxDuration/);
+  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(api, /validateVideoSelection\(found/);
   assert.match(api, /createSignedUploadUrl/);
   assert.match(api, /resolution/);
   assert.match(api, /audio/);
