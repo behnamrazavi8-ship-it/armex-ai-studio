@@ -162,10 +162,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const button = $(config.button);
     if (!quote) {
       target.textContent = "برای این ترکیب قیمت معتبر دریافت نشد؛ تولید غیرفعال است.";
+      delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
     }
     target.textContent = "قیمت نهایی LOKAL: " + format(quote.price_toman) + " تومان.";
+    target.dataset.acceptedPriceToman = String(quote.price_toman);
     target.dataset.providerBasePrice = target.textContent;
     if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
   };
@@ -397,6 +399,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         manualReviewT2vJob = null;
         clearPending(session.user.id, "t2v");
       }
+      const displayedAcceptedPrice = Number($(config.price)?.dataset.acceptedPriceToman);
       await loadCatalog();
       const model = modelsFor(type).find((item) => item.id === $(config.model)?.value);
       if (!model) throw new Error("مدل انتخاب‌شده دیگر در کاتالوگ سامانه موجود نیست.");
@@ -409,7 +412,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const supportedRatios = unique(model.aspect_ratios);
       const supportedResolutions = unique(model.resolutions);
       if (!quote || (supportedRatios.length && !supportedRatios.includes(ratio)) || (supportedResolutions.length && !supportedResolutions.includes(resolution))) {
+        renderPrice(config, type);
         throw new Error("مدت یا مشخصات انتخاب‌شده با کاتالوگ زندهٔ این مدل سازگار نیست.");
+      }
+      if (!Number.isSafeInteger(displayedAcceptedPrice) || displayedAcceptedPrice !== Number(quote.price_toman)) {
+        renderPrice(config, type);
+        throw new Error("تعرفه از زمان نمایش به‌روزرسانی شده است؛ قیمت جدید را بررسی کن و دوباره دکمهٔ ساخت را بزن.");
       }
       setStatus(config, "در حال ثبت درخواست و رزرو اعتبار…");
       let attachmentId = "";
@@ -439,6 +447,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const responsePayload = error?.payload || lastResponse || {};
       if (responsePayload.error_code === "zharf_quote_changed") {
         if (session?.user?.id) clearPending(session.user.id, type);
+        try { await loadCatalog(); renderPrice(config, type); } catch { /* retain the explicit no-reservation warning */ }
         const message = String(responsePayload.error || error?.message || "قیمت تغییر کرده است؛ تعرفهٔ تازه را بررسی و دوباره تأیید کن.");
         setStatus(config, message, true);
         button.disabled = false;
