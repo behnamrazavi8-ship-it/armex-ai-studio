@@ -235,17 +235,16 @@ test("pinned HTTP parser rejects ambiguous or malformed response framing", () =>
   assert.equal(valid.contentLength, 12);
   assert.equal(valid.headers.get("content-type"), "video/mp4");
 
-  assert.throws(
-    () => parsePinnedHttpHeaders(
-      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4"
-    ),
-    /pinned_http_transfer_encoding_unsupported/
+  const chunked = parsePinnedHttpHeaders(
+    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4"
   );
+  assert.equal(chunked.chunked, true);
+  assert.equal(chunked.contentLength, null);
   assert.throws(
     () => parsePinnedHttpHeaders(
       "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 12"
     ),
-    /pinned_http_transfer_encoding_unsupported/
+    /pinned_http_ambiguous_body_framing/
   );
 
   const invalid = [
@@ -311,7 +310,11 @@ test("Alpha output download progress is based on actual received bytes and priva
   assert.match(transfer, /export async function fetchProviderOutput/);
   assert.match(transfer, /safeOutputUrl\(next\.toString\(\), allowedHosts\)/);
   assert.match(worker, /fetchProviderOutput\(/);
-  assert.match(worker, /fetchPinnedHttps\(targetUrl,\s*"Bearer "\s*\+\s*apiKey\)/);
+  assert.match(worker, /fetchOutput: \(url: string, hosts: Set<string>\) => fetchProviderOutput\(/);
+  assert.match(worker, /return fetchPinnedHttps\(targetUrl, "Bearer " \+ apiKey\)/);
+  const pinned = await read("supabase/functions/alpha-video-worker/pinned-http.ts");
+  assert.ok(pinned.includes("!/[\\r\\n]/.test(authorization)"));
+  assert.match(pinned, /\.\.\.authLine/);
   assert.match(api, /download_stage/);
   assert.match(api, /download_progress_percent/);
   assert.match(migration, /armex_video_update_download_progress/);
@@ -379,6 +382,19 @@ test("ambiguous Alpha submissions are recovered by unique read-only matching wit
   assert.match(router, /"alpha_video_recover"/);
   assert.match(ui, /\?action=alpha_video_recover/);
   assert.match(ui, /job\.status === "submission_unknown"[\s\S]*?continue;/);
+});
+
+test("legacy Alpha MP4 content-type failures recover only after provider-ID verification", async () => {
+  const worker = await read("supabase/functions/alpha-video-worker/index.ts");
+  const start = worker.indexOf("async function recoverUnknownSubmissions");
+  const end = worker.indexOf("async function processOne", start);
+  assert.ok(start >= 0 && end > start);
+  const recovery = worker.slice(start, end);
+  assert.match(recovery, /\.eq\("error_code", "invalid_video_output_content_type"\)/);
+  assert.match(recovery, /detail\.id !== alphaId/);
+  assert.match(recovery, /detail\.model !== "video-wan22"/);
+  assert.match(recovery, /\.eq\("alpha_generation_id", alphaId\)/);
+  assert.doesNotMatch(recovery, /armex_debit_credits|armex_grant_credits/);
 });
 
 test("video generation progress uses a top-down visual reveal instead of the linear bar", async () => {

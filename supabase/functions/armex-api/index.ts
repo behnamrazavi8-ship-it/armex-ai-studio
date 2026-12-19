@@ -46,9 +46,10 @@ const allowedOrigins = (): string[] => {
   return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev", "https://fix-payment-receipt-five-min.armex-ai-studio.pages.dev", "https://feat-payment-risk-email-aler.armex-ai-studio.pages.dev"])];
 };
 
+const isAllowedOrigin = (origin: string | null): boolean => Boolean(origin && allowedOrigins().includes(origin));
+
 const corsFor = (origin: string | null): HeadersInit => {
-  const allowed = allowedOrigins();
-  const accepted = origin && allowed.includes(origin) ? origin : "";
+  const accepted = isAllowedOrigin(origin) ? origin : "";
   return {
     ...(accepted ? { "Access-Control-Allow-Origin": accepted } : {}),
     "Access-Control-Allow-Headers":
@@ -163,7 +164,7 @@ const listGeneratedImages = async (db: SupabaseClient, userId: string, cors: Hea
   const { data, error } = await db.from("armex_image_generations")
     .select("id,prompt,model,aspect_ratio,resolution,credits_charged,actual_cost_usd,storage_path,mime_type,created_at")
     .eq("user_id", userId).eq("status", "completed").not("storage_path", "is", null)
-    .order("created_at", { ascending: false }).limit(24);
+    .order("created_at", { ascending: false }).limit(100);
   if (error) {
     console.error("Image history query failed", { userId, code: error.code });
     return fail("Could not load image history", 500, cors);
@@ -200,7 +201,7 @@ const listGeneratedImages = async (db: SupabaseClient, userId: string, cors: Hea
   ]);
   const images = [...legacyImages, ...zharfImages].filter(Boolean) as Json[];
   images.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  return json({ success: true, images: images.slice(0, 24) }, 200, cors);
+  return json({ success: true, images: images.slice(0, 100) }, 200, cors);
 };
 
 const generateImage = async (
@@ -838,13 +839,13 @@ const handle = async (request: Request): Promise<Response> => {
   const cors = corsFor(origin);
 
   if (request.method === "OPTIONS") {
-    if (origin && !allowedOrigins().includes(origin)) {
+    if (origin && !isAllowedOrigin(origin)) {
       return new Response(null, { status: 403, headers: cors });
     }
     return new Response(null, { status: 204, headers: cors });
   }
 
-  if (origin && !allowedOrigins().includes(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return fail("Origin not allowed", 403, cors);
   }
 

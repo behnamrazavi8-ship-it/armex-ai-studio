@@ -101,3 +101,22 @@ test("Prompt Lab prefers the model-generated final prompt while retaining the va
  const html = await read("index.html");
  assert.match(html, /result\.generation_prompt==="string"[\s\S]*?renderPromptFromIR\(result\.ir/);
 });
+
+
+test("Prompt Lab transfers the selected aspect ratio into Image Studio and refreshes its quote", async () => {
+ const module = await read("modules/prompt-lab/prompt-lab.js");
+ assert.match(module, /document\.getElementById\("ratio"\)\?\.value/);
+ assert.match(module, /document\.getElementById\("imageAspectRatio"\)/);
+ assert.match(module, /imageRatio\.value=selectedRatio/);
+ assert.match(module, /imageRatio\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
+});
+
+
+test("Unknown synchronous Zharf image submissions stop the fake progress loop without clearing the reservation key", async () => {
+ const html = await read("index.html");
+ const unknownBranch = html.match(/if\(status==="submission_unknown"\)\{([\s\S]*?)\n    \}/)?.[1] || "";
+ assert.match(unknownBranch, /hideImageProgress\(\)/);
+ assert.match(unknownBranch, /مبلغ رزروشده حفظ می‌شود/);
+ assert.match(unknownBranch, /return null/);
+ assert.doesNotMatch(unknownBranch, /removeItem\(pendingImageJobKey/);
+});

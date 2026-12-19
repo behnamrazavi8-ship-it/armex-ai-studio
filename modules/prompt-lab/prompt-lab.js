@@ -45,7 +45,7 @@ export function initPromptLab(){
  };
  copyPrompt?.addEventListener("click",async()=>{const value=currentPrompt()||promptPreview.textContent;if(!value||value.startsWith("پس از ساخت"))return;const ok=await copy(value);copyPrompt.textContent=ok?"کپی شد":"کپی ممکن نشد";setTimeout(()=>copyPrompt.textContent="کپی پرامپت",1600)});
  copyIr?.addEventListener("click",async()=>{const value=irPreview.textContent;if(!value||value.startsWith("هنوز"))return;const ok=await copy(value);copyIr.textContent=ok?"کپی شد":"کپی ممکن نشد";setTimeout(()=>copyIr.textContent="کپی ساختار JSON",1600)});
- sendImage?.addEventListener("click",()=>{const value=currentPrompt()||promptPreview.textContent;if(!value||value.startsWith("پس از ساخت"))return;const target=document.getElementById("imagePrompt");if(target)target.value=value.slice(0,2048);window.lokalShowPage?.("image");});
+ sendImage?.addEventListener("click",()=>{const value=currentPrompt()||promptPreview.textContent;if(!value||value.startsWith("پس از ساخت"))return;const target=document.getElementById("imagePrompt");if(target)target.value=value.slice(0,2048);const selectedRatio=document.getElementById("ratio")?.value||"";const imageRatio=document.getElementById("imageAspectRatio");if(imageRatio&&selectedRatio&&Array.from(imageRatio.options).some(option=>option.value===selectedRatio)){imageRatio.value=selectedRatio;imageRatio.dispatchEvent(new Event("change",{bubbles:true}));}window.lokalShowPage?.("image");});
  document.getElementById("generatePrompt")?.addEventListener("click",()=>setTimeout(syncPrompt,0));
  document.getElementById("generateAIPrompt")?.addEventListener("click",()=>{const status=document.getElementById("aiPromptStatus");if(status)document.getElementById("factory-engine-status").textContent="درخواست تحلیل معنایی ارسال شد؛ نتیجه و وضعیت احراز هویت در همین پنل نمایش داده می‌شود. تحلیل پرامپت نباید اعتبار تولید تصویر یا ویدئو مصرف کند."});
  document.getElementById("savePrompt")?.addEventListener("click",()=>setTimeout(renderRecent,80));
@@ -56,7 +56,7 @@ export function initPromptLab(){
   if(detail.answer)promptPreview.textContent=safeText(detail.answer);
   if(detail.ir){irPreview.textContent=JSON.stringify(detail.ir,null,2);copyIr.disabled=false;}
   const status=document.getElementById("factory-engine-status");
-  if(status&&detail.usage){const usage=detail.usage;status.textContent="تحلیل معنایی انجام شد؛ مدل: "+safeText(usage.model||"نامشخص")+" · توکن ورودی: "+safeText(usage.prompt_tokens??"—")+" · توکن خروجی: "+safeText(usage.completion_tokens??"—")+". این مرحله اعتبار تولید رسانه مصرف نمی‌کند."}
+  if(status&&detail.usage){status.textContent="تحلیل معنایی با موفقیت انجام شد. این مرحله از اعتبار کیف پول یا اعتبار تولید رسانه کم نمی‌کند."}
  });
  renderRecent();
 }

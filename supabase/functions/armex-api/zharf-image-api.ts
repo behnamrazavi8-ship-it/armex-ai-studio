@@ -26,26 +26,26 @@ const GPT_PRICES: Record<string, Record<string, number>> = {
 };
 
 // Fixed user-facing generation tariffs; values are provider ZHARF before the 5,000 toman margin.
-const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number }> = {
+const EXTRA_GENERATION_MODELS: Record<string, { name: string; providerZharf: number; quality?: string }> = {
   "recraft-v4-1-flash": { name: "Recraft V4.1 Flash", providerZharf: 1.8 },
   "seedream-5-0-flash": { name: "Seedream 5.0 Flash", providerZharf: 4.5 },
   "qwen-image-2-1-turbo": { name: "Qwen Image 2.1 Turbo", providerZharf: 5.02 },
-  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.529 },
-  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.039 },
+  "gpt-image-2-5-sunburst": { name: "GPT Image 2.5 Sunburst", providerZharf: 7.529, quality: "low" },
+  "grok-imagine-image-2-0": { name: "Grok Imagine Image 2.0", providerZharf: 10.039, quality: "low" },
 };
 
 const FLUX_PRICES: Record<string, number> = {
   "768": 2.008, "1K": 2.259, "1.5K": 2.761, "2K": 3.514, "4K": 9.035,
 };
 const ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5","2:1","7:5","4:3","5:4","5:7"]);
-const GPT_ASPECTS = new Set(["1:1","3:2","16:9","1:9","9:16","2:3","3:4","4:3","4:5"]);
+const GPT_ASPECTS = new Set(["1:1","3:2","16:9","21:9","9:16","2:3","3:4","4:5"]);
 // Exact size presets exposed by Zharf for gpt-image-2.
 // Resolution and quality remain separate, explicit request parameters.
 const GPT_SIZE_BY_ASPECT: Record<string, string> = {
   "1:1": "1024x1024",
   "3:2": "1536x1024",
   "16:9": "1536x1024",
-  "1:9": "768x1024",
+  "21:9": "1536x1024",
   "9:16": "1024x1536",
   "2:3": "1024x1536",
   "3:4": "768x1024",
@@ -77,11 +77,44 @@ async function resolveGenerationModel(apiKey: string, alias: string): Promise<Ro
     String(item.modality || "") === "text->image" && item.available !== false &&
     Array.isArray(item.operations) && item.operations.includes("generate"));
   const pricing = object(model?.pricing) || {};
+  const tiers = Array.isArray(pricing.tiers) ? pricing.tiers.map(object).filter((item): item is Row => item !== null) : [];
+  const selectedTier = config.quality
+    ? tiers.find((item) => String(item.resolution || "") === "1K" &&
+        String(item.quality || "") === config.quality && String(item.unit || "") === "image")
+    : null;
+  const catalogPrice = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
   if (!model?.id || String(pricing.media_unit || "") !== "image" ||
-      !Number.isFinite(Number(pricing.per_unit)) ||
-      Math.abs(Number(pricing.per_unit) - config.providerZharf) > 0.001) {
+      !Number.isFinite(catalogPrice) || Math.abs(catalogPrice - config.providerZharf) > 0.001) {
     throw new Error("IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED");
   }
+  return model;
+}
+
+async function resolveLegacyGenerationModel(
+  apiKey: string, alias: string, resolution: string, quality: string,
+): Promise<Row> {
+  const isGpt = alias === "gpt-image-2";
+  const expectedId = isGpt ? "gpt-image-2" : alias === "flux-3-image-klein" ? "flux-3-image-klein" : "";
+  const expectedName = isGpt ? "GPT Image 2" : alias === "flux-3-image-klein" ? "FLUX 3 Klein" : "";
+  const expectedPrice = isGpt ? GPT_PRICES[resolution]?.[quality] : FLUX_PRICES[resolution];
+  if (!expectedId || expectedPrice === undefined) throw new Error("IMAGE_MODEL_NOT_CONFIGURED");
+  const response = await fetch(BASE + "/models", {
+    headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("IMAGE_MODEL_CATALOG_HTTP_" + response.status);
+  const payload = object(await response.json()) || {};
+  const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
+  const model = models.find((item) => String(item.id || "") === expectedId &&
+    String(item.name || "") === expectedName && String(item.modality || "") === "text->image" &&
+    item.available !== false && Array.isArray(item.operations) && item.operations.includes("generate"));
+  const pricing = object(model?.pricing) || {};
+  const tiers = Array.isArray(pricing.tiers) ? pricing.tiers.map(object).filter((item): item is Row => item !== null) : [];
+  const tier = tiers.find((item) => String(item.resolution || "") === resolution &&
+    String(item.quality || "") === (isGpt ? quality : "") && String(item.unit || "") === "image");
+  const livePrice = Number(tier?.zharf);
+  if (!model?.id || String(pricing.media_unit || "") !== "image" || !Number.isFinite(livePrice) ||
+      Math.abs(livePrice - expectedPrice) > 0.001) throw new Error("IMAGE_MODEL_NOT_AVAILABLE_OR_TARIFF_CHANGED");
   return model;
 }
 
@@ -190,6 +223,11 @@ async function status(db: SupabaseClient, userId: string, jobId: string, cors: H
   const { data: job, error } = await db.from("armex_zharf_image_jobs").select("*").eq("id",jobId).eq("user_id",userId).maybeSingle();
   if (error || !job) return fail("درخواست تصویر پیدا نشد.",404,cors);
   if (job.status === "completed") return await completedJob(db,job,cors);
+  if (job.status === "submitting" && Date.now() - Date.parse(String(job.created_at || "")) > 180000) {
+    await mark(db, String(job.id), "submission_unknown", "stale_submission_no_provider_job_id").catch(() => null);
+    job.status = "submission_unknown";
+    job.error_code = "stale_submission_no_provider_job_id";
+  }
   return json({ success:true, job:{ id:job.id,status:job.status,model:job.model,
     credits_charged:job.reserved_toman,error_code:job.error_code } },200,cors);
 }
@@ -197,7 +235,7 @@ async function history(db: SupabaseClient, userId: string, cors: HeadersInit) {
   const { data, error } = await db.from("armex_zharf_image_jobs")
     .select("id,model,prompt,parameters,reserved_toman,storage_path,created_at")
     .eq("user_id",userId).eq("status","completed").not("storage_path","is",null)
-    .order("created_at",{ascending:false}).limit(24);
+    .order("created_at",{ascending:false}).limit(100);
   if (error) return fail("دریافت گالری تصاویر ژرف ناموفق بود.",500,cors);
   const images = await Promise.all((data || []).map(async (item: Row) => {
     try {
@@ -226,6 +264,8 @@ export async function handleZharfImageApi(
       const payload = object(await response.json()) || {};
       const models = Array.isArray(payload.data) ? payload.data.map(object).filter((item): item is Row => item !== null) : [];
       const requested = new Set([
+        "GPT Image 2",
+        "FLUX 3 Klein",
         "Recraft V4.1 Flash",
         "Seedream 5.0 Flash",
         "Qwen Image 2.1 Turbo",
@@ -262,6 +302,17 @@ export async function handleZharfImageApi(
   const price = quote(model,resolution,quality);
   if (action === "zharf_image_quote") {
     if (!price || !ASPECTS.has(aspect) || (model === "gpt-image-2" && !GPT_ASPECTS.has(aspect))) return fail("مدل یا تنظیمات تصویر معتبر نیست.",400,cors);
+    const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
+    if (!apiKey) return fail("کلید امن ژرف در سرور تنظیم نشده است.",503,cors);
+    try {
+      if (model === "gpt-image-2" || model === "flux-3-image-klein") await resolveLegacyGenerationModel(apiKey, model, resolution, quality);
+      else if (EXTRA_GENERATION_MODELS[model]) await resolveGenerationModel(apiKey, model);
+      else return fail("این مدل تولید تصویر در اتصال ژرف پیکربندی نشده است.",503,cors);
+    } catch (error) {
+      console.error("Zharf image quote validation failed", { model, resolution, quality,
+        code: error instanceof Error ? error.message.slice(0,80) : "quote_validation_failed" });
+      return fail("شناسه یا تعرفهٔ زندهٔ این مدل با تنظیمات برنامه مطابقت ندارد؛ برای جلوگیری از کسر مبلغ اشتباه، درخواست متوقف شد.",503,cors);
+    }
     return json({success:true,model,resolution,quality: model === "gpt-image-2" ? quality : null,
       price_toman:price.finalToman,currency:"TOMAN"},200,cors);
   }
@@ -280,6 +331,13 @@ export async function handleZharfImageApi(
   if (EXTRA_GENERATION_MODELS[model] && !extraModel) {
     return fail("این مدل در فهرست فعال سرویس‌دهنده پیدا نشد؛ هیچ اعتباری رزرو یا کسر نشد.", 503, cors);
   }
+  const legacyModel = model === "gpt-image-2" || model === "flux-3-image-klein"
+    ? await resolveLegacyGenerationModel(apiKey, model, resolution, quality).catch((error) => {
+      console.error("Zharf legacy image model lookup failed", { model, resolution, quality,
+        code: error instanceof Error ? error.message.slice(0,80) : "lookup_failed" }); return null;
+    }) : null;
+  if ((model === "gpt-image-2" || model === "flux-3-image-klein") && !legacyModel)
+    return fail("شناسه یا تعرفهٔ زندهٔ این مدل با تنظیمات برنامه مطابقت ندارد؛ هیچ اعتباری رزرو یا کسر نشد.",503,cors);
   const gptSize = model === "gpt-image-2" ? GPT_SIZE_BY_ASPECT[aspect] : undefined;
   if (model === "gpt-image-2" && !gptSize) return fail("اندازهٔ تصویر برای نسبت انتخاب‌شده معتبر نیست.",400,cors);
   // Keep the existing GPT Image 2 and FLUX 3 Klein controls unchanged.
@@ -343,14 +401,18 @@ export async function handleZharfImageApi(
     await failJob(db,id,"submission_start_failed").catch(()=>null);
     return fail("شروع درخواست تأیید نشد؛ وضعیت اعتبار را بررسی کن و درخواست تازه‌ای نساز.",503,cors);
   }
-  try {
+  const processJob = async (): Promise<Response> => {
+    try {
     const payload: Row = {
-      model: extraModel ? String(extraModel.id) : model,
+      model: extraModel ? String(extraModel.id) : legacyModel ? String(legacyModel.id) : model,
       prompt, n:1,
     };
     if (usesLegacyImageOptions) {
       payload.resolution = resolution;
       payload.aspect_ratio = aspect;
+    }
+    if (extraModel && EXTRA_GENERATION_MODELS[model]?.quality) {
+      payload.quality = EXTRA_GENERATION_MODELS[model].quality;
     }
     if (model === "gpt-image-2") {
       payload.quality = quality;
@@ -359,7 +421,7 @@ export async function handleZharfImageApi(
     const response = await fetch(BASE + "/images/generations", {
       method:"POST",headers:{Authorization:"Bearer "+apiKey,Accept:"application/json",
         "Content-Type":"application/json","Idempotency-Key":id},
-      body:JSON.stringify(payload),signal:AbortSignal.timeout(110000),
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(130000),
     });
     const raw = await response.text();
     let result: unknown = null;
@@ -430,9 +492,19 @@ export async function handleZharfImageApi(
     }
     const { data: job } = await db.from("armex_zharf_image_jobs").select("*").eq("id",id).maybeSingle();
     return await completedJob(db,job || {id,status:"completed",model,prompt,parameters:params,reserved_toman:price.finalToman,storage_path:path},cors);
-  } catch (error) {
-    await mark(db,id,"submission_unknown",error instanceof Error ? error.name : "transport_unknown").catch(()=>null);
-    return json({success:false,error_code:"submission_transport_unknown",job:{id,status:"submission_unknown"},
-      error:"نتیجهٔ ارسال به ژرف نامشخص است؛ اعتبار رزروشده حفظ شده و برای جلوگیری از هزینهٔ تکراری درخواست را دوباره نفرست."},202,cors);
+    } catch (error) {
+      await mark(db,id,"submission_unknown",error instanceof Error ? error.name : "transport_unknown").catch(()=>null);
+      return json({success:false,error_code:"submission_transport_unknown",job:{id,status:"submission_unknown"},
+        error:"نتیجهٔ ارسال به ژرف نامشخص است؛ اعتبار رزروشده حفظ شده و برای جلوگیری از هزینهٔ تکراری درخواست را دوباره نفرست."},202,cors);
+    }
+  };
+  const task = processJob();
+  const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+  if (typeof runtime?.waitUntil === "function") {
+    runtime.waitUntil(task);
+    console.info("Zharf image background task dispatched", { jobId: id, model, resolution, quality });
+    return json({success:true,job:{id,status:"submitting",model,credits_charged:price.finalToman},
+      message:"درخواست ثبت شد؛ پردازش در پس‌زمینه ادامه دارد."},202,cors);
   }
+  return await task;
 }

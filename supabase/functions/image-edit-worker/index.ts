@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { estimateFlux2Klein4bNeurons, reportedCloudflareNeurons, reserveCloudflareAi, settleCloudflareAi } from "./cloudflare-ai-quota.ts";
+import { estimateFlux2Klein4bNeurons, reportedCloudflareNeurons, reserveCloudflareAi, settleCloudflareAi } from "../armex-api/cloudflare-ai-quota.ts";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const BUCKET = "lokal-ai-images";
@@ -142,6 +142,16 @@ async function processOne(db: Db, accountId: string, apiToken: string) {
   if (error) throw new Error("image_edit_claim_" + error.code);
   if (!job) return { worked: false };
   const id = String(job.job_id);
+  if (String(job.model || "") !== MODEL) {
+    const { error: restoreError } = await db.from("armex_image_edit_jobs").update({
+      locked_by: String(job.request_id || ""),
+      lease_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", id).eq("status", "processing").eq("locked_by", workerId);
+    if (restoreError) throw new Error("image_edit_wrong_model_lease_restore_" + restoreError.code);
+    console.warn("Image edit worker skipped a job owned by another provider", { job_id: id, model: String(job.model || "missing") });
+    return { worked: true, status: "unsupported_model_skipped", job_id: id };
+  }
   const uploadedOutputPaths: string[] = [];
   try {
     const paths = Array.isArray(job.input_storage_paths) && job.input_storage_paths.length

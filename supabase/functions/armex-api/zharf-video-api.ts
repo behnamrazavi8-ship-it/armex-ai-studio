@@ -64,7 +64,18 @@ const costFor = (pricing: Record<string, unknown>, duration: number, resolution 
     const rate = Number(byResolution.per_second_zharf ?? byResolution.per_second);
     return Number.isFinite(rate) && rate >= 0 ? ceilDecimalProduct(byResolution.per_second_zharf ?? byResolution.per_second, duration * 1000) : null;
   }
-  const byDuration = record(pricing.media_price_by_duration);
+  // Zharf job-priced models return duration tiers as [{ seconds, per_clip_zharf }]; round each exact tier once.
+  const durationPrices = pricing.media_price_by_duration;
+  if (Array.isArray(durationPrices)) {
+    const row = durationPrices.map(record).find((item) =>
+      Number(item?.seconds ?? item?.duration_seconds ?? item?.duration_sec) === duration
+    );
+    if (!row) return null;
+    const raw = row.per_clip_zharf ?? row.price_zharf ?? row.per_unit ?? row.price;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? ceilDecimalProduct(raw, 1000) : null;
+  }
+  const byDuration = record(durationPrices);
   if (byDuration) {
     const raw = byDuration[String(duration)] ?? byDuration[duration + "s"];
     const value = Number(raw);
@@ -201,6 +212,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
   const model = typeof body.model === "string" ? body.model : "";
   const duration = Number(body.duration_seconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
+  // Keep submission bounds aligned with the live catalog and quote validation.
   const minDuration = model.startsWith("wan-3-0-") ? 2
     : model.startsWith("kling-v4-flash-") ? 3
     : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || modelType(model) === "v2v" ? 4
@@ -424,16 +436,22 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error || !local) return fail("درخواست ویدئو پیدا نشد.", 404, cors);
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(String(local.created_at || ""))) / 1000));
+  const needsManualReview = Number.isFinite(elapsedSeconds) && elapsedSeconds >= 15 * 60;
   if (local.worker_lease_until && new Date(String(local.worker_lease_until)).getTime() > Date.now() &&
       !["completed", "failed", "canceled", "expired", "billing_review"].includes(String(local.status))) {
     return json({ success: true, job: {
       id: local.id, status: local.status, error_code: local.error_code,
+      provider_job_confirmed: Boolean(local.provider_job_id),
+      elapsed_seconds: elapsedSeconds, needs_manual_review: needsManualReview,
       reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
       progress_stage: record(local.parameters)?._lokal_progress_stage || "provider_check",
       progress_percent: Number.isFinite(Number(record(local.parameters)?._lokal_progress_percent)) ? Number(record(local.parameters)?._lokal_progress_percent) : null,
-      message: "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
+      message: needsManualReview
+        ? "تولید از ۱۵ دقیقه گذشته است؛ Worker پس‌زمینه هنوز وضعیت سرویس‌دهنده را بررسی می‌کند. درخواست جدید ارسال نکن."
+        : "ویدئو در پردازش پس‌زمینه در حال ساخت، دریافت یا ذخیره است.",
     } }, 200, cors);
   }
   if (local.status === "billing_review" && local.provider_cost_zharf !== null && local.output_storage_path) {
@@ -470,14 +488,15 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     } }, 200, cors);
   }
   if (!local.provider_job_id) {
-    if (local.error_code === "provider_job_id_conflict") {
-      return json({ success: true, job: {
-        id: local.id, status: "submission_unknown", error_code: local.error_code,
-        reserved_toman: local.reserved_toman,
-        message: "شناسهٔ سامانه با درخواست دیگری تکراری است؛ رزرو حفظ شده و بررسی دستی لازم است. درخواست جدید ارسال نکن.",
-      } }, 200, cors);
-    }
-    return json({ success: true, job: { id: local.id, status: local.status, message: "درخواست در حال بررسی وضعیت ثبت است." } }, 200, cors);
+    const manualMessage = needsManualReview
+      ? "بیش از ۱۵ دقیقه گذشته و شناسه پردازش از ژرف تأیید نشده است؛ رزرو محفوظ است و این Job نیازمند بررسی دستی است. درخواست تازه‌ای ارسال نکن."
+      : "شناسه پردازش هنوز از ژرف تأیید نشده؛ درخواست جدید ارسال نکن.";
+    return json({ success: true, job: {
+      id: local.id, status: local.status, error_code: local.error_code,
+      provider_job_confirmed: false, elapsed_seconds: elapsedSeconds,
+      needs_manual_review: needsManualReview,
+      reserved_toman: local.reserved_toman, message: manualMessage,
+    } }, 200, cors);
   }
   try {
     // If Zharf's returned estimate/ceiling exceeded the amount the user accepted,
@@ -548,7 +567,7 @@ export async function handleZharfVideoApi(
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,model,status,created_at,parameters")
+      .select("id,request_id,provider_job_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman")
       .eq("user_id", userId)
       .gte("created_at", since)
       .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
@@ -556,12 +575,30 @@ export async function handleZharfVideoApi(
       .limit(50);
     if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
     const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
-      .slice(0, 10)
-      .map((row: Record<string, unknown>) => ({
-        id: row.id, model: row.model, status: row.status, created_at: row.created_at,
-        progress_stage: record(row.parameters)?._lokal_progress_stage || null,
-      }));
-    return json({ success: true, jobs }, 200, cors);
+      // Return the full bounded recent window: failed/ambiguous attempts must not evict older completed outputs.
+      .slice(0, 50)
+      .map((row: Record<string, unknown>) => {
+        const params = record(row.parameters) || {};
+        return {
+          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, status: row.status, created_at: row.created_at,
+          error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
+          provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
+          progress_stage: params._lokal_progress_stage || null,
+          duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
+          aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
+          resolution: typeof params.resolution === "string" ? params.resolution : null,
+        };
+      });
+    const refundKeys = jobs.map((job: Record<string, unknown>) => "zharf_video_refund:" + String(job.id));
+    const { data: refundRows, error: refundError } = refundKeys.length
+      ? await db.from("armex_credit_transactions").select("idempotency_key").in("idempotency_key", refundKeys)
+      : { data: [], error: null };
+    const refunded = new Set((refundRows || []).map((row: Record<string, unknown>) => String(row.idempotency_key || "")));
+    const jobsWithRefund = jobs.map((job: Record<string, unknown>) => ({
+      ...job,
+      refund_confirmed: refundError ? null : refunded.has("zharf_video_refund:" + String(job.id)),
+    }));
+    return json({ success: true, jobs: jobsWithRefund }, 200, cors);
   }
 
   if (action === "zharf_video_active") {
@@ -610,8 +647,12 @@ export async function handleZharfVideoApi(
   const isV2V = modelType(model) === "v2v";
   const isT2V = modelType(model) === "t2v";
   const audio = body.audio !== false;
-  const minDuration = model.startsWith("wan-3-0-") ? 2 : isV2V ? 4 : 5;
-  const maxDuration = 30;
+  const minDuration = model.startsWith("wan-3-0-") ? 2
+    : model.startsWith("kling-v4-flash-") ? 3
+    : model.startsWith("seedance-2-5-flash-") || model.startsWith("minimax-h3-hyper-") || isV2V ? 4
+    : 5;
+  const maxDuration = model.startsWith("minimax-h3-hyper-") || model === "wan-2-7-pro-image-to-video" ? 15
+    : model.startsWith("kling-v4-flash-") ? 20 : 30;
   if (!requestId || !ALLOWED_MODELS.has(model) || !prompt || prompt.length > MAX_PROMPT_CHARS ||
       !Number.isInteger(duration) || duration < minDuration || duration > maxDuration) {
     if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
@@ -673,11 +714,9 @@ export async function handleZharfVideoApi(
   // Keep the existing read-only reconciliation behavior for the other model families only.
   if (!isT2V) await reconcileUnknownSubmissions(db, userId, apiKey);
 
-  // A provider-ID-less submission blocks only immediate repeat clicks while its
-  // outcome is still fresh. Keep older ambiguous reservations untouched for audit
-  // and later reconciliation, but never let an unresolvable historical row lock
-  // this user's T2V access indefinitely.
-  const submissionLockSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  // Guard rapid repeats, then require an explicit user confirmation in the studio
+  // before starting a new paid request while an older provider-ID-less job remains unknown.
+  const submissionLockSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const { data: unresolvedSubmission, error: unresolvedLookupError } = await db.from("armex_zharf_video_jobs")
     .select("id,status,error_code,created_at")
     .eq("user_id", userId)
@@ -692,7 +731,7 @@ export async function handleZharfVideoApi(
     return json({
       success: false, error_code: "zharf_reconciliation_required",
       job: { id: unresolvedSubmission.id, status: unresolvedSubmission.status, error_code: unresolvedSubmission.error_code },
-      error: "یک درخواست قبلی سامانه هنوز شناسهٔ تأییدشده ندارد؛ رزرو قبلی حفظ شده و تا تعیین‌تکلیف آن درخواست جدید یا رزرو دیگری انجام نمی‌شود.",
+      error: "درخواست قبلی هنوز از طرف ژرف تعیین تکلیف نشده است؛ تا ۱۵ دقیقه درخواست جدید ارسال نمی‌شود. پس از آن فقط با تأیید صریح کاربر می‌توان درخواست دیگری ساخت.",
     }, 409, cors);
   }
 

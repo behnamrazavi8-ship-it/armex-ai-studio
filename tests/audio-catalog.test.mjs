@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const html = await readFile("index.html", "utf8");
 const moduleSource = await readFile("modules/audio/sound-studio.js", "utf8");
 const pricingModuleSource = await readFile("modules/audio/audio-pricing.js", "utf8");
+const chatModuleSource = await readFile("modules/chat/chat.js", "utf8");
 
 const endpointSource = await readFile(new URL("../functions/api/audio-catalog.js", import.meta.url), "utf8");
 const { onRequestGet } = await import("data:text/javascript;base64," + Buffer.from(endpointSource).toString("base64"));
@@ -54,22 +55,64 @@ test("catalog endpoint rejects unknown paths and hides stale or guessed prices",
   assert.equal(response.status, 404);
 });
 
-test("Sound Studio is a registered homepage destination with all four tools", () => {
+test("Sound Studio has four focused workspaces, compact live prices and no article-style catalogue wall", () => {
   assert.match(html, /data-page="sound-studio"/);
   assert.match(html, /id="page-sound-studio"/);
+  assert.match(html, /id="sound-persian-guide"/);
+  assert.match(html, /id="sound-persian-model-list"/);
+  assert.match(moduleSource, /elevenlabs-tts-v4-turbo/);
+  assert.match(moduleSource, /elevenlabs-tts-v4/);
+  assert.match(moduleSource, /elevenlabs-tts-v3/);
+  assert.match(html, /این مدل‌های پیشنهادی LOKAL برای تولید صدا با لهجه فارسی هستند/);
+  assert.doesNotMatch(html, /بر اساس تست واقعی/);
+  assert.doesNotMatch(moduleSource, /sampleCost|قیمت نهایی درخواست جدید|صدای آزموده‌شده|تست واقعی موفق/);
+  assert.match(moduleSource, /renderPersianModels/);
   assert.match(html, /'sound-studio'/);
-  assert.match(html, /sound-models-tts/);
-  assert.match(html, /sound-models-music/);
-  assert.match(html, /sound-models-effects/);
-  assert.match(html, /sound-models-stt/);
+  assert.match(html, /data-sound-tab="tts"/);
+  assert.match(html, /data-sound-tab="music"/);
+  assert.match(html, /data-sound-tab="effects"/);
+  assert.match(html, /data-sound-tab="stt"/);
+  assert.match(html, /id="sound-tts-voice"/);
+  assert.match(html, /id="sound-music-duration"/);
+  assert.match(html, /id="sound-effects-duration"/);
+  assert.match(html, /id="sound-stt-file"/);
+  assert.match(html, /id="sound-library-list"/);
   assert.match(html, /modules\/audio\/sound-studio\.js/);
   assert.match(moduleSource, /fetch\("\/api\/audio-catalog"/);
+  assert.match(moduleSource, /localStorage/);
   assert.match(html, /id="audio-pricing"/);
-  assert.match(html, /data-audio-tariff="tts"/);
-  assert.match(html, /data-audio-tariff="music"/);
-  assert.match(html, /data-audio-tariff="effects"/);
-  assert.match(html, /data-audio-tariff="stt"/);
-  assert.match(html, /audio-pricing\\.js/);
-  assert.match(pricingModuleSource, /۱۰٬۰۰۰ تومان/);
+  for (const task of ["tts","music","effects","stt"]) assert.match(html, new RegExp('data-audio-summary="' + task + '"'));
+  assert.doesNotMatch(html, /data-audio-tariff=/);
+  assert.match(pricingModuleSource, /10000/);
   assert.doesNotMatch(moduleSource, /ZHARF_API_KEY|Authorization\s*:/);
+});
+
+
+test("public homepage keeps AI Core chat intact and routes image editing to its own studio", () => {
+  const publicFeatures = html.slice(html.indexOf('<section class="section" id="features">'), html.indexOf('<section class="section" id="studios">'));
+  const studios = html.slice(html.indexOf('<section class="section" id="studios">'), html.indexOf('<section class="section" id="how">'));
+  const chatPage = html.slice(html.indexOf('<section class="page" id="page-chat">'), html.indexOf('<section class="page" id="page-image">'));
+  assert.ok(publicFeatures.includes('<article class="feature" data-page="chat">') && publicFeatures.includes('<h3>AI Core</h3>'));
+  assert.ok(publicFeatures.includes('<article class="feature" data-page="image-editor">') && publicFeatures.includes('<h3>ویرایش تصویر</h3>'));
+  assert.ok(studios.includes('<span class="tag">فعال</span><h3>ویرایش تصویر</h3>'));
+  assert.ok(studios.includes('data-page="image-editor"'));
+  assert.ok(studios.includes('<span class="tag">فعال</span><h3>Video & Audio Studio</h3>'));
+  assert.doesNotMatch(studios, /مرحله بعد|پس از اتصال|در حال تکمیل/);
+  assert.ok(chatPage.includes("چت هوشمند و ویرایش تصویر"));
+  assert.ok(chatPage.includes("تا ۳ تصویر"));
+  assert.ok(chatPage.includes('id="chat-attachment-input" type="file" accept="image/jpeg,image/png,image/webp" multiple'));
+  assert.ok(chatModuleSource.includes("selectedImageFiles.length>=3"));
+  assert.ok(chatModuleSource.includes("imageList.length<1||imageList.length>3"));
+  assert.ok(chatModuleSource.includes("attachment_ids:imageList.map(item=>item.id)"));
+});
+
+test("audio tariff section is one unified pricing panel without changing the video tariff layout", () => {
+  const section = html.slice(html.indexOf('<section class="section pricing-section audio-pricing-compact"'), html.indexOf('<section class="auth-section"'));
+  assert.ok(section.includes("<h2>تعرفهٔ تولید صدا</h2>"));
+  assert.ok(section.includes('class="pricing-card pricing-featured audio-pricing-panel"'));
+  assert.equal((section.match(/class="audio-tariff-row"/g) || []).length, 4);
+  assert.equal((section.match(/class="pricing-card/g) || []).length, 1);
+  assert.ok(!section.includes("audio-price-tiles"));
+  assert.ok(section.includes('id="audio-tariff-validity"'));
+  for (const task of ["tts", "music", "effects", "stt"]) assert.ok(section.includes('data-audio-summary="' + task + '"'));
 });
