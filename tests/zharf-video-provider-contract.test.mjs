@@ -123,6 +123,9 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
   assert.match(api, /provider_rejected_/);
   assert.match(api, /paidOnly/);
   assert.match(api, /providerMessage/);
+  assert.match(api, /providerCreditCode === "key_spend_limit"/);
+  assert.match(api, /اعتبار قابل‌مصرف حساب ژرف کافی نیست/);
+  assert.match(api, /سقف خرج کلید API ژرف کافی نیست/);
 });
 
 
