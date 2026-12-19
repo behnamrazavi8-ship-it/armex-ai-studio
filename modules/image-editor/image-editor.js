@@ -172,7 +172,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     return payload;
   };
   const editPendingKey = (userId) => "lokal_image_edit_pending_v1:" + userId;
-  const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(value);
+  const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   const createEditRequestId = () => {
     const cryptoApi = window.crypto || globalThis.crypto;
     let value = "";
