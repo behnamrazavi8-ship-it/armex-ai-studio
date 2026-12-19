@@ -79,7 +79,7 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /appendRateDisclosure\(section,/);
   assert.match(ui, /validUntil\.getTime\(\) <= Date\.now\(\)/);
   assert.match(ui, /قیمت معتبر در دسترس نیست/);
-  assert.match(endpoint, /source_duration_min_seconds/);
+  assert.match(catalogModule, /source_duration_min_seconds/);
   assert.match(ui, /data-video-tariff/);
 });
 
@@ -137,8 +137,8 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
 test("Zharf user-facing tariff amounts never render fractional toman", async () => {
   const studio = await readFile("modules/video/zharf-video-studios.js", "utf8");
   assert.match(studio, /maximumFractionDigits: 0/);
-  assert.match(endpoint, /ceilDecimalProduct\(rawRate, duration \* 1000\)/);
-  assert.match(endpoint, /ceilDecimalProduct\(raw, 1000\)/);
+  assert.match(catalogModule, /ceilDecimalProduct\(rawRate, duration \* 1000\)/);
+  assert.match(catalogModule, /ceilDecimalProduct\(raw, 1000\)/);
   assert.match(ui, /maximumFractionDigits: 0/);
   assert.match(studio, /maximumFractionDigits: 0/);
 });
@@ -147,15 +147,15 @@ test("Zharf user-facing tariff amounts never render fractional toman", async () 
 test("Wan 3.0 T2V appears alongside LongCat with live duration and per-resolution prices", async () => {
   const studio = await readFile("modules/video/zharf-video-studios.js", "utf8");
   const backend = await readFile("supabase/functions/armex-api/zharf-video-api.ts", "utf8");
-  assert.match(endpoint, /"wan-3-0-text-to-video"/);
-  assert.match(endpoint, /rateDurations/);
-  assert.match(endpoint, /costFor\(pricing, duration, defaultResolution\)/);
-  assert.match(endpoint, /prices_by_duration/);
-  assert.match(backend, /"wan-3-0-text-to-video"/);
-  assert.match(backend, /model\.startsWith\("wan-3-0-"\) \? 2/);
+  assert.match(catalogModule, /"wan-3-0-text-to-video"/);
+  assert.match(catalogModule, /durationBoundsForModel/);
+  assert.match(catalogModule, /costFor\(pricing, duration, resolution\)/);
+  assert.match(catalogModule, /prices_by_duration/);
+  assert.match(catalogModule, /"wan-3-0-text-to-video": \{ min: 2, max: 30 \}/);
+  assert.match(backend, /findAvailableVideoModel/);
   assert.match(studio, /const quoteFor = \(model, duration, resolution\)/);
   assert.match(studio, /resolution_rates/);
   assert.match(studio, /config\.resolution\)\?\.addEventListener\("change"/);
   assert.match(html, /id="zharf-t2v-model"/);
-  assert.match(endpoint, /"longcat-distilled-text-to-video"/);
+  assert.match(catalogModule, /"longcat-distilled-text-to-video"/);
 });
