@@ -448,6 +448,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
         return; // Keep generation disabled: the provider may already have accepted this paid request.
       }
+      renderProviderRejectionCeiling(config, responsePayload);
       const message = String(error?.message || "ساخت ویدئو ناموفق بود.");
       if (type === "t2v") renderGenerationProgress(config, "provider_check", "failed", message);
       setStatus(config, message, true);
