@@ -644,6 +644,20 @@ export async function handleZharfVideoApi(
     modelRow = found;
   } catch { return fail("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
 
+  // The client must submit the exact final price it displayed and the user accepted.
+  // If the live catalog changed since that display, stop before balance checks, reservation, or provider POST.
+  const acceptedPriceToman = Number(body.accepted_price_toman);
+  const currentPriceToman = providerCost + MARKUP_TOMAN;
+  if (!Number.isSafeInteger(acceptedPriceToman) || acceptedPriceToman !== currentPriceToman) {
+    if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
+    return json({
+      success: false,
+      error_code: "zharf_quote_changed",
+      current_price_toman: currentPriceToman,
+      error: "قیمت این ترکیب از زمان نمایش تغییر کرده است. هیچ اعتباری رزرو نشده؛ تعرفهٔ تازه را بررسی و دوباره تأیید کن.",
+    }, 409, cors);
+  }
+
   // T2V must not call the provider collection endpoint: Zharf has returned 404 for
   // GET /video/generations, and there is no documented list/lookup API to recover an ID.
   // Keep the existing read-only reconciliation behavior for the other model families only.
