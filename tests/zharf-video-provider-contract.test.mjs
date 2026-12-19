@@ -561,7 +561,9 @@ test("catalog-supported T2V models send the selected resolution except fixed-res
   assert.match(catalogModule, /"wan-3-0-text-to-video": \{ min: 2, max: 30 \}/);
   assert.match(api, /validateVideoSelection\(found/);
   assert.match(catalogModule, /selectionRequired = key === "audio" \? required : required \|\| options\.length > 0/);
-  assert.match(api, /\(\(!isT2V \|\| model !== "longcat-distilled-text-to-video"\) && resolution \? \{ resolution \} : \{\}\)/);
+  assert.match(api, /providerResolutionPayload\(model, resolution, isT2V \? "t2v" : "i2v"\)/);
+  assert.match(catalogModule, /"longcat-distilled-text-to-video": \{ fixed_resolution: "720p", omit_resolution_parameter: true \}/);
+  assert.match(catalogModule, /providerResolutionPayload/);
   assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
 });
 
