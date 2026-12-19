@@ -634,3 +634,19 @@ test("Zharf exposes the accepted provider estimate and clearly separates rejecte
   assert.match(studios, /renderProviderCost\(config, job\)/);
   assert.match(studios, /renderProviderRejectionCeiling\(config, responsePayload\)/);
 });
+
+
+test("Zharf checks the exact API key's available balance before reserving customer credits or submitting a video", () => {
+  assert.match(api, /providerRequest\(apiKey, "\/balance"/);
+  assert.match(api, /providerBalanceCoversToman\(availableZharf, providerCost\)/);
+  assert.match(api, /digits \* 1000n >= BigInt\(requiredToman\)/);
+  assert.match(api, /zharf_provider_balance_insufficient/);
+  assert.match(api, /اعتبار قابل‌مصرف حساب یا سقف خرج کلید ژرف/);
+  const preflightStart = api.indexOf('providerRequest(apiKey, "/balance"');
+  const reserveStart = api.indexOf("armex_reserve_zharf_video_job");
+  const providerPostStart = api.indexOf('providerRequest(apiKey, "/video/generations"');
+  assert.ok(preflightStart >= 0 && preflightStart < reserveStart, "balance preflight must precede wallet reservation");
+  assert.ok(reserveStart < providerPostStart, "wallet reservation must still precede provider submission");
+  const balanceGuard = api.slice(api.indexOf("const providerBalanceSufficient"), api.indexOf("let reserveToman"));
+  assert.doesNotMatch(balanceGuard, /armex_reserve_zharf_video_job|method: "POST"/);
+});
