@@ -4,6 +4,7 @@ import {
   findAvailableVideoModel,
   modelType,
   providerCostForModel,
+  providerResolutionPayload,
   validateVideoSelection,
   ALLOWED_VIDEO_MODELS as ALLOWED_MODELS,
   VIDEO_MARKUP_TOMAN as MARKUP_TOMAN,
@@ -753,15 +754,12 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
-        ? { model, message: prompt, video: videoUrl, ...(resolution ? { resolution } : {}), audio }
+        ? { model, message: prompt, video: videoUrl, ...providerResolutionPayload(model, resolution, "v2v"), audio }
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
-          // LongCat Distilled T2V is fixed at 720p. Other models that expose
-          // resolution in the live catalog must receive the same selection used
-          // for pricing and reservation; otherwise the provider may use a more
-          // expensive default resolution than the amount the user approved.
-          ...((!isT2V || model !== "longcat-distilled-text-to-video") && resolution ? { resolution } : {}),
+          // The shared model request contract preserves fixed-resolution provider behavior.
+          ...providerResolutionPayload(model, resolution, isT2V ? "t2v" : "i2v"),
           ...(isI2V ? { image_url: imageUrl } : {}),
         }),
       signal: AbortSignal.timeout(30000),
