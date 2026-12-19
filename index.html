@@ -1035,7 +1035,7 @@ else{
    preview.src=job.image_url;link.dataset.url=job.image_url;setDownloadProgress(false,"",0,false);imagePreview.hidden=false;
   }
   const charged=Number(job.credits_charged??0);document.getElementById("imageMeta").textContent=String(job.model||"مدل تجاری ژرف")+" · "+(charged>0?charged.toLocaleString("fa-IR")+" تومان مصرف شد":"هزینه ثبت‌شده در سوابق");
-  setImageStatus("مرحله ۳ از ۳ · در حال به‌روزرسانی گالری و سهمیه روزانه…");
+  setImageStatus("مرحله ۳ از ۳ · در حال به‌روزرسانی گالری خصوصی و کیف پول…");
   const refreshResults=await Promise.allSettled([loadWalletBalance(session),loadImageGallery(session),refreshImageGenerationQuota(session)]);
   hideImageProgress();
   setImageStatus(refreshResults.some(item=>item.status==="rejected")
