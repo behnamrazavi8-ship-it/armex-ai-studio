@@ -39,6 +39,40 @@ The shared model platform is modality-neutral. Video is the first migrated famil
 | Audio | TTS, STT, music, sound effects | text/audio input, voice/language, duration, audio format, seconds/characters/task units |
 | Video | T2V, I2V, V2V | duration, resolution, aspect ratio, source media, audio options, long-running jobs and download expiry |
 
+
+## Conversational and prompt intelligence
+
+Chat and prompt-related models are first-class platform workloads, not unmetered utilities or a separate accounting exception.
+
+| Family | Tasks | Usage and provider-cost dimensions |
+|---|---|---|
+| Smart Chat / reasoning | chat completion, analysis, structured response, tool-assisted reasoning where enabled | provider/model, input tokens, output tokens, cached tokens when reported, request ID, latency, provider-reported cost or tariff-derived cost |
+| Prompt intelligence | prompt generation, rewriting, enhancement, expansion, translation, prompt analysis | provider/model, input and output tokens, task type, request ID, provider-reported cost or tariff-derived cost |
+
+### Internal cost metering versus customer billing
+
+- Customer price and LOKAL AI's provider cost are separate dimensions. A task may be free to the customer while still incurring a real provider charge.
+- Smart Chat and prompt-intelligence requests that are currently free must not debit the user's wallet or create a customer charge unless a separately approved product policy changes that behavior.
+- Every provider-backed request must nevertheless create an internal usage/cost record, including free customer-facing requests. At minimum record user/account scope, feature/task, canonical model and provider, provider request ID when available, input/output token counts, cached-token counts when available, usage units, currency, cost amount, cost source (provider-reported, tariff-calculated, or estimated), timestamp, and outcome.
+- Prefer provider-reported usage and cost. If the provider reports token usage but not cost, calculate internal cost from a versioned tariff snapshot. If usage or tariff is unavailable, mark the cost as estimated or unknown; never silently record zero as if the request were free to operate.
+- Preserve both raw usage quantities and normalized internal cost so tariffs can be revised without losing the original evidence. Store tariff/version provenance used for each calculation.
+- Usage metering must be idempotent by provider request ID (or a stable internal request ID when no provider ID exists), and retries must not double-count cost.
+- Internal cost attribution must be available for reporting by model, provider, feature, user cohort, and time period. This enables visibility into the real operating cost of free features and supports future pricing decisions without changing today's free-user policy.
+- Provider errors, interrupted requests, retries, and partial responses must have explicit usage/cost treatment based on provider evidence; do not assume every failed request costs zero.
+- Do not expose provider secrets or sensitive internal billing metadata to public clients. User-facing usage disclosure and internal cost accounting are separate concerns.
+
+## Expanded platform families
+
+The platform family inventory therefore includes:
+- Image generation
+- Image editing
+- Audio generation and processing (TTS, STT, music, sound effects)
+- Video generation and editing (T2V, I2V, V2V)
+- Smart Chat and model-backed analysis
+- Prompt generation, rewriting, enhancement, and analysis
+
+All families share canonical identity, provider attribution, usage evidence, internal cost accounting, and auditability. Customer billing remains an explicit product policy per feature and is not inferred from whether a provider call has a cost.
+
 ## Migration plan
 
 1. Keep the existing video catalog contract working; do not regress or replace it with a generic lowest-common-denominator schema.
