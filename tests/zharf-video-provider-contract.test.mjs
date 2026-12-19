@@ -27,6 +27,23 @@ test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /resolution/);
 });
 
+test("video submission must match the exact price shown and accepted before any reservation", async () => {
+  const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  const acceptedGate = api.indexOf("acceptedPriceToman !== currentPriceToman");
+  const balanceCheck = api.indexOf('providerRequest(apiKey, "/balance"');
+  const reserve = api.indexOf("armex_reserve_zharf_video_job");
+  const providerPost = api.indexOf('providerRequest(apiKey, "/video/generations"');
+  assert.match(api, /Number\(body\.accepted_price_toman\)/);
+  assert.match(api, /error_code: "zharf_quote_changed"/);
+  assert.ok(acceptedGate >= 0 && acceptedGate < balanceCheck);
+  assert.ok(balanceCheck < reserve && reserve < providerPost);
+  assert.match(studios, /accepted_price_toman:Number\(quote\.price_toman\)/);
+  assert.match(studios, /error_code === "zharf_quote_changed"/);
+  assert.match(v2v, /accepted_price_toman: estimatedTotal/);
+  assert.match(v2v, /error_code === "zharf_quote_changed"/);
+});
+
 test("Zharf generation reserves wallet credit before any provider POST", () => {
   assert.match(api, /ZHARF_API_KEY/);
   assert.match(api, /armex_reserve_zharf_video_job/);
