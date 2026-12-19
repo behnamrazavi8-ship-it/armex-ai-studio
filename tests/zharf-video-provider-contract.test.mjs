@@ -31,11 +31,13 @@ test("video submission must match the exact price shown and accepted before any 
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   const acceptedGate = api.indexOf("acceptedPriceToman !== currentPriceToman");
+  const unresolvedGate = api.indexOf("if (unresolvedSubmission)");
   const balanceCheck = api.indexOf('providerRequest(apiKey, "/balance"');
   const reserve = api.indexOf("armex_reserve_zharf_video_job");
   const providerPost = api.indexOf('providerRequest(apiKey, "/video/generations"');
   assert.match(api, /Number\(body\.accepted_price_toman\)/);
   assert.match(api, /error_code: "zharf_quote_changed"/);
+  assert.ok(unresolvedGate >= 0 && unresolvedGate < acceptedGate, "unresolved paid jobs must be checked before quote mismatch handling");
   assert.ok(acceptedGate >= 0 && acceptedGate < balanceCheck);
   assert.ok(balanceCheck < reserve && reserve < providerPost);
   assert.match(studios, /accepted_price_toman:Number\(quote\.price_toman\)/);
