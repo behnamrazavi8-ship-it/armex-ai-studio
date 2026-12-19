@@ -510,40 +510,54 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         manualReviewT2vJob = null;
         if (latestPending && ["submitting", "submission_unknown"].includes(latestPending.status)) {
           const latestAmbiguous = latestPending;
-          const modelSelect = $(config.model);
-          if (modelSelect && modelsFor("t2v").some((model) => model.id === latestAmbiguous.model)) modelSelect.value = latestAmbiguous.model;
-          renderStudio(config, "t2v");
-          const restoreField = (selector, value) => {
-            const target = $(selector);
-            if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
-          };
-          restoreField(config.duration, latestAmbiguous.duration_seconds);
-          restoreField(config.ratio, latestAmbiguous.aspect_ratio);
-          restoreField(config.resolution, latestAmbiguous.resolution);
-          renderPrice(config, "t2v");
-          saveSelection(session.user.id, "t2v");
-          const ageMinutes = Math.max(0, Math.floor((Date.now() - Date.parse(latestAmbiguous.created_at || Date.now())) / 60000));
+          const ageMs = Math.max(0, Date.now() - Date.parse(latestAmbiguous.created_at || Date.now()));
+          const ageMinutes = Math.floor(ageMs / 60000);
           const button = $(config.button);
-          if (button) button.disabled = latestAmbiguous.provider_job_confirmed === true || ageMinutes < 15;
-          if (latestAmbiguous.provider_job_confirmed !== true && ageMinutes >= 15) manualReviewT2vJob = latestAmbiguous;
           const unresolvedModel = modelsFor("t2v").find((model) => model.id === latestAmbiguous.model)?.name || latestAmbiguous.model;
-          const pending = readPending(session.user.id, "t2v");
-          if (pending && pending.requestId === latestAmbiguous.request_id) {
-            pending.jobId = latestAmbiguous.id;
-            savePending(session.user.id, "t2v", pending);
-          }
           const progress = $(config.progress);
-          // An ambiguous submission has no confirmed provider job to track.
-          // Keep the animated generation panel hidden; show only the static risk notice.
           if (progress) progress.hidden = true;
           if (latestAmbiguous.provider_job_confirmed === true) {
+            const modelSelect = $(config.model);
+            if (modelSelect && modelsFor("t2v").some((model) => model.id === latestAmbiguous.model)) modelSelect.value = latestAmbiguous.model;
+            renderStudio(config, "t2v");
+            const restoreField = (selector, value) => {
+              const target = $(selector);
+              if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+            };
+            restoreField(config.duration, latestAmbiguous.duration_seconds);
+            restoreField(config.ratio, latestAmbiguous.aspect_ratio);
+            restoreField(config.resolution, latestAmbiguous.resolution);
+            renderPrice(config, "t2v");
+            saveSelection(session.user.id, "t2v");
+            if (button) button.disabled = true;
             setStatus(config, "شناسه درخواست قبلی در ژرف تأیید شده است؛ همان Job با مدل " + unresolvedModel + " در حال بررسی است. درخواست تازه‌ای ارسال نمی‌شود.");
             void poll(config, latestAmbiguous.id, session, "t2v", latestAmbiguous.created_at);
+          } else if (ageMs < 15 * 60 * 1000) {
+            const modelSelect = $(config.model);
+            if (modelSelect && modelsFor("t2v").some((model) => model.id === latestAmbiguous.model)) modelSelect.value = latestAmbiguous.model;
+            renderStudio(config, "t2v");
+            const restoreField = (selector, value) => {
+              const target = $(selector);
+              if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
+            };
+            restoreField(config.duration, latestAmbiguous.duration_seconds);
+            restoreField(config.ratio, latestAmbiguous.aspect_ratio);
+            restoreField(config.resolution, latestAmbiguous.resolution);
+            renderPrice(config, "t2v");
+            saveSelection(session.user.id, "t2v");
+            if (button) button.disabled = true;
+            const pending = readPending(session.user.id, "t2v");
+            if (pending && pending.requestId === latestAmbiguous.request_id) {
+              pending.jobId = latestAmbiguous.id;
+              savePending(session.user.id, "t2v", pending);
+            }
+            setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز در بازه بررسی ۱۵ دقیقه‌ای است؛ تا تعیین تکلیف آن تولید جدید غیرفعال است.", true);
           } else {
-            setStatus(config, ageMinutes < 15
-            ? "درخواست قبلی با مدل " + unresolvedModel + " هنوز از طرف ژرف تعیین تکلیف نشده است (" + ageMinutes.toLocaleString("fa-IR") + " دقیقه). مدل و تنظیمات قبلی بازیابی شد؛ تا پایان بازه بررسی، تولید جدید غیرفعال است."
-            : "درخواست قبلی با مدل " + unresolvedModel + " پس از " + ageMinutes.toLocaleString("fa-IR") + " دقیقه هنوز از ژرف تأیید نشده است. مدل و تنظیمات قبلی بازیابی شد؛ می‌توانی درخواست جدید را فقط پس از تأیید هشدار ریسک شروع کنی.", true);
-            renderGenerationProgress(config, "provider_check", "submission_unknown", "نتیجه درخواست قبلی هنوز تأیید نشده؛ رزرو محفوظ است و درخواست جدید ارسال نکن.");
+            // Keep the unresolved reservation protected, but do not hijack the user's
+            // current model/fields or show the same stale error on every studio visit.
+            manualReviewT2vJob = latestAmbiguous;
+            if (button) button.disabled = false;
+            setStatus(config, "یک درخواست قدیمی با مدل " + unresolvedModel + " هنوز از طرف ژرف تأیید نشده است. تنظیمات فعلی حفظ شده؛ اگر تولید تازه‌ای شروع کنی، ابتدا هشدار ریسک همان درخواست نمایش داده می‌شود.");
           }
         } else if (latestPending?.id) {
           const latestActive = latestPending;
@@ -573,20 +587,6 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
             : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
           const latestTerminal = recent.jobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
-          if (latestTerminal?.model && modelsFor("t2v").some((model) => model.id === latestTerminal.model)) {
-            const terminalSelect = $(config.model);
-            if (terminalSelect) terminalSelect.value = latestTerminal.model;
-            renderStudio(config, "t2v");
-            const setTerminalOption = (selector, value) => {
-              const target = $(selector);
-              if (target && value !== null && value !== undefined && [...target.options].some((option) => option.value === String(value))) target.value = String(value);
-            };
-            setTerminalOption(config.duration, latestTerminal.duration_seconds);
-            setTerminalOption(config.ratio, latestTerminal.aspect_ratio);
-            setTerminalOption(config.resolution, latestTerminal.resolution);
-            renderPrice(config, "t2v");
-            saveSelection(session.user.id, "t2v");
-          }
           const terminalModel = latestTerminal ? (modelsFor("t2v").find((model) => model.id === latestTerminal.model)?.name || latestTerminal.model) : "";
           const refundAmount = Number(latestTerminal?.reserved_toman || 0).toLocaleString("fa-IR");
           const terminalMessage = latestTerminal
@@ -594,16 +594,17 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
               : latestTerminal.status === "canceled" ? "آخرین درخواست " + terminalModel + " لغو شد."
               : "آخرین درخواست " + terminalModel + " ناموفق بود.")
               + (latestTerminal.refund_confirmed === true
-                ? " بازگشت کامل " + refundAmount + " تومان به کیف پول تأیید شده است."
+                ? " بازگشت " + refundAmount + " تومان به کیف پول تأیید شده است."
                 : latestTerminal.refund_confirmed === false
                   ? " بازگشت اعتبار هنوز در گردش حساب تأیید نشده است."
                   : " وضعیت بازگشت اعتبار هنوز قابل تأیید نیست.")
-              + " هیچ تولید تازه‌ای هنگام ورود به استودیو آغاز نشده است. "
+              + " "
             : "";
           const ambiguousMessage = ambiguousJobs.length
-            ? " همچنین " + ambiguousJobs.length.toLocaleString("fa-IR") + " درخواست قدیمی با وضعیت نامشخص وجود دارد؛ برای جلوگیری از هزینه تکراری، ارسال خودکار آن‌ها انجام نمی‌شود."
+            ? " یک درخواست قدیمی با وضعیت نامشخص وجود دارد؛ اگر درخواست تازه‌ای شروع کنی، ابتدا هشدار ریسک نمایش داده می‌شود. "
             : "";
-          setStatus(config, terminalMessage + ambiguousMessage + historyMessage, Boolean(latestTerminal || ambiguousJobs.length));
+          const needsAttention = Boolean((latestTerminal && latestTerminal.refund_confirmed !== true) || ambiguousJobs.length);
+          setStatus(terminalMessage + ambiguousMessage + historyMessage, needsAttention);
           const progress = $(config.progress);
           if (progress) progress.hidden = true;
         }
