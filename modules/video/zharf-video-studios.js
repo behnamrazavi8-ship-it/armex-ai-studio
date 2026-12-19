@@ -553,6 +553,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             }
             setStatus(config, "درخواست قبلی با مدل " + unresolvedModel + " هنوز در بازه بررسی ۱۵ دقیقه‌ای است؛ تا تعیین تکلیف آن تولید جدید غیرفعال است.", true);
           } else {
+            // A stale provider-ID-less request remains a manual-review guard, not an active UI error.
             // Keep the unresolved reservation protected, but do not hijack the user's
             // current model/fields or show the same stale error on every studio visit.
             manualReviewT2vJob = latestAmbiguous;
