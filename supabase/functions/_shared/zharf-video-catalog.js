@@ -309,7 +309,7 @@ export const buildPublicVideoCatalog = (catalog) => {
       ? pricing.media_price_by_resolution.map((rate) => {
         const resolution = String(rate?.resolution || "");
         const pricesByDuration = durations.map((duration) => {
-          const providerCost = resolution ? costFor(pricing, duration, resolution) : null;
+          const providerCost = resolution ? providerCostForModel(id, pricing, duration, resolution) : null;
           return providerCost == null ? null : {
             duration_seconds: duration,
             price_toman: providerCost + VIDEO_MARKUP_TOMAN,
