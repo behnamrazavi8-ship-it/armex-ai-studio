@@ -267,7 +267,8 @@ export const validateVideoSelection = (row, selection) => {
     ["audio", selection?.audio],
   ]) {
     const schema = params[key];
-    const options = allowedValues(schema);
+    const fixedResolution = key === "resolution" ? MODEL_REQUEST_CONTRACTS[String(row?.id || "")]?.fixed_resolution : null;
+    const options = fixedResolution ? [fixedResolution] : allowedValues(schema);
     const requiredByMode = key === "audio" && selection?.require_audio === true;
     const required = objectRecord(schema)?.required === true || requiredNames.includes(key) || requiredByMode;
     if (required && !options.length) return { ok: false, code: "PARAMETER_SCHEMA_INCOMPLETE", parameter: key };
@@ -293,8 +294,10 @@ export const buildPublicVideoCatalog = (catalog) => {
       ? durationBounds.values.length ? durationBounds.values
         : Array.from({ length: durationBounds.max - durationBounds.min + 1 }, (_, index) => durationBounds.min + index)
       : [];
-    const resolutions = formatParam(params, "resolution");
-    const defaultResolution = resolutions[0] || MODEL_REQUEST_CONTRACTS[id]?.fixed_resolution || "";
+    const providerResolutions = formatParam(params, "resolution");
+    const fixedResolution = MODEL_REQUEST_CONTRACTS[id]?.fixed_resolution || "";
+    const resolutions = fixedResolution ? [fixedResolution] : providerResolutions;
+    const defaultResolution = resolutions[0] || "";
     const quotes = durations.map((duration) => {
       const providerCost = providerCostForModel(id, pricing, duration, defaultResolution);
       return providerCost == null ? null : {
