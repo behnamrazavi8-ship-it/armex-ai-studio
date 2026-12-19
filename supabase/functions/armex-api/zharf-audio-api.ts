@@ -30,10 +30,10 @@ function safeProviderFailureDetail(payload: Row): string | null {
     .filter(Boolean))].slice(0, 3);
   if (!parts.length) return null;
   return parts.join(" · ")
-    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [redacted]")
-    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|authorization)\\s*[:=]\\s*[^,;\\s]+/gi, "$1=[redacted]")
-    .replace(/https?:\\/\\/[^\\s]+/gi, "[URL]")
-    .replace(/[\\r\\n\\t]+/g, " ")
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redacted]")
+    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|authorization)\s*[:=]\s*[^,;\s]+/gi, "$1=[redacted]")
+    .replace(/https?:\/\/[^\s]+/gi, "[URL]")
+    .replace(/[\r\n\t]+/g, " ")
     .slice(0, 500);
 }
 const ceil = (value: number) => Math.ceil(value - 1e-9);
