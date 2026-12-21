@@ -239,14 +239,14 @@ const generateImage = async (
       estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 500, 650),
     });
     if (reservation.ok === false) {
-      const message = reservation.code === "daily_neuron_quota_exceeded"
+      const message = (reservation as { code: string }).code === "daily_neuron_quota_exceeded"
         ? "سهمیه مشترک روزانه Cloudflare تمام شده است؛ هیچ مبلغی از کیف پول کسر نشده است."
-        : reservation.code === "cloudflare_analytics_stale"
+        : (reservation as { code: string }).code === "cloudflare_analytics_stale"
         ? "آمار سهمیه Cloudflare تازه نیست؛ پس از همگام‌سازی دوباره تلاش کن."
         : "سهمیه پرامپت فعلاً قابل رزرو نیست؛ دوباره تلاش کن.";
-      return fail(message, reservation.code === "daily_neuron_quota_exceeded" ? 429 : 503, cors);
+      return fail(message, (reservation as { code: string }).code === "daily_neuron_quota_exceeded" ? 429 : 503, cors);
     }
-    compilerReservationId = reservation.reservation.reservation_id;
+    compilerReservationId = (reservation as { reservation: { reservation_id: string } }).reservation.reservation_id;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     let compilerActualNeurons: number | null = null;
