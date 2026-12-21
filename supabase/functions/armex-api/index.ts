@@ -238,7 +238,7 @@ const generateImage = async (
       model: "@cf/zai-org/glm-4.7-flash",
       estimatedNeurons: estimateGlm47FlashNeurons(prompt.length + 500, 650),
     });
-    if (!reservation.ok) {
+    if (reservation.ok === false) {
       const message = reservation.code === "daily_neuron_quota_exceeded"
         ? "سهمیه مشترک روزانه Cloudflare تمام شده است؛ هیچ مبلغی از کیف پول کسر نشده است."
         : reservation.code === "cloudflare_analytics_stale"
@@ -305,7 +305,7 @@ const generateImage = async (
   } catch (error) {
     console.error("Cloudflare image prompt compilation failed", {
       requestId,
-      code: String(error instanceof Error ? error.message : "prompt_compiler_error").slice(0, 80),
+      code: String(error).slice(0, 80),
     });
     if (compilerReservationId) {
       await settleCloudflareAi(db, compilerReservationId, null, "conservative_reservation_after_provider_error")
