@@ -80,6 +80,16 @@ export async function handleImageEditApi(
     const rows = action === "image_edit_status" ? (data?.[0] ? [data[0]] : []) : (data || []);
     if (action === "image_edit_status" && !rows.length) return fail("درخواست ویرایش پیدا نشد.", 404, cors);
     const items = await Promise.all(rows.map(async (row) => {
+      let errorCode = row.error_code;
+      const zharfEditModels = ["muse-image-edit","seedream-v5-5-edit","grok-imagine-edit","gpt-image-2-5-sunburst-edit","minimax-h3-image-edit"];
+      if (action === "image_edit_status" && zharfEditModels.includes(String(row.model || "")) &&
+          row.status === "processing" && !errorCode &&
+          Date.now() - Date.parse(String(row.created_at || "")) > 180000) {
+        const { error: staleError } = await db.from("armex_image_edit_jobs").update({
+          error_code: "stale_submission_no_provider_job_id", updated_at: new Date().toISOString(),
+        }).eq("id", row.id).eq("request_id", row.request_id).eq("locked_by", row.request_id).eq("status", "processing");
+        if (!staleError) errorCode = "stale_submission_no_provider_job_id";
+      }
       const paths = Array.isArray(row.input_storage_paths) && row.input_storage_paths.length
         ? row.input_storage_paths
         : [row.input_storage_path];
@@ -96,7 +106,7 @@ export async function handleImageEditApi(
         prompt: storedPrompt.replace(/^\[\[LOKAL_IMAGE_MODE:(?:COMPOSITE|INDEPENDENT)\]\]\s*/, ""),
         processing_mode: modeMatch?.[1]?.toLowerCase() || "independent",
         status: row.status,
-        error_code: row.error_code, created_at: row.created_at, completed_at: row.completed_at,
+        error_code: errorCode, created_at: row.created_at, completed_at: row.completed_at,
         input_url: inputUrls[0] || null, input_urls: inputUrls.filter(Boolean),
         image_url: validOutputUrls[0] || null, image_urls: validOutputUrls,
       };
@@ -125,6 +135,8 @@ export async function handleImageEditApi(
   if (priorError) return fail("وضعیت درخواست قبلی بررسی نشد.", 500, cors);
   if (prior) return json({ success: true, duplicate: true, job: { id: prior.id, status: prior.status }, model: MODEL }, 202, cors);
 
+  return fail("مدل رایگان Cloudflare برای ویرایش تصویر غیرفعال شده است؛ یکی از مدل‌های تجاری ژرف را انتخاب کن.", 410, cors);
+
   const today = new Date().toISOString().slice(0, 10);
   const { data: quotaRow, error: quotaError } = await db.from("armex_image_edit_daily_usage")
     .select("edits_used").eq("user_id", userId).eq("usage_date", today).maybeSingle();
@@ -146,15 +158,15 @@ export async function handleImageEditApi(
     return null;
   });
   if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
-  if (!quotaReservation.ok) {
-    const exhausted = quotaReservation.code === "daily_neuron_quota_exceeded";
+  if ((quotaReservation as NonNullable<typeof quotaReservation>).ok === false) {
+    const exhausted = (quotaReservation as { code: string }).code === "daily_neuron_quota_exceeded";
     return json({
       success: false,
       code: exhausted ? "cloudflare_daily_quota_exceeded" : "cloudflare_quota_unavailable",
       error: exhausted
         ? "سهمیه روزانه رایگان هوش مصنوعی Cloudflare تمام شده است."
         : "آمار سهمیه Cloudflare تازه نیست؛ پس از همگام‌سازی خودکار دوباره تلاش کن.",
-      remaining_neurons: quotaReservation.remaining_neurons || 0,
+      remaining_neurons: (quotaReservation as { remaining_neurons?: number }).remaining_neurons || 0,
     }, exhausted ? 429 : 503, cors);
   }
   let compilerActualNeurons: number | null = null;
@@ -205,15 +217,15 @@ export async function handleImageEditApi(
       clearTimeout(timeout);
     }
   } catch (error) {
-    await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, null, "conservative_reservation_after_provider_error")
+    await settleCloudflareAi(db, (quotaReservation as { reservation: { reservation_id: string } }).reservation.reservation_id, null, "conservative_reservation_after_provider_error")
       .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
     console.error("GLM image edit prompt compilation failed", {
       requestId,
-      code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80),
+      code: String(error).slice(0, 80),
     });
     return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه رزروشده برای احتیاط محاسبه شد. دوباره تلاش کن.", 502, cors);
   }
-  await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
+  await settleCloudflareAi(db, (quotaReservation as { reservation: { reservation_id: string } }).reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
     .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
   if (!compiledPrompt || compiledPrompt.length > 1600) {
     return fail("دستور نهایی ویرایش معتبر نیست؛ مصرف GLM در سهمیه روزانه ثبت شده است.", 502, cors);
@@ -221,16 +233,17 @@ export async function handleImageEditApi(
 
   const decodedImages: Array<{ bytes: Uint8Array; mime: string; extension: string }> = [];
   if (attachmentIds.length) {
-    const conversationId = body.conversation_id;
+    const conversationId = (body as Record<string, unknown>).conversation_id;
     if (!validUuid(conversationId)) return fail("شناسه گفتگوی تصاویر معتبر نیست.", 400, cors);
     const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
       .select("id,storage_path,mime_type,status")
       .in("id", attachmentIds as string[]).eq("user_id", userId)
       .eq("conversation_id", conversationId).eq("status", "ready");
-    if (attachmentError || !attachments || attachments.length !== attachmentIds.length) {
+    const attachmentRows = attachments ?? [];
+    if (attachmentError || attachmentRows.length !== attachmentIds.length) {
       return fail("یک یا چند تصویر در گفتگوی فعلی پیدا نشد یا هنوز آماده نیست.", 404, cors);
     }
-    const orderedAttachments = (attachmentIds as string[]).map((id) => attachments.find((item) => item.id === id)).filter(Boolean);
+    const orderedAttachments = (attachmentIds as string[]).map((id) => attachmentRows.find((item) => item.id === id)).filter(Boolean);
     for (let index = 0; index < orderedAttachments.length; index++) {
       const attachment = orderedAttachments[index]!;
       const mime = String(attachment.mime_type || "");
@@ -239,10 +252,13 @@ export async function handleImageEditApi(
       }
       const { data: file, error: downloadError } = await db.storage.from("lokal-chat-media")
         .download(String(attachment.storage_path));
-      if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
+      if (downloadError || !file) {
         return fail("دریافت تصویر شماره " + (index + 1) + " برای ویرایش ناموفق بود یا حجم آن بیش از ۲۰ مگابایت است.", 413, cors);
       }
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      if ((file as Blob).size <= 0 || (file as Blob).size > MAX_INPUT_BYTES) {
+        return fail("دریافت تصویر شماره " + (index + 1) + " برای ویرایش ناموفق بود یا حجم آن بیش از ۲۰ مگابایت است.", 413, cors);
+      }
+      const bytes = new Uint8Array(await (file as Blob).arrayBuffer());
       const signatureValid = mime === "image/jpeg"
         ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
         : mime === "image/png"
@@ -251,7 +267,7 @@ export async function handleImageEditApi(
           String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
       if (!signatureValid) return fail("محتوای تصویر شماره " + (index + 1) + " با فرمت اعلام‌شده مطابقت ندارد.", 415, cors);
       const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      decodedImages.push({ bytes, mime, extension });
+      decodedImages.push({ bytes: bytes as Uint8Array, mime, extension });
     }
   } else {
     if (!Array.isArray(rawImages) || rawImages.length < 1 || rawImages.length > 3) {
@@ -260,17 +276,19 @@ export async function handleImageEditApi(
     for (const raw of rawImages) {
       if (!raw || typeof raw !== "object") return fail("اطلاعات یکی از تصاویر معتبر نیست.", 400, cors);
       const image = raw as Record<string, unknown>;
-      const mime = typeof image.mime_type === "string" ? image.mime_type : "";
-      const encoded = typeof image.image_base64 === "string"
-        ? image.image_base64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "")
+      const rawMime = image.mime_type;
+      const mime = typeof rawMime === "string" ? String(rawMime) : "";
+      const rawImageBase64 = image.image_base64;
+      const encoded = typeof rawImageBase64 === "string"
+        ? String(rawImageBase64).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "")
         : "";
       if (encoded.length > Math.ceil(MAX_INPUT_BYTES * 4 / 3) + 8) {
         return fail("حجم یکی از تصاویر از سقف مجاز بیشتر است.", 400, cors);
       }
       const bytes = decodeImage(encoded, mime);
-      if (!bytes) return fail("یکی از تصاویر معتبر نیست یا حجم آن بیشتر از ۲۰ مگابایت است. فرمت‌های JPG، PNG و WebP پشتیبانی می‌شوند.", 400, cors);
+      if (bytes === null) return fail("یکی از تصاویر معتبر نیست یا حجم آن بیشتر از ۲۰ مگابایت است. فرمت‌های JPG، PNG و WebP پشتیبانی می‌شوند.", 400, cors);
       const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      decodedImages.push({ bytes, mime, extension });
+      decodedImages.push({ bytes: bytes as Uint8Array, mime, extension });
     }
   }
 
@@ -281,9 +299,9 @@ export async function handleImageEditApi(
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, item.bytes, {
       contentType: item.mime, upsert: true, cacheControl: "3600",
     });
-    if (uploadError) {
+    if (uploadError !== null) {
       if (paths.length) await db.storage.from(BUCKET).remove(paths);
-      console.error("Image edit input upload failed", { index, code: uploadError.name || "storage_error" });
+      console.error("Image edit input upload failed", { index, code: (uploadError as Error).name || "storage_error" });
       return fail("ذخیره امن تصاویر ورودی انجام نشد.", 503, cors);
     }
     paths.push(path);

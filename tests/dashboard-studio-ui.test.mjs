@@ -110,7 +110,7 @@ test("fixed gallery videos are not fetched until visible and concurrency stays m
   assert.match(moduleSource, /video\.preload="none"/);
   assert.match(moduleSource, /if\(observer\)observer\.observe\(tile\)/);
   assert.doesNotMatch(moduleSource, /if\(!pendingTiles\.includes\(tile\)\)pendingTiles\.push\(tile\);\s*pumpVideoLoads\(\);\s*\}else/);
-  assert.match(moduleSource, /hero\.preload="metadata"/);
+  assert.match(moduleSource, /hero\.preload="auto"/);
 });
 
 test("dashboard video previews use lightweight static encodes and keep multiple visible tiles moving", () => {
@@ -169,7 +169,7 @@ test("video URLs are restricted to HTTPS or same-origin sources", () => {
 });
 
 test("public hero is full-bleed and all four dashboard tools retain their own video galleries", () => {
-  assert.match(html, /class="hero-desktop-panel" aria-label="ویدیوی سینمایی ربات LOKAL AI"><video class="hero-robot-video" muted autoplay loop playsinline/);
+  assert.match(html, /class="hero-desktop-panel" aria-label="ویدیوی سینمایی ربات LOKAL AI"><video class="hero-robot-video" src="\.\/assets\/lokal-curated-videos\/[0-9a-f-]{36}\.mp4" muted autoplay loop playsinline preload="auto"/);
   assert.doesNotMatch(html, /<h2>فضای خلاقیت تو، یک‌جا<\/h2>/);
   assert.ok(html.includes('class="video-tool-unit video-tool-unit--wide"><button class="app-tool video-tool video-tool--wide" data-page="image-to-video" data-video-tool="i2v"'));
   for (const tool of ["wan22", "i2v", "v2v", "t2v"]) assert.ok(html.includes(`data-preview-for="${tool}"`));

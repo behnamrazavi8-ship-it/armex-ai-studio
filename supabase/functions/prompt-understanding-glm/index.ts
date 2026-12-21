@@ -250,7 +250,7 @@ Deno.serve(async (request: Request) => {
     userId = await verifyProductionUser(request);
   } catch (error) {
     console.error("Production auth bridge is not configured", {
-      reason: error instanceof Error ? error.message : "unknown",
+      reason: String(error),
     });
     return reply({ success: false, error: "Prompt understanding is not configured yet" }, 503, cors);
   }
@@ -258,7 +258,9 @@ Deno.serve(async (request: Request) => {
     return reply({ success: false, error: "A valid signed-in session is required" }, 401, cors);
   }
 
-  let body: Record<string, unknown>;
+  return reply({ success: false, code: "provider_retired", error: "مدل رایگان Cloudflare برای تولید پرامپت غیرفعال شده است؛ از مدل تجاری ژرف استفاده کن." }, 410, cors);
+
+  let body: Record<string, any>;
   try {
     const rawBody = await request.text();
     if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
@@ -268,7 +270,7 @@ Deno.serve(async (request: Request) => {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
     body = parsed as Record<string, unknown>;
   } catch (error) {
-    if (error instanceof Error && error.message === "Request is too large") {
+    if (String(error).includes("Request is too large")) {
       return reply({ success: false, error: "Request is too large" }, 413, cors);
     }
     return reply({ success: false, error: "Invalid JSON body" }, 400, cors);
@@ -286,7 +288,7 @@ Deno.serve(async (request: Request) => {
   const imageBase64 = typeof body.image_base64 === "string" ? body.image_base64.replace(/^data:image\/(?:jpeg|png|webp);base64,/i, "") : "";
   const imageMime = typeof body.image_mime_type === "string" ? body.image_mime_type : "";
   const imageUrls = Array.isArray(body.image_urls)
-    ? body.image_urls.filter((value): value is string => typeof value === "string").slice(0, 3)
+    ? body.image_urls.filter((value: unknown): value is string => typeof value === "string").slice(0, 3)
     : typeof body.image_url === "string" ? [body.image_url] : [];
   if (body.image_attachment_ids !== undefined) return reply({ success: false, error: "Send fresh signed image URLs for chat references" }, 400, cors);
   if (imageBase64 && imageUrls.length) return reply({ success: false, error: "Choose either an uploaded image or signed reference URLs" }, 400, cors);
@@ -308,7 +310,7 @@ Deno.serve(async (request: Request) => {
   }
 
   if (imageBase64 || imageUrls.length) {
-    return reply({ success: false, error: "GLM-4.7-Flash is text-only. Remove reference images or choose GPT-4o-mini." }, 415, cors);
+    return reply({ success: false, error: "GLM-4.7-Flash is retired; GLM-4.7-Flash is text-only. Use the commercial Zharf prompt model instead." }, 415, cors);
   }
   const configuredAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() ?? "";
   // Dashboard/exported values may include a leading "ID" label. The API path
@@ -334,7 +336,7 @@ Deno.serve(async (request: Request) => {
       { p_user_id: userId },
     );
   } catch (error) {
-    console.error("Prompt quota check failed", { reason: error instanceof Error ? error.message : "unknown" });
+    console.error("Prompt quota check failed", { reason: String(error) });
     return reply({ success: false, error: "Prompt understanding is temporarily unavailable" }, 503, cors);
   }
   if (!quotaResult.ok) {
@@ -475,7 +477,7 @@ Deno.serve(async (request: Request) => {
     totalTokens = Number.isInteger(usage.total_tokens) ? usage.total_tokens : null;
     providerCost = typeof usage.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : null;
     const firstActualNeurons = promptTokens !== null && completionTokens !== null
-      ? Math.ceil(promptTokens * 0.0055 + completionTokens * 0.0364)
+      ? Math.ceil(Number(promptTokens) * 0.0055 + Number(completionTokens) * 0.0364)
       : null;
     await settlePromptQuota(firstReservationId, firstActualNeurons, firstActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate");
 
@@ -517,13 +519,14 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    const responseRecord = responseObject && typeof responseObject === "object" && !Array.isArray(responseObject)
+    const responseRecord: Record<string, unknown> = responseObject && typeof responseObject === "object" && !Array.isArray(responseObject)
       ? responseObject as Record<string, unknown>
-      : null;
+      : {};
     const wrapped = Boolean(responseRecord && "semantic_ir" in responseRecord);
-    let ir: unknown = wrapped ? responseRecord?.semantic_ir : responseObject;
-    let generationPrompt = wrapped && typeof responseRecord?.generation_prompt === "string"
-      ? responseRecord.generation_prompt.trim()
+    let ir: unknown = wrapped ? responseRecord.semantic_ir : responseObject;
+    const rawGenerationPrompt = responseRecord.generation_prompt;
+    let generationPrompt = typeof rawGenerationPrompt === "string"
+      ? String(rawGenerationPrompt).trim()
       : "";
     if (!wrapped || !generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000)) {
       outcome = "invalid_output";
@@ -538,8 +541,9 @@ Deno.serve(async (request: Request) => {
     // GLM occasionally omits the camera container even though every camera
     // attribute is explicitly nullable in Semantic Prompt IR v1. Represent
     // unknown camera details as nulls; do not infer or fabricate settings.
-    if (ir && typeof ir === "object" && !Array.isArray(ir) && !("camera" in ir)) {
-      (ir as Record<string, unknown>).camera = {
+    const irRecord = ir as Record<string, unknown>;
+    if (irRecord && typeof irRecord === "object" && !Array.isArray(irRecord) && !("camera" in irRecord)) {
+      irRecord.camera = {
         shot: null,
         angle: null,
         lens: null,
@@ -652,7 +656,7 @@ Deno.serve(async (request: Request) => {
     const secondPromptTokens = Number.isInteger(synthesisUsage.prompt_tokens) ? Number(synthesisUsage.prompt_tokens) : null;
     const secondCompletionTokens = Number.isInteger(synthesisUsage.completion_tokens) ? Number(synthesisUsage.completion_tokens) : null;
     const secondActualNeurons = secondPromptTokens !== null && secondCompletionTokens !== null
-      ? Math.ceil(secondPromptTokens * 0.0055 + secondCompletionTokens * 0.0364)
+      ? Math.ceil(Number(secondPromptTokens) * 0.0055 + Number(secondCompletionTokens) * 0.0364)
       : null;
     await settlePromptQuota(secondReservationId, secondActualNeurons, secondActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate");
     if (typeof synthesisUsage.cost === "number" && Number.isFinite(synthesisUsage.cost) && synthesisUsage.cost >= 0) {
@@ -699,7 +703,7 @@ Deno.serve(async (request: Request) => {
       },
     }, 200, cors);
   } catch (error) {
-    outcome = error instanceof Error && error.name === "AbortError" ? "timeout" : "provider_error";
+    outcome = (error as Error | null)?.name === "AbortError" ? "timeout" : "provider_error";
     console.error("Prompt understanding request failed", { requestId, model, outcome, elapsedMs: Date.now() - startedAt, providerHeadersMs });
     return reply({
       success: false,
@@ -711,7 +715,7 @@ Deno.serve(async (request: Request) => {
     for (const reservation of quotaReservations) {
       if (!reservation.settled) {
         try { await settlePromptQuota(reservation.id, null, "conservative_reservation_finally"); }
-        catch (error) { console.error("Prompt Cloudflare quota reservation remains unsettled", { requestId, reason: error instanceof Error ? error.message : "unknown" }); }
+        catch (error) { console.error("Prompt Cloudflare quota reservation remains unsettled", { requestId, reason: String(error) }); }
       }
     }
     const latency = Date.now() - startedAt;
@@ -731,7 +735,7 @@ Deno.serve(async (request: Request) => {
     ).then((usageResult) => {
       if (!usageResult.ok) console.error("Prompt usage record could not be saved", { requestId, status: usageResult.status });
     }).catch((error) => {
-      console.error("Prompt usage record could not be saved", { requestId, reason: error instanceof Error ? error.message : "unknown" });
+      console.error("Prompt usage record could not be saved", { requestId, reason: String(error) });
     });
     (globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil: (task: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(usageWrite);
   }

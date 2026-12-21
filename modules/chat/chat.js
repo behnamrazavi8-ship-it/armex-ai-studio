@@ -438,16 +438,20 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const runChatImageEdit=async(session,prompt,attachments)=>{
   const imageList=Array.isArray(attachments)?attachments:attachments?[attachments]:[];
   if(imageList.length<1||imageList.length>3)throw new Error("برای ویرایش هم‌زمان باید ۱ تا ۳ تصویر انتخاب شود.");
-  setChatImageProgress(1,"در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع…");
-  setChatStatus("در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع برای موتور ویرایش…");
+  const quote=await callArmexApi(session,"",{action:"zharf_image_edit_quote",model:"muse-image-edit",input_count:imageList.length});
+  if(quote?.success!==true||!Number.isFinite(Number(quote.price_toman)))throw new Error(quote?.error||"تعرفه زنده ویرایش تصویر قابل تأیید نیست؛ هیچ اعتباری کسر نشد.");
+  const price=Number(quote.price_toman);
+  const approved=typeof window.confirm==="function"&&window.confirm("ویرایش "+imageList.length+" تصویر با Muse Image انجام می‌شود. هزینه نهایی: "+price.toLocaleString("fa-IR")+" تومان. ادامه می‌دهی؟");
+  if(!approved)throw new Error("درخواست ویرایش لغو شد؛ هیچ اعتباری کسر نشد.");
+  setChatImageProgress(1,"تعرفه تأیید شد؛ در حال آماده‌سازی امن "+imageList.length+" تصویر مرجع…");
+  setChatStatus("ویرایش با Muse Image · "+price.toLocaleString("fa-IR")+" تومان · در حال آماده‌سازی تصاویر…");
   const conversationId=await ensureConversationForAttachment(session);
-  const queued=await callArmexApi(session,"",{action:"edit_image",request_id:crypto.randomUUID(),
+  const queued=await callArmexApi(session,"",{action:"zharf_image_edit",model:"muse-image-edit",request_id:crypto.randomUUID(),
    conversation_id:conversationId,attachment_ids:imageList.map(item=>item.id),prompt});
   if(queued?.success!==true||!queued?.job?.id){
-   if(queued?.code==="daily_quota_exceeded"||queued?.status===429)throw new Error("سهمیه رایگان ویرایش تصویر امروز تمام شده است.");
-   throw new Error(queued?.error||"ثبت درخواست ویرایش تصویر ناموفق بود.");
+   throw new Error(queued?.error||"ثبت درخواست ویرایش تصویر با مدل ژرف ناموفق بود.");
   }
-  setChatImageProgress(2,"درخواست ثبت شد؛ موتور FLUX.2 Klein در حال ویرایش تصویر است…");
+  setChatImageProgress(2,"درخواست ثبت شد؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
   const started=Date.now();
   while(Date.now()-started<240000){
    await new Promise(resolve=>setTimeout(resolve,3000));
@@ -457,12 +461,12 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    if(job.status==="completed"&&job.image_url){setChatImageProgress(3,"ویرایش تمام شد؛ خروجی در حال انتقال به تاریخچه گفتگو است…");return job.image_url;}
    if(job.status==="failed"){
     const code=String(job.error_code||"");
-    if(/429|quota|capacity/i.test(code))throw new Error("ظرفیت رایگان موتور ویرایش تصویر فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن.");
-    if(/CF_3030|OUTPUT_FLAGGED|PROVIDER_FLAGGED/i.test(code))throw new Error("این ترکیب تصویر و متن توسط فیلتر ایمنی مدل پذیرفته نشد. این پیام لزوماً به معنی نامناسب بودن تصویر نیست؛ متن درخواست یا تصویر مرجع را کمی تغییر بده و دوباره تلاش کن.");
+    if(/429|quota|capacity/i.test(code))throw new Error("ظرفیت مدل تجاری ژرف برای ویرایش تصویر فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن.");
+    if(/OUTPUT_FLAGGED|PROVIDER_FLAGGED/i.test(code))throw new Error("این ترکیب تصویر و متن توسط فیلتر ایمنی مدل پذیرفته نشد. این پیام لزوماً به معنی نامناسب بودن تصویر نیست؛ متن درخواست یا تصویر مرجع را کمی تغییر بده و دوباره تلاش کن.");
     throw new Error("موتور ویرایش نتوانست تصویر را پردازش کند. لطفاً دوباره تلاش کن.");
    }
-   setChatImageProgress(2,job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
-   setChatStatus(job.status==="processing"?"موتور هوش مصنوعی در حال ویرایش تصویر است…":"درخواست ویرایش تصویر در صف پردازش است…");
+   setChatImageProgress(2,job.status==="processing"?"مدل تجاری ژرف در حال ویرایش تصویر است…":"درخواست ویرایش تصویر ژرف در صف پردازش است…");
+   setChatStatus(job.status==="processing"?"مدل تجاری ژرف در حال ویرایش تصویر است…":"درخواست ویرایش تصویر ژرف در صف پردازش است…");
   }
   throw new Error("پردازش تصویر طول کشید؛ نتیجه را از تاریخچه ویرایش تصویر پیگیری کن.");
  };
@@ -492,7 +496,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     const conversationId=await ensureConversationForAttachment(session);
     const editMessageRequestId=crypto.randomUUID();
     const savedPrompt=await callArmexApi(session,"",{action:"save_chat_message",conversation_id:conversationId,
-     request_id:editMessageRequestId,role:"user",content:typedMessage,model:"openai/gpt-4o-mini",
+     request_id:editMessageRequestId,role:"user",content:typedMessage,model:"lokal-zharf-image-edit",
      attachment_ids:imageForEdit.map(item=>item.id)});
     if(savedPrompt?.success!==true)throw new Error(savedPrompt?.error||"ثبت درخواست ویرایش در تاریخچه گفتگو ناموفق بود.");
      const outputUrl=await runChatImageEdit(session,typedMessage,imageForEdit);
@@ -501,7 +505,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
     hideChatImageProgress();
     const completionNote="انجام شد؛ این نسخه هم به تاریخچه گفتگوت اضافه شد.";
     const savedNote=await callArmexApi(session,"",{action:"save_chat_message",conversation_id:conversationId,
-     request_id:crypto.randomUUID(),role:"assistant",content:completionNote,model:"openai/gpt-4o-mini",attachment_id:savedOutput.id});
+     request_id:crypto.randomUUID(),role:"assistant",content:completionNote,model:"lokal-zharf-image-edit",attachment_id:savedOutput.id});
     addChatMessage("assistant",completionNote,savedOutput);
     lastImageContext=[savedOutput];
     window.LOKAL_PROMPT_REFERENCE_IMAGE_URL=savedOutput?.signed_url||"";

@@ -1,7 +1,7 @@
-const MODEL_LABEL = "FLUX.2 Klein 4B";
+const MODEL_LABEL = "Muse Image";
 const STYLE_ID = "lokal-image-editor-styles";
 
-export function initImageEditor({ supabase, callArmexApi }) {
+export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) {
   const main = document.querySelector("#workspace-app .main");
   if (!main || document.getElementById("page-image-editor")) return;
   const page = document.createElement("section");
@@ -11,20 +11,20 @@ export function initImageEditor({ supabase, callArmexApi }) {
     <div class="welcome"><div class="eyebrow">LOKAL AI · IMAGE EDITOR</div><h1>ویرایش هوشمند تصویر</h1>
       <p class="muted-copy">عکس را وارد کن، تغییر دلخواهت را توضیح بده و نسخه ویرایش‌شده را دریافت کن. موتور تا حد ممکن سوژه و جزئیات ناخواسته را حفظ می‌کند.</p></div>
     <div class="ie-shell">
-      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>FLUX.2 Klein رایگان با سهمیه روزانه؛ مدل‌های پیشرفته با هزینه مشخص</small></div>
-        <div class="ie-quota"><span id="ie-quota-label">در حال بررسی سهمیه…</span><div class="ie-meter"><i id="ie-quota-meter"></i></div></div></div>
+      <div class="ie-topline"><div><strong>استودیوی ویرایش تصویر</strong><small>مدل‌های تجاری ژرف؛ بدون وابستگی به سهمیه روزانه Cloudflare</small></div>
+        <div class="ie-quota"><span id="ie-quota-label">مدل‌های تجاری ژرف فعال‌اند</span></div></div>
       <div class="ie-grid">
         <div class="ie-input-panel">
           <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
           <select id="ie-model" class="input ie-model-select">
-            <option value="flux-free">FLUX.2 Klein 4B · رایگان</option>
-            <option value="muse-image-edit">Muse Image · ۱۰٬۲۰۰ تومان</option>
-            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۲٬۵۲۹ تومان</option>
-            <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۷۳۲ تومان</option>
-            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۳۹ تومان</option>
-            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۰۵۹ تومان</option>
+            
+            <option value="muse-image-edit" selected>Muse Image · ۱۰٬۰۴۳ تومان</option>
+            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۵٬۸۳۰ تومان</option>
+            <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۵۶۶ تومان</option>
+            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۸۵ تومان</option>
+            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۱۲۸ تومان</option>
           </select>
-          <div class="ie-preserve" id="ie-model-price">ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند.</div>
+          <div class="ie-preserve" id="ie-model-price">هزینه ویرایش با مدل Muse Image: ۱۰٬۰۴۳ تومان.</div>
           <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
           <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
             <span class="ie-upload-icon">＋</span><b>ارسال هم‌زمان تا ۳ تصویر</b><small>JPG، PNG یا WebP · انتخاب چند عکس در یک مرحله</small>
@@ -32,7 +32,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
           <label class="ie-label" for="ie-prompt">۲. دقیقاً چه تغییری می‌خواهی؟</label>
           <textarea id="ie-prompt" class="textarea ie-prompt" maxlength="1600" placeholder="مثلاً: پس‌زمینه را کاملاً سفید کن، نور و سایه طبیعی بماند و تمام جزئیات سوژه بدون تغییر حفظ شود."></textarea>
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
-          <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش رایگان</button>
+          <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش · ۱۰٬۰۴۳ تومان</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
           <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="ie-progress-head"><b>روند ویرایش تصویر</b><small id="ie-progress-stage">مرحله ۱ از ۳</small></div><div class="ie-progress-steps"><span data-ie-step="1">۱ · بارگذاری امن</span><span data-ie-step="2">۲ · پردازش هوش مصنوعی</span><span data-ie-step="3">۳ · آماده‌سازی خروجی</span></div><div class="ie-progress-track"><i id="ie-progress-fill"></i></div><small class="ie-progress-note" id="ie-progress-note">در حال آماده‌سازی…</small></div>
         </div>
@@ -46,7 +46,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
         </div>
       </div>
       <div class="ie-history-wrap"><div class="ie-history-head"><strong>تاریخچه ویرایش‌ها</strong><button class="btn btn-ghost btn-small" id="ie-refresh-history" type="button">به‌روزرسانی</button></div><div class="ie-history" id="ie-history"><small>تاریخچه پس از ورود بارگذاری می‌شود.</small></div></div>
-      <small class="ie-footnote" id="ie-model-footnote">مدل: ${MODEL_LABEL} · سهمیه روزانه به وقت UTC بازنشانی می‌شود. اگر سهمیه رایگان مشترک Cloudflare تمام شود، پردازش متوقف می‌شود و به سرویس پولی دیگری منتقل نخواهد شد.</small>
+      <small class="ie-footnote" id="ie-model-footnote">مدل فعال: ${MODEL_LABEL} · تعرفه پیش از ثبت درخواست نمایش داده می‌شود.</small>
     </div>`;
   main.append(page);
 
@@ -132,37 +132,117 @@ export function initImageEditor({ supabase, callArmexApi }) {
   const hideProgress = () => { if (progress) { progress.hidden = true; progress.classList.remove("is-busy"); } };
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
   let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
-  let quotaRemaining = 0, cloudflareRemainingNeurons = 0, hasSession = false;
+  let hasSession = false;
 
   const getSession = async () => (await supabase.auth.getSession()).data.session;
+  // Upload reference bytes directly to the authenticated Supabase Edge Function.
+  // This deliberately bypasses the Cloudflare Pages streaming proxy: create_conversation
+  // succeeds through that proxy, but the raw File upload can fail before reaching Supabase.
+  const callImageUploadApi = async (session, path, file) => {
+    const baseUrl = String(apiBaseUrl || "").replace(/\/+$/, "");
+    const publishableKey = String(apiKey || "");
+    if (!baseUrl || !publishableKey || !session?.access_token) {
+      throw new Error("تنظیمات اتصال امن انتقال تصویر کامل نیست؛ هیچ درخواست ویرایش پولی ارسال نشد.");
+    }
+    let response;
+    try {
+      response = await fetch(baseUrl + "/functions/v1/armex-api" + path, {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: "Bearer " + session.access_token,
+          "Content-Type": file.type || "application/octet-stream",
+          Accept: "application/json",
+        },
+        body: file,
+        signal: AbortSignal.timeout(150000),
+      });
+    } catch (error) {
+      const wrapped = new Error("ارتباط مستقیم با سرویس امن انتقال تصویر قطع شد؛ هنوز درخواست ویرایش پولی ثبت نشده است. دوباره تلاش کن.");
+      wrapped.cause = error;
+      throw wrapped;
+    }
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(payload.error || ("HTTP " + response.status));
+      error.status = response.status;
+      error.payload = payload;
+      throw error;
+    }
+    return payload;
+  };
+  const editPendingKey = (userId) => "lokal_image_edit_pending_v1:" + userId;
+  const isValidEditRequestId = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  const createEditRequestId = () => {
+    const cryptoApi = window.crypto || globalThis.crypto;
+    let value = "";
+    // Some Android WebViews expose randomUUID but throw when it is invoked.
+    // Treat that as a capability failure and fall back to getRandomValues.
+    try {
+      if (typeof cryptoApi?.randomUUID === "function") value = cryptoApi.randomUUID();
+    } catch { /* use the secure random-bytes fallback below */ }
+    if (!isValidEditRequestId(value)) {
+      if (typeof cryptoApi?.getRandomValues !== "function") {
+        throw new Error("مرورگر فعلی قابلیت تولید شناسه امن را در این صفحه فعال نکرده است؛ هیچ درخواستی ارسال نشد. صفحه را در مرورگر به‌روز و در نشانی HTTPS باز کن.");
+      }
+      try {
+        const bytes = new Uint8Array(16);
+        cryptoApi.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        value = hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20);
+      } catch {
+        throw new Error("مرورگر نتوانست شناسه تصادفی امن بسازد؛ هیچ درخواستی ارسال نشد.");
+      }
+    }
+    if (!isValidEditRequestId(value)) throw new Error("شناسه تولیدشده معتبر نبود؛ هیچ درخواستی ارسال نشد.");
+    return value;
+  };
+  const readPendingEdit = (userId) => {
+    const key = editPendingKey(userId);
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      if (!value || typeof value !== "object") return null;
+      if (!isValidEditRequestId(value.request_id)) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return value;
+    } catch {
+      try { localStorage.removeItem(key); } catch {}
+      return null;
+    }
+  };
+  const savePendingEdit = (userId, value) => {
+    try { localStorage.setItem(editPendingKey(userId), JSON.stringify(value)); } catch {}
+  };
+  const clearPendingEdit = (userId) => {
+    try { localStorage.removeItem(editPendingKey(userId)); } catch {}
+  };
   const say = (message, bad = false) => { status.textContent = message; status.style.color = bad ? "#ff9c9c" : "#9bb9c1"; };
   const updateQuota = async () => {
     const session = await getSession();
-    if (!session) { hasSession = false; quotaRemaining = 0; cloudflareRemainingNeurons = 0; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; meter.style.width = "0%"; submit.disabled = true; return; }
-    hasSession = true;
-    try {
-      const q = await callArmexApi(session, "?action=image_edit_quota");
-      quotaRemaining = Number(q.remaining || 0);
-      const cloudflareStatus = q.cloudflare_daily_quota?.analytics_status || "pending";
-      cloudflareRemainingNeurons = Number(q.cloudflare_daily_quota?.remaining_neurons || 0);
-      const cloudflareLabel = cloudflareStatus === "stale" ? "همگام‌سازی قدیمی"
-        : cloudflareStatus === "pending" ? "در انتظار همگام‌سازی"
-        : `${cloudflareRemainingNeurons.toLocaleString("fa-IR")} نورون باقی‌مانده`;
-      quotaLabel.textContent = `ویرایش: ${q.used}/${q.limit} · Cloudflare: ${cloudflareLabel}`;
-      meter.style.width = Math.min(100, Number(q.used || 0) / 5 * 100) + "%";
-      if (!quotaRemaining) say("سهمیه رایگان امروز تمام شده است؛ سهمیه بعد از بازنشانی UTC دوباره فعال می‌شود.");
-      refreshButton();
-    } catch (error) {
-      quotaLabel.textContent = "سهمیه هنوز آماده نیست";
-      say(error.message || "خواندن سهمیه ناموفق بود.", true);
-    }
+    hasSession = Boolean(session);
+    if (quotaLabel) quotaLabel.textContent = session
+      ? "مدل‌های تجاری ژرف فعال‌اند؛ سهمیه روزانه Cloudflare اعمال نمی‌شود."
+      : "برای استفاده از ویرایشگر وارد حساب شو";
+    if (meter) meter.style.width = "0%";
+    refreshButton();
   };
-  const EDIT_MODEL_PRICES = {
-    "muse-image-edit": 10200,
-    "seedream-v5-5-edit": 12529,
-    "grok-imagine-edit": 12732,
-    "gpt-image-2-5-sunburst-edit": 15039,
-    "minimax-h3-image-edit": 20059,
+  const EDIT_MODEL_RATES = {
+    "muse-image-edit": { providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
+    "seedream-v5-5-edit": { providerZharf: 10.83, inputImageZharf: 0.011999, inputImagesIncluded: 1 },
+    "grok-imagine-edit": { providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
+    "gpt-image-2-5-sunburst-edit": { providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
+    "minimax-h3-image-edit": { providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
+  };
+  const editModelPrice = (model, inputCount) => {
+    const rate = EDIT_MODEL_RATES[model];
+    if (!rate) return 0;
+    const providerCost = rate.providerZharf +
+      Math.max(0, inputCount - rate.inputImagesIncluded) * rate.inputImageZharf;
+    return Math.ceil(providerCost * 1000 - 1e-9) + 5000;
   };
   const EDIT_MODEL_LABELS = {
     "muse-image-edit": "Muse Image",
@@ -172,22 +252,16 @@ export function initImageEditor({ supabase, callArmexApi }) {
     "minimax-h3-image-edit": "MiniMax H3 Image Edit",
   };
   const formatToman = (value) => Number(value).toLocaleString("fa-IR");
-  const isFreeModel = () => !modelSelect || modelSelect.value === "flux-free";
   const updateSelectedModel = () => {
-    const free = isFreeModel();
-    const price = EDIT_MODEL_PRICES[modelSelect?.value] || 0;
-    if (modelPrice) modelPrice.textContent = free
-      ? "ویرایش با FLUX.2 Klein رایگان است و از سهمیه روزانه استفاده می‌کند."
-      : "هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
-    if (submit) submit.textContent = free ? "شروع ویرایش رایگان" : "شروع ویرایش · " + formatToman(price) + " تومان";
-    if (modelFootnote) modelFootnote.textContent = free
-      ? "مدل: " + MODEL_LABEL + " · سهمیه روزانه به وقت UTC بازنشانی می‌شود. در صورت اتمام سهمیه، پردازش متوقف می‌شود."
-      : "مدل فعال: " + EDIT_MODEL_LABELS[modelSelect.value] + " · هزینه نهایی هر تصویر: " + formatToman(price) + " تومان.";
+    const inputCount = Math.max(1, selectedFiles.length);
+    const price = editModelPrice(modelSelect?.value || "muse-image-edit", inputCount);
+    if (modelPrice) modelPrice.textContent = "هزینه نهایی با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
+    if (submit) submit.textContent = "شروع ویرایش · " + formatToman(price) + " تومان";
+    if (modelFootnote) modelFootnote.textContent = "مدل فعال: " + (EDIT_MODEL_LABELS[modelSelect?.value] || MODEL_LABEL) + " · هزینه نهایی این درخواست با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
     refreshButton();
   };
   const refreshButton = () => {
-    const quotaBlocked = isFreeModel() && (quotaRemaining <= 0 || cloudflareRemainingNeurons <= 0);
-    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim() || quotaBlocked;
+    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim();
   };
   modelSelect?.addEventListener("change", updateSelectedModel);
   const makePreview = (files) => {
@@ -221,6 +295,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     sourcePreview.hidden = !files.length;
     $("ie-upload").querySelector(".ie-upload-icon").hidden = files.length > 0;
     $("ie-upload").querySelector("b").textContent = files.length ? (files.length + " تصویر انتخاب شد · برای جایگزینی دوباره انتخاب کن") : "ارسال هم‌زمان تا ۳ تصویر";
+    updateSelectedModel();
   };
   let editorConversationId = null;
   const ensureEditorConversation = async (session) => {
@@ -253,11 +328,10 @@ export function initImageEditor({ supabase, callArmexApi }) {
         size_bytes: String(file.size),
       });
 
-      // Use the authenticated same-origin upload route. It was designed as the
-      // Android/network-safe path and avoids browser-to-Storage signed PUT stalls.
-      // The API validates the image bytes and stores the original file privately.
-      const uploaded = await callArmexApi(
-        session, "?" + params.toString(), file, { raw: true },
+      // Send raw bytes directly to the authenticated Edge Function. Avoid the
+      // Pages proxy for large File bodies; other JSON API calls still use callArmexApi.
+      const uploaded = await callImageUploadApi(
+        session, "?" + params.toString(), file,
       );
       if (uploaded.success !== true || !uploaded.attachment?.id ||
           uploaded.attachment.status !== "ready") {
@@ -333,7 +407,7 @@ export function initImageEditor({ supabase, callArmexApi }) {
     } catch (error) { host.textContent = error.message || "تاریخچه در دسترس نیست."; }
   };
   const pollJob = async (session, jobId, inputUrls) => {
-    setProgress(2, "درخواست در صف قرار گرفته؛ موتور FLUX.2 Klein در حال ویرایش تصویر است…");
+    setProgress(2, "درخواست در صف قرار گرفته؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
     const started = Date.now();
     while (Date.now() - started < 240000) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -343,7 +417,9 @@ export function initImageEditor({ supabase, callArmexApi }) {
       if (job.status === "completed" && outputUrls.length) {
         setProgress(3, "ویرایش تمام شد؛ در حال نمایش خروجی و تازه‌سازی تاریخچه…");
         currentOutputUrls = outputUrls; currentOutputUrl = outputUrls[0];
-        showComparison(inputUrls, outputUrls, job.processing_mode); actions.hidden = false;
+        const freshInputUrls = (Array.isArray(job.input_urls) ? job.input_urls : []).filter(Boolean);
+        showComparison(freshInputUrls.length ? freshInputUrls : inputUrls, outputUrls, job.processing_mode); actions.hidden = false;
+        clearPendingEdit(session.user.id);
         const expected = job.processing_mode === "composite" ? 1 : inputUrls.length;
         const countNote = outputUrls.length === 1 && inputUrls.length > 1
           ? "هر سه تصویر در یک خروجی ترکیبی نمایش داده شدند."
@@ -353,11 +429,84 @@ export function initImageEditor({ supabase, callArmexApi }) {
           : "سرور " + outputUrls.length + " خروجی از " + expected + " خروجی مورد انتظار برگرداند؛ موارد موجود نمایش داده شدند و این درخواست را دوباره ارسال نکن.");
         await loadHistory(); await updateQuota(); hideProgress(); return;
       }
-      if (job.status === "failed") { hideProgress(); throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن.")); }
+      if (job.status === "failed") {
+        hideProgress(); clearPendingEdit(session.user.id);
+        throw new Error("ویرایش انجام نشد. " + (job.error_code || "لطفاً با پرامپت کوتاه‌تر دوباره تلاش کن."));
+      }
+      if (job.error_code && /provider_submission_unknown|submission_transport_unknown|provider_output_unverified|private_storage_failed|completion_not_confirmed|stale_submission_no_provider_job_id/.test(String(job.error_code))) {
+        hideProgress();
+        say("پاسخ قطعی از ژرف دریافت نشد؛ وضعیت همان درخواست نگه داشته شده و اعتبار رزروشده حفظ می‌شود. درخواست تازه‌ای نساز. کد: " + job.error_code, true);
+        return null;
+      }
       setProgress(2, job.status === "processing" ? "مدل در حال ویرایش تصویر است…" : "درخواست در صف پردازش قرار دارد…");
       say(job.status === "processing" ? "مدل در حال ویرایش تصویر است…" : "درخواست در صف پردازش قرار دارد…");
     }
     throw new Error("پردازش هنوز تمام نشده است؛ می‌توانی چند لحظه بعد تاریخچه را به‌روزرسانی کنی.");
+  };
+
+  const resumePendingEdit = async (sessionArg = null, pendingArg = null) => {
+    if (activeJob) return false;
+    const session = sessionArg || await getSession();
+    if (!session) return false;
+    const pending = pendingArg || readPendingEdit(session.user.id);
+    if (!pending) return false;
+    if (!isValidEditRequestId(pending.request_id)) {
+      clearPendingEdit(session.user.id);
+      hideProgress();
+      say("شناسه ذخیره‌شده درخواست قبلی معتبر نیست؛ پاک شد و هیچ درخواست تازه‌ای ارسال نشد. برای شروع دوباره، دکمه ویرایش را یک بار دیگر بزن.", true);
+      return true;
+    }
+    activeJob = true; fileInput.disabled = true; promptInput.disabled = true; refreshButton();
+    try {
+      promptInput.value = String(pending.prompt || promptInput.value || "");
+      if (modelSelect && pending.model && [...modelSelect.options].some((option) => option.value === pending.model)) {
+        modelSelect.value = pending.model;
+        updateSelectedModel();
+      }
+      setProgress(2, "در حال بازیابی همان درخواست ویرایش قبلی…");
+      say("درخواست قبلی پیدا شد؛ برای جلوگیری از هزینه تکراری همان درخواست را پیگیری می‌کنم.");
+      let jobId = String(pending.job_id || "");
+      if (!jobId) {
+        const result = await callArmexApi(session, "", {
+          action: pending.paid ? "zharf_image_edit" : "edit_image",
+          request_id: pending.request_id, prompt: pending.prompt,
+          model: pending.paid ? pending.model : undefined,
+          conversation_id: pending.conversation_id,
+          attachment_ids: Array.isArray(pending.attachment_ids) ? pending.attachment_ids : [],
+          // Paid recovery is lookup-only. It must never recreate a missing job
+          // from stale localStorage data or silently submit to Zharf again.
+          recovery_check: pending.paid === true,
+        });
+        if (pending.paid && result.request_not_found === true) {
+          clearPendingEdit(session.user.id);
+          hideProgress();
+          say("درخواست قبلی در سرور ثبت نشده است و هیچ درخواست تازه‌ای ارسال نشد. تصاویر را دوباره انتخاب کن تا بتوانی آگاهانه شروع کنی.", true);
+          return true;
+        }
+        if (result.job?.id) {
+          jobId = String(result.job.id);
+          pending.job_id = jobId;
+          savePendingEdit(session.user.id, pending);
+        }
+        if (!result.success || !jobId) throw new Error(result.error || "بازیابی شناسه درخواست ویرایش ناموفق بود.");
+      }
+      await pollJob(session, jobId, []);
+      return true;
+    } catch (error) {
+      hideProgress();
+      const message = String(error?.message || "");
+      if (/شناسه درخواست ویرایش معتبر نیست|شناسه درخواست معتبر نیست/i.test(message)) {
+        // The API rejects malformed UUIDs before creating or reserving a job.
+        // Clearing this local marker is safe and prevents it blocking all future models.
+        clearPendingEdit(session.user.id);
+        say("سرور شناسه درخواست قبلی را پیش از ثبت یا رزرو رد کرد؛ نشانگر معیوب پاک شد. هیچ درخواست پولی تازه‌ای ارسال نشده است. حالا می‌توانی دوباره تلاش کنی.", true);
+        return true;
+      }
+      say("درخواست قبلی هنوز تعیین‌تکلیف نشده است؛ شناسه آن حفظ شده و درخواست تازه‌ای ارسال نمی‌شود. " + message, true);
+      return false;
+    } finally {
+      activeJob = false; fileInput.disabled = false; promptInput.disabled = false; refreshButton();
+    }
   };
 
   fileInput.addEventListener("change", () => {
@@ -383,30 +532,48 @@ export function initImageEditor({ supabase, callArmexApi }) {
     if (!session) { say("برای استفاده از ویرایشگر ابتدا وارد حساب شو.", true); return; }
     const prompt = promptInput.value.trim();
     if (!selectedFiles.length || !prompt) return;
+    const existingPending = readPendingEdit(session.user.id);
+    if (existingPending) {
+      await resumePendingEdit(session, existingPending);
+      return;
+    }
     activeJob = true; fileInput.disabled = true; promptInput.disabled = true;
     refreshButton(); actions.hidden = true; setProgress(1, "در حال آماده‌سازی و بارگذاری امن " + selectedFiles.length + " تصویر…"); say("در حال آماده‌سازی امن " + selectedFiles.length + " تصویر…");
     try {
       const { conversationId, attachments } = await uploadEditorImages(session);
       setProgress(1, "تصاویر با موفقیت بارگذاری شدند؛ درخواست در حال ثبت است…");
-      const selectedModel = modelSelect?.value || "flux-free";
-      const paid = selectedModel !== "flux-free";
-      const result = await callArmexApi(session, "", {
-        action: paid ? "zharf_image_edit" : "edit_image",
-        request_id: crypto.randomUUID(), prompt, model: paid ? selectedModel : undefined,
+      const selectedModel = modelSelect?.value || "muse-image-edit";
+      const paid = true;
+      const requestId = createEditRequestId();
+      const pending = {
+        request_id: requestId, job_id: "", prompt, model: selectedModel, paid,
         conversation_id: conversationId, attachment_ids: attachments.map((item) => item.id),
+      };
+      savePendingEdit(session.user.id, pending);
+      const result = await callArmexApi(session, "", {
+        action: "zharf_image_edit",
+        request_id: requestId, prompt, model: selectedModel,
+        conversation_id: conversationId, attachment_ids: pending.attachment_ids,
       });
+      if (result.job?.id) {
+        pending.job_id = result.job.id;
+        savePendingEdit(session.user.id, pending);
+      }
       if (!result.success || !result.job?.id) throw new Error(result.error || "ثبت درخواست ویرایش ناموفق بود.");
-      if (!paid) quotaRemaining = Math.max(0, quotaRemaining - (result.duplicate ? 0 : 1));
       refreshButton();
-      setProgress(2, paid ? "درخواست ثبت شد؛ مدل پیشرفته در حال ویرایش تصویر است…" : "درخواست ثبت شد؛ موتور FLUX.2 Klein در حال پردازش تصویر است…");
+      setProgress(2, "درخواست ثبت شد؛ مدل تجاری ژرف در حال ویرایش تصویر است…");
       await pollJob(session, result.job.id, currentInputUrls.slice());
     } catch (error) {
       hideProgress();
       const raw = String(error?.message || "");
+      if (/شناسه درخواست ویرایش معتبر نیست|شناسه درخواست معتبر نیست/i.test(raw)) {
+        // UUID validation happens before the backend can reserve or submit a paid edit.
+        clearPendingEdit(session.user.id);
+      }
       const friendly = raw.includes("IMAGE_EDIT_PROVIDER_HTTP_429")
-        ? "ظرفیت یا سهمیه رایگان Cloudflare فعلاً در دسترس نیست. هیچ سرویس پولی جایگزین نمی‌شود؛ بعداً دوباره تلاش کن."
+        ? "مدل ویرایش تجاری ژرف فعلاً در دسترس نیست؛ بعداً دوباره تلاش کن."
         : raw.includes("IMAGE_EDIT_PROVIDER_HTTP_5")
-        ? "سرویس رایگان ویرایش تصویر موقتاً پاسخ نمی‌دهد؛ بعداً دوباره تلاش کن."
+        ? "سرویس ویرایش تصویر ژرف موقتاً پاسخ نمی‌دهد؛ بعداً دوباره تلاش کن."
         : raw || "ویرایش تصویر ناموفق بود.";
       say(friendly, true); await updateQuota();
     }
@@ -451,17 +618,17 @@ export function initImageEditor({ supabase, callArmexApi }) {
     } catch { say("بارگذاری خروجی برای مرحله بعد انجام نشد.", true); }
   });
   $("ie-refresh-history").addEventListener("click", loadHistory);
-  window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); });
+  window.addEventListener("lokal:open-image-editor", () => { void updateQuota(); void loadHistory(); void resumePendingEdit(); });
   window.addEventListener("lokal:clear-private-data", () => {
     selectedFiles = []; currentOutputUrl = ""; currentOutputUrls = []; editorConversationId = null; fileInput.value = "";
     currentInputUrls.forEach((url) => URL.revokeObjectURL(url)); currentInputUrls = [];
     sourcePreview.innerHTML = ""; sourcePreview.hidden = true; promptInput.value = "";
     comparison.innerHTML = '<div class="ie-empty"><span>✧</span><b>برای شروع یک تصویر انتخاب کن</b></div>';
-    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای مشاهده سهمیه وارد حساب شو"; quotaRemaining = 0; cloudflareRemainingNeurons = 0; hasSession = false; refreshButton();
+    $("ie-history").innerHTML = ""; actions.hidden = true; quotaLabel.textContent = "برای استفاده از ویرایشگر وارد حساب شو"; hasSession = false; updateSelectedModel(); refreshButton();
   });
   setInterval(() => {
     if (!activeJob && $("page-image-editor")?.classList.contains("active")) void updateQuota();
   }, 5 * 60 * 1000);
   updateSelectedModel();
-  void updateQuota(); void loadHistory();
+  void updateQuota(); void loadHistory(); void resumePendingEdit();
 }

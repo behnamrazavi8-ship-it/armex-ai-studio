@@ -313,7 +313,7 @@ Deno.serve(async (request: Request) => {
       console.error("Terra quote ledger insert failed",saved.status,saved.data);
       return reply({success:false,error:"ثبت پیش‌فاکتور ناموفق بود؛ درخواست اجرا نشد."},503,headers);
     }
-    return reply({success:true,action:"quote",request_id:requestId,model:MODEL,quote_max_toman:quoteMax,markup_percent:50,pricing_fetched_at:pricing.fetchedAt,quote_token:quoteToken},200,headers);
+    return reply({success:true,action:"quote",request_id:requestId,model:MODEL,pricing_fetched_at:pricing.fetchedAt,quote_token:quoteToken},200,headers);
   }
 
   const quoteToken = typeof body.quote_token === "string" ? body.quote_token : "";
@@ -378,25 +378,24 @@ Deno.serve(async (request: Request) => {
     if (!generationPrompt || generationPrompt.length > (media==="image"?2048:8000)) throw new Error("TERRA_PROMPT_INVALID");
     
     const providerCost = totalCostZharf * 1000;
-    const customerCharge = Math.ceil(providerCost * MARKUP);
-    const profit = Math.max(0,customerCharge-providerCost);
-    if (customerCharge > Number(quote.quoteMax)) {
+    const acceptedProviderCeiling = Number(quote.quoteMax) / MARKUP;
+    if (providerCost > acceptedProviderCeiling) {
       await rest("/rest/v1/prompt_terra_usage?user_id=eq."+encodeURIComponent(userId)+"&request_id=eq."+encodeURIComponent(requestId),"PATCH",{
         status:"failed",input_tokens:totalInput,output_tokens:totalOutput,provider_cost_toman:providerCost,
-        lokal_profit_toman:0,customer_charge_toman:0,error_code:"accepted_quote_exceeded",updated_at:new Date().toISOString()
+        lokal_profit_toman:0,customer_charge_toman:0,error_code:"provider_cost_ceiling_exceeded",updated_at:new Date().toISOString()
       });
-      return reply({success:false,error:"هزینه واقعی از سقف تأییدشده بیشتر شد؛ هیچ مبلغی از کاربر دریافت نمی‌شود. لطفاً پیش‌فاکتور تازه بگیر.",request_id:requestId},409,headers);
+      return reply({success:false,error:"هزینه پردازش از سقف داخلی LOKAL AI بیشتر شد؛ هیچ مبلغی از کاربر دریافت نمی‌شود. درخواست را دوباره اجرا کن.",request_id:requestId},409,headers);
     }
     const saved = await rest("/rest/v1/prompt_terra_usage?user_id=eq."+encodeURIComponent(userId)+"&request_id=eq."+encodeURIComponent(requestId),"PATCH",{
       status:"succeeded",input_tokens:totalInput,output_tokens:totalOutput,provider_cost_toman:providerCost,
-      lokal_profit_toman:profit,customer_charge_toman:customerCharge,updated_at:new Date().toISOString()
+      lokal_profit_toman:0,customer_charge_toman:0,updated_at:new Date().toISOString()
     });
     if (!saved.ok) throw new Error("TERRA_LEDGER_SETTLEMENT_FAILED");
     return reply({
       success:true,request_id:requestId,ir,generation_prompt:generationPrompt,
       usage:{model:MODEL,input_tokens:totalInput,output_tokens:totalOutput,total_tokens:totalInput+totalOutput,
-        provider_cost_toman:providerCost,lokal_profit_toman:profit,customer_charge_toman:customerCharge,
-        markup_percent:50,latency_ms:Date.now()-started,pricing_fetched_at:pricing.fetchedAt}
+        provider_cost_toman:providerCost,customer_charge_toman:0,
+        latency_ms:Date.now()-started,pricing_fetched_at:pricing.fetchedAt}
     },200,headers);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown";

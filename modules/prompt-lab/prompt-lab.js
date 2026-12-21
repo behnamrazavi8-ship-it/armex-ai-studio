@@ -15,7 +15,7 @@ export function initPromptLab(){
  if(dashboardCard){const h=dashboardCard.querySelector("h4");if(h)h.textContent="کارخانه پرامپت";const p=dashboardCard.querySelector("p");if(p)p.textContent="تحلیل و آماده‌سازی هوشمند پرامپت برای استودیوها";}
  const shell=document.createElement("section");
  shell.className="prompt-factory-shell";
- shell.innerHTML='<div class="prompt-factory-head"><div><div class="prompt-factory-kicker">LOKAL AI · PROMPT INTELLIGENCE WORKSPACE</div><h2>میزکار هوشمند پرامپت</h2><div class="prompt-factory-models"><h3>مدل‌های مختلف برای ساخت و بهبود پرامپت</h3><ul><li><strong>GLM-4.7-Flash</strong><span>رایگان · حداکثر ۱۰۰ درخواست در روز و ۸ درخواست در دقیقه</span></li><li><strong>GPT-4o-mini</strong><span>۱ اعتبار LOKAL برای هر درخواست · پشتیبانی از تصویر مرجع</span></li><li class="terra"><strong>GPT-6.1 Terra · ژرف</strong><span>تحلیل عمیق‌تر و بهبود دقیق‌تر پرامپت · ورودی ۱۲۹٬۰۰۰ و خروجی ۶۴۲٬۰۰۰ تومان به‌ازای هر ۱ میلیون توکن (تعرفه فعلی با ۵۰٪ افزایش)</span><small>هزینه نهایی بر اساس مصرف واقعی محاسبه می‌شود؛ سقف هزینه پیش از اجرا نمایش داده می‌شود.</small></li></ul></div></div><span class="prompt-factory-state">نسخه یکپارچه · پیش‌نمایش</span></div>';
+ shell.innerHTML='<div class="prompt-factory-head"><div><div class="prompt-factory-kicker">LOKAL AI · PROMPT INTELLIGENCE WORKSPACE</div><h2>میزکار هوشمند پرامپت</h2><div class="prompt-factory-models"><h3>مدل فعال برای ساخت و بهبود پرامپت</h3><ul><li class="terra"><strong>GPT-6.1 Terra · ژرف</strong><span>مدل تجاری توکن‌محور · فعلاً رایگان برای کاربر</span><small>هزینه پردازش توسط LOKAL AI پرداخت می‌شود و مصرف توکن‌ها برای کنترل هزینه ثبت می‌شود؛ هیچ اعتباری از کیف پول کاربر کسر نمی‌شود.</small></li></ul></div></div><span class="prompt-factory-state">مدل تجاری ژرف · پیش‌نمایش</span></div>';
  const layout=document.createElement("div");
  layout.className="prompt-factory-layout";
  const main=document.createElement("div");main.className="prompt-factory-main";
@@ -45,7 +45,7 @@ export function initPromptLab(){
  };
  copyPrompt?.addEventListener("click",async()=>{const value=currentPrompt()||promptPreview.textContent;if(!value||value.startsWith("پس از ساخت"))return;const ok=await copy(value);copyPrompt.textContent=ok?"کپی شد":"کپی ممکن نشد";setTimeout(()=>copyPrompt.textContent="کپی پرامپت",1600)});
  copyIr?.addEventListener("click",async()=>{const value=irPreview.textContent;if(!value||value.startsWith("هنوز"))return;const ok=await copy(value);copyIr.textContent=ok?"کپی شد":"کپی ممکن نشد";setTimeout(()=>copyIr.textContent="کپی ساختار JSON",1600)});
- sendImage?.addEventListener("click",()=>{const value=currentPrompt()||promptPreview.textContent;if(!value||value.startsWith("پس از ساخت"))return;const target=document.getElementById("imagePrompt");if(target)target.value=value.slice(0,2048);window.lokalShowPage?.("image");});
+ sendImage?.addEventListener("click",()=>{const value=currentPrompt()||promptPreview.textContent;if(!value||value.startsWith("پس از ساخت"))return;const target=document.getElementById("imagePrompt");if(target)target.value=value.slice(0,2048);const selectedRatio=document.getElementById("ratio")?.value||"";const imageRatio=document.getElementById("imageAspectRatio");if(imageRatio&&selectedRatio&&Array.from(imageRatio.options).some(option=>option.value===selectedRatio)){imageRatio.value=selectedRatio;imageRatio.dispatchEvent(new Event("change",{bubbles:true}));}window.lokalShowPage?.("image");});
  document.getElementById("generatePrompt")?.addEventListener("click",()=>setTimeout(syncPrompt,0));
  document.getElementById("generateAIPrompt")?.addEventListener("click",()=>{const status=document.getElementById("aiPromptStatus");if(status)document.getElementById("factory-engine-status").textContent="درخواست تحلیل معنایی ارسال شد؛ نتیجه و وضعیت احراز هویت در همین پنل نمایش داده می‌شود. تحلیل پرامپت نباید اعتبار تولید تصویر یا ویدئو مصرف کند."});
  document.getElementById("savePrompt")?.addEventListener("click",()=>setTimeout(renderRecent,80));
@@ -56,7 +56,7 @@ export function initPromptLab(){
   if(detail.answer)promptPreview.textContent=safeText(detail.answer);
   if(detail.ir){irPreview.textContent=JSON.stringify(detail.ir,null,2);copyIr.disabled=false;}
   const status=document.getElementById("factory-engine-status");
-  if(status&&detail.usage){const usage=detail.usage;status.textContent="تحلیل معنایی انجام شد؛ مدل: "+safeText(usage.model||"نامشخص")+" · توکن ورودی: "+safeText(usage.prompt_tokens??"—")+" · توکن خروجی: "+safeText(usage.completion_tokens??"—")+". این مرحله اعتبار تولید رسانه مصرف نمی‌کند."}
+  if(status&&detail.usage){status.textContent="تحلیل معنایی با موفقیت انجام شد. این مرحله از اعتبار کیف پول یا اعتبار تولید رسانه کم نمی‌کند."}
  });
  renderRecent();
 }
