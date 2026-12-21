@@ -158,7 +158,7 @@ export async function handleImageEditApi(
     return null;
   });
   if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
-  if (!quotaReservation.ok) {
+  if (quotaReservation.ok === false) {
     const exhausted = quotaReservation.code === "daily_neuron_quota_exceeded";
     return json({
       success: false,
@@ -221,7 +221,7 @@ export async function handleImageEditApi(
       .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
     console.error("GLM image edit prompt compilation failed", {
       requestId,
-      code: String(error instanceof Error ? error.message : "compiler_error").slice(0, 80),
+      code: String(error).slice(0, 80),
     });
     return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه رزروشده برای احتیاط محاسبه شد. دوباره تلاش کن.", 502, cors);
   }
@@ -233,16 +233,17 @@ export async function handleImageEditApi(
 
   const decodedImages: Array<{ bytes: Uint8Array; mime: string; extension: string }> = [];
   if (attachmentIds.length) {
-    const conversationId = body.conversation_id;
+    const conversationId = (body as Record<string, unknown>).conversation_id;
     if (!validUuid(conversationId)) return fail("شناسه گفتگوی تصاویر معتبر نیست.", 400, cors);
     const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
       .select("id,storage_path,mime_type,status")
       .in("id", attachmentIds as string[]).eq("user_id", userId)
       .eq("conversation_id", conversationId).eq("status", "ready");
-    if (attachmentError || !attachments || attachments.length !== attachmentIds.length) {
+    const attachmentRows = attachments ?? [];
+    if (attachmentError || attachmentRows.length !== attachmentIds.length) {
       return fail("یک یا چند تصویر در گفتگوی فعلی پیدا نشد یا هنوز آماده نیست.", 404, cors);
     }
-    const orderedAttachments = (attachmentIds as string[]).map((id) => attachments.find((item) => item.id === id)).filter(Boolean);
+    const orderedAttachments = (attachmentIds as string[]).map((id) => attachmentRows.find((item) => item.id === id)).filter(Boolean);
     for (let index = 0; index < orderedAttachments.length; index++) {
       const attachment = orderedAttachments[index]!;
       const mime = String(attachment.mime_type || "");
@@ -251,7 +252,10 @@ export async function handleImageEditApi(
       }
       const { data: file, error: downloadError } = await db.storage.from("lokal-chat-media")
         .download(String(attachment.storage_path));
-      if (downloadError || !file || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
+      if (downloadError || !file) {
+        return fail("دریافت تصویر شماره " + (index + 1) + " برای ویرایش ناموفق بود یا حجم آن بیش از ۲۰ مگابایت است.", 413, cors);
+      }
+      if (file.size <= 0 || file.size > MAX_INPUT_BYTES) {
         return fail("دریافت تصویر شماره " + (index + 1) + " برای ویرایش ناموفق بود یا حجم آن بیش از ۲۰ مگابایت است.", 413, cors);
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -272,15 +276,17 @@ export async function handleImageEditApi(
     for (const raw of rawImages) {
       if (!raw || typeof raw !== "object") return fail("اطلاعات یکی از تصاویر معتبر نیست.", 400, cors);
       const image = raw as Record<string, unknown>;
-      const mime = typeof image.mime_type === "string" ? image.mime_type : "";
-      const encoded = typeof image.image_base64 === "string"
-        ? image.image_base64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "")
+      const rawMime = image.mime_type;
+      const mime = typeof rawMime === "string" ? String(rawMime) : "";
+      const rawImageBase64 = image.image_base64;
+      const encoded = typeof rawImageBase64 === "string"
+        ? String(rawImageBase64).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "")
         : "";
       if (encoded.length > Math.ceil(MAX_INPUT_BYTES * 4 / 3) + 8) {
         return fail("حجم یکی از تصاویر از سقف مجاز بیشتر است.", 400, cors);
       }
       const bytes = decodeImage(encoded, mime);
-      if (!bytes) return fail("یکی از تصاویر معتبر نیست یا حجم آن بیشتر از ۲۰ مگابایت است. فرمت‌های JPG، PNG و WebP پشتیبانی می‌شوند.", 400, cors);
+      if (bytes === null) return fail("یکی از تصاویر معتبر نیست یا حجم آن بیشتر از ۲۰ مگابایت است. فرمت‌های JPG، PNG و WebP پشتیبانی می‌شوند.", 400, cors);
       const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
       decodedImages.push({ bytes, mime, extension });
     }
@@ -293,7 +299,7 @@ export async function handleImageEditApi(
     const { error: uploadError } = await db.storage.from(BUCKET).upload(path, item.bytes, {
       contentType: item.mime, upsert: true, cacheControl: "3600",
     });
-    if (uploadError) {
+    if (uploadError !== null) {
       if (paths.length) await db.storage.from(BUCKET).remove(paths);
       console.error("Image edit input upload failed", { index, code: uploadError.name || "storage_error" });
       return fail("ذخیره امن تصاویر ورودی انجام نشد.", 503, cors);
