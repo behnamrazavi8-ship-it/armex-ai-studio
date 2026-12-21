@@ -288,7 +288,7 @@ Deno.serve(async (request: Request) => {
   const imageBase64 = typeof body.image_base64 === "string" ? body.image_base64.replace(/^data:image\/(?:jpeg|png|webp);base64,/i, "") : "";
   const imageMime = typeof body.image_mime_type === "string" ? body.image_mime_type : "";
   const imageUrls = Array.isArray(body.image_urls)
-    ? body.image_urls.filter((value): value is string => typeof value === "string").slice(0, 3)
+    ? body.image_urls.filter((value: unknown): value is string => typeof value === "string").slice(0, 3)
     : typeof body.image_url === "string" ? [body.image_url] : [];
   if (body.image_attachment_ids !== undefined) return reply({ success: false, error: "Send fresh signed image URLs for chat references" }, 400, cors);
   if (imageBase64 && imageUrls.length) return reply({ success: false, error: "Choose either an uploaded image or signed reference URLs" }, 400, cors);
@@ -524,8 +524,9 @@ Deno.serve(async (request: Request) => {
       : {};
     const wrapped = Object.prototype.hasOwnProperty.call(responseRecord, "semantic_ir");
     let ir: unknown = wrapped ? responseRecord.semantic_ir : responseObject;
-    let generationPrompt = wrapped && typeof responseRecord.generation_prompt === "string"
-      ? responseRecord.generation_prompt.trim()
+    const rawGenerationPrompt = responseRecord.generation_prompt;
+    let generationPrompt = wrapped && typeof rawGenerationPrompt === "string"
+      ? rawGenerationPrompt.trim()
       : "";
     if (!wrapped || !generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000)) {
       outcome = "invalid_output";
