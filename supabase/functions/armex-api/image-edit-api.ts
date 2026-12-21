@@ -158,7 +158,7 @@ export async function handleImageEditApi(
     return null;
   });
   if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
-  if (quotaReservation.ok === false) {
+  if ((quotaReservation as NonNullable<typeof quotaReservation>).ok === false) {
     const exhausted = (quotaReservation as { code: string }).code === "daily_neuron_quota_exceeded";
     return json({
       success: false,
