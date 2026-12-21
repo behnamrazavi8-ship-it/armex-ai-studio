@@ -426,6 +426,7 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213071436_lokal_zharf_audio_studio.sql
       - name: Apply Zharf audio failure diagnostics migration to disposable database
+        # Keep the CI fixture aligned with the committed migration filename.
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d lokal_audio_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261219171249_lokal_zharf_audio_failure_details.sql
