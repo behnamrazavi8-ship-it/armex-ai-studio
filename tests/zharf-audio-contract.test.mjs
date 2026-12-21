@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const api = await readFile("supabase/functions/armex-api/zharf-audio-api.ts", "utf8");
 const dispatcher = await readFile("supabase/functions/armex-api/index.ts", "utf8");
 const migration = await readFile("supabase/migrations/20261213071436_lokal_zharf_audio_studio.sql", "utf8");
-const diagnosticMigration = await readFile("supabase/migrations/20261219090000_lokal_zharf_audio_failure_details.sql", "utf8");
+const diagnosticMigration = await readFile("supabase/migrations/20261219171249_lokal_zharf_audio_failure_details.sql", "utf8");
 const ui = await readFile("modules/audio/sound-studio.js", "utf8");
 const html = await readFile("index.html", "utf8");
 
