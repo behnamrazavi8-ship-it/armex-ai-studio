@@ -51,7 +51,6 @@ test("all confirmed active Workers AI routes use the central quota ledger", asyn
   const imageWorker = await read("../supabase/functions/image-edit-worker/index.ts");
   const promptWorkshop = await read("../supabase/functions/prompt-understanding-glm/index.ts");
   const api = await read("../supabase/functions/armex-api/index.ts");
-  const editorUi = await read("../modules/image-editor/image-editor.js");
 
   assert.match(imageApi, /reserveCloudflareAi/);
   assert.match(imageApi, /settleCloudflareAi/);
@@ -64,8 +63,14 @@ test("all confirmed active Workers AI routes use the central quota ledger", asyn
   assert.match(api, /exhausted \? 429 : 503/);
   assert.match(imageApi, /cloudflare_quota_unavailable/);
   assert.match(imageWorker, /throw new Error\(quota.code\)/);
-  assert.match(editorUi, /cloudflare_daily_quota\?\.remaining_neurons/);
-  assert.match(editorUi, /cloudflareRemainingNeurons <= 0/);
-  assert.match(editorUi, /همگام‌سازی قدیمی/);
-  assert.match(editorUi, /5 \* 60 \* 1000/);
+});
+
+
+test("commercial Zharf Image Editor does not depend on the Cloudflare daily quota", async () => {
+  const editorUi = await read("../modules/image-editor/image-editor.js");
+  assert.match(editorUi, /مدل‌های تجاری ژرف؛ بدون وابستگی به سهمیه روزانه Cloudflare/);
+  assert.match(editorUi, /const EDIT_MODEL_RATES =/);
+  assert.match(editorUi, /const editModelPrice =/);
+  assert.match(editorUi, /return Math.ceil\(providerCost \* 1000 - 1e-9\) \+ 5000/);
+  assert.doesNotMatch(editorUi, /cloudflare_daily_quota|cloudflareRemainingNeurons/);
 });
