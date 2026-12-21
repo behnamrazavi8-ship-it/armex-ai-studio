@@ -522,7 +522,7 @@ Deno.serve(async (request: Request) => {
     const responseRecord: Record<string, unknown> = responseObject && typeof responseObject === "object" && !Array.isArray(responseObject)
       ? responseObject as Record<string, unknown>
       : {};
-    const wrapped = Object.prototype.hasOwnProperty.call(responseRecord, "semantic_ir");
+    const wrapped = Boolean(responseRecord && "semantic_ir" in responseRecord);
     let ir: unknown = wrapped ? responseRecord.semantic_ir : responseObject;
     const rawGenerationPrompt = responseRecord.generation_prompt;
     let generationPrompt = typeof rawGenerationPrompt === "string"
