@@ -525,8 +525,8 @@ Deno.serve(async (request: Request) => {
     const wrapped = Object.prototype.hasOwnProperty.call(responseRecord, "semantic_ir");
     let ir: unknown = wrapped ? responseRecord.semantic_ir : responseObject;
     const rawGenerationPrompt = responseRecord.generation_prompt;
-    let generationPrompt = wrapped && typeof rawGenerationPrompt === "string"
-      ? rawGenerationPrompt.trim()
+    let generationPrompt = typeof rawGenerationPrompt === "string"
+      ? String(rawGenerationPrompt).trim()
       : "";
     if (!wrapped || !generationPrompt || generationPrompt.length > (requestedMedia === "image" ? 2048 : 8000)) {
       outcome = "invalid_output";
