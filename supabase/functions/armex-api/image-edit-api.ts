@@ -159,14 +159,14 @@ export async function handleImageEditApi(
   });
   if (!quotaReservation) return fail("سهمیه روزانه Cloudflare قابل بررسی نیست؛ کمی بعد دوباره تلاش کن.", 503, cors);
   if (quotaReservation.ok === false) {
-    const exhausted = quotaReservation.code === "daily_neuron_quota_exceeded";
+    const exhausted = (quotaReservation as { code: string }).code === "daily_neuron_quota_exceeded";
     return json({
       success: false,
       code: exhausted ? "cloudflare_daily_quota_exceeded" : "cloudflare_quota_unavailable",
       error: exhausted
         ? "سهمیه روزانه رایگان هوش مصنوعی Cloudflare تمام شده است."
         : "آمار سهمیه Cloudflare تازه نیست؛ پس از همگام‌سازی خودکار دوباره تلاش کن.",
-      remaining_neurons: quotaReservation.remaining_neurons || 0,
+      remaining_neurons: (quotaReservation as { remaining_neurons?: number }).remaining_neurons || 0,
     }, exhausted ? 429 : 503, cors);
   }
   let compilerActualNeurons: number | null = null;
@@ -217,7 +217,7 @@ export async function handleImageEditApi(
       clearTimeout(timeout);
     }
   } catch (error) {
-    await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, null, "conservative_reservation_after_provider_error")
+    await settleCloudflareAi(db, (quotaReservation as { reservation: { reservation_id: string } }).reservation.reservation_id, null, "conservative_reservation_after_provider_error")
       .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
     console.error("GLM image edit prompt compilation failed", {
       requestId,
@@ -225,7 +225,7 @@ export async function handleImageEditApi(
     });
     return fail("مترجم GLM در دسترس نیست یا پاسخ معتبر نداد؛ سهمیه رزروشده برای احتیاط محاسبه شد. دوباره تلاش کن.", 502, cors);
   }
-  await settleCloudflareAi(db, quotaReservation.reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
+  await settleCloudflareAi(db, (quotaReservation as { reservation: { reservation_id: string } }).reservation.reservation_id, compilerActualNeurons, compilerActualNeurons === null ? "conservative_reservation_missing_usage" : "cloudflare_published_token_rate")
     .catch((settleError) => console.error("Cloudflare quota settlement failed", { requestId, reason: settleError instanceof Error ? settleError.message : "unknown" }));
   if (!compiledPrompt || compiledPrompt.length > 1600) {
     return fail("دستور نهایی ویرایش معتبر نیست؛ مصرف GLM در سهمیه روزانه ثبت شده است.", 502, cors);
@@ -255,10 +255,10 @@ export async function handleImageEditApi(
       if (downloadError || !file) {
         return fail("دریافت تصویر شماره " + (index + 1) + " برای ویرایش ناموفق بود یا حجم آن بیش از ۲۰ مگابایت است.", 413, cors);
       }
-      if (file.size <= 0 || file.size > MAX_INPUT_BYTES) {
+      if ((file as Blob).size <= 0 || (file as Blob).size > MAX_INPUT_BYTES) {
         return fail("دریافت تصویر شماره " + (index + 1) + " برای ویرایش ناموفق بود یا حجم آن بیش از ۲۰ مگابایت است.", 413, cors);
       }
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = new Uint8Array(await (file as Blob).arrayBuffer());
       const signatureValid = mime === "image/jpeg"
         ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
         : mime === "image/png"
@@ -267,7 +267,7 @@ export async function handleImageEditApi(
           String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
       if (!signatureValid) return fail("محتوای تصویر شماره " + (index + 1) + " با فرمت اعلام‌شده مطابقت ندارد.", 415, cors);
       const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      decodedImages.push({ bytes, mime, extension });
+      decodedImages.push({ bytes: bytes as Uint8Array, mime, extension });
     }
   } else {
     if (!Array.isArray(rawImages) || rawImages.length < 1 || rawImages.length > 3) {
@@ -288,7 +288,7 @@ export async function handleImageEditApi(
       const bytes = decodeImage(encoded, mime);
       if (bytes === null) return fail("یکی از تصاویر معتبر نیست یا حجم آن بیشتر از ۲۰ مگابایت است. فرمت‌های JPG، PNG و WebP پشتیبانی می‌شوند.", 400, cors);
       const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      decodedImages.push({ bytes, mime, extension });
+      decodedImages.push({ bytes: bytes as Uint8Array, mime, extension });
     }
   }
 
@@ -301,7 +301,7 @@ export async function handleImageEditApi(
     });
     if (uploadError !== null) {
       if (paths.length) await db.storage.from(BUCKET).remove(paths);
-      console.error("Image edit input upload failed", { index, code: uploadError.name || "storage_error" });
+      console.error("Image edit input upload failed", { index, code: (uploadError as Error).name || "storage_error" });
       return fail("ذخیره امن تصاویر ورودی انجام نشد.", 503, cors);
     }
     paths.push(path);
