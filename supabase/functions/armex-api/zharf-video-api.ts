@@ -924,12 +924,15 @@ export async function handleZharfVideoApi(
       }, 503, cors);
     }
     const acceptedProviderCostToman = reserveToman - MARKUP_TOMAN;
-    // On the minimum 5-second LongCat T2V request, max_cost_zharf is the
-    // provider's upper ceiling, not the charge for the selected duration.
-    // The returned estimate matches the wallet debit; compare that estimate only.
-    // Keep ceiling protection for all other model/duration combinations.
+    // For T2V, max_cost_zharf is the provider's upper spending ceiling,
+    // not the charge for the selected duration. The estimated cost is the
+    // quote used for reservation; final settlement separately debits any
+    // actual overage only when the user's available balance covers it, or
+    // moves the job to billing_review without silently overdrawing the wallet.
+    // Keep the stricter ceiling check for I2V/V2V, where input assets can
+    // change provider-side cost behavior.
     const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman ||
-      (!(isT2V && duration === 5) && maximumProviderCostToman > acceptedProviderCostToman);
+      (!isT2V && maximumProviderCostToman > acceptedProviderCostToman);
     if (exceedsAcceptedQuote) {
       await db.rpc("armex_mark_zharf_video_submission", {
         p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_exceeds_accepted_quote",
