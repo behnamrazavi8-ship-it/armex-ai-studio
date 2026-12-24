@@ -98,8 +98,12 @@ const SUPPORT_SYSTEM_PROMPT = [
   "Be friendly, accurate, concise, and honest. Follow applicable safety and privacy requirements.",
 ].join("\n");
 
+const containsPrivateSearchData = (message: string): boolean =>
+  /\b(password|passcode|api[_ -]?key|access[_ -]?token|secret|recovery code|one[- ]time code|bank account|card number)\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+?\d[\d\s().-]{7,}\d)/i.test(message);
+
 const shouldSearchWeb = (message: string): boolean =>
-  /\b(latest|current|today|yesterday|tomorrow|recent|news|price|rate|weather|release|version|update|search|look up|find sources|verify)\b|امروز|دیروز|فردا|جدیدترین|آخرین|به\s*روز|قیمت|نرخ|آب\s*و\s*هوا|اخبار|خبر|جست.?وجو|منبع|استعلام|چیست|کیست|معنی|مفهوم|کاربرد/i.test(message);
+  !containsPrivateSearchData(message) &&
+  /\b(latest|current|today|yesterday|tomorrow|recent|news|price|rate|weather|release|version|update|search|look up|find sources|verify|what is|who is|meaning|define|definition)\b|امروز|دیروز|فردا|جدیدترین|آخرین|به\s*روز|قیمت|نرخ|آب\s*و\s*هوا|اخبار|خبر|جست.?وجو|منبع|استعلام|چیست|کیست|معنی|مفهوم|کاربرد/i.test(message);
 
 type TavilyResult = { title?: string; url?: string; content?: string; score?: number };
 
