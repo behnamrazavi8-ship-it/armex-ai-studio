@@ -178,7 +178,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     fill(modelSelect, models.map((model) => model.id), "مدل فعالی برای این ابزار در کاتالوگ نیست");
     if (modelSelect && models.length) {
       [...modelSelect.options].forEach((option, index) => { option.textContent = models[index]?.name ? models[index].name + " · " + models[index].id : option.value; });
-      if (models.some((model) => model.id === previousModel)) modelSelect.value = previousModel;
+      if (models.some((model) => model.id === previousModel)) {
+        modelSelect.value = previousModel;
+      } else if (type === "t2v" && models.some((model) => model.id === "minimax-h3-hyper-text-to-video")) {
+        // Prefer the user-tested, cost-effective MiniMax model for first-time T2V visits.
+        modelSelect.value = "minimax-h3-hyper-text-to-video";
+      }
     }
     const model = models.find((item) => item.id === modelSelect?.value) || models[0];
     const durationSelect = $(config.duration), previousDuration = durationSelect?.value;
