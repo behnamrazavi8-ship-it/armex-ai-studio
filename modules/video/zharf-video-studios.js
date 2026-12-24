@@ -46,7 +46,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const value = JSON.parse(localStorage.getItem(selectionKey(userId, type)) || "null");
       if (!value || typeof value !== "object") return;
       const modelSelect = $(config.model);
-      if (modelSelect && value.model && [...modelSelect.options].some((option) => option.value === String(value.model))) {
+      if (type !== "t2v" && modelSelect && value.model && [...modelSelect.options].some((option) => option.value === String(value.model))) {
         modelSelect.value = String(value.model);
       }
       renderStudio(config, type);
@@ -171,17 +171,18 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     target.dataset.providerBasePrice = target.textContent;
     if (button && ![...activePolls].some((key) => key.startsWith(type + ":"))) button.disabled = false;
   };
-  const renderStudio = (config, type) => {
+  const renderStudio = (config, type, preferDefault = false) => {
     const models = modelsFor(type);
     const modelSelect = $(config.model);
     const previousModel = modelSelect?.value;
     fill(modelSelect, models.map((model) => model.id), "مدل فعالی برای این ابزار در کاتالوگ نیست");
     if (modelSelect && models.length) {
       [...modelSelect.options].forEach((option, index) => { option.textContent = models[index]?.name ? models[index].name + " · " + models[index].id : option.value; });
-      if (models.some((model) => model.id === previousModel)) {
+      if (preferDefault && type === "t2v" && models.some((model) => model.id === "minimax-h3-hyper-text-to-video")) {
+        modelSelect.value = "minimax-h3-hyper-text-to-video";
+      } else if (models.some((model) => model.id === previousModel)) {
         modelSelect.value = previousModel;
       } else if (type === "t2v" && models.some((model) => model.id === "minimax-h3-hyper-text-to-video")) {
-        // Prefer the user-tested, cost-effective MiniMax model for first-time T2V visits.
         modelSelect.value = "minimax-h3-hyper-text-to-video";
       }
     }
@@ -507,7 +508,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     try {
       const session = await currentSession();
       await loadCatalog();
-      renderStudio(config,type);
+      renderStudio(config,type,true);
       restoreSelection(session.user.id, type);
       if (type === "t2v") {
         setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
