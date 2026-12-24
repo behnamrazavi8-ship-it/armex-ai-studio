@@ -105,14 +105,14 @@ type TavilyResult = { title?: string; url?: string; content?: string; score?: nu
 
 const searchTavily = async (
   query: string,
-  apiKey: string,
+  apiKey: string | null,
   signal: AbortSignal,
 ): Promise<TavilyResult[]> => {
   const response = await fetch("https://api.tavily.com/search", {
     method: "POST",
     signal,
     headers: {
-      Authorization: "Bearer " + apiKey,
+      ...(apiKey ? { Authorization: "Bearer " + apiKey } : { "X-Tavily-Access-Mode": "keyless" }),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -1541,8 +1541,8 @@ const handle = async (request: Request): Promise<Response> => {
       { role: "system", content: selectedSystemPrompt },
     ];
     const searchRequested = model === ZHARF_CHAT_MODEL && shouldSearchWeb(message);
-    const tavilyApiKey = Deno.env.get("TAVILY_API_KEY")?.trim() || "";
-    if (searchRequested && tavilyApiKey) {
+    const tavilyApiKey = Deno.env.get("TAVILY_API_KEY")?.trim() || null;
+    if (searchRequested) {
       try {
         const results = await searchTavily(message, tavilyApiKey, controller.signal);
         if (results.length) {
@@ -1570,11 +1570,6 @@ const handle = async (request: Request): Promise<Response> => {
           content: "Live web search was requested but is currently unavailable. Do not claim current facts were verified; answer from existing knowledge only where appropriate and disclose the limitation.",
         });
       }
-    } else if (searchRequested) {
-      providerMessages.push({
-        role: "system",
-        content: "Live web search is not configured for this deployment. Do not pretend to browse or cite sources you did not access; explain that current verification is unavailable when relevant.",
-      });
     }
     providerMessages.push(...context);
     providerMessages.push({ role: "user", content: userContent });
