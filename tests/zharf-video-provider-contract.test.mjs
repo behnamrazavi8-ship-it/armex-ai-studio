@@ -98,11 +98,13 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
   assert.match(index, /zharf_video_cancel/);
 });
 
-test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
+test("Zharf T2V accepts the selected-duration estimate while preserving actual-cost settlement", () => {
   assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
   assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
   assert.match(api, /providerCostForModel\(model, record\(found\.pricing\) \|\| \{\}, duration, resolution\)/);
-  assert.match(api, /!\(isT2V && duration === 5\) && maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /!isT2V && maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /insufficient_balance_for_final_settlement/);
   assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
 });
 
