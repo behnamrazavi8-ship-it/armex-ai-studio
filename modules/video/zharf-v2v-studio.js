@@ -74,12 +74,29 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       preview.style.removeProperty("--video-reveal");
     }
   };
+  // Only use a percentage actually reported by the server. Lifecycle stages
+  // are not percentages; provider_processing must remain indeterminate.
   const progressFromServerStage = (job) => {
     const reported = job?.progress_percent;
-    if (reported !== null && reported !== undefined && Number.isFinite(Number(reported))) return Math.max(0, Math.min(100, Number(reported)));
-    const milestones = { provider_check:8, submitting:8, provider_processing:45, processing:45, provider_ready:68, downloading:82, saving:93, finalizing:98, completed:100 };
-    const key = String(job?.progress_stage || job?.status || "");
-    return Object.prototype.hasOwnProperty.call(milestones, key) ? milestones[key] : null;
+    if (reported !== null && reported !== undefined && Number.isFinite(Number(reported))) {
+      return Math.max(0, Math.min(100, Number(reported)));
+    }
+    return null;
+  };
+  const progressStageMessage = (job) => {
+    const stage = String(job?.progress_stage || "");
+    const percent = progressFromServerStage(job);
+    if (stage === "provider_check" || stage === "submitting") return "در حال آماده‌سازی و ثبت درخواست ویرایش…";
+    if (stage === "provider_processing" || job?.status === "processing") {
+      return "مدل ژرف در حال ویرایش ویدئو است؛ درصد پیشرفت تولید از سرویس‌دهنده اعلام نمی‌شود.";
+    }
+    if (stage === "provider_ready") return "ویرایش در ژرف تکمیل شد؛ در حال دریافت فایل خروجی…";
+    if (stage === "downloading") return percent === null
+      ? "در حال دریافت فایل خروجی…"
+      : "در حال دریافت فایل خروجی · " + Math.round(percent).toLocaleString("fa-IR") + "٪";
+    if (stage === "saving") return "فایل ویرایش‌شده دریافت شد؛ در حال ذخیره در فضای خصوصی LOKAL…";
+    if (stage === "finalizing") return "در حال نهایی‌سازی و ثبت نتیجه…";
+    return "";
   };
   const setStatus = (message, error = false) => {
     const node = $(ui.status);
@@ -374,11 +391,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
           setMediaProcessing(!terminal, progressFromServerStage(job));
+          const stageMessage = progressStageMessage(job);
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
             : mismatch
               ? "درخواست در حال بررسی است."
-              : labels[job.status] || "وضعیت: " + String(job.status || "نامشخص") + (job.error_code ? " · " + job.error_code : ""));
+              : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) + (job.error_code ? " · " + job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") showOutput(job);
           if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
             clearPending(session.user.id);
