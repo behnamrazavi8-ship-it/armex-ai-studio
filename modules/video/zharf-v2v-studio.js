@@ -311,17 +311,22 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const prompt = document.createElement("p"); prompt.className = "muted-copy"; prompt.textContent = String(job.prompt || "ویرایش ویدئو").slice(0, 180);
       const date = document.createElement("small"); date.textContent = job.created_at ? new Date(job.created_at).toLocaleString("fa-IR") : "";
       details.append(heading, prompt, date); card.append(details);
-      if (job.video_url) {
-        const play = document.createElement("button"); play.type = "button"; play.className = "btn btn-small"; play.textContent = "پخش / دانلود";
-        play.addEventListener("click", () => { showOutput(job); setStatus("خروجی ذخیره‌شده از فضای خصوصی LOKAL بازیابی شد."); }); card.append(play);
-      } else { const unavailable = document.createElement("small"); unavailable.textContent = "پیوند امن فایل فعلاً در دسترس نیست."; card.append(unavailable); }
+      if (!job.video_url) {
+        const unavailable = document.createElement("small"); unavailable.textContent = "پیوند امن فایل فعلاً در دسترس نیست."; card.append(unavailable);
+      }
       list.append(card);
     });
   };
   const loadRecentHistory = async (session) => {
     const recent = await callArmexApi(session, "?action=zharf_video_recent");
     if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "تاریخچهٔ V2V دریافت نشد.");
-    renderRecentHistory(recent.jobs); return recent.jobs;
+    renderRecentHistory(recent.jobs);
+    const latestSaved = recent.jobs.find((job) => job.status === "completed" && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model) && job.video_url);
+    if (latestSaved) {
+      showOutput(latestSaved);
+      setStatus("آخرین خروجی ذخیره‌شده به‌صورت خودکار در پنجرهٔ نتیجه بارگذاری شد.");
+    }
+    return recent.jobs;
   };
   const showOutput = (job) => {
     const target = $(ui.output);
