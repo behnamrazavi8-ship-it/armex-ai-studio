@@ -89,7 +89,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     target.classList.toggle("error", error);
     if (config === studios.i2v) {
       const panel = $("#zharf-i2v-progress");
-      if (panel && /درخواست ثبت شد؛ در حال پیگیری وضعیت|در حال تولید ویدئو|در حال پیگیری وضعیت درخواست/.test(message) && !error) {
+      if (panel && /درخواست ثبت شد؛ در حال پیگیری وضعیت|در حال تولید ویدئو|سامانه در حال ساخت ویدئو است|در حال پیگیری وضعیت درخواست|در حال بررسی ثبت یا لغو همان درخواست|در حال دانلود فایل ویدئو|در حال ذخیره و اعتبارسنجی فایل/.test(message) && !error) {
         panel.hidden = false;
         const caption = panel.querySelector("[data-tactical-caption]");
         if (caption) caption.textContent = message;
