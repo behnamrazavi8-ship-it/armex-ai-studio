@@ -108,8 +108,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     })();
     try { return await loadPromise; } finally { loadPromise = null; }
   };
-  // Fail closed until a prompt-driven V2V model has a verified Zharf gateway contract.
-  // Zharf documents Seedance 2.5 Video Edit as upscaling, not content editing.
+  // Allow only catalog-verified prompt-driven V2V models.
+  // Seedance 2.5 Video Edit is an upscaling model, not prompt-driven content editing.
   const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([
     "gemini-omni-flash-1-1-video-edit",
     "grok-imagine-video-edit",
