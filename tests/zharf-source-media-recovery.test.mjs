@@ -63,3 +63,15 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
 });
 
 // Regression coverage: V2V activity is visibly indeterminate until real server progress is reported.
+
+test("V2V recent history returns signed private output links and renders saved completed jobs", () => {
+  assert.match(api, /output_storage_path,output_mime_type/);
+  assert.match(api, /createSignedUrl\(job\.output_storage_path, 3600\)/);
+  assert.match(api, /video_url: signed\.error \? null : signed\.data\?\.signedUrl \|\| null/);
+  assert.match(api, /prompt: row\.prompt/);
+  assert.match(v2v, /const renderRecentHistory = \(jobs\) =>/);
+  assert.match(v2v, /const loadRecentHistory = async \(session\) =>/);
+  assert.match(v2v, /await loadRecentHistory\(session\)/);
+  assert.match(v2v, /خروجی‌های ذخیره‌شدهٔ قبلی/);
+  assert.match(v2v, /showOutput\(job\)/);
+});
