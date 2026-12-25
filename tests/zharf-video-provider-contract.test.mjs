@@ -114,12 +114,12 @@ test("Zharf cancel uses provider DELETE and returns reserved credits only after 
   assert.match(index, /zharf_video_cancel/);
 });
 
-test("LongCat 5-second T2V uses the wallet-confirmed provider price and ignores the longer-duration ceiling", () => {
-  assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
-  assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
-  assert.match(api, /providerCostForModel\(model, record\(found\.pricing\) \|\| \{\}, duration, resolution\)/);
-  assert.match(api, /!\(isT2V && duration === 5\) && maximumProviderCostToman > acceptedProviderCostToman/);
-  assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
+test("Zharf provider maximum-cost ceiling never cancels a job when the accepted estimate fits", () => {
+  assert.match(api, /const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman;/);
+  assert.doesNotMatch(api, /maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /provider_max_cost_toman: maximumProviderCostToman/);
+  assert.match(api, /armex_settle_zharf_video_job/);
+  assert.match(api, /billing_review/);
 });
 
 test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () => {
@@ -136,7 +136,8 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.ok(api.includes("providerCost = price"));
   assert.ok(api.includes("price_toman: providerCost + MARKUP_TOMAN"));
   assert.ok(api.includes("provider_cost_exceeds_accepted_quote"));
-  assert.ok(api.includes("maximumProviderCostToman > acceptedProviderCostToman"));
+  assert.match(api, /const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman;/);
+  assert.doesNotMatch(api, /maximumProviderCostToman > acceptedProviderCostToman/);
   assert.ok(api.includes('method: "DELETE"'));
   assert.ok(!api.includes("armex_increase_zharf_video_reservation"));
   assert.ok(api.includes("provider_cost_toman: providerCost"));
