@@ -94,7 +94,15 @@ function renderV2VModel(model) {
   section.className = "video-tariff-model";
   const heading = document.createElement("strong");
   heading.textContent = model.name || modelLabel(model);
-  section.append(heading);
+  const meta = document.createElement("small");
+  const min = model.source_duration_min_seconds;
+  const max = Number(model.source_duration_max_seconds);
+  const durationLabel = Number.isSafeInteger(max)
+    ? (min == null ? "حداکثر مدت ورودی: " + format(max) + " ثانیه"
+      : "مدت ورودی: " + format(min) + " تا " + format(max) + " ثانیه")
+    : "مدت ورودی: نامشخص";
+  meta.textContent = durationLabel + " · رزولوشن‌های پشتیبانی‌شده: " + (model.resolutions || []).join("، ");
+  section.append(heading, meta);
   appendResolutionRates(section, model);
   return section;
 }
