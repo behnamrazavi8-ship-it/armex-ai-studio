@@ -385,8 +385,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (!button || button.disabled) return;
     button.disabled = true;
     setStatus("در حال بررسی حساب و آماده‌سازی فایل ویدئو…");
+    let session = null;
     try {
-      const session = await currentSession();
+      session = await currentSession();
       const existingPending = readPending(session.user.id);
       if (existingPending) {
         if (existingPending.jobId) {
@@ -460,6 +461,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
+      // These responses are definitive pre-reservation rejections; do not keep a stale local pending marker.
+      const definitiveNoReservation = [400, 402, 422].includes(Number(error?.status)) ||
+        ["zharf_quote_changed", "zharf_reconciliation_required"].includes(error?.payload?.error_code);
+      if (definitiveNoReservation) clearPending(session?.user?.id || "");
       // A 502 from this endpoint is returned only after a definitive provider rejection
       // and confirmed refund; clear the local pending marker so the user can retry safely.
       if (error?.status === 502) clearPending(session?.user?.id || "");

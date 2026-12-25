@@ -82,9 +82,15 @@ export const formatParam = (params, key) => {
   return [];
 };
 
+export const V2V_MODEL_IDS = new Set([
+  "gemini-omni-flash-1-1-video-edit",
+  "grok-imagine-video-edit",
+  "flux-video-edit",
+]);
+
 export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
   : id.includes("text-to-video") ? "t2v"
-  : (Array.isArray(row?.operations) && row.operations.includes("video-to-video")) ? "v2v"
+  : (V2V_MODEL_IDS.has(id) || (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
   : null;
 
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */

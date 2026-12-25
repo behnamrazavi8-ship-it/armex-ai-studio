@@ -11,8 +11,24 @@ test("selected live video models are explicitly allow-listed and retain their in
   for (const id of ["seedance-2-5-flash-text-to-video-basic", "seedance-2-5-flash-image-to-video-basic", "kling-v4-flash-text-to-video", "kling-v4-flash-image-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
     assert.ok(catalogModule.includes(`"${id}"`), `shared catalog missing ${id}`);
   }
-  assert.match(catalogModule, /modelType = \(id, row = \{\}\) => id\.includes\("image-to-video"\)/);
+  assert.ok(catalogModule.includes("export const V2V_MODEL_IDS = new Set(["));
+  assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
   assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
+});
+
+test("V2V IDs are classified without requiring a provider catalog row in the API", () => {
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+    assert.ok(catalogModule.includes(`"${id}"`));
+  }
+  assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
+  assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
+});
+
+test("V2V submit failures clear only definitive pre-reservation pending markers", async () => {
+  const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.ok(studio.includes("let session = null;"));
+  assert.ok(studio.includes("const definitiveNoReservation = [400, 402, 422].includes(Number(error?.status))"));
+  assert.ok(studio.includes('clearPending(session?.user?.id || "")'));
 });
 
 test("Zharf I2V and T2V use the documented server-side video API", () => {
