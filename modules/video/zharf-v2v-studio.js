@@ -53,7 +53,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     node.textContent = message;
     node.classList.toggle("error", error);
     const panel = $(ui.progress);
-    if (panel && /در حال|درخواست ثبت شد/.test(message) && !error) {
+    if (panel && /درخواست ثبت شد؛ در حال پیگیری وضعیت|در حال ویرایش ویدئو؛ وضعیت|در حال بررسی وضعیت درخواست/.test(message) && !error) {
       panel.hidden = false;
       const caption = panel.querySelector("[data-tactical-caption]");
       if (caption) caption.textContent = message;
