@@ -73,5 +73,7 @@ test("V2V recent history returns signed private output links and renders saved c
   assert.match(v2v, /const loadRecentHistory = async \(session\) =>/);
   assert.match(v2v, /await loadRecentHistory\(session\)/);
   assert.match(v2v, /خروجی‌های ذخیره‌شدهٔ قبلی/);
-  assert.match(v2v, /showOutput\(job\)/);
+  assert.match(v2v, /const latestSaved = recent\.jobs\.find/);
+  assert.match(v2v, /showOutput\(latestSaved\)/);
+  assert.doesNotMatch(v2v, /پخش \/ دانلود/);
 });
