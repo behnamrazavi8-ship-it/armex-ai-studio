@@ -600,7 +600,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (type === "t2v") {
         setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
-        if (!recent?.success || !Array.isArray(t2vRecentJobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
+        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
         const t2vRecentJobs = recent.jobs.filter((job) => String(job.model || "").includes("text-to-video"));
         const completedJobs = t2vRecentJobs.filter((job) => ["completed", "billing_review"].includes(job.status));
         let restoredCount = 0;
