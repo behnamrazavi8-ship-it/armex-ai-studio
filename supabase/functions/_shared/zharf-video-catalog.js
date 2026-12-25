@@ -12,6 +12,7 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "longcat-image-to-video",
   "gemini-omni-flash-1-1-video-edit",
   "grok-imagine-video-edit",
+  "flux-video-edit",
   "seedance-2-5-flash-text-to-video-basic",
   "seedance-2-5-flash-image-to-video-basic",
   "kling-v4-flash-text-to-video",
@@ -89,12 +90,13 @@ export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
 export const MODEL_REQUEST_CONTRACTS = Object.freeze({
   "longcat-distilled-text-to-video": { fixed_resolution: "720p", omit_resolution_parameter: true },
+  "flux-video-edit": { omit_resolution_parameter: true, display_resolution: "وابسته به ویدئوی ورودی · حداکثر 720p" },
 });
 
 export const providerResolutionPayload = (modelId, resolution, modality) => {
   if (!resolution) return {};
   const requestContract = MODEL_REQUEST_CONTRACTS[modelId];
-  if (modality === "t2v" && requestContract?.omit_resolution_parameter === true) return {};
+  if ((modality === "t2v" || modality === "v2v") && requestContract?.omit_resolution_parameter === true) return {};
   return { resolution };
 };
 
@@ -106,6 +108,7 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
   "wan-3-0-image-to-video": { min: 2, max: 30 },
   "gemini-omni-flash-1-1-video-edit": { min: 1, max: 10 },
   "grok-imagine-video-edit": { min: 1, max: 8 },
+  "flux-video-edit": { min: 1, max: 15 },
   "seedance-2-5-flash-text-to-video-basic": { min: 4, max: 30 },
   "seedance-2-5-flash-image-to-video-basic": { min: 4, max: 30 },
   "kling-v4-flash-text-to-video": { min: 3, max: 20 },
@@ -118,6 +121,7 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
 export const V2V_SOURCE_DURATION_BOUNDS = Object.freeze({
   "gemini-omni-flash-1-1-video-edit": { min: null, max: 10 },
   "grok-imagine-video-edit": { min: null, max: 8 },
+  "flux-video-edit": { min: null, max: 15 },
 });
 
 export const durationBoundsForModel = (modelId, row = {}) => {
@@ -161,7 +165,7 @@ export const ceilDecimalProduct = (value, numerator, denominator = 1) => {
 export const costFor = (pricing, duration, resolution = "") => {
   const resolutionRows = Array.isArray(pricing?.media_price_by_resolution)
     ? pricing.media_price_by_resolution : null;
-  if (resolutionRows) {
+  if (resolutionRows?.length) {
     const row = resolutionRows.map(objectRecord)
       .find((item) => String(item?.resolution || "").toLowerCase() === String(resolution).toLowerCase());
     if (!row) return null;
@@ -304,7 +308,9 @@ export const buildPublicVideoCatalog = (catalog) => {
       : [];
     const providerResolutions = formatParam(params, "resolution");
     const fixedResolution = MODEL_REQUEST_CONTRACTS[id]?.fixed_resolution || "";
-    const resolutions = fixedResolution ? [fixedResolution] : providerResolutions;
+    const resolutions = fixedResolution ? [fixedResolution] : providerResolutions.length
+      ? providerResolutions
+      : MODEL_REQUEST_CONTRACTS[id]?.display_resolution ? [MODEL_REQUEST_CONTRACTS[id].display_resolution] : [];
     const defaultResolution = resolutions[0] || "";
     const quotes = durations.map((duration) => {
       const providerCost = providerCostForModel(id, pricing, duration, defaultResolution);
@@ -313,7 +319,7 @@ export const buildPublicVideoCatalog = (catalog) => {
         price_toman: providerCost + VIDEO_MARKUP_TOMAN,
       };
     }).filter(Boolean);
-    const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
+    const resolutionRates = Array.isArray(pricing.media_price_by_resolution) && pricing.media_price_by_resolution.length
       ? pricing.media_price_by_resolution.map((rate) => {
         const resolution = String(rate?.resolution || "");
         const pricesByDuration = durations.map((duration) => {
@@ -325,7 +331,18 @@ export const buildPublicVideoCatalog = (catalog) => {
         }).filter(Boolean);
         return { resolution, prices_by_duration: pricesByDuration };
       }).filter((rate) => rate.resolution && rate.prices_by_duration.length)
-      : [];
+      : type === "v2v" && MODEL_REQUEST_CONTRACTS[id]?.display_resolution
+        ? [{
+          resolution: MODEL_REQUEST_CONTRACTS[id].display_resolution,
+          prices_by_duration: durations.map((duration) => {
+            const providerCost = providerCostForModel(id, pricing, duration);
+            return providerCost == null ? null : {
+              duration_seconds: duration,
+              price_toman: providerCost + VIDEO_MARKUP_TOMAN,
+            };
+          }).filter(Boolean),
+        }].filter((rate) => rate.prices_by_duration.length)
+        : [];
     return {
       id,
       type,
