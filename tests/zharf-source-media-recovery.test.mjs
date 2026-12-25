@@ -49,3 +49,5 @@ test("processing effect advances top-down only from server-reported stages and h
   assert.doesNotMatch(section, /id="zharf-v2v-progress"/);
   assert.doesNotMatch(section, /id="zharf-i2v-progress"/);
 });
+
+// Regression coverage: the media reveal follows server lifecycle milestones, never a looping scan.
