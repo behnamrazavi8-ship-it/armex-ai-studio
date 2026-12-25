@@ -291,11 +291,11 @@ test("public feature cards and dashboard video tools retain distinct destination
 });
 
 
-test("curated dashboard video playback uses static CDN assets and never calls the API proxy", () => {
-  assert.ok(moduleSource.includes('const staticVideoUrl=id=>"/assets/lokal-curated-videos/"'));
-  assert.match(moduleSource, /renderVideos\(curatedVideoIds\.map\(\(id,index\)=>\(\{id,video_url:staticVideoUrl\(id\)/);
-  assert.match(moduleSource, /hero\.src=staticVideoUrl\(heroId\)/);
-  assert.doesNotMatch(moduleSource, /public_lokal_dashboard_video|\/api\/armex-api|signedAt|apikey/);
+test("dashboard dropdown video galleries stay removed while the hero background video remains", () => {
+  assert.match(moduleSource, /Dashboard dropdown video galleries are intentionally disabled/);
+  assert.match(moduleSource, /const hero = document\.querySelector\("\.hero-robot-video"\)/);
+  assert.doesNotMatch(moduleSource, /staticVideoUrl|renderVideos|curatedVideoIds|public_lokal_dashboard_video|\/api\/armex-api/);
+  assert.match(html, /class="hero-robot-video"/);
 });
 
 
@@ -315,9 +315,9 @@ test("dashboard active tool count includes only the four video tools", () => {
 
 
 
-test("dashboard showcase clips are non-interactive while Studio Video history remains playable", () => {
-  assert.match(moduleSource, /tile=document\.createElement\("div"\)/);
-  assert.doesNotMatch(moduleSource, /openViewer|lokal-video-viewer|tile\.addEventListener\("click"/);
+test("dashboard dropdown showcases stay absent while Studio Video history remains playable", () => {
+  assert.doesNotMatch(moduleSource, /tile=document\.createElement|renderVideos|curatedVideoIds/);
+  assert.match(moduleSource, /Dashboard dropdown video galleries are intentionally disabled/);
   assert.match(videoModuleSource, /video\.controls = true/);
   assert.match(videoModuleSource, /ویدئوی ساخته‌شده/);
 });
