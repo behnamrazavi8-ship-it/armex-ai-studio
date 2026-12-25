@@ -25,6 +25,10 @@ test("V2V shows the source video and its top-down processing overlay", () => {
   assert.match(v2v, /\?action=zharf_video_recent/);
   assert.match(v2v, /withTimeout\(callArmexApi/);
   assert.match(v2v, /job\.request_id === pending\.requestId/);
+  assert.match(v2v, /VERIFIED_PROMPT_EDIT_MODEL_IDS/);
+  assert.match(v2v, /finishConfirmedTerminal/);
+  assert.match(v2v, /refund_confirmed !== true/);
+  assert.match(v2v, /فعلاً مدل تأییدشده‌ای برای ویرایش واقعی ویدئو/);
 });
 test("I2V shows the source image and prevents duplicate pending submissions", () => {
   assert.match(html, /id="zharf-i2v-preview"/);

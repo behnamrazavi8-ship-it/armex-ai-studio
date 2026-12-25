@@ -108,7 +108,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     })();
     try { return await loadPromise; } finally { loadPromise = null; }
   };
-  const models = () => (catalog?.models || []).filter((model) => model.type === "v2v");
+  // Fail closed until a prompt-driven V2V model has a verified Zharf gateway contract.
+  // Zharf documents Seedance 2.5 Video Edit as upscaling, not content editing.
+  const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([]);
+  const models = () => (catalog?.models || []).filter((model) =>
+    model.type === "v2v" && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(model.id)
+  );
   const selectedModel = () => models().find((model) => model.id === $(ui.model)?.value) || models()[0];
   const fill = (select, values, placeholder) => {
     if (!select) return;
@@ -138,7 +143,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const target = $(ui.price);
     const button = $(ui.button);
     if (!target) return;
-    if (!model || !rate) {
+    if (!model) {
+      target.textContent = "فعلاً مدل تأییدشده‌ای برای ویرایش واقعی ویدئو در ژرف متصل نیست؛ برای جلوگیری از کسر اعتبار، ثبت درخواست غیرفعال است.";
+      delete target.dataset.acceptedPriceToman;
+      if (button) button.disabled = true;
+      return;
+    }
+    if (!rate) {
       target.textContent = "تعرفهٔ زنده برای این وضوح در دسترس نیست.";
       delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
@@ -241,6 +252,20 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       onStatus: setStatus,
     });
   };
+  const finishConfirmedTerminal = async (job, session) => {
+    if (!job?.id || !["failed", "canceled", "expired"].includes(job.status) || job.refund_confirmed !== true) return false;
+    clearPending(session.user.id);
+    setMediaProcessing(false);
+    const amount = Number(job.reserved_toman || 0);
+    const message = job.error_code === "provider_rejected_400_video_required"
+      ? "ژرف مدل قبلی را برای ویرایش محتوای ویدئو نپذیرفت؛ درخواست متوقف شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
+      : "درخواست قبلی ناموفق شد؛ بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است.";
+    setStatus(message, true);
+    const button = $(ui.button);
+    if (button) button.disabled = false;
+    await loadWalletBalance?.(session);
+    return true;
+  };
   let pendingRecoveryActive = false;
   const recoverPendingRequest = async (session, pending) => {
     if (!pending?.requestId || pendingRecoveryActive) return;
@@ -255,6 +280,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             ? recent.jobs.find((job) => job.request_id === pending.requestId && job.model === "seedance-2-5-video-edit")
             : null;
           if (match?.id) {
+            if (await finishConfirmedTerminal(match, session)) return;
             const restored = { ...pending, jobId: match.id, model: match.model };
             savePending(session.user.id, restored);
             setMediaProcessing(true, progressFromServerStage(match));
@@ -425,6 +451,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             recovered = recent.jobs.find((job) => job.request_id === unresolved.requestId || job.id === unresolved.jobId) || null;
           }
         } catch { /* keep the original pending request protected if reconciliation is unavailable */ }
+        if (recovered?.id && await finishConfirmedTerminal(recovered, session)) return;
         if (recovered?.id) {
           unresolved.jobId = recovered.id;
           savePending(session.user.id, unresolved);
