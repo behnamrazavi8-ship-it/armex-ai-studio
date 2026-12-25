@@ -450,6 +450,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
             setMediaProcessing(config, !terminal, progressFromServerStage(job));
           }
+          const reportedProgress = progressFromServerStage(job);
+          const stageMessageWithProgress = job.progress_stage === "provider_processing" && reportedProgress !== null
+            ? stageMessage + " · پیشرفت واقعی " + Math.round(reportedProgress).toLocaleString("fa-IR") + "٪"
+            : stageMessageWithProgress;
           const statusMessage = job.needs_manual_review === true && job.message
             ? job.message
             : refundTerminal
