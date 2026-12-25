@@ -24,7 +24,7 @@ test("all four video tariffs share one consecutive pricing grid", () => {
   for (const type of ["i2v", "t2v", "v2v"]) {
     assert.match(section, new RegExp('data-video-tariff="' + type + '"'));
   }
-  assert.match(section, /SEEDANCE 2\.5/);
+  assert.match(section, /VIDEO EDIT/);
   assert.doesNotMatch(html, /id="v2v-pricing"/);
   assert.doesNotMatch(section, /ZHARF AI|ALPHA AI|ژرف|آلفا/);
   assert.doesNotMatch(html, /تعرفهٔ مستقل ویدئو به ویدئو/);
@@ -67,6 +67,8 @@ test("homepage loads and refreshes the live tariff renderer", () => {
   assert.match(ui, /تعرفهٔ زنده/);
   assert.match(ui, /قیمت حدسی نمایش داده نمی‌شود/);
   assert.match(ui, /renderV2VModel/);
+  assert.match(ui, /حداکثر مدت ورودی/);
+  assert.match(ui, /رزولوشن‌های پشتیبانی‌شده/);
   assert.match(ui, /resolution_rates/);
   assert.match(ui, /appendResolutionRates/);
   assert.match(ui, /document\.createElement\("details"\)/);
