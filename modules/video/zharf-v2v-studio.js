@@ -52,6 +52,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (!node) return;
     node.textContent = message;
     node.classList.toggle("error", error);
+    const panel = $(ui.progress);
+    if (panel && /در حال|درخواست ثبت شد/.test(message) && !error) {
+      panel.hidden = false;
+      const caption = panel.querySelector("[data-tactical-caption]");
+      if (caption) caption.textContent = message;
+    } else if (panel && (error || /ذخیره شد|ناموفق بود|لغو شد|منقضی شد/.test(message))) panel.hidden = true;
   };
   const currentSession = async () => {
     const { data: { session } } = await supabase.auth.getSession();
