@@ -177,7 +177,7 @@ test("Zharf V2V uses only the verified Gemini Omni and Grok video-edit models", 
   assert.match(api, /input_video_path/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
-  assert.match(catalogModule, /"flux-video-edit": \\{ min: 1, max: 15 \\}/);
+  assert.ok(catalogModule.includes('"flux-video-edit": { min: 1, max: 15 }'));
   assert.match(api, /validateVideoSelection\(found/);
   assert.match(api, /createSignedUploadUrl/);
   assert.match(api, /resolution/);
