@@ -580,7 +580,7 @@ test("Zharf live quotes expose and display only the final LOKAL price", async ()
   assert.doesNotMatch(pricing, /provider_cost_toman:|markup_toman:/);
   assert.match(studios, /قیمت نهایی LOKAL:/);
   assert.doesNotMatch(studios, /برآورد هزینهٔ ژرف|سهم LOKAL|سقف هزینهٔ ژرف فقط پس از پذیرش درخواست|برداشت اضافه انجام نمی‌شود|رزرو \+format/);
-  assert.match(v2v, /قیمت نهایی LOKAL برای این ویدئو:/);
+  assert.match(v2v, /قیمت نهایی · /);
   assert.doesNotMatch(v2v, /مبلغ رزروشدهٔ LOKAL|رزرو \+format|اعتبار کاتالوگ تا/);
 });
 
