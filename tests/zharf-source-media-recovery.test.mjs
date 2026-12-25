@@ -21,7 +21,7 @@ test("V2V shows the source video and its top-down processing overlay", () => {
   assert.match(html, /id="zharf-v2v-preview-player"/);
   assert.match(html, /id="zharf-v2v-processing-overlay"/);
   assert.match(v2v, /const setMediaProcessing =/);
-  assert.match(v2v, /job\.progress_percent/);
+  assert.match(v2v, /progressFromServerStage/);
   assert.match(v2v, /\?action=zharf_video_recent/);
   assert.match(v2v, /withTimeout\(callArmexApi/);
   assert.match(v2v, /job\.request_id === pending\.requestId/);
