@@ -747,7 +747,7 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
-        ? { model, prompt, video: videoUrl, ...providerResolutionPayload(model, resolution, "v2v"), ...(modelSupportsAudio ? { audio } : {}) }
+        ? { model, prompt, ...(model === "grok-imagine-video-edit" ? { video_url: videoUrl } : { video: videoUrl }), ...providerResolutionPayload(model, resolution, "v2v"), ...(modelSupportsAudio ? { audio } : {}) }
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
