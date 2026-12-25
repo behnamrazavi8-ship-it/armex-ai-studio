@@ -504,7 +504,7 @@ export async function handleZharfVideoApi(
     if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
     const jobs = (rows || []).filter((row: Record<string, unknown>) => {
       const kind = modelType(String(row.model || ""));
-      return kind === "t2v" || kind === "v2v";
+      return kind === "t2v" || kind === "v2v" || kind === "i2v";
     })
       // Return the full bounded recent window: failed/ambiguous attempts must not evict older completed outputs.
       .slice(0, 50)

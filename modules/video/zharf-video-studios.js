@@ -600,8 +600,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (type === "t2v") {
         setStatus(config, "کاتالوگ سامانه دریافت شد؛ در حال بازیابی آخرین درخواست متن‌به‌ویدئو…");
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
-        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
-        const completedJobs = recent.jobs.filter((job) => ["completed", "billing_review"].includes(job.status));
+        if (!recent?.success || !Array.isArray(t2vRecentJobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
+        const t2vRecentJobs = recent.jobs.filter((job) => String(job.model || "").includes("text-to-video"));
+        const completedJobs = t2vRecentJobs.filter((job) => ["completed", "billing_review"].includes(job.status));
         let restoredCount = 0;
         for (const previous of completedJobs) {
           try {
@@ -618,8 +619,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         // Ambiguous "submitting"/"submission_unknown" rows have no verified provider ID;
         // reopening must not submit or retry them. After 15 minutes, a new paid request
         // is possible only through the explicit risk confirmation handled by the submit handler.
-        const ambiguousJobs = recent.jobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status));
-        const activeJobs = recent.jobs.filter((job) => job.status === "processing");
+        const ambiguousJobs = t2vRecentJobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status));
+        const activeJobs = t2vRecentJobs.filter((job) => job.status === "processing");
         const latestAmbiguous = ambiguousJobs[0];
         const latestActive = activeJobs[0];
         const latestPending = [latestAmbiguous, latestActive].filter(Boolean)
@@ -706,7 +707,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const historyMessage = restoredCount
             ? restoredCount.toLocaleString("fa-IR") + " ویدئوی قبلی از تاریخچه بازیابی شد."
             : "کاتالوگ آماده است؛ ویدئوی تکمیل‌شده‌ای در ۳۰ روز اخیر برای این حساب پیدا نشد.";
-          const latestTerminal = recent.jobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
+          const latestTerminal = t2vRecentJobs.find((job) => ["expired", "failed", "canceled"].includes(job.status));
           const terminalModel = latestTerminal ? (modelsFor("t2v").find((model) => model.id === latestTerminal.model)?.name || latestTerminal.model) : "";
           const refundAmount = Number(latestTerminal?.reserved_toman || 0).toLocaleString("fa-IR");
           const terminalAlreadyShown = latestTerminal && hasSeenOutcome(session.user.id, latestTerminal.id);
@@ -728,23 +729,51 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (progress) progress.hidden = true;
         }
       } else {
-        setStatus(config, "کاتالوگ ژرف دریافت شد؛ مشخصات مدل آمادهٔ انتخاب است؛ در حال بازیابی درخواست تصویر‌به‌ویدئوی قبلی…");
+        setStatus(config, "کاتالوگ ژرف دریافت شد؛ در حال بازیابی وضعیت و نتیجهٔ درخواست‌های تصویر‌به‌ویدئو…");
         const session = await currentSession();
-        let previousJobId = readPending(session.user.id, "i2v")?.jobId || "";
-        if (!previousJobId) {
-          const active = await callArmexApi(session, "?action=zharf_video_active");
-          if (!active?.success || !Array.isArray(active.jobs)) throw new Error(active?.error || "بازیابی درخواست فعال سامانه ناموفق بود.");
-          const previous = active.jobs.find((job) => String(job.model || "").includes("image-to-video"));
-          previousJobId = previous?.id || "";
+        const pending = readPending(session.user.id, "i2v");
+        let previousJobId = pending?.jobId || "";
+        let previousStartedAt = pending?.startedAt || pending?.savedAt || "";
+        let matchingPendingFound = false;
+        if (!previousJobId || pending?.requestId) {
+          const recent = await callArmexApi(session, "?action=zharf_video_recent");
+          if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی نتیجهٔ قبلی تصویر‌به‌ویدئو ناموفق بود.");
+          const imageJobs = recent.jobs.filter((job) => String(job.model || "").includes("image-to-video"));
+          const matchingPending = pending?.requestId
+            ? imageJobs.find((job) => job.request_id === pending.requestId)
+            : null;
+          matchingPendingFound = Boolean(matchingPending?.id);
+          const latestActive = imageJobs.find((job) => ["submitting", "submission_unknown", "processing"].includes(job.status));
+          const latestTerminal = imageJobs.find((job) => ["completed", "billing_review", "failed", "canceled", "expired"].includes(job.status));
+          const previous = pending?.requestId ? matchingPending : (latestActive || latestTerminal);
+          if (previous?.id) {
+            previousJobId = previous.id;
+            previousStartedAt = previous.created_at || previousStartedAt;
+            savePending(session.user.id, "i2v", {
+              ...(pending || {}),
+              requestId: previous.request_id || pending?.requestId,
+              jobId: previousJobId,
+              model: previous.model,
+              startedAt: previousStartedAt,
+            });
+          }
         }
         if (previousJobId) {
           const button = $(config.button);
           if (button) button.disabled = true;
           setMediaProcessing(config, true);
-          setStatus(config, "درخواست قبلی تصویر‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است.");
-          void poll(config, previousJobId, session, "i2v");
+          setStatus(config, "درخواست تصویر‌به‌ویدئوی قبلی پیدا شد؛ وضعیت و نتیجهٔ همان درخواست در حال بازیابی است و درخواست تازه‌ای ارسال نمی‌شود.");
+          void poll(config, previousJobId, session, "i2v", previousStartedAt);
+        } else if (pending?.requestId && !matchingPendingFound) {
+          const button = $(config.button);
+          if (button) button.disabled = true;
+          setMediaProcessing(config, true);
+          setStatus(config, "شناسهٔ درخواست قبلی ذخیره شده اما هنوز رکورد آن از سرور بازیابی نشده است؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، درخواست تازه غیرفعال می‌ماند.", true);
         } else {
-          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست فعال یا بازیابی‌نشده‌ای برای تصویر‌به‌ویدئو پیدا نشد.");
+          const button = $(config.button);
+          if (button) button.disabled = false;
+          setMediaProcessing(config, false);
+          setStatus(config, "کاتالوگ سامانه آماده است؛ درخواست قبلی تصویر‌به‌ویدئو برای این حساب پیدا نشد.");
         }
       }
     } catch (error) {

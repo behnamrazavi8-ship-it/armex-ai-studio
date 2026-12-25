@@ -8,10 +8,10 @@ const [html, api, v2v, i2v] = await Promise.all([
   readFile(new URL("modules/video/zharf-v2v-studio.js", root), "utf8"),
   readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
 ]);
-test("V2V sends the prompt field and recent recovery includes V2V jobs", () => {
+test("Zharf recent recovery includes T2V, V2V, and I2V jobs while V2V sends prompt", () => {
   assert.match(api, /model, prompt, video: videoUrl/);
   assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
-  assert.match(api, /return kind === "t2v" \|\| kind === "v2v";/);
+  assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
 });
 test("V2V shows the source video and its top-down processing overlay", () => {
   assert.match(html, /id="zharf-v2v-preview"/);
@@ -26,8 +26,10 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
   assert.match(html, /id="zharf-i2v-preview"/);
   assert.match(html, /id="zharf-i2v-processing-overlay"/);
   assert.match(i2v, /const setMediaProcessing = \(config, active/);
-  assert.match(i2v, /const previousPending = readPending\(session\.user\.id, "i2v"\)/);
+  assert.match(i2v, /const pending = readPending\(session\.user\.id, "i2v"\)/);
   assert.match(i2v, /withTimeout\(callArmexApi/);
+  assert.match(i2v, /const matchingPending = pending\?\.requestId/);
+  assert.match(i2v, /\?action=zharf_video_recent/);
   assert.match(i2v, /سامانه در حال ساخت ویدئو است/);
 });
 test("processing effect overlays the uploaded media instead of a separate status panel", () => {
