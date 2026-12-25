@@ -24,6 +24,7 @@ test("V2V shows the source video and its top-down processing overlay", () => {
   assert.match(v2v, /job\.progress_percent/);
   assert.match(v2v, /\?action=zharf_video_recent/);
   assert.match(v2v, /withTimeout\(callArmexApi/);
+  assert.match(v2v, /job\.request_id === pending\.requestId/);
 });
 test("I2V shows the source image and prevents duplicate pending submissions", () => {
   assert.match(html, /id="zharf-i2v-preview"/);

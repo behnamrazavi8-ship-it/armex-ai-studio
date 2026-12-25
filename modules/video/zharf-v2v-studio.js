@@ -477,7 +477,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             setStatus("نسخهٔ فعلی API هنوز بازیابی امن درخواست‌های قبلی را پشتیبانی نمی‌کند؛ تا به‌روزرسانی API، ساخت درخواست جدید غیرفعال است.", true);
             return;
           }
-          const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit");
+          const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit" && (!pending?.requestId || job.request_id === pending.requestId));
           if (match?.id) {
             pendingJobId = match.id;
             savePending(session.user.id, { ...(pending || {}), jobId: pendingJobId, model: match.model });
