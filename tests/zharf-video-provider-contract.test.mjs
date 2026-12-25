@@ -245,13 +245,13 @@ test("Old unresolved LongCat jobs no longer hijack T2V selection or repeat a red
   assert.match(openStudio, /وضعیت بازگشت اعتبار در گردش حساب هنوز تأیید نشده است/);
   assert.doesNotMatch(openStudio, /terminalSelect\.value = latestTerminal\.model/);
 });
-test("Zharf T2V restores the exact unresolved job and blocks duplicate generation on studio re-entry", async () => {
+test("Zharf recent recovery includes T2V and V2V jobs while preserving unresolved-job safeguards", async () => {
   const studios = await readFile(new URL("../modules/video/zharf-video-studios.js", import.meta.url), "utf8");
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
   assert.match(api, /\.slice\(0, 50\)/); // completed outputs must not be evicted by newer failed/ambiguous jobs
-  assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
+  assert.match(api, /return kind === "t2v" \|\| kind === "v2v";/);
   assert.match(api, /request_id: row\.request_id/);
   assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
   assert.match(api, /needs_manual_review: needsManualReview/);
