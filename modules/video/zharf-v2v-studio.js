@@ -31,6 +31,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     button: "#zharf-v2v-generate",
     status: "#zharf-v2v-status",
     output: "#zharf-v2v-output",
+    savedVideos: "#zharf-v2v-history-list",
   };
   let catalog = null;
   let loadPromise = null;
@@ -286,33 +287,41 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     return reservation.path;
   };
   const renderRecentHistory = (jobs) => {
-    const output = $(ui.output);
-    if (!output) return;
-    let section = document.getElementById("zharf-v2v-history");
-    if (!section) {
-      section = document.createElement("section");
-      section.id = "zharf-v2v-history";
-      section.className = "zharf-v2v-history";
-      section.innerHTML = '<div class="field-label">خروجی‌های ذخیره‌شدهٔ قبلی</div><div class="zharf-v2v-history-list"></div>';
-      output.insertAdjacentElement("afterend", section);
-    }
-    const list = section.querySelector(".zharf-v2v-history-list");
+    const list = $(ui.savedVideos);
     if (!list) return;
-    const saved = (Array.isArray(jobs) ? jobs : []).filter((job) => job.status === "completed" && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model));
+    const saved = (Array.isArray(jobs) ? jobs : []).filter((job) =>
+      ["completed", "billing_review"].includes(job.status) && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model)
+    );
     list.replaceChildren();
     if (!saved.length) {
-      const empty = document.createElement("p"); empty.className = "muted-copy";
-      empty.textContent = "هنوز خروجی موفق ذخیره‌شده‌ای برای این استودیو پیدا نشد."; list.append(empty); return;
+      const empty = document.createElement("p");
+      empty.className = "muted-copy";
+      empty.textContent = "هنوز ویدئوی ذخیره‌شده‌ای برای این استودیو وجود ندارد.";
+      list.append(empty);
+      return;
     }
     saved.forEach((job) => {
-      const card = document.createElement("div"); card.className = "zharf-v2v-history-item";
-      const details = document.createElement("div");
-      const heading = document.createElement("strong"); heading.textContent = String(job.model || "V2V");
-      const prompt = document.createElement("p"); prompt.className = "muted-copy"; prompt.textContent = String(job.prompt || "ویرایش ویدئو").slice(0, 180);
-      const date = document.createElement("small"); date.textContent = job.created_at ? new Date(job.created_at).toLocaleString("fa-IR") : "";
-      details.append(heading, prompt, date); card.append(details);
-      if (!job.video_url) {
-        const unavailable = document.createElement("small"); unavailable.textContent = "پیوند امن فایل فعلاً در دسترس نیست."; card.append(unavailable);
+      const card = document.createElement("article");
+      card.className = "zharf-saved-video-card";
+      const heading = document.createElement("strong");
+      heading.textContent = String(job.model || "V2V");
+      const prompt = document.createElement("p");
+      prompt.textContent = String(job.prompt || "ویرایش ویدئو").slice(0, 180);
+      const date = document.createElement("small");
+      date.textContent = job.created_at ? new Date(job.created_at).toLocaleString("fa-IR") : "";
+      card.append(heading, prompt, date);
+      if (job.video_url) {
+        const video = document.createElement("video");
+        video.className = "zharf-saved-video-player";
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.src = job.video_url;
+        card.append(video);
+      } else {
+        const unavailable = document.createElement("small");
+        unavailable.textContent = "پیوند امن ویدئو فعلاً در دسترس نیست.";
+        card.append(unavailable);
       }
       list.append(card);
     });
@@ -321,11 +330,6 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const recent = await callArmexApi(session, "?action=zharf_video_recent");
     if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "تاریخچهٔ V2V دریافت نشد.");
     renderRecentHistory(recent.jobs);
-    const latestSaved = recent.jobs.find((job) => job.status === "completed" && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model) && job.video_url);
-    if (latestSaved) {
-      showOutput(latestSaved);
-      setStatus("آخرین خروجی ذخیره‌شده به‌صورت خودکار در پنجرهٔ نتیجه بارگذاری شد.");
-    }
     return recent.jobs;
   };
   const showOutput = (job) => {
@@ -440,7 +444,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             : mismatch
               ? "درخواست در حال بررسی است."
               : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) + (job.error_code ? " · " + job.error_code : ""));
-          if (job.status === "completed" || job.status === "billing_review") showOutput(job);
+          if (job.status === "completed" || job.status === "billing_review") {
+            showOutput(job);
+            await loadRecentHistory(session).catch((historyError) => console.warn("V2V saved history refresh deferred", historyError));
+          }
           if (["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status)) {
             clearPending(session.user.id);
             const button = $(ui.button);

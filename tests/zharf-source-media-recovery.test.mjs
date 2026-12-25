@@ -84,3 +84,24 @@ test("V2V recent history returns signed private output links and renders saved c
   assert.match(v2v, /showOutput\(latestSaved\)/);
   assert.doesNotMatch(v2v, /پخش \/ دانلود/);
 });
+
+test("I2V and V2V keep saved videos in a dedicated panel below the unchanged generation panel", () => {
+  assert.match(html, /id="zharf-i2v-history-list"/);
+  assert.match(html, /id="zharf-v2v-history-list"/);
+  assert.match(i2v, /const renderSavedVideoHistory = \(config, jobs\) =>/);
+  assert.match(i2v, /zharf-i2v-history-list/);
+  assert.doesNotMatch(i2v, /آخرین ویدئوی ذخیره‌شده به‌صورت خودکار در پنجرهٔ نتیجه/);
+  assert.match(v2v, /const renderRecentHistory = \(jobs\) =>/);
+  assert.match(v2v, /savedVideos: "#zharf-v2v-history-list"/);
+  assert.doesNotMatch(v2v, /output\.insertAdjacentElement\("afterend", section\)/);
+  assert.doesNotMatch(v2v, /showOutput\(latestSaved\)/);
+  assert.match(i2v, /zharf-saved-video-player/);
+  assert.match(v2v, /zharf-saved-video-player/);
+});
+test("I2V and V2V processing scan moves only downward", () => {
+  assert.match(html, /animation:v2v-processing-scan 2\.4s linear infinite/);
+  assert.doesNotMatch(html, /v2v-processing-scan 2\.4s ease-in-out/);
+});
+test("Gemini and Grok V2V receive video_url while FLUX keeps its video field", () => {
+  assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
+});

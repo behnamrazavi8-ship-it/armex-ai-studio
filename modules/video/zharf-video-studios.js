@@ -309,6 +309,55 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       onStatus: (message, error = false) => setStatus(config, message, error),
     });
   };
+  const renderSavedVideoHistory = (config, jobs) => {
+    const list = $(config === studios.i2v ? "#zharf-i2v-history-list" : "");
+    if (!list) return;
+    const saved = (Array.isArray(jobs) ? jobs : []).filter((job) =>
+      String(job.model || "").includes("image-to-video") &&
+      ["completed", "billing_review"].includes(job.status)
+    );
+    list.replaceChildren();
+    if (!saved.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted-copy";
+      empty.textContent = "هنوز ویدئوی ذخیره‌شده‌ای برای این استودیو وجود ندارد.";
+      list.append(empty);
+      return;
+    }
+    saved.forEach((job) => {
+      const card = document.createElement("article");
+      card.className = "zharf-saved-video-card";
+      const title = document.createElement("strong");
+      title.textContent = String(job.model || "I2V");
+      const prompt = document.createElement("p");
+      prompt.textContent = String(job.prompt || "تولید ویدئو").slice(0, 180);
+      const date = document.createElement("small");
+      date.textContent = job.created_at ? new Date(job.created_at).toLocaleString("fa-IR") : "";
+      card.append(title, prompt, date);
+      if (job.video_url) {
+        const video = document.createElement("video");
+        video.className = "zharf-saved-video-player";
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.src = job.video_url;
+        card.append(video);
+      } else {
+        const unavailable = document.createElement("small");
+        unavailable.textContent = "پیوند امن ویدئو فعلاً در دسترس نیست.";
+        card.append(unavailable);
+      }
+      list.append(card);
+    });
+  };
+  const refreshSavedVideoHistory = async (config, session) => {
+    try {
+      const recent = await callArmexApi(session, "?action=zharf_video_recent");
+      if (recent?.success && Array.isArray(recent.jobs)) renderSavedVideoHistory(config, recent.jobs);
+    } catch (error) {
+      console.warn("I2V saved video history refresh deferred", error);
+    }
+  };
   const progressFromServerStage = (job) => {
     // Never invent a percentage from a stage name. Only render numeric progress
     // when the provider/API explicitly reports it; otherwise use the full-frame
@@ -421,6 +470,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (job.status === "completed" || job.status === "billing_review") {
             if (job.video_url) {
               showOutput(config, job);
+              if (type === "i2v") await refreshSavedVideoHistory(config, session);
               completedWithoutUrlAttempts = 0;
             } else {
               completedWithoutUrlAttempts++;
@@ -781,20 +831,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const recent = await callArmexApi(session, "?action=zharf_video_recent");
           if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی نتیجهٔ قبلی تصویر‌به‌ویدئو ناموفق بود.");
           const imageJobs = recent.jobs.filter((job) => String(job.model || "").includes("image-to-video"));
-          // Restore the newest completed I2V output into the result pane immediately.
-          // Status lookup refreshes the signed URL; it does not submit or bill a new job.
-          const latestSaved = imageJobs.find((job) => ["completed", "billing_review"].includes(job.status));
-          if (latestSaved?.id) {
-            try {
-              const restored = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(latestSaved.id));
-              if (restored?.success && restored.job?.video_url) {
-                showOutput(config, restored.job, latestSaved);
-                setStatus(config, "آخرین ویدئوی ذخیره‌شده به‌صورت خودکار در پنجرهٔ نتیجه بازیابی شد.");
-              }
-            } catch (restoreError) {
-              console.warn("I2V saved output restore deferred", restoreError);
-            }
-          }
+          renderSavedVideoHistory(config, imageJobs);
           const matchingPending = pending?.requestId
             ? imageJobs.find((job) => job.request_id === pending.requestId)
             : null;
