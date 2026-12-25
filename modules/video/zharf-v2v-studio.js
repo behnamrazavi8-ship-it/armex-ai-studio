@@ -89,7 +89,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const percent = progressFromServerStage(job);
     if (stage === "provider_check" || stage === "submitting") return "در حال آماده‌سازی و ثبت درخواست ویرایش…";
     if (stage === "provider_processing" || job?.status === "processing") {
-      return "مدل ژرف در حال ویرایش ویدئو است؛ درصد پیشرفت تولید از سرویس‌دهنده اعلام نمی‌شود.";
+      return percent === null
+        ? "مدل ژرف در حال ویرایش ویدئو است؛ درصد پیشرفت از سرویس‌دهنده اعلام نمی‌شود."
+        : "مدل ژرف در حال ویرایش ویدئو است · پیشرفت واقعی " + Math.round(percent).toLocaleString("fa-IR") + "٪";
     }
     if (stage === "provider_ready") return "ویرایش در ژرف تکمیل شد؛ در حال دریافت فایل خروجی…";
     if (stage === "downloading") return percent === null
@@ -458,7 +460,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         } catch (error) {
           setStatus(String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
         }
-        await new Promise((resolve) => setTimeout(resolve, 30000));
+        await new Promise((resolve) => setTimeout(resolve, 8000));
       }
     } finally {
       activePolls.delete(jobId);
