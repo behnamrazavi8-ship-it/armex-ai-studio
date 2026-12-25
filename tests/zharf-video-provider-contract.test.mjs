@@ -180,7 +180,8 @@ test("Zharf V2V uses only the verified Gemini Omni and Grok video-edit models", 
   assert.match(api, /createSignedUploadUrl/);
   assert.match(api, /resolution/);
   assert.match(api, /modelSupportsAudio/);
-  assert.match(api, /require_audio: isV2V && Object\\.prototype\\.hasOwnProperty\\.call\\(params, "audio"\\)/);
+  assert.ok(api.includes('require_audio: isV2V && Object.prototype.hasOwnProperty.call(params, "audio")'));
+  assert.ok(api.includes('...(modelSupportsAudio ? { audio } : {})'));
   assert.match(index, /zharf_video_upload/);
   assert.match(index, /zharf_video_delete_upload/);
 });
