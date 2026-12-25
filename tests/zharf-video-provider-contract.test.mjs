@@ -524,10 +524,11 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
   assert.match(api, /zharf_reconciliation_required/);
 });
 
-test("Zharf V2V maps the UI instruction to Seedance's required prompt field", () => {
-  assert.match(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
-  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
-});
+test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
+  assert.match(api, /model === "grok-imagine-video-edit" \\? \\{ video_url: videoUrl \\} : \\{ video: videoUrl \\}/);
+  assert.match(api, /prompt, \.\.\.\\(model === "grok-imagine-video-edit"/);
+  assert.doesNotMatch(api, /model === "grok-imagine-video-edit" \\? \\{ video: videoUrl/);
+});;
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
   assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
