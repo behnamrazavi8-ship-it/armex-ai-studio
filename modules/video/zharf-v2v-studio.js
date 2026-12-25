@@ -335,6 +335,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
+      // A 502 from this endpoint is returned only after a definitive provider rejection
+      // and confirmed refund; clear the local pending marker so the user can retry safely.
+      if (error?.status === 502) clearPending(session?.user?.id || "");
       if (error?.payload?.error_code === "zharf_quote_changed") {
         clearPending(session?.user?.id || "");
         try { await loadCatalog(); renderPrice(); } catch { /* retain the explicit no-reservation warning */ }
