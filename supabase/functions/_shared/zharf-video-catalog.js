@@ -83,8 +83,7 @@ export const formatParam = (params, key) => {
 
 export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
   : id.includes("text-to-video") ? "t2v"
-  : (id === "seedance-2-5-video-edit" ||
-    (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
+  : (Array.isArray(row?.operations) && row.operations.includes("video-to-video")) ? "v2v"
   : null;
 
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
