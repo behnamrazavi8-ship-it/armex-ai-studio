@@ -482,6 +482,17 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             pendingJobId = match.id;
             savePending(session.user.id, { ...(pending || {}), jobId: pendingJobId, model: match.model });
           }
+          if (!pendingJobId && pending?.requestId) {
+            let recent = null;
+            try { recent = await callArmexApi(session, "?action=zharf_video_recent"); } catch {}
+            const recovered = recent?.success && Array.isArray(recent.jobs)
+              ? recent.jobs.find((job) => job.request_id === pending.requestId && job.model === "seedance-2-5-video-edit")
+              : null;
+            if (recovered?.id) {
+              pendingJobId = recovered.id;
+              savePending(session.user.id, { ...pending, jobId: pendingJobId, model: recovered.model });
+            }
+          }
         }
         if (pendingJobId) {
           const button = $(ui.button); if (button) button.disabled = true;
@@ -491,7 +502,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         }
         if (pending?.requestId) {
           const button = $(ui.button); if (button) button.disabled = true;
-          setStatus("درخواست قبلی V2V با شناسه امن ذخیره شده اما Job قابل تأیید نیست؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، درخواست تازه غیرفعال است و نیاز به بررسی سروری دارد.", true);
+          setStatus("درخواست قبلی ثبت شده اما هنوز رکورد قابل‌بازیابی از سرور دریافت نشده است. ممکن است ثبت درخواست یا پاسخ ژرف بلاتکلیف مانده باشد؛ درخواست تازه غیرفعال است تا وضعیت اعتبار و Job مشخص شود. دوباره ارسال نکن.", true);
           return;
         }
       }
