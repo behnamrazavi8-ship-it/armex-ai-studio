@@ -236,7 +236,8 @@ test("video duration bounds are centralized by model and no longer duplicated in
 test("Zharf never silently increases a user's accepted reservation after provider submission", () => {
   assert.match(api, /provider_cost_exceeds_accepted_quote/);
   assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
-  assert.match(api, /maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.doesNotMatch(api, /maximumProviderCostToman > acceptedProviderCostToman/);
+  assert.match(api, /const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman;/);
   assert.match(api, /Cancellation is only a request here/);
   assert.doesNotMatch(api, /armex_increase_zharf_video_reservation/);
   assert.match(api, /if \(local\.error_code === "provider_cost_exceeds_accepted_quote"\)/);
