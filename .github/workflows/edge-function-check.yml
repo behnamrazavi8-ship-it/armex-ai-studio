@@ -1,4 +1,5 @@
 name: Edge Function and frontend checks
+# Keep the latest V2V recovery contract test covered by Preview push checks.
 
 on:
   pull_request:
