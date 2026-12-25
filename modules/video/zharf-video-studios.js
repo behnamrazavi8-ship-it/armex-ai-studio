@@ -310,23 +310,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     });
   };
   const progressFromServerStage = (job) => {
+    // Never invent a percentage from a stage name. Only render numeric progress
+    // when the provider/API explicitly reports it; otherwise use the full-frame
+    // indeterminate scan while the textual stage label reports the real phase.
     const reported = job?.progress_percent;
-    if (reported !== null && reported !== undefined && Number.isFinite(Number(reported))) {
-      return Math.max(0, Math.min(100, Number(reported)));
-    }
-    const milestones = {
-      provider_check: 8,
-      submitting: 8,
-      provider_processing: 45,
-      processing: 45,
-      provider_ready: 68,
-      downloading: 82,
-      saving: 93,
-      finalizing: 98,
-      completed: 100,
-    };
-    return Object.prototype.hasOwnProperty.call(milestones, String(job?.progress_stage || job?.status || ""))
-      ? milestones[String(job?.progress_stage || job?.status)]
+    if (reported === null || reported === undefined || reported === "") return null;
+    const value = Number(reported);
+    return Number.isFinite(value) && value >= 0 && value <= 100
+      ? value
       : null;
   };
   const recoverPendingJob = async (config, session, type, pending) => {
@@ -790,6 +781,20 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const recent = await callArmexApi(session, "?action=zharf_video_recent");
           if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی نتیجهٔ قبلی تصویر‌به‌ویدئو ناموفق بود.");
           const imageJobs = recent.jobs.filter((job) => String(job.model || "").includes("image-to-video"));
+          // Restore the newest completed I2V output into the result pane immediately.
+          // Status lookup refreshes the signed URL; it does not submit or bill a new job.
+          const latestSaved = imageJobs.find((job) => ["completed", "billing_review"].includes(job.status));
+          if (latestSaved?.id) {
+            try {
+              const restored = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(latestSaved.id));
+              if (restored?.success && restored.job?.video_url) {
+                showOutput(config, restored.job, latestSaved);
+                setStatus(config, "آخرین ویدئوی ذخیره‌شده به‌صورت خودکار در پنجرهٔ نتیجه بازیابی شد.");
+              }
+            } catch (restoreError) {
+              console.warn("I2V saved output restore deferred", restoreError);
+            }
+          }
           const matchingPending = pending?.requestId
             ? imageJobs.find((job) => job.request_id === pending.requestId)
             : null;
