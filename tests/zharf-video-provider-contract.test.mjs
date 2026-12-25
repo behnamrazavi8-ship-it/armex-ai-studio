@@ -162,7 +162,7 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 
 
 test("Zharf recent video recovery includes V2V jobs so pending Seedance edits can be restored", () => {
-  assert.match(api, /\["t2v", "v2v"\]\.includes\(modelType\(String\(row\.model \|\| ""\)\)\)/);
+  assert.match(api, /const kind = modelType\(String\(row\.model \|\| ""\)\);\s*return kind === "t2v" \|\| kind === "v2v";/);
   assert.match(api, /action === "zharf_video_recent"/);
   assert.match(api, /request_id: row\.request_id/);
 });
