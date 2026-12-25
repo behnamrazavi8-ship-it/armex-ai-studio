@@ -525,9 +525,9 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
 });
 
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
-  assert.match(api, /model === "grok-imagine-video-edit" \\? \\{ video_url: videoUrl \\} : \\{ video: videoUrl \\}/);
-  assert.match(api, /prompt, \.\.\.\\(model === "grok-imagine-video-edit"/);
-  assert.doesNotMatch(api, /model === "grok-imagine-video-edit" \\? \\{ video: videoUrl/);
+  assert.ok(api.includes('model === "grok-imagine-video-edit" ? { video_url: videoUrl } : { video: videoUrl }'));
+  assert.ok(api.includes('prompt, ...(model === "grok-imagine-video-edit"'));
+  assert.ok(!api.includes('model === "grok-imagine-video-edit" ? { video: videoUrl'));
 });;
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
