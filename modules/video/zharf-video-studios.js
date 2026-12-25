@@ -363,7 +363,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
           if (type === "i2v") {
             const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
-            setMediaProcessing(config, !terminal, Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
+            setMediaProcessing(config, !terminal, job.progress_percent !== null && job.progress_percent !== undefined && Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
           }
           const statusMessage = job.needs_manual_review === true && job.message
             ? job.message
