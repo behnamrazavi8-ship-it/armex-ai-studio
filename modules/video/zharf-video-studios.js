@@ -87,6 +87,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (!target) return;
     target.textContent = message;
     target.classList.toggle("error", error);
+    if (config === studios.i2v) {
+      const panel = $("#zharf-i2v-progress");
+      if (panel && /در حال|درخواست ثبت شد/.test(message) && !error) {
+        panel.hidden = false;
+        const caption = panel.querySelector("[data-tactical-caption]");
+        if (caption) caption.textContent = message;
+      } else if (panel && (error || /آماده و در فضای خصوصی|ناموفق شد|لغو شد|منقضی شد/.test(message))) panel.hidden = true;
+    }
   };
   const renderGenerationProgress = (config, stage, status, detail = "", percent = null) => {
     if (config !== studios.t2v) return;
