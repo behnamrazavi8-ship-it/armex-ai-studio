@@ -10,7 +10,8 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "wan-3-0-image-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
-  "seedance-2-5-video-edit",
+  "gemini-omni-flash-1-1-video-edit",
+  "grok-imagine-video-edit",
   "seedance-2-5-flash-text-to-video-basic",
   "seedance-2-5-flash-image-to-video-basic",
   "kling-v4-flash-text-to-video",
@@ -104,7 +105,8 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
   "longcat-image-to-video": { min: 5, max: 30 },
   "wan-3-0-text-to-video": { min: 2, max: 30 },
   "wan-3-0-image-to-video": { min: 2, max: 30 },
-  "seedance-2-5-video-edit": { min: 4, max: 30 },
+  "gemini-omni-flash-1-1-video-edit": { min: 1, max: 10 },
+  "grok-imagine-video-edit": { min: 1, max: 8 },
   "seedance-2-5-flash-text-to-video-basic": { min: 4, max: 30 },
   "seedance-2-5-flash-image-to-video-basic": { min: 4, max: 30 },
   "kling-v4-flash-text-to-video": { min: 3, max: 20 },
@@ -114,7 +116,14 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
   "wan-2-7-pro-image-to-video": { min: 5, max: 15 },
 });
 
+export const V2V_SOURCE_DURATION_BOUNDS = Object.freeze({
+  "gemini-omni-flash-1-1-video-edit": { min: null, max: 10 },
+  "grok-imagine-video-edit": { min: null, max: 8 },
+});
+
 export const durationBoundsForModel = (modelId, row = {}) => {
+  const sourceBounds = V2V_SOURCE_DURATION_BOUNDS[modelId];
+  if (sourceBounds) return { min: 1, max: sourceBounds.max, values: [], source: "verified_v2v_source_duration" };
   const params = objectRecord(row?.params) || {};
   const declared = numericValues(params.duration_seconds ?? params.duration);
   if (declared.length) return {
@@ -329,8 +338,8 @@ export const buildPublicVideoCatalog = (catalog) => {
       resolutions,
       resolution_rates: resolutionRates,
       audio_options: formatParam(params, "audio"),
-      source_duration_min_seconds: type === "v2v" ? durationBounds?.min ?? null : null,
-      source_duration_max_seconds: type === "v2v" ? durationBounds?.max ?? null : null,
+      source_duration_min_seconds: type === "v2v" ? (V2V_SOURCE_DURATION_BOUNDS[id] ? V2V_SOURCE_DURATION_BOUNDS[id].min : durationBounds?.min ?? null) : null,
+      source_duration_max_seconds: type === "v2v" ? (V2V_SOURCE_DURATION_BOUNDS[id] ? V2V_SOURCE_DURATION_BOUNDS[id].max : durationBounds?.max ?? null) : null,
       params,
     };
   }).filter((row) => row && (row.type === "v2v" ? row.resolution_rates.length > 0 : row.durations.length > 0));
