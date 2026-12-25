@@ -80,6 +80,7 @@ test("fixed-resolution and provider payload rules are centralized by model", () 
   assert.deepEqual(providerResolutionPayload("longcat-distilled-text-to-video", "720p", "t2v"), {});
   assert.deepEqual(providerResolutionPayload("wan-3-0-text-to-video", "720p", "t2v"), { resolution: "720p" });
   assert.deepEqual(providerResolutionPayload("gemini-omni-flash-1-1-video-edit", "720p", "v2v"), { resolution: "720p" });
+  assert.deepEqual(providerResolutionPayload("flux-video-edit", "وابسته به ویدئوی ورودی · حداکثر 720p", "v2v"), {});
   assert.equal(providerCostForModel("longcat-distilled-text-to-video", {
     media_price_by_resolution: [{ resolution: "720p", per_second_zharf: "0.001" }],
   }, 10), 10);
@@ -109,6 +110,24 @@ test("fixed-resolution and provider payload rules are centralized by model", () 
   const result = buildPublicVideoCatalog(catalog);
   assert.equal(result.models[0].source_duration_min_seconds, null);
   assert.equal(result.models[0].source_duration_max_seconds, 10);
+});
+
+test("FLUX Video Edit uses source-derived resolution and per-second pricing", () => {
+  const pricing = { media_price_by_resolution: [], media_unit: "second", per_unit: "0.001" };
+  assert.equal(costFor(pricing, 6), 6);
+  const catalog = normalizeVideoCatalog(fixture({ data: [{
+    id: "flux-video-edit", available: true, operations: ["video-to-video"],
+    params: {}, pricing,
+  }] }));
+  const model = findAvailableVideoModel(catalog, "flux-video-edit");
+  const publicModel = buildPublicVideoCatalog(catalog).models[0];
+  assert.equal(validateVideoSelection(model, {
+    duration_seconds: 6, resolution: "وابسته به ویدئوی ورودی · حداکثر 720p",
+  }).ok, true);
+  assert.equal(publicModel.source_duration_min_seconds, null);
+  assert.equal(publicModel.source_duration_max_seconds, 15);
+  assert.deepEqual(publicModel.resolutions, ["وابسته به ویدئوی ورودی · حداکثر 720p"]);
+  assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10006);
 });
 
 test("decimal pricing and the audited LongCat tariff exception have one shared resolver", () => {
