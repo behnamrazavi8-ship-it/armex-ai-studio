@@ -46,12 +46,12 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
 test("V2V shows honest server progress, a looping activity scan, and standard-size output", () => {
   assert.match(v2v, /const progressFromServerStage = \(job\) =>/);
   assert.match(v2v, /return null;/);
-  assert.doesNotMatch(v2v, /provider_processing:\\s*45|provider_ready:\\s*68|downloading:\\s*82/);
+  assert.doesNotMatch(v2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(v2v, /progressStageMessage/);
-  assert.match(html, /\\.v2v-source-preview\\.is-indeterminate \\.zharf-media-processing-overlay::after/);
+  assert.match(html, /\.v2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(html, /@keyframes v2v-processing-scan/);
-  assert.match(html, /#page-video-to-video \\.zharf-video-output-visual[^}]*max-width:560px/);
-  assert.match(html, /#page-video-to-video \\.zharf-video-output-player[^}]*max-height:min\\(52vh,360px\\)/);
+  assert.match(html, /#page-video-to-video \.zharf-video-output-visual[^}]*max-width:560px/);
+  assert.match(html, /#page-video-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(i2v, /progressFromServerStage/);
   assert.match(v2v, /recoverPendingRequest/);
   assert.match(i2v, /recoverPendingJob/);
@@ -62,4 +62,4 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
   assert.doesNotMatch(section, /id="zharf-i2v-progress"/);
 });
 
-// Regression coverage: the media reveal follows server lifecycle milestones, never a looping scan.
+// Regression coverage: V2V activity is visibly indeterminate until real server progress is reported.
