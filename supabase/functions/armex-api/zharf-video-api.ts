@@ -502,7 +502,7 @@ export async function handleZharfVideoApi(
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
-    const jobs = (rows || []).filter((row: Record<string, unknown>) => modelType(String(row.model || "")) === "t2v")
+    const jobs = (rows || []).filter((row: Record<string, unknown>) => ["t2v", "v2v"].includes(modelType(String(row.model || ""))))
       // Return the full bounded recent window: failed/ambiguous attempts must not evict older completed outputs.
       .slice(0, 50)
       .map((row: Record<string, unknown>) => {
