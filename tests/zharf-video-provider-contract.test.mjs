@@ -6,6 +6,7 @@ const api = await readFile(new URL("../supabase/functions/armex-api/zharf-video-
 const index = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
 const pricingEndpoint = await readFile(new URL("../functions/api/video-pricing.js", import.meta.url), "utf8");
 const catalogModule = await readFile(new URL("../supabase/functions/_shared/zharf-video-catalog.js", import.meta.url), "utf8");
+const billingMigration = await readFile(new URL("../supabase/migrations/20261209091330_lokal_zharf_video_billing.sql", import.meta.url), "utf8");
 
 test("selected live video models are explicitly allow-listed and retain their input modalities", () => {
   for (const id of ["seedance-2-5-flash-text-to-video-basic", "seedance-2-5-flash-image-to-video-basic", "kling-v4-flash-text-to-video", "kling-v4-flash-image-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
@@ -104,7 +105,9 @@ test("Zharf T2V accepts the selected-duration estimate while preserving actual-c
   assert.match(api, /providerCostForModel\(model, record\(found\.pricing\) \|\| \{\}, duration, resolution\)/);
   assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
   assert.match(api, /!isT2V && maximumProviderCostToman > acceptedProviderCostToman/);
-  assert.match(api, /insufficient_balance_for_final_settlement/);
+  assert.match(billingMigration, /error_code='insufficient_balance_for_final_settlement'/);
+  assert.match(billingMigration, /status='billing_review'/);
+  assert.match(api, /settled\?\.code === "billing_review"/);
   assert.match(catalogModule, /model === "longcat-distilled-text-to-video" && duration === 5\s*\?\s*26_714/);
 });
 
