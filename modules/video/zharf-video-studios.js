@@ -1,5 +1,9 @@
 import { mountZharfVideoOutput } from "./zharf-download-reveal.js";
 const $ = (selector) => document.querySelector(selector);
+const withTimeout = (promise, ms, message) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(message)), ms);
+  Promise.resolve(promise).then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+});
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
 const fill = (select, values, placeholder) => {
   if (!select) return;
@@ -424,6 +428,20 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     let lastResponse = null;
     try {
       session = await currentSession();
+      if (type === "i2v") {
+        const previousPending = readPending(session.user.id, "i2v");
+        if (previousPending) {
+          if (previousPending.jobId) {
+            setMediaProcessing(config, true);
+            setStatus(config, "درخواست قبلی هنوز تعیین تکلیف نشده؛ همان Job پیگیری می‌شود و درخواست تازه‌ای ارسال نخواهد شد.");
+            void poll(config, previousPending.jobId, session, "i2v", previousPending.startedAt || previousPending.savedAt);
+          } else {
+            setMediaProcessing(config, true);
+            setStatus(config, "پاسخ ثبت درخواست قبلی هنوز مشخص نیست؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، درخواست تازه غیرفعال است و همان درخواست باید از سرور تعیین تکلیف شود.", true);
+          }
+          return;
+        }
+      }
       if (type === "t2v" && manualReviewT2vJob) {
         const ageMs = Date.now() - Date.parse(String(manualReviewT2vJob.created_at || ""));
         const ageMinutes = Math.max(0, Math.floor(ageMs / 60000));
@@ -467,14 +485,14 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const requestId = crypto.randomUUID();
       const pending = { requestId, jobId: "", model: model.id, prompt, duration, ratio, resolution, attachmentId, acceptedPriceToman: Number(quote.price_toman), type, startedAt: Date.now() };
       savePending(session.user.id, type, pending);
-      const result = await callArmexApi(session, "", {
+      const result = await withTimeout(callArmexApi(session, "", {
         action:"create_zharf_video", request_id:requestId, model:model.id, prompt,
         accepted_price_toman:Number(quote.price_toman),
         duration_seconds:duration,
         ...(ratio ? { aspect_ratio:ratio } : {}),
         ...(resolution ? { resolution } : {}),
         ...(type === "i2v" ? { attachment_id:attachmentId } : {}),
-      });
+      }), 90000, "پاسخ ثبت درخواست از سرور بیش از ۹۰ ثانیه طول کشید؛ وضعیت همان درخواست در حال بازیابی است.");
       lastResponse = result;
       renderProviderCost(config, result);
       if (result.job?.id) { pending.jobId = result.job.id; savePending(session.user.id, type, pending); }
@@ -499,6 +517,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         "submission_transport_unknown",
       ]);
       if (ambiguousSubmissionCodes.has(responsePayload.error_code)) {
+        if (type === "i2v") setMediaProcessing(config, responsePayload.error_code !== "zharf_reconciliation_required");
         if (session?.user?.id && responsePayload.error_code === "zharf_reconciliation_required") {
           clearPending(session.user.id, type);
         } else {
@@ -514,6 +533,30 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       renderProviderRejectionCeiling(config, responsePayload);
       const message = String(error?.message || "ساخت ویدئو ناموفق بود.");
       if (type === "t2v") renderGenerationProgress(config, "provider_check", "failed", message);
+      if (type === "i2v") {
+        const unresolved = readPending(session?.user?.id || "", "i2v");
+        if (unresolved && !unresolved.jobId) {
+          let recovered = null;
+          try {
+            const active = await callArmexApi(session, "?action=zharf_video_active");
+            if (active?.success && Array.isArray(active.jobs)) recovered = active.jobs.find((job) => job.request_id === unresolved.requestId) || null;
+          } catch { /* preserve the pending guard when server reconciliation is unavailable */ }
+          if (recovered?.id) {
+            unresolved.jobId = recovered.id;
+            savePending(session.user.id, "i2v", unresolved);
+            setMediaProcessing(config, true);
+            setStatus(config, "درخواست ثبت‌شده در سرور پیدا شد؛ همان Job در حال پیگیری است.");
+            button.disabled = true;
+            void poll(config, recovered.id, session, "i2v", unresolved.startedAt);
+            return;
+          }
+          setMediaProcessing(config, true);
+          setStatus(config, "پاسخ ثبت درخواست از سرور دریافت نشد؛ افکت پردازش فعال می‌ماند و درخواست تازه برای جلوگیری از کسر اعتبار تکراری غیرفعال است.", true);
+          button.disabled = true;
+          return;
+        }
+        setMediaProcessing(config, false);
+      }
       setStatus(config, message, true);
       button.disabled = false;
       if (error?.status === 402) {
@@ -697,6 +740,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         if (previousJobId) {
           const button = $(config.button);
           if (button) button.disabled = true;
+          setMediaProcessing(config, true);
           setStatus(config, "درخواست قبلی تصویر‌به‌ویدئو پیدا شد؛ بدون ارسال مجدد، وضعیت همان درخواست در حال بازیابی است.");
           void poll(config, previousJobId, session, "i2v");
         } else {
