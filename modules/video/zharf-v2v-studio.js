@@ -299,7 +299,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     try {
       while (Date.now() - started < maxWait) {
         try {
-          const recent = await callArmexApi(session, "?action=zharf_video_recent");
+          const [active, recent] = await Promise.all([
+            callArmexApi(session, "?action=zharf_video_active"),
+            callArmexApi(session, "?action=zharf_video_recent"),
+          ]);
           const match = recent?.success && Array.isArray(recent.jobs)
             ? recent.jobs.find((job) => job.request_id === pending.requestId && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model))
             : null;
@@ -311,6 +314,19 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             setStatus("درخواست قبلی در سرور پیدا شد؛ وضعیت و خروجی همان درخواست در حال دریافت است.");
             const button = $(ui.button); if (button) button.disabled = true;
             await poll(match.id, session, pending.startedAt || pending.savedAt);
+            return;
+          }
+          const pendingSince = Number(pending.startedAt || pending.savedAt || 0);
+          const confirmedAbsent = active?.success === true && Array.isArray(active.jobs)
+            && recent?.success === true && Array.isArray(recent.jobs)
+            && !active.jobs.some((job) => job.request_id === pending.requestId)
+            && !recent.jobs.some((job) => job.request_id === pending.requestId);
+          if (confirmedAbsent && pendingSince > 0 && Date.now() - pendingSince >= 15 * 60 * 1000) {
+            clearPending(session.user.id);
+            setMediaProcessing(false);
+            const button = $(ui.button); if (button) button.disabled = false;
+            setStatus("درخواست قبلی پس از بررسی دوباره در فهرست درخواست‌های فعال و اخیر سرور پیدا نشد؛ قفل محلی پاک شد. اکنون می‌توانی درخواست را دوباره ثبت کنی.");
+            await loadWalletBalance?.(session);
             return;
           }
           setStatus("در حال جست‌وجوی همان درخواست در سرور؛ درخواست جدید ارسال نمی‌شود و اعتبار دوباره رزرو نخواهد شد.");
