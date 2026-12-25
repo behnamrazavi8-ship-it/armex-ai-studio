@@ -36,9 +36,15 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
   assert.match(i2v, /\?action=zharf_video_recent/);
   assert.match(i2v, /سامانه در حال ساخت ویدئو است/);
 });
-test("processing effect overlays the uploaded media instead of a separate status panel", () => {
-  assert.match(html, /@keyframes zharf-source-scan/);
-  assert.match(html, /\.zharf-media-preview\.is-indeterminate \.zharf-media-processing-overlay/);
+test("processing effect advances top-down only from server-reported stages and has no looping scan", () => {
+  assert.doesNotMatch(html, /@keyframes zharf-source-scan/);
+  assert.doesNotMatch(html, /is-indeterminate \\.zharf-media-processing-overlay/);
+  assert.match(v2v, /progressFromServerStage/);
+  assert.match(i2v, /progressFromServerStage/);
+  assert.match(v2v, /recoverPendingRequest/);
+  assert.match(i2v, /recoverPendingJob/);
+  assert.match(html, /id="zharf-i2v-pick-image"[^>]*>ارسال تصویر/);
+  assert.match(i2v, /config.pickImage/);
   const section = html.slice(html.indexOf('id="page-video-to-video"'), html.indexOf('id="page-text-to-video"'));
   assert.doesNotMatch(section, /id="zharf-v2v-progress"/);
   assert.doesNotMatch(section, /id="zharf-i2v-progress"/);
