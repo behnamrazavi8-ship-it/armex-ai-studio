@@ -77,7 +77,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     try { localStorage.removeItem(pendingKey(userId, type)); } catch {}
   };
   const studios = {
-    i2v: { model:"#zharf-i2v-model",imagePreview:"#zharf-i2v-preview",imagePreviewPlayer:"#zharf-i2v-preview-image",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
+    i2v: { model:"#zharf-i2v-model",imagePreview:"#zharf-i2v-preview",imagePreviewPlayer:"#zharf-i2v-preview-image",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",pickImage:"#zharf-i2v-pick-image",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
     t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",progress:"#zharf-t2v-progress",output:"#zharf-t2v-output" },
   };
   const modelsFor = (type) => {
@@ -573,6 +573,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         const message = String(responsePayload.error || error?.message || "نتیجهٔ ثبت درخواست سامانه نامشخص است؛ رزرو حفظ شده و تا تعیین تکلیف، درخواست جدید ارسال نکن.");
         if (type === "t2v") renderGenerationProgress(config, "provider_check", "submission_unknown", message);
         setStatus(config, type === "t2v" ? "" : message, true);
+        if (type === "i2v" && session?.user?.id && responsePayload.error_code !== "zharf_reconciliation_required") {
+          const pending = readPending(session.user.id, "i2v");
+          if (pending?.requestId) void recoverPendingJob(config, session, "i2v", pending);
+        }
         try { if (session) await loadWalletBalance?.(session); } catch { /* wallet refresh is best-effort */ }
         return; // Keep generation disabled: the provider may already have accepted this paid request.
       }
@@ -617,6 +621,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     $(config.ratio)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
     $(config.resolution)?.addEventListener("change", () => { if (catalog) renderPrice(config,type); void persistSelection(type); });
     $(config.button)?.addEventListener("click", () => void submit(type));
+    if (config.pickImage && config.image) $(config.pickImage)?.addEventListener("click", () => $(config.image)?.click());
     if (config.image && config.imageName) $(config.image)?.addEventListener("change", (event) => {
       const file = event.target.files?.[0];
       const target = $(config.imageName);
