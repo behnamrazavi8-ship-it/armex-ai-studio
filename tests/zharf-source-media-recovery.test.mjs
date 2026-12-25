@@ -105,3 +105,10 @@ test("I2V and V2V processing scan moves only downward", () => {
 test("Gemini and Grok V2V receive video_url while FLUX keeps its video field", () => {
   assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
 });
+
+test("reopening I2V and V2V clears only the transient result slot; saved history remains in its own panel", () => {
+  assert.match(i2v, /if \(type === "i2v"\) \{ const output = \$\(config\.output\); if \(output\) output\.replaceChildren\(\); \}/);
+  assert.match(v2v, /const output = \$\(ui\.output\); if \(output\) output\.replaceChildren\(\);/);
+  assert.match(html, /id="zharf-i2v-history-list"/);
+  assert.match(html, /id="zharf-v2v-history-list"/);
+});

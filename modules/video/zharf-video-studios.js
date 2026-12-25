@@ -682,6 +682,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
   });
   const openStudio = async (type) => {
     const config = studios[type]; if (!config || !$(config.model)) return;
+    if (type === "i2v") { const output = $(config.output); if (output) output.replaceChildren(); }
     setStatus(config, "در حال دریافت مدل‌ها و تعرفهٔ زندهٔ سامانه…");
     if (type === "t2v") { const progress = $(config.progress); if (progress) progress.hidden = true; }
     try {

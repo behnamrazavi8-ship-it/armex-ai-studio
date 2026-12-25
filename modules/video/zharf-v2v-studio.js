@@ -643,6 +643,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   });
 
   const openStudio = async () => {
+    const output = $(ui.output); if (output) output.replaceChildren();
     setStatus("در حال دریافت مدل و تعرفهٔ زندهٔ سامانه…");
     try {
       await loadCatalog();
