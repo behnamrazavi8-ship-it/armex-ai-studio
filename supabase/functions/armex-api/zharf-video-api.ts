@@ -620,7 +620,8 @@ export async function handleZharfVideoApi(
     const operations = Array.isArray(found.operations) ? found.operations.map(String) : [];
     if (isV2V && !operations.includes("video-to-video")) return fail("مدل انتخاب‌شده قابلیت V2V را در کاتالوگ زنده ندارد.", 409, cors);
     const selection = validateVideoSelection(found, {
-      duration_seconds: duration, aspect_ratio: aspectRatio, resolution, audio, require_audio: isV2V,
+      duration_seconds: duration, aspect_ratio: aspectRatio, resolution, audio,
+      require_audio: isV2V && Object.prototype.hasOwnProperty.call(params, "audio"),
     });
     if (!selection.ok) {
       const message = selection.code === "DURATION_UNSUPPORTED"
@@ -710,12 +711,13 @@ export async function handleZharfVideoApi(
   }
 
   let reserveToman = providerCost + MARKUP_TOMAN;
+  const modelSupportsAudio = Object.prototype.hasOwnProperty.call(record(modelRow.params) || {}, "audio");
   const parameters = {
     duration_seconds: duration,
     ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
     ...(resolution ? { resolution } : {}),
     ...(isI2V ? { attachment_id: attachmentId } : {}),
-    ...(isV2V ? { input_video_path: inputVideoPath, audio } : {}),
+    ...(isV2V ? { input_video_path: inputVideoPath, ...(modelSupportsAudio ? { audio } : {}) } : {}),
   };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_video_job", {
     p_user_id: userId, p_request_id: requestId, p_model: model, p_prompt: prompt,
@@ -745,7 +747,7 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
-        ? { model, prompt, video: videoUrl, ...providerResolutionPayload(model, resolution, "v2v"), audio }
+        ? { model, prompt, video: videoUrl, ...providerResolutionPayload(model, resolution, "v2v"), ...(modelSupportsAudio ? { audio } : {}) }
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),

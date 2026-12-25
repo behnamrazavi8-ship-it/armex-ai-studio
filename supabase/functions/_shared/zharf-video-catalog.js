@@ -10,7 +10,9 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "wan-3-0-image-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
-  "seedance-2-5-video-edit",
+  "gemini-omni-flash-1-1-video-edit",
+  "grok-imagine-video-edit",
+  "flux-video-edit",
   "seedance-2-5-flash-text-to-video-basic",
   "seedance-2-5-flash-image-to-video-basic",
   "kling-v4-flash-text-to-video",
@@ -82,19 +84,19 @@ export const formatParam = (params, key) => {
 
 export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
   : id.includes("text-to-video") ? "t2v"
-  : (id === "seedance-2-5-video-edit" ||
-    (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
+  : (Array.isArray(row?.operations) && row.operations.includes("video-to-video")) ? "v2v"
   : null;
 
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
 export const MODEL_REQUEST_CONTRACTS = Object.freeze({
   "longcat-distilled-text-to-video": { fixed_resolution: "720p", omit_resolution_parameter: true },
+  "flux-video-edit": { omit_resolution_parameter: true, display_resolution: "وابسته به ویدئوی ورودی · حداکثر 720p" },
 });
 
 export const providerResolutionPayload = (modelId, resolution, modality) => {
   if (!resolution) return {};
   const requestContract = MODEL_REQUEST_CONTRACTS[modelId];
-  if (modality === "t2v" && requestContract?.omit_resolution_parameter === true) return {};
+  if ((modality === "t2v" || modality === "v2v") && requestContract?.omit_resolution_parameter === true) return {};
   return { resolution };
 };
 
@@ -104,7 +106,9 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
   "longcat-image-to-video": { min: 5, max: 30 },
   "wan-3-0-text-to-video": { min: 2, max: 30 },
   "wan-3-0-image-to-video": { min: 2, max: 30 },
-  "seedance-2-5-video-edit": { min: 4, max: 30 },
+  "gemini-omni-flash-1-1-video-edit": { min: 1, max: 10 },
+  "grok-imagine-video-edit": { min: 1, max: 8 },
+  "flux-video-edit": { min: 1, max: 15 },
   "seedance-2-5-flash-text-to-video-basic": { min: 4, max: 30 },
   "seedance-2-5-flash-image-to-video-basic": { min: 4, max: 30 },
   "kling-v4-flash-text-to-video": { min: 3, max: 20 },
@@ -114,7 +118,15 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
   "wan-2-7-pro-image-to-video": { min: 5, max: 15 },
 });
 
+export const V2V_SOURCE_DURATION_BOUNDS = Object.freeze({
+  "gemini-omni-flash-1-1-video-edit": { min: null, max: 10 },
+  "grok-imagine-video-edit": { min: null, max: 8 },
+  "flux-video-edit": { min: null, max: 15 },
+});
+
 export const durationBoundsForModel = (modelId, row = {}) => {
+  const sourceBounds = V2V_SOURCE_DURATION_BOUNDS[modelId];
+  if (sourceBounds) return { min: 1, max: sourceBounds.max, values: [], source: "verified_v2v_source_duration" };
   const params = objectRecord(row?.params) || {};
   const declared = numericValues(params.duration_seconds ?? params.duration);
   if (declared.length) return {
@@ -153,7 +165,7 @@ export const ceilDecimalProduct = (value, numerator, denominator = 1) => {
 export const costFor = (pricing, duration, resolution = "") => {
   const resolutionRows = Array.isArray(pricing?.media_price_by_resolution)
     ? pricing.media_price_by_resolution : null;
-  if (resolutionRows) {
+  if (resolutionRows?.length) {
     const row = resolutionRows.map(objectRecord)
       .find((item) => String(item?.resolution || "").toLowerCase() === String(resolution).toLowerCase());
     if (!row) return null;
@@ -296,7 +308,9 @@ export const buildPublicVideoCatalog = (catalog) => {
       : [];
     const providerResolutions = formatParam(params, "resolution");
     const fixedResolution = MODEL_REQUEST_CONTRACTS[id]?.fixed_resolution || "";
-    const resolutions = fixedResolution ? [fixedResolution] : providerResolutions;
+    const resolutions = fixedResolution ? [fixedResolution] : providerResolutions.length
+      ? providerResolutions
+      : MODEL_REQUEST_CONTRACTS[id]?.display_resolution ? [MODEL_REQUEST_CONTRACTS[id].display_resolution] : [];
     const defaultResolution = resolutions[0] || "";
     const quotes = durations.map((duration) => {
       const providerCost = providerCostForModel(id, pricing, duration, defaultResolution);
@@ -305,7 +319,7 @@ export const buildPublicVideoCatalog = (catalog) => {
         price_toman: providerCost + VIDEO_MARKUP_TOMAN,
       };
     }).filter(Boolean);
-    const resolutionRates = Array.isArray(pricing.media_price_by_resolution)
+    const resolutionRates = Array.isArray(pricing.media_price_by_resolution) && pricing.media_price_by_resolution.length
       ? pricing.media_price_by_resolution.map((rate) => {
         const resolution = String(rate?.resolution || "");
         const pricesByDuration = durations.map((duration) => {
@@ -317,7 +331,18 @@ export const buildPublicVideoCatalog = (catalog) => {
         }).filter(Boolean);
         return { resolution, prices_by_duration: pricesByDuration };
       }).filter((rate) => rate.resolution && rate.prices_by_duration.length)
-      : [];
+      : type === "v2v" && MODEL_REQUEST_CONTRACTS[id]?.display_resolution
+        ? [{
+          resolution: MODEL_REQUEST_CONTRACTS[id].display_resolution,
+          prices_by_duration: durations.map((duration) => {
+            const providerCost = providerCostForModel(id, pricing, duration);
+            return providerCost == null ? null : {
+              duration_seconds: duration,
+              price_toman: providerCost + VIDEO_MARKUP_TOMAN,
+            };
+          }).filter(Boolean),
+        }].filter((rate) => rate.prices_by_duration.length)
+        : [];
     return {
       id,
       type,
@@ -329,8 +354,8 @@ export const buildPublicVideoCatalog = (catalog) => {
       resolutions,
       resolution_rates: resolutionRates,
       audio_options: formatParam(params, "audio"),
-      source_duration_min_seconds: type === "v2v" ? durationBounds?.min ?? null : null,
-      source_duration_max_seconds: type === "v2v" ? durationBounds?.max ?? null : null,
+      source_duration_min_seconds: type === "v2v" ? (V2V_SOURCE_DURATION_BOUNDS[id] ? V2V_SOURCE_DURATION_BOUNDS[id].min : durationBounds?.min ?? null) : null,
+      source_duration_max_seconds: type === "v2v" ? (V2V_SOURCE_DURATION_BOUNDS[id] ? V2V_SOURCE_DURATION_BOUNDS[id].max : durationBounds?.max ?? null) : null,
       params,
     };
   }).filter((row) => row && (row.type === "v2v" ? row.resolution_rates.length > 0 : row.durations.length > 0));

@@ -108,9 +108,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     })();
     try { return await loadPromise; } finally { loadPromise = null; }
   };
-  // Fail closed until a prompt-driven V2V model has a verified Zharf gateway contract.
-  // Zharf documents Seedance 2.5 Video Edit as upscaling, not content editing.
-  const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([]);
+  // Allow only catalog-verified prompt-driven V2V models.
+  // Seedance 2.5 Video Edit is an upscaling model, not prompt-driven content editing.
+  const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([
+    "gemini-omni-flash-1-1-video-edit",
+    "grok-imagine-video-edit",
+    "flux-video-edit",
+  ]);
   const models = () => (catalog?.models || []).filter((model) =>
     model.type === "v2v" && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(model.id)
   );
@@ -181,10 +185,31 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const modelSelect = $(ui.model);
     if (modelSelect) {
       [...modelSelect.options].forEach((option, index) => {
-        option.textContent = rows[index]?.name || option.value;
+        const row = rows[index];
+        const max = Number(row?.source_duration_max_seconds);
+        const resolutions = (row?.resolutions || []).join("، ");
+        option.textContent = [row?.name || option.value,
+          Number.isSafeInteger(max) ? "حداکثر " + max.toLocaleString("fa-IR") + " ثانیه" : "",
+          resolutions].filter(Boolean).join(" · ");
       });
     }
     const model = selectedModel();
+    let details = document.getElementById("zharf-v2v-model-details");
+    if (!details && modelSelect?.parentElement) {
+      details = document.createElement("small");
+      details.id = "zharf-v2v-model-details";
+      details.className = "field-hint";
+      modelSelect.parentElement.append(details);
+    }
+    if (details) {
+      const min = model?.source_duration_min_seconds;
+      const max = Number(model?.source_duration_max_seconds);
+      const durationLabel = Number.isSafeInteger(max)
+        ? (min == null ? "حداکثر مدت ورودی: " + max.toLocaleString("fa-IR") + " ثانیه"
+          : "مدت ورودی: " + Number(min).toLocaleString("fa-IR") + " تا " + max.toLocaleString("fa-IR") + " ثانیه")
+        : "مدت ورودی در کاتالوگ مشخص نیست";
+      details.textContent = durationLabel + " · رزولوشن‌های پشتیبانی‌شده: " + (model?.resolutions || []).join("، ");
+    }
     fill($(ui.resolution), model?.resolutions || [], "وضوح اعلام نشده");
     const audio = $(ui.audio);
     if (audio) {
@@ -276,7 +301,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         try {
           const recent = await callArmexApi(session, "?action=zharf_video_recent");
           const match = recent?.success && Array.isArray(recent.jobs)
-            ? recent.jobs.find((job) => job.request_id === pending.requestId && job.model === "seedance-2-5-video-edit")
+            ? recent.jobs.find((job) => job.request_id === pending.requestId && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model))
             : null;
           if (match?.id) {
             if (await finishConfirmedTerminal(match, session)) return;
@@ -378,20 +403,21 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const displayedAcceptedPrice = Number($(ui.price)?.dataset.acceptedPriceToman);
       await loadCatalog();
       const model = selectedModel();
-      if (!model || model.id !== "seedance-2-5-video-edit") {
+      if (!model || !VERIFIED_PROMPT_EDIT_MODEL_IDS.has(model.id)) {
         throw new Error("مدل V2V تأییدشده در کاتالوگ زنده در دسترس نیست.");
       }
       const file = $(ui.video)?.files?.[0];
       if (!file || file.type !== "video/mp4" || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
         throw new Error("ویدئو باید MP4 و حداکثر ۵۰ مگابایت باشد.");
       }
-      const minSourceDuration = Number(model.source_duration_min_seconds);
+      const minSourceDuration = model.source_duration_min_seconds == null ? null : Number(model.source_duration_min_seconds);
       const maxSourceDuration = Number(model.source_duration_max_seconds);
-      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+      if (!Number.isSafeInteger(maxSourceDuration) || (minSourceDuration !== null && !Number.isSafeInteger(minSourceDuration))) {
         throw new Error("محدودهٔ مدت ویدئوی ورودی در کاتالوگ قابل تأیید نیست.");
       }
-      if (durationExact < minSourceDuration || durationExact > maxSourceDuration || !durationSeconds) {
-        throw new Error("مدت ویدئوی ورودی باید بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه باشد.");
+      if ((minSourceDuration !== null && durationExact < minSourceDuration) || durationExact > maxSourceDuration || !durationSeconds) {
+        const range = minSourceDuration === null ? "حداکثر " + maxSourceDuration.toLocaleString("fa-IR") : "بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR");
+        throw new Error("مدت ویدئوی ورودی باید " + range + " ثانیه باشد.");
       }
       const prompt = String($(ui.prompt)?.value || "").trim();
       if (!prompt || prompt.length > 1800) throw new Error("دستور ویرایش باید بین ۱ تا ۱۸۰۰ نویسه باشد.");
@@ -506,14 +532,15 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       durationExact = await readDuration(file);
       durationSeconds = Math.ceil(durationExact);
       const model = selectedModel();
-      const minSourceDuration = Number(model?.source_duration_min_seconds);
+      const minSourceDuration = model?.source_duration_min_seconds == null ? null : Number(model.source_duration_min_seconds);
       const maxSourceDuration = Number(model?.source_duration_max_seconds);
-      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+      if (!Number.isSafeInteger(maxSourceDuration) || (minSourceDuration !== null && !Number.isSafeInteger(minSourceDuration))) {
         durationSeconds = 0;
         setStatus("محدودهٔ مدت ورودی در کاتالوگ قابل تأیید نیست.", true);
-      } else if (durationExact < minSourceDuration || durationExact > maxSourceDuration) {
+      } else if ((minSourceDuration !== null && durationExact < minSourceDuration) || durationExact > maxSourceDuration) {
         durationSeconds = 0;
-        setStatus("مدت ویدئو باید بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه باشد.", true);
+        const range = minSourceDuration === null ? "حداکثر " + maxSourceDuration.toLocaleString("fa-IR") : "بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR");
+        setStatus("مدت ویدئو باید " + range + " ثانیه باشد.", true);
       } else {
         setStatus("ویدئوی ورودی آماده است؛ قیمت بر اساس مدت واقعی آن محاسبه شد.");
       }
@@ -543,7 +570,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             setStatus("نسخهٔ فعلی API هنوز بازیابی امن درخواست‌های قبلی را پشتیبانی نمی‌کند؛ تا به‌روزرسانی API، ساخت درخواست جدید غیرفعال است.", true);
             return;
           }
-          const match = active.jobs.find((job) => job.model === "seedance-2-5-video-edit" && (!pending?.requestId || job.request_id === pending.requestId));
+          const match = active.jobs.find((job) => VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model) && (!pending?.requestId || job.request_id === pending.requestId));
           if (match?.id) {
             pendingJobId = match.id;
             savePending(session.user.id, { ...(pending || {}), jobId: pendingJobId, model: match.model });
@@ -552,7 +579,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             let recent = null;
             try { recent = await callArmexApi(session, "?action=zharf_video_recent"); } catch {}
             const recovered = recent?.success && Array.isArray(recent.jobs)
-              ? recent.jobs.find((job) => job.request_id === pending.requestId && job.model === "seedance-2-5-video-edit")
+              ? recent.jobs.find((job) => job.request_id === pending.requestId && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model))
               : null;
             if (recovered?.id) {
               pendingJobId = recovered.id;
@@ -575,14 +602,15 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         }
       }
       const model = selectedModel();
-      const minSourceDuration = Number(model?.source_duration_min_seconds);
+      const minSourceDuration = model?.source_duration_min_seconds == null ? null : Number(model.source_duration_min_seconds);
       const maxSourceDuration = Number(model?.source_duration_max_seconds);
-      if (!Number.isSafeInteger(minSourceDuration) || !Number.isSafeInteger(maxSourceDuration)) {
+      if (!Number.isSafeInteger(maxSourceDuration) || (minSourceDuration !== null && !Number.isSafeInteger(minSourceDuration))) {
         const button = $(ui.button); if (button) button.disabled = true;
         setStatus("محدودهٔ مدت ویدئوی ورودی در کاتالوگ قابل تأیید نیست؛ تولید غیرفعال است.", true);
         return;
       }
-      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه‌ای انتخاب کن.");
+      const range = minSourceDuration === null ? "حداکثر " + maxSourceDuration.toLocaleString("fa-IR") : "بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR");
+      setStatus("استودیوی V2V آماده است؛ ویدئوی MP4 با مدت " + range + " ثانیه‌ای انتخاب کن.");
     } catch (error) {
       setStatus(String(error?.message || "دریافت مدل‌های V2V ناموفق بود."), true);
       const button = $(ui.button);

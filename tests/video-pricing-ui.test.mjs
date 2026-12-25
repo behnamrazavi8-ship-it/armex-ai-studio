@@ -19,12 +19,13 @@ test("all four video tariffs share one consecutive pricing grid", () => {
   assert.match(section, /۱۰٬۰۰۰ تومان/);
   assert.match(section, /تصویر به ویدئو · I2V/);
   assert.match(section, /متن به ویدئو · T2V/);
-  assert.match(section, /ویدئو به ویدئو · V2V/);
+  assert.match(section, /ویرایش ویدئو · V2V/);
   assert.doesNotMatch(section, /ماهانه|اشتراک|پایه|حرفه‌ای|ویژه/);
   for (const type of ["i2v", "t2v", "v2v"]) {
     assert.match(section, new RegExp('data-video-tariff="' + type + '"'));
   }
-  assert.match(section, /SEEDANCE 2\.5/);
+  assert.match(section, /VIDEO EDIT/);
+  assert.match(ui, /رزولوشن‌های پشتیبانی‌شده/);
   assert.doesNotMatch(html, /id="v2v-pricing"/);
   assert.doesNotMatch(section, /ZHARF AI|ALPHA AI|ژرف|آلفا/);
   assert.doesNotMatch(html, /تعرفهٔ مستقل ویدئو به ویدئو/);
