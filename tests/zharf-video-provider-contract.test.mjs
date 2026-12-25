@@ -537,7 +537,7 @@ test("V2V stale local recovery locks are released only after active and recent s
 });
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
   assert.ok(api.includes('model === "flux-video-edit" ? { video: videoUrl } : { video_url: videoUrl }'));
-  assert.ok(api.includes('prompt, ...(model === "grok-imagine-video-edit"'));
+  assert.ok(api.includes('prompt, ...(model === "flux-video-edit"'));
   assert.ok(!api.includes('model === "flux-video-edit" ? { video_url: videoUrl'));
 });;
 
