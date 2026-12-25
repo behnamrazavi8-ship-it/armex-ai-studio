@@ -269,7 +269,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
-          setMediaProcessing(!terminal, Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
+          setMediaProcessing(!terminal, job.progress_percent !== null && job.progress_percent !== undefined && Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
             : mismatch
