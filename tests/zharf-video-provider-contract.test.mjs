@@ -178,7 +178,7 @@ test("Zharf V2V uses only verified Gemini Omni, Grok and FLUX edit models", () =
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
-  assert.match(api, /model === "grok-imagine-video-edit" \? \{ video_url: videoUrl \} : \{ video: videoUrl \}/);
+  assert.match(api, /model === "flux-video-edit" \\? \\{ video: videoUrl \\} : \\{ video_url: videoUrl \\}/);
   assert.match(api, /input_video_path/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
@@ -536,9 +536,9 @@ test("V2V stale local recovery locks are released only after active and recent s
   assert.match(studio, /clearPending\(session\.user\.id\)/);
 });
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
-  assert.ok(api.includes('model === "grok-imagine-video-edit" ? { video_url: videoUrl } : { video: videoUrl }'));
+  assert.ok(api.includes('model === "flux-video-edit" ? { video: videoUrl } : { video_url: videoUrl }'));
   assert.ok(api.includes('prompt, ...(model === "grok-imagine-video-edit"'));
-  assert.ok(!api.includes('model === "grok-imagine-video-edit" ? { video: videoUrl'));
+  assert.ok(!api.includes('model === "flux-video-edit" ? { video_url: videoUrl'));
 });;
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
