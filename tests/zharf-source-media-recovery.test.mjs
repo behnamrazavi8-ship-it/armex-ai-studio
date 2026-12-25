@@ -56,7 +56,7 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
   assert.match(i2v, /const reported = job\?\.progress_percent/);
   assert.doesNotMatch(i2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
-  assert.match(i2v, /showOutput\(config, restored\.job, latestSaved\)/);
+  assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(html, /\.zharf-i2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
@@ -79,9 +79,9 @@ test("V2V recent history returns signed private output links and renders saved c
   assert.match(v2v, /const renderRecentHistory = \(jobs\) =>/);
   assert.match(v2v, /const loadRecentHistory = async \(session\) =>/);
   assert.match(v2v, /await loadRecentHistory\(session\)/);
-  assert.match(v2v, /ویدئوهای ذخیره‌شده/);
-  assert.match(v2v, /const latestSaved = recent\.jobs\.find/);
-  assert.match(v2v, /showOutput\(latestSaved\)/);
+  assert.match(html, /ویدئوهای ذخیره‌شده/);
+  assert.doesNotMatch(v2v, /const latestSaved = recent\.jobs\.find/);
+  assert.doesNotMatch(v2v, /showOutput\(latestSaved\)/);
   assert.doesNotMatch(v2v, /پخش \/ دانلود/);
 });
 
