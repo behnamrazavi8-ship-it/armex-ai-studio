@@ -270,6 +270,12 @@
 .zharf-media-processing-overlay{position:absolute;z-index:5;inset:var(--video-reveal,0%) 0 0;background:linear-gradient(180deg,rgba(1,7,12,.78),rgba(1,7,12,.9));border-top:2px solid #45e7c4;box-shadow:0 -3px 16px #36e4c477;pointer-events:none;transition:inset .55s cubic-bezier(.2,.7,.2,1)}
 .zharf-media-processing-overlay[hidden]{display:none!important}
 .zharf-media-preview.is-processing .zharf-media-processing-overlay{display:block}
+.zharf-i2v-source-preview.is-indeterminate .zharf-media-processing-overlay{inset:0;background:transparent;border:0;box-shadow:none;overflow:hidden}
+.zharf-i2v-source-preview.is-indeterminate .zharf-media-processing-overlay::after{content:"";position:absolute;left:0;right:0;top:-22%;height:22%;background:linear-gradient(180deg,transparent,rgba(69,231,196,.08) 18%,rgba(69,231,196,.82) 50%,rgba(69,231,196,.08) 82%,transparent);filter:drop-shadow(0 0 10px rgba(69,231,196,.5));animation:v2v-processing-scan 2.4s ease-in-out infinite;pointer-events:none}
+#page-image-to-video .zharf-video-output{margin:14px 0 10px;padding:10px;border:1px solid rgba(77,184,216,.25);border-radius:15px;background:rgba(4,13,22,.92)}
+#page-image-to-video .zharf-video-output-visual{display:block;width:100%;max-width:560px;margin:0 auto;border-radius:11px}
+#page-image-to-video .zharf-video-output-player{display:block;width:100%;height:auto;max-height:min(52vh,360px);aspect-ratio:16/9;object-fit:contain;object-position:center;background:#000;border-radius:11px}
+#page-image-to-video .zharf-video-output .video-output-download-panel{margin-top:10px}
 .i2v-upload-button{display:block;width:100%;margin:8px 0 10px;background:linear-gradient(120deg,#ff9b36,#d96a20);color:#211006;box-shadow:0 8px 24px #e9792838}
 .v2v-upload-button{display:block;width:100%;margin:8px 0 10px;background:linear-gradient(120deg,#ff9b36,#d96a20);color:#211006;box-shadow:0 8px 24px #e9792838}
 .v2v-source-preview{margin:12px 0;border:1px solid #6b542f;border-radius:14px;padding:8px;background:#070d11}
@@ -282,7 +288,7 @@
 .v2v-source-preview.is-indeterminate .zharf-media-processing-overlay{inset:0;background:transparent;border:0;box-shadow:none;overflow:hidden}
 .v2v-source-preview.is-indeterminate .zharf-media-processing-overlay::after{content:"";position:absolute;left:0;right:0;top:-22%;height:22%;background:linear-gradient(180deg,transparent,rgba(69,231,196,.08) 18%,rgba(69,231,196,.82) 50%,rgba(69,231,196,.08) 82%,transparent);filter:drop-shadow(0 0 10px rgba(69,231,196,.5));animation:v2v-processing-scan 2.4s ease-in-out infinite;pointer-events:none}
 @keyframes v2v-processing-scan{from{transform:translateY(0)}to{transform:translateY(555%)}}
-@media(prefers-reduced-motion:reduce){.v2v-source-preview.is-indeterminate .zharf-media-processing-overlay::after{animation:none;top:39%;height:2px;background:#45e7c4}}
+@media(prefers-reduced-motion:reduce){.v2v-source-preview.is-indeterminate .zharf-media-processing-overlay::after,.zharf-i2v-source-preview.is-indeterminate .zharf-media-processing-overlay::after{animation:none;top:39%;height:2px;background:#45e7c4}}
 </style>
 </head>
 <body>
