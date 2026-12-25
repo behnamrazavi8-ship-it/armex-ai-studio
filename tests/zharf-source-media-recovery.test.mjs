@@ -53,6 +53,13 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
   assert.match(html, /#page-video-to-video \.zharf-video-output-visual[^}]*max-width:560px/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(i2v, /progressFromServerStage/);
+  assert.match(i2v, /const reported = job\?\.progress_percent/);
+  assert.doesNotMatch(i2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
+  assert.match(i2v, /const latestSaved = imageJobs\.find/);
+  assert.match(i2v, /showOutput\(config, restored\.job, latestSaved\)/);
+  assert.match(html, /\.zharf-i2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
+  assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(v2v, /recoverPendingRequest/);
   assert.match(i2v, /recoverPendingJob/);
   assert.match(html, /id="zharf-i2v-pick-image"[^>]*>ارسال تصویر/);
