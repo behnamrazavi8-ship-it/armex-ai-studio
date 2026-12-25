@@ -678,7 +678,7 @@ test("T2V studio reopening surfaces expired and failed jobs with ledger-confirme
   assert.match(recent, /refund_confirmed:/);
   assert.match(recent, /reserved_toman/);
   assert.match(recent, /provider_cost_zharf,final_cost_toman/);
-  assert.match(recent, /select\("id,request_id,provider_job_id,model,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman"\)/);
+  assert.match(recent, /select\("id,request_id,provider_job_id,model,prompt,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman,output_storage_path,output_mime_type"\)/);
   assert.match(studios, /const latestTerminal = t2vRecentJobs\.find/);
   assert.doesNotMatch(studios, /terminalSelect\.value = latestTerminal\.model/);
   assert.match(studios, /latestTerminal\.refund_confirmed === true/);
