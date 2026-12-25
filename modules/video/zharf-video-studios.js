@@ -93,7 +93,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         panel.hidden = false;
         const caption = panel.querySelector("[data-tactical-caption]");
         if (caption) caption.textContent = message;
-      } else if (panel && (error || /آماده و در فضای خصوصی|ناموفق شد|لغو شد|منقضی شد/.test(message))) panel.hidden = true;
+      } else if (panel && /آماده و در فضای خصوصی|ناموفق شد|لغو شد|منقضی شد/.test(message)) panel.hidden = true;
     }
   };
   const renderGenerationProgress = (config, stage, status, detail = "", percent = null) => {
