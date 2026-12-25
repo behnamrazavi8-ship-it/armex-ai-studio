@@ -18,6 +18,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     model: "#zharf-v2v-model",
     video: "#zharf-v2v-video",
     videoName: "#zharf-v2v-video-name",
+    preview: "#zharf-v2v-preview", previewPlayer: "#zharf-v2v-preview-player", pickVideo: "#zharf-v2v-pick-video", progress: "#zharf-v2v-progress",
     duration: "#zharf-v2v-duration",
     resolution: "#zharf-v2v-resolution",
     audio: "#zharf-v2v-audio",
@@ -171,31 +172,31 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     video.src = url;
   });
   const uploadVideo = async (session, file) => {
-    const reservation = await callArmexApi(session, "", {
-      action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size,
-    });
-    if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) {
-      throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
-    }
-    const response = await fetch("/api/video-video-upload", {
-      method: "POST",
-      headers: {
-        apikey: supabase.supabaseKey,
-        authorization: "Bearer " + session.access_token,
-        "x-lokal-upload-bucket": reservation.bucket,
-        "x-lokal-upload-path": reservation.path,
-        "x-lokal-upload-token": reservation.token,
-        "x-lokal-upload-size": String(file.size),
-        "content-type": file.type,
-      },
-      body: file,
-      cache: "no-store",
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.success !== true || result.uploaded !== true) {
+    const reservation = await callArmexApi(session, "", { action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size });
+    if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
+    setStatus("در حال ارسال ویدئو به فضای امن LOKAL…");
+    const response = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/video-video-upload"); xhr.timeout = 90000;
+      xhr.setRequestHeader("apikey", supabase.supabaseKey);
+      xhr.setRequestHeader("authorization", "Bearer " + session.access_token);
+      xhr.setRequestHeader("x-lokal-upload-bucket", reservation.bucket);
+      xhr.setRequestHeader("x-lokal-upload-path", reservation.path);
+      xhr.setRequestHeader("x-lokal-upload-token", reservation.token);
+      xhr.setRequestHeader("x-lokal-upload-size", String(file.size));
+      xhr.setRequestHeader("content-type", file.type);
+      xhr.upload.onprogress = (event) => { if (event.lengthComputable) setStatus("در حال ارسال ویدئو… " + Math.round(event.loaded / event.total * 100).toLocaleString("fa-IR") + "٪"); };
+      xhr.onload = () => { let payload = {}; try { payload = JSON.parse(xhr.responseText || "{}"); } catch {} resolve({ ok: xhr.status >= 200 && xhr.status < 300, payload }); };
+      xhr.onerror = () => reject(new Error("ارتباط هنگام آپلود قطع شد؛ فایل کامل ارسال نشد."));
+      xhr.ontimeout = () => reject(new Error("آپلود بیش از ۹۰ ثانیه طول کشید و متوقف شد؛ اتصال اینترنت را بررسی کن."));
+      xhr.onabort = () => reject(new Error("آپلود ویدئو لغو شد."));
+      xhr.send(file);
+    }).catch(async (error) => { await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {}); throw error; });
+    if (!response.ok || response.payload.success !== true || response.payload.uploaded !== true) {
       await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {});
-      throw new Error(result.error || "آپلود امن ویدئو ناموفق بود.");
+      throw new Error(response.payload.error || "آپلود امن ویدئو ناموفق بود.");
     }
+    setStatus("آپلود کامل شد؛ در حال ثبت درخواست ویرایش…");
     return reservation.path;
   };
   const showOutput = (job) => {
@@ -355,12 +356,22 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   $(ui.resolution)?.addEventListener("change", renderPrice);
   $(ui.audio)?.addEventListener("change", renderPrice);
   $(ui.button)?.addEventListener("click", () => void submit());
+  $(ui.pickVideo)?.addEventListener("click", () => $(ui.video)?.click());
   $(ui.video)?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     durationSeconds = 0;
     durationExact = 0;
     const name = $(ui.videoName);
     if (name) name.textContent = file ? file.name + " · " + format(file.size / 1024) + " کیلوبایت" : "ویدئویی انتخاب نشده است.";
+    const preview = $(ui.preview), player = $(ui.previewPlayer);
+    if (player) {
+      if (player.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+      player.removeAttribute("src"); delete player.dataset.objectUrl;
+      if (file && file.type === "video/mp4" && file.size > 0 && file.size <= MAX_VIDEO_BYTES) {
+        const objectUrl = URL.createObjectURL(file); player.src = objectUrl; player.dataset.objectUrl = objectUrl;
+        if (preview) preview.hidden = false;
+      } else if (preview) preview.hidden = true;
+    }
     if (!file) { renderPrice(); return; }
     if (file.type !== "video/mp4" || file.size <= 0 || file.size > MAX_VIDEO_BYTES) {
       setStatus("فقط ویدئوی MP4 تا سقف ۵۰ مگابایت پشتیبانی می‌شود.", true);
