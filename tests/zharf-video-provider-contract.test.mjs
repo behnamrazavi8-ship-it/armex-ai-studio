@@ -161,6 +161,12 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 });
 
 
+test("Zharf recent video recovery includes V2V jobs so pending Seedance edits can be restored", () => {
+  assert.match(api, /\["t2v", "v2v"\]\.includes\(modelType\(String\(row\.model \|\| ""\)\)\)/);
+  assert.match(api, /action === "zharf_video_recent"/);
+  assert.match(api, /request_id: row\.request_id/);
+});
+
 test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
   assert.match(catalogModule, /seedance-2-5-video-edit/);
   assert.match(api, /message:\s*prompt,\s*video:\s*videoUrl/);
