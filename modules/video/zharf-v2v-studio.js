@@ -12,6 +12,10 @@ const ceilDecimalProduct = (value, multiplier) => {
   return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
 };
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const withTimeout = (promise, ms, message) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(message)), ms);
+  Promise.resolve(promise).then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+});
 
 export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }) {
   const ui = {
@@ -344,7 +348,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const requestId = crypto.randomUUID();
       const pending = { requestId, jobId: "", model: model.id, prompt, durationSeconds, resolution, audio, inputVideoPath, acceptedPriceToman: estimatedTotal, startedAt: Date.now() };
       savePending(session.user.id, pending);
-      const result = await callArmexApi(session, "", {
+      const result = await withTimeout(callArmexApi(session, "", {
         action: "create_zharf_video",
         request_id: requestId,
         model: model.id,
@@ -354,7 +358,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         resolution,
         audio,
         input_video_path: inputVideoPath,
-      });
+      }), 90000, "پاسخ ثبت درخواست از سرور بیش از ۹۰ ثانیه طول کشید؛ وضعیت همان درخواست در حال بازیابی است.");
       if (!result.success || !result.job?.id) {
         const error = new Error(result.error || "ثبت درخواست V2V ناموفق بود.");
         if (result.status) error.status = result.status;
@@ -375,8 +379,24 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       }
       const unresolved = readPending(session?.user?.id || "");
       if (unresolved && !unresolved.jobId) {
-        setMediaProcessing(false);
-        setStatus("پاسخ ثبت درخواست از سرور دریافت نشد؛ وضعیت همان درخواست باید بررسی شود. برای جلوگیری از ثبت و کسر اعتبار تکراری، دوباره ارسال نکن.", true);
+        let recovered = null;
+        try {
+          const recent = await callArmexApi(session, "?action=zharf_video_recent");
+          if (recent?.success && Array.isArray(recent.jobs)) {
+            recovered = recent.jobs.find((job) => job.request_id === unresolved.requestId || job.id === unresolved.jobId) || null;
+          }
+        } catch { /* keep the original pending request protected if reconciliation is unavailable */ }
+        if (recovered?.id) {
+          unresolved.jobId = recovered.id;
+          savePending(session.user.id, unresolved);
+          setMediaProcessing(true);
+          setStatus("درخواست ثبت‌شده در سرور پیدا شد؛ همان Job در حال پیگیری است.");
+          button.disabled = true;
+          void poll(recovered.id, session, unresolved.startedAt || unresolved.savedAt);
+          return;
+        }
+        setMediaProcessing(true);
+        setStatus("پاسخ ثبت درخواست از سرور هنوز دریافت نشده است؛ افکت پردازش فعال می‌ماند و وضعیت همان درخواست دوباره بررسی می‌شود. برای جلوگیری از کسر اعتبار تکراری، دوباره ارسال نکن.", true);
         button.disabled = true;
       } else {
         setMediaProcessing(false);
