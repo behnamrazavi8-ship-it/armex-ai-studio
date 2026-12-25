@@ -30,6 +30,7 @@ on:
       - "tests/alpha-video-reconciliation.test.mjs"
       - "tests/zharf-video-provider-contract.test.mjs"
       - "tests/zharf-video-catalog.test.mjs"
+      - "tests/zharf-video-provider-contract.test.mjs"
       - "tests/zharf-image-catalog.test.mjs"
       - "tests/zharf-image-model-expansion.test.mjs"
       - "tests/alpha-video-local-storage.integration.ts"
