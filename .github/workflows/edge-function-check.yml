@@ -102,6 +102,7 @@ on:
       - ".github/workflows/edge-function-check.yml"
       - "supabase/functions/armex-api/**"
       - "supabase/functions/_shared/**"
+      - "tests/zharf-video-provider-contract.test.mjs"
       - "tests/zharf-video-catalog.test.mjs"
       - "tests/zharf-source-media-recovery.test.mjs"
       - "supabase/functions/prompt-understanding-glm/**"
