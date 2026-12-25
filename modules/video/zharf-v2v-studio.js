@@ -234,6 +234,37 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       onStatus: setStatus,
     });
   };
+  let pendingRecoveryActive = false;
+  const recoverPendingRequest = async (session, pending) => {
+    if (!pending?.requestId || pendingRecoveryActive) return;
+    pendingRecoveryActive = true;
+    const started = Date.now();
+    const maxWait = 15 * 60 * 1000;
+    try {
+      while (Date.now() - started < maxWait) {
+        try {
+          const recent = await callArmexApi(session, "?action=zharf_video_recent");
+          const match = recent?.success && Array.isArray(recent.jobs)
+            ? recent.jobs.find((job) => job.request_id === pending.requestId && job.model === "seedance-2-5-video-edit")
+            : null;
+          if (match?.id) {
+            const restored = { ...pending, jobId: match.id, model: match.model };
+            savePending(session.user.id, restored);
+            setMediaProcessing(true, match.progress_percent ?? null);
+            setStatus("درخواست قبلی در سرور پیدا شد؛ وضعیت و خروجی همان درخواست در حال دریافت است.");
+            const button = $(ui.button); if (button) button.disabled = true;
+            await poll(match.id, session, pending.startedAt || pending.savedAt);
+            return;
+          }
+          setStatus("در حال جست‌وجوی همان درخواست در سرور؛ درخواست جدید ارسال نمی‌شود و اعتبار دوباره رزرو نخواهد شد.");
+        } catch (error) {
+          setStatus(String(error?.message || "ارتباط با سرور برای بازیابی همان درخواست برقرار نشد؛ تلاش مجدد ادامه دارد."), true);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 8000));
+      }
+      setStatus("هنوز پاسخ قطعی همان درخواست از سرور نرسیده است. درخواست جدید مسدود مانده تا از کسر اعتبار تکراری جلوگیری شود؛ بعداً همین استودیو را دوباره باز کن.", true);
+    } finally { pendingRecoveryActive = false; }
+  };
   const poll = async (jobId, session, startedAt = null) => {
     if (activePolls.has(jobId)) return;
     activePolls.add(jobId);
@@ -306,8 +337,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           setStatus("درخواست قبلی هنوز تعیین تکلیف نشده؛ فقط همان Job پیگیری می‌شود و درخواست تازه‌ای ارسال نخواهد شد.");
           void poll(existingPending.jobId, session, existingPending.startedAt || existingPending.savedAt);
         } else {
-          setMediaProcessing(false);
-          setStatus("درخواست قبلی هنوز پاسخ قطعی ثبت دریافت نکرده است؛ برای جلوگیری از کسر اعتبار تکراری، درخواست تازه غیرفعال است و باید همان درخواست از سرور تعیین تکلیف شود.", true);
+          setMediaProcessing(true);
+          setStatus("پاسخ ثبت درخواست هنوز دریافت نشده؛ در حال بازیابی همان درخواست از سرور…");
+          void recoverPendingRequest(session, existingPending);
         }
         return;
       }
@@ -396,8 +428,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           return;
         }
         setMediaProcessing(true);
-        setStatus("پاسخ ثبت درخواست از سرور هنوز دریافت نشده است؛ افکت پردازش فعال می‌ماند و وضعیت همان درخواست دوباره بررسی می‌شود. برای جلوگیری از کسر اعتبار تکراری، دوباره ارسال نکن.", true);
+        setStatus("پاسخ ثبت درخواست هنوز قطعی نیست؛ بازیابی همان درخواست ادامه پیدا می‌کند. درخواست تکراری ارسال نکن.", true);
         button.disabled = true;
+        void recoverPendingRequest(session, unresolved);
       } else {
         setMediaProcessing(false);
         setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
@@ -502,7 +535,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         }
         if (pending?.requestId) {
           const button = $(ui.button); if (button) button.disabled = true;
-          setStatus("درخواست قبلی ثبت شده اما هنوز رکورد قابل‌بازیابی از سرور دریافت نشده است. ممکن است ثبت درخواست یا پاسخ ژرف بلاتکلیف مانده باشد؛ درخواست تازه غیرفعال است تا وضعیت اعتبار و Job مشخص شود. دوباره ارسال نکن.", true);
+          setMediaProcessing(true);
+          setStatus("درخواست قبلی هنوز در حال ثبت یا بازیابی است؛ همان شناسه به‌صورت خودکار از سرور پیگیری می‌شود.");
+          void recoverPendingRequest(session, pending);
           return;
         }
       }
