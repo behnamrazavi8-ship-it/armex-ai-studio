@@ -513,9 +513,9 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
   assert.match(api, /zharf_reconciliation_required/);
 });
 
-test("Zharf V2V maps the UI instruction to Seedance's required message field", () => {
-  assert.match(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
-  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
+test("Zharf V2V maps the UI instruction to Seedance's required prompt field", () => {
+  assert.match(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
+  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
 });
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
