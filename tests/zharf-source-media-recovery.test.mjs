@@ -29,6 +29,9 @@ test("V2V shows the source video and its top-down processing overlay", () => {
   assert.match(v2v, /finishConfirmedTerminal/);
   assert.match(v2v, /refund_confirmed !== true/);
   assert.match(v2v, /فعلاً مدل تأییدشده‌ای برای ویرایش واقعی ویدئو/);
+  assert.match(v2v, /قیمت نهایی پس از تأیید مدل نمایش داده می‌شود/);
+  assert.match(v2v, /قیمت نهایی · /);
+  assert.doesNotMatch(v2v, /قیمت تأمین‌کننده|قیمت ژرف|هزینهٔ ژرف/);
 });
 test("I2V shows the source image and prevents duplicate pending submissions", () => {
   assert.match(html, /id="zharf-i2v-preview"/);

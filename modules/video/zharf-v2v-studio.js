@@ -144,9 +144,10 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const button = $(ui.button);
     if (!target) return;
     if (!model) {
-      target.textContent = "فعلاً مدل تأییدشده‌ای برای ویرایش واقعی ویدئو در ژرف متصل نیست؛ برای جلوگیری از کسر اعتبار، ثبت درخواست غیرفعال است.";
+      target.textContent = "قیمت نهایی پس از تأیید مدل نمایش داده می‌شود.";
       delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
+      setStatus("فعلاً مدل تأییدشده‌ای برای ویرایش واقعی ویدئو در ژرف متصل نیست؛ ثبت درخواست برای جلوگیری از کسر اعتبار غیرفعال است.", true);
       return;
     }
     if (!rate) {
@@ -158,9 +159,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (!durationSeconds) {
       const minSourceDuration = Number(model.source_duration_min_seconds);
       const maxSourceDuration = Number(model.source_duration_max_seconds);
-      target.textContent = Number.isSafeInteger(minSourceDuration) && Number.isSafeInteger(maxSourceDuration)
-        ? "ویدئوی MP4 بین " + minSourceDuration.toLocaleString("fa-IR") + " تا " + maxSourceDuration.toLocaleString("fa-IR") + " ثانیه را انتخاب کن تا قیمت دقیق محاسبه شود."
-        : "محدودهٔ مدت ورودی در کاتالوگ قابل تأیید نیست؛ قیمت‌گذاری غیرفعال است.";
+      target.textContent = "مدت ویدئو را انتخاب کن تا قیمت نهایی نمایش داده شود.";
       delete target.dataset.acceptedPriceToman;
       if (button) button.disabled = true;
       return;
@@ -172,7 +171,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (button) button.disabled = true;
       return;
     }
-    target.textContent = "قیمت نهایی LOKAL برای این ویدئو: " + format(quote.price_toman) + " تومان";
+    target.textContent = "قیمت نهایی · " + durationSeconds.toLocaleString("fa-IR") + " ثانیه · " + resolution + " : " + format(quote.price_toman) + " تومان";
     target.dataset.acceptedPriceToman = String(quote.price_toman);
     if (button) button.disabled = false;
   };
