@@ -47,17 +47,34 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let durationSeconds = 0;
   let durationExact = 0;
 
+  const setMediaProcessing = (active, percent = null) => {
+    const preview = $(ui.preview);
+    const overlay = preview?.querySelector("#zharf-v2v-processing-overlay");
+    if (!preview || !overlay) return;
+    preview.classList.toggle("is-processing", active);
+    preview.classList.toggle("is-indeterminate", active && percent == null);
+    overlay.hidden = !active;
+    if (!active) {
+      preview.style.removeProperty("--video-reveal");
+      overlay.style.removeProperty("--video-reveal");
+      overlay.style.animation = "none";
+      void overlay.offsetWidth;
+      overlay.style.animation = "";
+      return;
+    }
+    const value = Number(percent);
+    if (percent !== null && Number.isFinite(value) && value >= 0 && value <= 100) {
+      preview.classList.remove("is-indeterminate");
+      preview.style.setProperty("--video-reveal", Math.max(0, Math.min(99, value)) + "%");
+    } else {
+      preview.style.removeProperty("--video-reveal");
+    }
+  };
   const setStatus = (message, error = false) => {
     const node = $(ui.status);
     if (!node) return;
     node.textContent = message;
     node.classList.toggle("error", error);
-    const panel = $(ui.progress);
-    if (panel && /درخواست ثبت شد؛ در حال پیگیری وضعیت|در حال ویرایش ویدئو؛ وضعیت|در حال بررسی وضعیت درخواست/.test(message) && !error) {
-      panel.hidden = false;
-      const caption = panel.querySelector("[data-tactical-caption]");
-      if (caption) caption.textContent = message;
-    } else if (panel && /ذخیره شد|ناموفق بود|لغو شد|منقضی شد/.test(message)) panel.hidden = true;
   };
   const currentSession = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -242,10 +259,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const job = result.job;
           checkedStatusOnce = true;
           if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
+            setMediaProcessing(false);
             setStatus(job.message || "درخواست V2V بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ درخواست تازه‌ای ارسال نکن.", true);
             return;
           }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
+          const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
+          setMediaProcessing(!terminal, Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
             : mismatch
@@ -278,10 +298,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       const existingPending = readPending(session.user.id);
       if (existingPending) {
         if (existingPending.jobId) {
+          setMediaProcessing(true);
           setStatus("درخواست قبلی هنوز تعیین تکلیف نشده؛ فقط همان Job پیگیری می‌شود و درخواست تازه‌ای ارسال نخواهد شد.");
           void poll(existingPending.jobId, session, existingPending.startedAt || existingPending.savedAt);
         } else {
-          setStatus("درخواست قبلی V2V با شناسه امن ذخیره شده اما Job قابل تأیید نیست؛ درخواست تازه غیرفعال است و نیاز به بررسی سروری دارد.", true);
+          setMediaProcessing(false);
+          setStatus("درخواست قبلی هنوز پاسخ قطعی ثبت دریافت نکرده است؛ برای جلوگیری از کسر اعتبار تکراری، درخواست تازه غیرفعال است و باید همان درخواست از سرور تعیین تکلیف شود.", true);
         }
         return;
       }
@@ -316,6 +338,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         renderPrice();
         throw new Error("تعرفه از زمان نمایش به‌روزرسانی شده است؛ قیمت جدید را بررسی کن و دوباره دکمهٔ ویرایش را بزن.");
       }
+      setMediaProcessing(true);
       setStatus("در حال آپلود امن و ثبت درخواست…");
       const inputVideoPath = await uploadVideo(session, file);
       const requestId = crypto.randomUUID();
@@ -339,6 +362,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       }
       pending.jobId = result.job.id;
       savePending(session.user.id, pending);
+      setMediaProcessing(true);
       setStatus("درخواست ثبت شد؛ در حال پیگیری وضعیت…");
       await poll(result.job.id, session, pending.startedAt);
     } catch (error) {
@@ -349,8 +373,16 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         clearPending(session?.user?.id || "");
         try { await loadCatalog(); renderPrice(); } catch { /* retain the explicit no-reservation warning */ }
       }
-      setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
-      button.disabled = false;
+      const unresolved = readPending(session?.user?.id || "");
+      if (unresolved && !unresolved.jobId) {
+        setMediaProcessing(false);
+        setStatus("پاسخ ثبت درخواست از سرور دریافت نشد؛ وضعیت همان درخواست باید بررسی شود. برای جلوگیری از ثبت و کسر اعتبار تکراری، دوباره ارسال نکن.", true);
+        button.disabled = true;
+      } else {
+        setMediaProcessing(false);
+        setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
+        button.disabled = false;
+      }
       if (error?.status === 402) {
         const walletLink = document.querySelector('[data-page="wallet"]');
         if (walletLink) walletLink.click();
