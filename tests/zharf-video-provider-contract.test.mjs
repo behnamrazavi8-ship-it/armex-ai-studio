@@ -167,16 +167,20 @@ test("Zharf recent video recovery includes V2V jobs so pending Seedance edits ca
   assert.match(api, /request_id: row\.request_id/);
 });
 
-test("Zharf V2V uses the live Seedance 2.5 Video Edit model and source-video URL", () => {
-  assert.match(catalogModule, /seedance-2-5-video-edit/);
+test("Zharf V2V uses only the verified Gemini Omni and Grok video-edit models", () => {
+  assert.match(catalogModule, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(catalogModule, /grok-imagine-video-edit/);
+  assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
   assert.match(api, /model, prompt, video:\s*videoUrl/);
   assert.doesNotMatch(api, /message:\s*prompt,\s*video:\s*videoUrl/);
   assert.match(api, /input_video_path/);
-  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
+  assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
   assert.match(api, /validateVideoSelection\(found/);
   assert.match(api, /createSignedUploadUrl/);
   assert.match(api, /resolution/);
-  assert.match(api, /audio/);
+  assert.match(api, /modelSupportsAudio/);
+  assert.match(api, /require_audio: isV2V && Object\\.prototype\\.hasOwnProperty\\.call\\(params, "audio"\\)/);
   assert.match(index, /zharf_video_upload/);
   assert.match(index, /zharf_video_delete_upload/);
 });
@@ -215,7 +219,8 @@ test("video duration bounds are centralized by model and no longer duplicated in
   assert.match(catalogModule, /"seedance-2-5-flash-text-to-video-basic": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
   assert.match(catalogModule, /"wan-2-7-pro-image-to-video": \{ min: 5, max: 15 \}/);
-  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
+  assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
   assert.match(catalogModule, /durationBoundsForModel/);
   assert.doesNotMatch(api, /const minDuration|const maxDuration/);
 });
@@ -513,7 +518,7 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
   assert.match(api, /zharf_reconciliation_required/);
 });
 
-test("Zharf V2V maps the UI instruction to Seedance's required prompt field", () => {
+test("Zharf V2V maps the UI instruction to the provider prompt and video fields", () => {
   assert.match(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
   assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
 });
@@ -624,7 +629,8 @@ test("I2V and V2V duration bounds are read from the canonical model contracts", 
   assert.match(catalogModule, /"kling-v4-flash-image-to-video": \{ min: 3, max: 20 \}/);
   assert.match(catalogModule, /"seedance-2-5-flash-image-to-video-basic": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /"minimax-h3-hyper-image-to-video": \{ min: 4, max: 15 \}/);
-  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
+  assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
   assert.match(api, /validateVideoSelection\(found/);
 });
 
