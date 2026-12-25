@@ -9,7 +9,7 @@ const [html, api, v2v, i2v] = await Promise.all([
   readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
 ]);
 test("Zharf recent recovery includes T2V, V2V, and I2V jobs while V2V sends prompt", () => {
-  assert.match(api, /model, prompt, \.\.\.\(model === "grok-imagine-video-edit" \? \{ video_url: videoUrl \} : \{ video: videoUrl \}\)/);
+  assert.match(api, /model, prompt, \.\.\.\(model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}\)/);
   assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
   assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
   assert.match(i2v, /const t2vRecentJobs = recent\.jobs\.filter/);
@@ -55,7 +55,7 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
   assert.match(i2v, /progressFromServerStage/);
   assert.match(i2v, /const reported = job\?\.progress_percent/);
   assert.doesNotMatch(i2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
-  assert.match(i2v, /const latestSaved = imageJobs\.find/);
+  assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(i2v, /showOutput\(config, restored\.job, latestSaved\)/);
   assert.match(html, /\.zharf-i2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
@@ -79,7 +79,7 @@ test("V2V recent history returns signed private output links and renders saved c
   assert.match(v2v, /const renderRecentHistory = \(jobs\) =>/);
   assert.match(v2v, /const loadRecentHistory = async \(session\) =>/);
   assert.match(v2v, /await loadRecentHistory\(session\)/);
-  assert.match(v2v, /خروجی‌های ذخیره‌شدهٔ قبلی/);
+  assert.match(v2v, /ویدئوهای ذخیره‌شده/);
   assert.match(v2v, /const latestSaved = recent\.jobs\.find/);
   assert.match(v2v, /showOutput\(latestSaved\)/);
   assert.doesNotMatch(v2v, /پخش \/ دانلود/);
