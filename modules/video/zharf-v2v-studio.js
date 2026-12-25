@@ -113,6 +113,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([
     "gemini-omni-flash-1-1-video-edit",
     "grok-imagine-video-edit",
+    "flux-video-edit",
   ]);
   const models = () => (catalog?.models || []).filter((model) =>
     model.type === "v2v" && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(model.id)
