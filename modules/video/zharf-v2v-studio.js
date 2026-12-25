@@ -74,6 +74,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       preview.style.removeProperty("--video-reveal");
     }
   };
+  const progressFromServerStage = (job) => {
+    const reported = job?.progress_percent;
+    if (reported !== null && reported !== undefined && Number.isFinite(Number(reported))) return Math.max(0, Math.min(100, Number(reported)));
+    const milestones = { provider_check:8, submitting:8, provider_processing:45, processing:45, provider_ready:68, downloading:82, saving:93, finalizing:98, completed:100 };
+    const key = String(job?.progress_stage || job?.status || "");
+    return Object.prototype.hasOwnProperty.call(milestones, key) ? milestones[key] : null;
+  };
   const setStatus = (message, error = false) => {
     const node = $(ui.status);
     if (!node) return;
@@ -250,7 +257,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           if (match?.id) {
             const restored = { ...pending, jobId: match.id, model: match.model };
             savePending(session.user.id, restored);
-            setMediaProcessing(true, match.progress_percent ?? null);
+            setMediaProcessing(true, progressFromServerStage(match));
             setStatus("درخواست قبلی در سرور پیدا شد؛ وضعیت و خروجی همان درخواست در حال دریافت است.");
             const button = $(ui.button); if (button) button.disabled = true;
             await poll(match.id, session, pending.startedAt || pending.savedAt);
@@ -300,7 +307,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
-          setMediaProcessing(!terminal, job.progress_percent !== null && job.progress_percent !== undefined && Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
+          setMediaProcessing(!terminal, progressFromServerStage(job));
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
             : mismatch
