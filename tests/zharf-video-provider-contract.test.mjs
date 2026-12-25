@@ -177,7 +177,7 @@ test("Zharf V2V uses only verified Gemini Omni, Grok and FLUX edit models", () =
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
-  assert.match(api, /model, prompt, video:\s*videoUrl/);
+  assert.match(api, /model === "grok-imagine-video-edit" \? \{ video_url: videoUrl \} : \{ video: videoUrl \}/);
   assert.match(api, /input_video_path/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
@@ -524,6 +524,15 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
   assert.match(api, /zharf_reconciliation_required/);
 });
 
+test("V2V stale local recovery locks are released only after active and recent server checks confirm absence", async () => {
+  const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studio, /Promise\.all\(\[\s*callArmexApi\(session, "\?action=zharf_video_active"\),\s*callArmexApi\(session, "\?action=zharf_video_recent"\)/);
+  assert.match(studio, /const confirmedAbsent = active\?\.success === true/);
+  assert.match(studio, /!active\.jobs\.some\(\(job\) => job\.request_id === pending\.requestId\)/);
+  assert.match(studio, /!recent\.jobs\.some\(\(job\) => job\.request_id === pending\.requestId\)/);
+  assert.match(studio, /Date\.now\(\) - pendingSince >= 15 \* 60 \* 1000/);
+  assert.match(studio, /clearPending\(session\.user\.id\)/);
+});
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
   assert.ok(api.includes('model === "grok-imagine-video-edit" ? { video_url: videoUrl } : { video: videoUrl }'));
   assert.ok(api.includes('prompt, ...(model === "grok-imagine-video-edit"'));
