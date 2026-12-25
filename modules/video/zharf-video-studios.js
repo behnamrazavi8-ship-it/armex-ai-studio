@@ -309,6 +309,51 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       onStatus: (message, error = false) => setStatus(config, message, error),
     });
   };
+  const progressFromServerStage = (job) => {
+    const reported = job?.progress_percent;
+    if (reported !== null && reported !== undefined && Number.isFinite(Number(reported))) {
+      return Math.max(0, Math.min(100, Number(reported)));
+    }
+    const milestones = {
+      provider_check: 8,
+      submitting: 8,
+      provider_processing: 45,
+      processing: 45,
+      provider_ready: 68,
+      downloading: 82,
+      saving: 93,
+      finalizing: 98,
+      completed: 100,
+    };
+    return Object.prototype.hasOwnProperty.call(milestones, String(job?.progress_stage || job?.status || ""))
+      ? milestones[String(job?.progress_stage || job?.status)]
+      : null;
+  };
+  const recoverPendingJob = async (config, session, type, pending) => {
+    if (!pending?.requestId) return;
+    const started = Date.now();
+    while (Date.now() - started < 15 * 60 * 1000) {
+      try {
+        const recent = await callArmexApi(session, "?action=zharf_video_recent");
+        const match = recent?.success && Array.isArray(recent.jobs)
+          ? recent.jobs.find((job) => job.request_id === pending.requestId && job.model === pending.model)
+          : null;
+        if (match?.id) {
+          const restored = { ...pending, jobId: match.id };
+          savePending(session.user.id, type, restored);
+          setMediaProcessing(config, true, progressFromServerStage(match));
+          setStatus(config, "درخواست قبلی در سرور پیدا شد؛ همان Job در حال پیگیری است.");
+          await poll(config, match.id, session, type, pending.startedAt || pending.savedAt);
+          return;
+        }
+        setStatus(config, "در حال بازیابی همان درخواست از سرور؛ درخواست تازه‌ای ارسال نمی‌شود.");
+      } catch (error) {
+        setStatus(config, String(error?.message || "بازیابی درخواست قبلی ناموفق بود؛ تلاش مجدد ادامه دارد."), true);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 8000));
+    }
+    setStatus(config, "نتیجهٔ ثبت همان درخواست هنوز از سرور دریافت نشده است؛ درخواست جدید تا تعیین تکلیف اعتبار مسدود می‌ماند.", true);
+  };
   const poll = async (config, jobId, session, type, startedAt = null) => {
     const pollKey = type + ":" + jobId;
     if (activePolls.has(pollKey)) return;
@@ -363,7 +408,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
           if (type === "i2v") {
             const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
-            setMediaProcessing(config, !terminal, job.progress_percent !== null && job.progress_percent !== undefined && Number.isFinite(Number(job.progress_percent)) ? Number(job.progress_percent) : null);
+            setMediaProcessing(config, !terminal, progressFromServerStage(job));
           }
           const statusMessage = job.needs_manual_review === true && job.message
             ? job.message
@@ -436,8 +481,9 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             setStatus(config, "درخواست قبلی هنوز تعیین تکلیف نشده؛ همان Job پیگیری می‌شود و درخواست تازه‌ای ارسال نخواهد شد.");
             void poll(config, previousPending.jobId, session, "i2v", previousPending.startedAt || previousPending.savedAt);
           } else {
-            setMediaProcessing(config, true);
-            setStatus(config, "پاسخ ثبت درخواست قبلی هنوز مشخص نیست؛ برای جلوگیری از تولید یا کسر اعتبار تکراری، درخواست تازه غیرفعال است و همان درخواست باید از سرور تعیین تکلیف شود.", true);
+            setMediaProcessing(config, true, progressFromServerStage(previousPending));
+            setStatus(config, "پاسخ ثبت درخواست قبلی هنوز قطعی نیست؛ بازیابی همان درخواست از سرور ادامه پیدا می‌کند.");
+            void recoverPendingJob(config, session, "i2v", previousPending);
           }
           return;
         }
