@@ -49,7 +49,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       if (type !== "t2v" && modelSelect && value.model && [...modelSelect.options].some((option) => option.value === String(value.model))) {
         modelSelect.value = String(value.model);
       }
-      renderStudio(config, type);
+      renderStudio(config, type, type === "t2v");
       for (const [selector, selected] of [[config.duration,value.duration],[config.ratio,value.ratio],[config.resolution,value.resolution]]) {
         const target = $(selector);
         if (target && selected && [...target.options].some((option) => option.value === String(selected))) target.value = String(selected);
@@ -76,7 +76,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     i2v: { model:"#zharf-i2v-model",duration:"#zharf-i2v-duration",ratio:"#zharf-i2v-ratio",resolution:"#zharf-i2v-resolution",price:"#zharf-i2v-price",image:"#zharf-i2v-image",imageName:"#zharf-i2v-image-name",prompt:"#zharf-i2v-prompt",button:"#zharf-i2v-generate",status:"#zharf-i2v-status",output:"#zharf-i2v-output" },
     t2v: { model:"#zharf-t2v-model",duration:"#zharf-t2v-duration",ratio:"#zharf-t2v-ratio",resolution:"#zharf-t2v-resolution",price:"#zharf-t2v-price",prompt:"#zharf-t2v-prompt",button:"#zharf-t2v-generate",status:"#zharf-t2v-status",progress:"#zharf-t2v-progress",output:"#zharf-t2v-output" },
   };
-  const modelsFor = (type) => (catalog?.models || []).filter((model) => model.type === type);
+  const modelsFor = (type) => {
+    const models = (catalog?.models || []).filter((model) => model.type === type);
+    return type === "t2v"
+      ? models.sort((a, b) => Number(b.id === "minimax-h3-hyper-text-to-video") - Number(a.id === "minimax-h3-hyper-text-to-video"))
+      : models;
+  };
   const setStatus = (config, message, error = false) => {
     const target = $(config.status);
     if (!target) return;
