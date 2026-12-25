@@ -170,12 +170,14 @@ test("Zharf recent video recovery includes V2V jobs so pending Seedance edits ca
 test("Zharf V2V uses only the verified Gemini Omni and Grok video-edit models", () => {
   assert.match(catalogModule, /gemini-omni-flash-1-1-video-edit/);
   assert.match(catalogModule, /grok-imagine-video-edit/);
+  assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
   assert.match(api, /model, prompt, video:\s*videoUrl/);
   assert.doesNotMatch(api, /message:\s*prompt,\s*video:\s*videoUrl/);
   assert.match(api, /input_video_path/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
+  assert.match(catalogModule, /"flux-video-edit": \\{ min: 1, max: 15 \\}/);
   assert.match(api, /validateVideoSelection\(found/);
   assert.match(api, /createSignedUploadUrl/);
   assert.match(api, /resolution/);
