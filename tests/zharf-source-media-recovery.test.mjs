@@ -48,6 +48,8 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
   assert.match(v2v, /return null;/);
   assert.doesNotMatch(v2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(v2v, /progressStageMessage/);
+  assert.match(v2v, /setTimeout\(resolve, 8000\)/);
+  assert.match(v2v, /پیشرفت واقعی/);
   assert.match(html, /\.v2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(html, /@keyframes v2v-processing-scan/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-visual[^}]*max-width:560px/);
@@ -99,8 +101,9 @@ test("I2V and V2V keep saved videos in a dedicated panel below the unchanged gen
   assert.match(v2v, /zharf-saved-video-player/);
 });
 test("I2V and V2V processing scan moves only downward", () => {
-  assert.match(html, /animation:v2v-processing-scan 2\.4s linear infinite/);
-  assert.doesNotMatch(html, /v2v-processing-scan 2\.4s ease-in-out/);
+  assert.match(html, /animation:v2v-processing-scan 2\.4s ease-in-out infinite/);
+  assert.match(html, /@keyframes v2v-processing-scan\{from\{transform:translateY\(0\)\}to\{transform:translateY\(555%\)\}\}/);
+  assert.doesNotMatch(html, /v2v-processing-scan 2\.4s alternate/);
 });
 test("Gemini and Grok V2V receive video_url while FLUX keeps its video field", () => {
   assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
