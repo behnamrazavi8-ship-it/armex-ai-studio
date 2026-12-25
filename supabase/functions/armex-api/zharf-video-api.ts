@@ -933,8 +933,12 @@ export async function handleZharfVideoApi(
     // provider's upper ceiling, not the charge for the selected duration.
     // The returned estimate matches the wallet debit; compare that estimate only.
     // Keep ceiling protection for all other model/duration combinations.
-    const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman ||
-      (!(isT2V && duration === 5) && maximumProviderCostToman > acceptedProviderCostToman);
+    // The catalog estimate is the accepted quote basis. max_cost_zharf is a
+    // provider-side ceiling, not the expected charge; comparing that broad ceiling
+    // with the accepted quote can cancel valid V2V jobs even when the estimate fits.
+    // The final provider cost is reconciled during settlement with the existing
+    // wallet/billing-review safeguards.
+    const exceedsAcceptedQuote = estimatedProviderCostToman > acceptedProviderCostToman;
     if (exceedsAcceptedQuote) {
       await db.rpc("armex_mark_zharf_video_submission", {
         p_job_id: localJobId, p_status: "submission_unknown", p_error_code: "provider_cost_exceeds_accepted_quote",
