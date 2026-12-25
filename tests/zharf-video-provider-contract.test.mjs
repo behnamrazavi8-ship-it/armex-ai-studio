@@ -248,11 +248,11 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(api, /\.eq\("user_id", userId\)/);
   assert.match(api, /createSignedUrl\(String\(local\.output_storage_path\), 3600\)/);
   assert.match(studios, /\?action=zharf_video_recent/);
-  assert.match(studios, /const completedJobs = t2vRecentJobs\.jobs\.filter/);
+  assert.match(studios, /const completedJobs = t2vRecentJobs\.filter/);
   assert.match(studios, /for \(const previous of completedJobs\)/);
   assert.match(studios, /zharf_video_status&job_id=/);
   assert.match(studios, /showOutput\(config, restored\.job, previous\)/);
-  assert.match(studios, /const ambiguousJobs = t2vRecentJobs\.jobs\.filter\(\(job\) => \["submitting", "submission_unknown"\]\.includes\(job\.status\)\)/);
+  assert.match(studios, /const ambiguousJobs = t2vRecentJobs\.filter\(\(job\) => \["submitting", "submission_unknown"\]\.includes\(job\.status\)\)/);
   assert.match(studios, /const latestAmbiguous = ambiguousJobs\[0\]/);
   assert.match(studios, /modelSelect\.value = latestAmbiguous\.model/);
   assert.match(studios, /ageMs < 15 \* 60 \* 1000/);
@@ -270,7 +270,7 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(studios, /window\.confirm\(/);
   assert.match(studios, /latestPending = \[latestAmbiguous, latestActive\]/);
   assert.match(studios, /job\.needs_manual_review === true && job\.provider_job_confirmed === false/);
-  assert.match(studios, /const activeJobs = t2vRecentJobs\.jobs\.filter\(\(job\) => job\.status === "processing"\)/);
+  assert.match(studios, /const activeJobs = t2vRecentJobs\.filter\(\(job\) => job\.status === "processing"\)/);
   assert.match(studios, /void poll\(config, latestActive\.id, session, "t2v", latestActive\.created_at\)/);
   assert.doesNotMatch(studios, /اعتبار کاتالوگ تا/);
   assert.doesNotMatch(studios, /قیمت زنده:.*در حال بررسی و رزرو اعتبار کیف پول/);
