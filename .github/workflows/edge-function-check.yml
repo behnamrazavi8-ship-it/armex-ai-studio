@@ -29,6 +29,7 @@ on:
       - "tests/video-image-upload-proxy.test.ts"
       - "tests/alpha-video-reconciliation.test.mjs"
       - "tests/zharf-video-provider-contract.test.mjs"
+      - "tests/zharf-source-media-recovery.test.mjs"
       - "tests/zharf-video-catalog.test.mjs"
       - "tests/zharf-image-catalog.test.mjs"
       - "tests/zharf-image-model-expansion.test.mjs"
@@ -102,6 +103,7 @@ on:
       - "supabase/functions/armex-api/**"
       - "supabase/functions/_shared/**"
       - "tests/zharf-video-catalog.test.mjs"
+      - "tests/zharf-source-media-recovery.test.mjs"
       - "supabase/functions/prompt-understanding-glm/**"
       - "tests/prompt-workshop-glm.test.mjs"
       - "supabase/functions/prompt-understanding-terra/**"
@@ -246,6 +248,9 @@ jobs:
 
       - name: Test Zharf video provider contract and safety gates
         run: node --test tests/zharf-video-provider-contract.test.mjs
+
+      - name: Test Zharf V2V and I2V source-media recovery overlays
+        run: node --test tests/zharf-source-media-recovery.test.mjs
 
       - name: Test canonical shared Zharf video catalog
         run: node --test tests/zharf-video-catalog.test.mjs

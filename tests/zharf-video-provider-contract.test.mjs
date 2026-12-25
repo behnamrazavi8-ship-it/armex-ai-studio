@@ -239,7 +239,7 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
   assert.match(api, /\.slice\(0, 50\)/); // completed outputs must not be evicted by newer failed/ambiguous jobs
-  assert.match(api, /modelType\(String\(row\.model \|\| ""\)\) === "t2v"/);
+  assert.match(api, /return kind === "t2v" \|\| kind === "v2v";/);
   assert.match(api, /request_id: row\.request_id/);
   assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
   assert.match(api, /needs_manual_review: needsManualReview/);
@@ -501,9 +501,9 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
   assert.match(api, /zharf_reconciliation_required/);
 });
 
-test("Zharf V2V maps the UI instruction to Seedance's required message field", () => {
-  assert.match(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
-  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
+test("Zharf V2V maps the UI instruction to Seedance's required prompt field", () => {
+  assert.match(api, /isV2V\s*\?\s*\{ model, prompt, video: videoUrl/);
+  assert.doesNotMatch(api, /isV2V\s*\?\s*\{ model, message: prompt, video: videoUrl/);
 });
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {

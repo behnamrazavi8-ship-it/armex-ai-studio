@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const root = new URL("../", import.meta.url);
+const [html, api, v2v, i2v] = await Promise.all([
+  readFile(new URL("index.html", root), "utf8"),
+  readFile(new URL("supabase/functions/armex-api/zharf-video-api.ts", root), "utf8"),
+  readFile(new URL("modules/video/zharf-v2v-studio.js", root), "utf8"),
+  readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
+]);
+test("V2V sends the prompt field and recent recovery includes V2V jobs", () => {
+  assert.match(api, /model, prompt, video: videoUrl/);
+  assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
+  assert.match(api, /return kind === "t2v" \|\| kind === "v2v";/);
+});
+test("V2V shows the source video and its top-down processing overlay", () => {
+  assert.match(html, /id="zharf-v2v-preview"/);
+  assert.match(html, /id="zharf-v2v-preview-player"/);
+  assert.match(html, /id="zharf-v2v-processing-overlay"/);
+  assert.match(v2v, /const setMediaProcessing =/);
+  assert.match(v2v, /job\.progress_percent/);
+  assert.match(v2v, /\?action=zharf_video_recent/);
+  assert.match(v2v, /withTimeout\(callArmexApi/);
+});
+test("I2V shows the source image and prevents duplicate pending submissions", () => {
+  assert.match(html, /id="zharf-i2v-preview"/);
+  assert.match(html, /id="zharf-i2v-processing-overlay"/);
+  assert.match(i2v, /const setMediaProcessing = \(config, active/);
+  assert.match(i2v, /const previousPending = readPending\(session\.user\.id, "i2v"\)/);
+  assert.match(i2v, /withTimeout\(callArmexApi/);
+  assert.match(i2v, /سامانه در حال ساخت ویدئو است/);
+});
+test("processing effect overlays the uploaded media instead of a separate status panel", () => {
+  assert.match(html, /@keyframes zharf-source-scan/);
+  assert.match(html, /\.zharf-media-preview\.is-indeterminate \.zharf-media-processing-overlay/);
+  const section = html.slice(html.indexOf('id="page-video-to-video"'), html.indexOf('id="page-text-to-video"'));
+  assert.doesNotMatch(section, /id="zharf-v2v-progress"/);
+  assert.doesNotMatch(section, /id="zharf-i2v-progress"/);
+});
