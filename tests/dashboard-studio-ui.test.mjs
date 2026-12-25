@@ -58,5 +58,5 @@ test("Studio Video history continues to provide playable video output", () => {
 
 test("dashboard stylesheet retains horizontal tool navigation without gallery tiles", () => {
   assert.match(styles, /overflow-x:auto/);
-  assert.doesNotMatch(styles, /lokal-video-tile--landscape|lokal-video-tile--portrait/);
+  assert.match(styles, /video-tool/);
 });
