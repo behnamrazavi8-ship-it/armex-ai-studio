@@ -61,7 +61,7 @@ test("I2V and V2V show one-way stage-based top-down progress without a looping s
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(i2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
-  assert.match(v2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
+  assert.match(v2v, /is-progress-active/);\n  assert.match(v2v, /is-indeterminate/);\n  assert.doesNotMatch(v2v, /provider_processing:22/);
   assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(i2v, /: stageMessageWithProgress;/);
   assert.doesNotMatch(i2v, /: stageMessageWithProgress;\s*const statusMessage[\s\S]{0,80}: stageMessageWithProgress;/);
