@@ -256,7 +256,9 @@ export const fetchZharfVideoCatalog = async ({ fetchImpl = fetch, timeoutMs = 12
     } catch (error) {
       lastError = error;
       const message = error instanceof Error ? error.message : "";
-      if (/CATALOG_SCHEMA_INVALID|CATALOG_PRICES_EXPIRED|CATALOG_PRICE_VALIDITY_UNKNOWN/.test(message)) throw error;
+      const httpStatus = Number(message.match(/^CATALOG_UNAVAILABLE_HTTP_(\d{3})$/)?.[1] || 0);
+      if ((httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429) ||
+          /CATALOG_SCHEMA_INVALID|CATALOG_PRICES_EXPIRED|CATALOG_PRICE_VALIDITY_UNKNOWN/.test(message)) throw error;
     } finally {
       clearTimeout(timer);
     }
