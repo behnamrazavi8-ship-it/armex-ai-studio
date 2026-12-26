@@ -643,7 +643,8 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             return;
           }
           setMediaProcessing(config, true);
-          setStatus(config, "پاسخ ثبت درخواست از سرور دریافت نشد؛ افکت پردازش فعال می‌ماند و درخواست تازه برای جلوگیری از کسر اعتبار تکراری غیرفعال است.", true);
+          const detail = String(error?.message || responsePayload.error || "").replace(/[\\r\\n]+/g, " ").slice(0, 180);
+          setStatus(config, "پاسخ ثبت درخواست از سرور دریافت نشد؛ درخواست تازه برای جلوگیری از کسر اعتبار تکراری غیرفعال است." + (detail ? " جزئیات خطا: " + detail : ""), true);
           button.disabled = true;
           return;
         }
