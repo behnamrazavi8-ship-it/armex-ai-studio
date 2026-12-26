@@ -258,7 +258,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   const uploadVideo = async (session, file) => {
     const reservation = await callArmexApi(session, "", { action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size });
     if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
-    const storageBase = String(supabase.supabaseUrl || "").replace(/\\/+$/, "");
+    const storageBase = String(supabase.supabaseUrl || "").replace(/\/+$/, "");
     if (!storageBase) throw new Error("نشانی فضای ذخیره‌سازی در نشست برنامه موجود نیست.");
     const encodedPath = reservation.path.split("/").map(encodeURIComponent).join("/");
     const uploadUrl = storageBase + "/storage/v1/object/upload/sign/" +
