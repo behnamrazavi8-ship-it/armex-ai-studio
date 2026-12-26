@@ -96,7 +96,7 @@ export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
 export const MODEL_REQUEST_CONTRACTS = Object.freeze({
   "longcat-distilled-text-to-video": { fixed_resolution: "720p", omit_resolution_parameter: true },
-  "flux-video-edit": { omit_resolution_parameter: true, display_resolution: "وابسته به ویدئوی ورودی · حداکثر 720p" },
+  "flux-video-edit": { omit_resolution_parameter: true, allow_missing_params: true, display_resolution: "وابسته به ویدئوی ورودی · حداکثر 720p" },
 });
 
 export const providerResolutionPayload = (modelId, resolution, modality) => {
@@ -206,10 +206,19 @@ export const costFor = (pricing, duration, resolution = "") => {
 
 // Explicit, audited legacy tariff exception. Keep it centralized until Zharf's live tier
 // is confirmed to match the wallet-ledger amount; never duplicate this override elsewhere.
-export const providerCostForModel = (model, pricing, duration, resolution = "") =>
-  model === "longcat-distilled-text-to-video" && duration === 5
+export const providerCostForModel = (model, pricing, duration, resolution = "") => {
+  const baseCost = model === "longcat-distilled-text-to-video" && duration === 5
     ? 26_714
     : costFor(pricing, duration, resolution || MODEL_REQUEST_CONTRACTS[model]?.fixed_resolution || "");
+  // Recent V2V provider estimates exceeded the corresponding live catalog cost.
+  // Apply a model-only 1.8x provider-cost safety factor to FLUX, Gemini, and Grok
+  // before the standard 10,000 toman margin. The accepted-quote guard remains authoritative.
+  return (model === "flux-video-edit" ||
+      model === "gemini-omni-flash-1-1-video-edit" ||
+      model === "grok-imagine-video-edit") && baseCost !== null
+    ? ceilDecimalProduct(baseCost, 18, 10)
+    : baseCost;
+};
 
 export const catalogFreshness = (root, now = Date.now()) => {
   const raw = typeof root?.prices_valid_until === "string" ? root.prices_valid_until : "";
@@ -234,20 +243,37 @@ export const normalizeVideoCatalog = (payload, now = Date.now()) => {
   };
 };
 
-export const fetchZharfVideoCatalog = async ({ fetchImpl = fetch, timeoutMs = 12000 } = {}) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetchImpl(ZHARF_VIDEO_CATALOG_URL + "?include_unavailable=true", {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("CATALOG_UNAVAILABLE_HTTP_" + response.status);
-    const payload = await response.json();
-    return normalizeVideoCatalog(payload);
-  } finally {
-    clearTimeout(timer);
+export const fetchZharfVideoCatalog = async ({ fetchImpl = fetch, timeoutMs = 12000, attempts = 3 } = {}) => {
+  let lastError = null;
+  const maxAttempts = Math.max(1, Math.min(3, Number.isInteger(attempts) ? attempts : 3));
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchImpl(ZHARF_VIDEO_CATALOG_URL + "?include_unavailable=true", {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const error = new Error("CATALOG_UNAVAILABLE_HTTP_" + response.status);
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+      } else {
+        const payload = await response.json();
+        return normalizeVideoCatalog(payload);
+      }
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : "";
+      const httpStatus = Number(message.match(/^CATALOG_UNAVAILABLE_HTTP_(\d{3})$/)?.[1] || 0);
+      if ((httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429) ||
+          /CATALOG_SCHEMA_INVALID|CATALOG_PRICES_EXPIRED|CATALOG_PRICE_VALIDITY_UNKNOWN/.test(message)) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt + 1 < maxAttempts) await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
   }
+  throw lastError instanceof Error ? lastError : new Error("CATALOG_UNAVAILABLE");
 };
 
 export const requireFreshVideoCatalog = (catalog) => {
@@ -265,7 +291,10 @@ export const findAvailableVideoModel = (catalog, modelId) => {
   if (row.available !== true) {
     throw new Error(row.available === false ? "MODEL_UNAVAILABLE" : "MODEL_AVAILABILITY_UNKNOWN");
   }
-  if (!objectRecord(row.params) || !objectRecord(row.pricing)) throw new Error("MODEL_SCHEMA_INCOMPLETE");
+  const contract = MODEL_REQUEST_CONTRACTS[modelId];
+  if ((!objectRecord(row.params) && contract?.allow_missing_params !== true) || !objectRecord(row.pricing)) {
+    throw new Error("MODEL_SCHEMA_INCOMPLETE");
+  }
   return row;
 };
 

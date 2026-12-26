@@ -52,23 +52,28 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let durationSeconds = 0;
   let durationExact = 0;
 
-  const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
-  const setMediaProcessing = (active, percent = null, stage = "provider_check") => {
+  const progressStyle = document.createElement("style");
+  progressStyle.textContent = "@keyframes lokal-v2v-indeterminate{0%{background-position:100% 0}100%{background-position:-100% 0}}#zharf-v2v-status.is-progress-active::before{content:'';display:block;height:4px;width:100%;margin:0 0 10px;border-radius:20px;background:linear-gradient(90deg,rgba(77,184,216,.2),#4db8d8,#8ce5e6,#f0c98c,rgba(77,184,216,.2));background-size:200% 100%;animation:lokal-v2v-indeterminate 1.4s linear infinite}#zharf-v2v-preview.is-indeterminate #zharf-v2v-processing-overlay{animation:lokal-v2v-indeterminate 1.4s linear infinite}";
+  document.head.append(progressStyle);
+  const setMediaProcessing = (active, percent = null, _stage = "provider_check") => {
     const preview = $(ui.preview);
     const overlay = preview?.querySelector("#zharf-v2v-processing-overlay");
+    const status = $(ui.status);
     if (!preview || !overlay) return;
     preview.classList.toggle("is-processing", active);
-    preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
+    status?.classList.toggle("is-progress-active", active);
     if (!active) {
+      preview.classList.remove("is-indeterminate");
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
       return;
     }
     const value = Number(percent);
     const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
-    const reveal = hasRealProgress ? Math.min(99, value) : (stageReveal[stage] ?? 6);
-    preview.style.setProperty("--video-reveal", reveal + "%");
+    preview.classList.toggle("is-indeterminate", !hasRealProgress);
+    if (hasRealProgress) preview.style.setProperty("--video-reveal", Math.min(99, value) + "%");
+    else preview.style.removeProperty("--video-reveal");
   };
   // Only use a percentage actually reported by the server. Lifecycle stages
   // are not percentages; provider_processing must remain indeterminate.
@@ -346,12 +351,15 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     clearPending(session.user.id);
     setMediaProcessing(false);
     const amount = Number(job.reserved_toman || 0);
-    const message = job.status === "canceled"
+    const message = job.error_code === "provider_cost_exceeds_accepted_quote"
+      ? "برآورد نهایی پردازش از مبلغ تأییدشده بیشتر بود؛ برای جلوگیری از کسر اعتبار اضافه، درخواست لغو شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
+      : job.status === "canceled"
       ? "سرویس‌دهنده درخواست ویرایش را متوقف کرد؛ علت جزئی از پاسخ قابل‌دسترسی ژرف برنگشت و بازگشت اعتبار تأیید شد."
       : job.error_code === "provider_rejected_400_video_required"
       ? "ژرف مدل قبلی را برای ویرایش محتوای ویدئو نپذیرفت؛ درخواست متوقف شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
       : "درخواست قبلی ناموفق شد؛ بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است.";
-    setStatus(message, true);
+    const detailedMessage = job.error_message ? message + " جزئیات سرویس‌دهنده: " + String(job.error_message).slice(0, 240) : message;
+    setStatus(detailedMessage, true);
     const button = $(ui.button);
     if (button) button.disabled = false;
     await loadWalletBalance?.(session);
@@ -486,11 +494,16 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
           setMediaProcessing(!terminal, progressFromServerStage(job), job.progress_stage);
           const stageMessage = progressStageMessage(job);
+          const mismatchMessage = ["failed", "canceled", "expired"].includes(job.status)
+            ? "برآورد نهایی پردازش از مبلغ تأییدشده بیشتر بود؛ درخواست متوقف شد و بازگشت " + format(Number(job.reserved_toman || 0)) + " تومان به کیف پول تأیید شده است."
+            : "برآورد نهایی پردازش از مبلغ تأییدشده بیشتر است؛ درخواست در حال لغو امن است و رزرو تا تأیید وضعیت نهایی حفظ می‌شود.";
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
             : mismatch
-              ? "درخواست در حال بررسی است."
-              : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) + (job.error_code ? " · " + job.error_code : ""));
+              ? mismatchMessage
+              : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) +
+                (job.error_code ? " · " + job.error_code : "") +
+                (job.error_message ? " · جزئیات ژرف: " + String(job.error_message).slice(0, 240) : ""));
           if (job.status === "completed" || job.status === "billing_review") {
             showOutput(job);
             await loadRecentHistory(session).catch((historyError) => console.warn("V2V saved history refresh deferred", historyError));

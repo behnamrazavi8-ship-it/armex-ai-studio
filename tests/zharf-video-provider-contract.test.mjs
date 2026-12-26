@@ -127,6 +127,11 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.doesNotMatch(api, /const ceilDecimalProduct\s*=/);
   assert.ok(catalogModule.includes("VIDEO_MARKUP_TOMAN = 10_000"));
   assert.ok(catalogModule.includes("include_unavailable=true"));
+  assert.match(catalogModule, /attempts = 3/);
+  assert.match(catalogModule, /response.status !== 429/);
+  assert.match(catalogModule, /httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429/);
+  assert.match(catalogModule, /300 \* \(attempt \+ 1\)/);
+  assert.match(api, /Zharf video live catalog preflight unavailable/);
   assert.ok(catalogModule.includes("prices_valid_until"));
   assert.ok(catalogModule.includes("media_price_by_duration"));
   assert.ok(catalogModule.includes("pricing?.media_unit"));
@@ -178,7 +183,7 @@ test("Zharf V2V uses only verified Gemini Omni, Grok and FLUX edit models", () =
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
-  assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
+  assert.match(api, /video_url: videoUrl/);
   assert.match(api, /input_video_path/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
@@ -357,6 +362,18 @@ test("Zharf migration keeps the agreed 10,000 toman default", async () => {
 });
 
 
+test("Zharf worker preserves the accepted-quote cancellation reason after confirming provider cancellation", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /job\.error_code === "provider_cost_exceeds_accepted_quote"\s*\? "provider_cost_exceeds_accepted_quote"/);
+  assert.match(worker, /await failAndRefund\(db, id, terminal, terminalCode\)/);
+});
+
+test("V2V tells the user when the provider estimate exceeded the accepted quote", async () => {
+  const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studio, /برآورد نهایی پردازش از مبلغ تأییدشده بیشتر بود/);
+  assert.match(studio, /برآورد نهایی پردازش از مبلغ تأییدشده بیشتر است/);
+});
+
 test("Zharf background worker claims jobs with an expiring lease and stores provider output server-side", async () => {
   const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
   const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
@@ -446,7 +463,7 @@ test("Zharf terminal failure states expose refund confirmation separately from p
   assert.match(terminal, /gt\("amount", 0\)/);
   assert.match(terminal, /refunded: !refundLedger\.error && Boolean\(refundLedger\.data\?\.id\)/);
   assert.doesNotMatch(terminal, /refunded: \["failed", "canceled", "expired"\]/);
-  assert.match(api, /id: jobId, status: terminal, refunded: true, error_code: local\.error_code/);
+  assert.match(api, /id: jobId, status: terminal, refunded: true, error_code: terminalCode/);
 });
 
 test("Zharf ambiguous provider submissions return explicit error codes and never permit a client retry", async () => {
@@ -555,9 +572,9 @@ test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", 
 });
 
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
-  assert.ok(api.includes('model === "flux-video-edit" ? { video: videoUrl } : { video_url: videoUrl }'));
-  assert.ok(api.includes('prompt, ...(model === "flux-video-edit"'));
-  assert.ok(!api.includes('model === "flux-video-edit" ? { video_url: videoUrl'));
+  assert.match(api, /video_url: videoUrl/);
+  assert.doesNotMatch(api, /\{ video: videoUrl \}/);
+  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
 });;
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
@@ -741,4 +758,54 @@ test("Zharf checks the exact API key's available balance before reserving custom
   const balancePreflight = api.slice(api.indexOf("let balancePayload"), api.indexOf("let reserveToman"));
   assert.ok(balancePreflight.split('if (isV2V) await removeInputVideo').length - 1 >= 4,
     "V2V temporary uploads must be removed on every balance preflight rejection path");
+});
+
+
+test("FLUX Video Edit accepts the provider's documented missing params object while keeping pricing mandatory", () => {
+  assert.match(catalogModule, /"flux-video-edit": \{ omit_resolution_parameter: true, allow_missing_params: true/);
+  assert.match(catalogModule, /contract\?\.allow_missing_params !== true/);
+  assert.match(catalogModule, /if \(\(!objectRecord\(row\.params\) && contract\?\.allow_missing_params !== true\)/);
+});
+
+test("V2V status polling preserves the accepted-quote rejection reason when refunding", () => {
+  const terminal = api.slice(api.indexOf('if (terminalStatus(status) && status !== "succeeded")'), api.indexOf('await db.from("armex_zharf_video_jobs").update({ status: "processing"'));
+  assert.match(terminal, /const terminalCode = local\.error_code === "provider_cost_exceeds_accepted_quote"/);
+  assert.match(terminal, /refundJob\(db, jobId, terminal as "failed" \| "canceled" \| "expired", terminalCode\)/);
+  assert.match(terminal, /refunded: true, error_code: terminalCode/);
+});
+
+test("all V2V edit models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
+  assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "gemini-omni-flash-1-1-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
+  assert.match(catalogModule, /ceilDecimalProduct\(baseCost, 18, 10\)/);
+  assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
+  assert.match(api, /provider_cost_exceeds_accepted_quote/);
+  assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
+});
+
+
+test("V2V processing uses an indeterminate activity bar instead of synthetic progress percentages", async () => {
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(v2v, /lokal-v2v-indeterminate/);
+  assert.match(v2v, /is-progress-active/);
+  assert.match(v2v, /preview\.classList\.toggle\("is-indeterminate", !hasRealProgress\)/);
+  assert.match(v2v, /else preview\.style\.removeProperty\("--video-reveal"\)/);
+  assert.doesNotMatch(v2v, /provider_processing:22/);
+});
+
+test("Grok V2V adds Persian interpretation guidance without changing the saved original prompt or adding a translation API", () => {
+  assert.match(api, /model === "grok-imagine-video-edit" && \/\[\\u0600-\\u06FF\]\/\.test\(prompt\)/);
+  assert.match(api, /Translate the following Persian video-editing instruction into English internally/);
+  assert.match(api, /p_prompt: prompt/);
+  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
+  assert.doesNotMatch(api, /translation_api|translate\.googleapis|deepl/i);
+});
+
+test("V2V provider terminal failures persist sanitized diagnostic messages and return them to the UI", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(worker, /safeProviderMessage/);
+  assert.match(worker, /_lokal_provider_error_message/);
+  assert.match(api, /_lokal_provider_error_message/);
+  assert.match(api, /error_message: typeof params\._lokal_provider_error_message/);
+  assert.match(v2v, /جزئیات ژرف/);
 });

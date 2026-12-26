@@ -173,7 +173,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
       model_params: record(row.params) || {}, pricing_source: "live_zharf_model_catalog",
     }, 200, cors);
   } catch (error) {
-    console.error("Zharf quote unavailable", { code: error instanceof Error ? error.message : "unknown" });
+    console.warn("Zharf quote unavailable", { code: error instanceof Error ? error.message.slice(0, 100) : "unknown" });
     return fail("دریافت تعرفهٔ زندهٔ سامانه ممکن نشد؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
   }
 }
@@ -421,10 +421,13 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       .eq("transaction_type", "refund")
       .gt("amount", 0)
       .maybeSingle();
+    const terminalParams = record(local.parameters) || {};
+    const providerErrorMessage = typeof terminalParams._lokal_provider_error_message === "string"
+      ? terminalParams._lokal_provider_error_message.slice(0, 240) : null;
     return json({ success: true, job: {
       id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman,
       progress_stage: record(local.parameters)?._lokal_progress_stage || "completed", progress_percent: 100,
-      error_code: local.error_code, reserved_toman: local.reserved_toman,
+      error_code: local.error_code, error_message: providerErrorMessage, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
       // A terminal status is not proof of a refund; only a committed positive refund ledger row is.
@@ -483,10 +486,23 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     }
     if (terminalStatus(status) && status !== "succeeded") {
       const terminal = status === "cancelled" ? "canceled" : status;
-      await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminal);
+      const details = providerErrorDetails(provider);
+      const terminalParams = { ...(record(local.parameters) || {}) };
+      if (details.message) terminalParams._lokal_provider_error_message = details.message;
+      if (details.code) terminalParams._lokal_provider_error_code = details.code;
+      if (details.message || details.code) {
+        const { error: diagnosticError } = await db.from("armex_zharf_video_jobs")
+          .update({ parameters: terminalParams, updated_at: new Date().toISOString() })
+          .eq("id", jobId).eq("user_id", userId);
+        if (diagnosticError) console.warn("Zharf provider failure details could not be saved", { jobId, code: diagnosticError.code || "unknown" });
+      }
+      const terminalCode = local.error_code === "provider_cost_exceeds_accepted_quote"
+        ? local.error_code : details.code ? "provider_" + details.code : terminal;
+      await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminalCode);
       await cleanupInputVideo(db, userId, local);
       return json({ success: true, job: {
-        id: jobId, status: terminal, refunded: true, error_code: local.error_code,
+        id: jobId, status: terminal, refunded: true, error_code: terminalCode,
+        error_message: details.message || null,
         reserved_toman: local.reserved_toman,
         provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
         provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
@@ -538,7 +554,9 @@ export async function handleZharfVideoApi(
         const params = record(row.parameters) || {};
         return {
           id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, prompt: row.prompt, status: row.status, created_at: row.created_at,
-          error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
+          error_code: row.error_code || null,
+          error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
+          reserved_toman: Number(row.reserved_toman || 0),
           provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
           progress_stage: params._lokal_progress_stage || null,
           duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
@@ -603,6 +621,9 @@ export async function handleZharfVideoApi(
   const requestId = validUuid(body.request_id) ? body.request_id : "";
   const model = typeof body.model === "string" ? body.model : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  const providerPrompt = model === "grok-imagine-video-edit" && /[\u0600-\u06FF]/.test(prompt)
+    ? "Translate the following Persian video-editing instruction into English internally, then apply it visibly to the source video. For requested movement, create clear continuous motion over time rather than a static or nearly unchanged frame. Preserve all parts of the source video that the instruction does not ask to change. Persian instruction: " + prompt
+    : prompt;
   const duration = Number(body.duration_seconds);
   const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "";
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
@@ -669,7 +690,13 @@ export async function handleZharfVideoApi(
     if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ سامانه مشخص نیست.", 503, cors);
     providerCost = price;
     modelRow = found;
-  } catch { return fail("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
+  } catch (error) {
+    console.warn("Zharf video live catalog preflight unavailable", {
+      model, mode: isV2V ? "v2v" : isI2V ? "i2v" : "t2v",
+      code: error instanceof Error ? error.message.slice(0, 100) : "unknown",
+    });
+    return fail("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors);
+  }
 
   // T2V must not call the provider collection endpoint: Zharf has returned 404 for
   // GET /video/generations, and there is no documented list/lookup API to recover an ID.
@@ -781,7 +808,7 @@ export async function handleZharfVideoApi(
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": localJobId },
       body: JSON.stringify(isV2V
-        ? { model, prompt, ...(model === "flux-video-edit" ? { video: videoUrl } : { video_url: videoUrl }), ...providerResolutionPayload(model, resolution, "v2v"), ...(modelSupportsAudio ? { audio } : {}) }
+        ? { model, prompt: providerPrompt, video_url: videoUrl, ...providerResolutionPayload(model, resolution, "v2v"), ...(modelSupportsAudio ? { audio } : {}) }
         : {
           model, prompt, duration_seconds: duration,
           ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
