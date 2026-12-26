@@ -537,6 +537,14 @@ test("V2V stale local recovery locks are released only after active and recent s
   assert.match(studio, /ageMs >= 15 \* 60 \* 1000/);
   assert.match(studio, /clearPending\(session\.user\.id\)/);
 });
+test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", async () => {
+  const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studio, /storageBase \+ "\/storage\/v1\/object\/upload\/sign\/" /);
+  assert.match(studio, /\?token=" \+ encodeURIComponent\(reservation\.token\)/);
+  assert.match(studio, /xhr\.open\("PUT", uploadUrl\)/);
+  assert.doesNotMatch(studio, /xhr\.open\("POST", "\/api\/video-video-upload"\)/);
+});
+
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
   assert.ok(api.includes('model === "flux-video-edit" ? { video: videoUrl } : { video_url: videoUrl }'));
   assert.ok(api.includes('prompt, ...(model === "flux-video-edit"'));
