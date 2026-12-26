@@ -571,6 +571,15 @@ test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", 
   assert.doesNotMatch(studio, /xhr\.open\("POST", "\/api\/video-video-upload"\)/);
 });
 
+test("V2V prompt guidance covers Persian instructions and real subject movement for all supported models", () => {
+  assert.match(api, /buildV2VProviderPrompt/);
+  assert.match(api, /flux-video-edit.*Perform a genuine temporal video-to-video edit/s);
+  assert.match(api, /gemini-omni-flash-1-1-video-edit.*Use the supplied source clip as the temporal reference/s);
+  assert.match(api, /MOTION REQUIREMENT: animate the requested subject itself through the scene/);
+  assert.match(api, /wheel rotation and motion blur alone do not satisfy a request to move/);
+  assert.match(api, /Interpret its meaning accurately/);
+});
+
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
   assert.match(api, /video_url: videoUrl/);
   assert.doesNotMatch(api, /\{ video: videoUrl \}/);
