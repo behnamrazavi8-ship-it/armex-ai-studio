@@ -53,7 +53,7 @@ const providerErrorDetails = (payload: unknown) => {
   const root = record(payload);
   const error = record(root?.error) ?? record(record(root?.data)?.error) ?? root;
   const rawCode = error?.code ?? error?.type ?? root?.code ?? root?.type;
-  const rawMessage = error?.message ?? error?.detail ?? root?.message ?? root?.detail;
+  const rawMessage = error?.message ?? error?.message_fa ?? error?.message_en ?? error?.detail ?? root?.message ?? root?.message_fa ?? root?.message_en ?? root?.detail;
   const code = typeof rawCode === "string" ? rawCode.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) : "";
   const message = typeof rawMessage === "string"
     ? rawMessage.replace(/https?:\/\/\S+/gi, "[link]")
@@ -852,7 +852,20 @@ export async function handleZharfVideoApi(
       if ((response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 409 && response.status !== 429) ||
           definitiveInternalRejection) {
         const errorCode = "provider_rejected_" + response.status + (providerError.code ? "_" + providerError.code : "");
-        await refundJob(db, localJobId, "failed", errorCode);
+        if (providerError.code || providerError.message) {
+          const diagnosticParams = {
+            ...parameters,
+            ...(providerError.code ? { _lokal_provider_error_code: providerError.code } : {}),
+            ...(providerError.message ? { _lokal_provider_error_message: providerError.message } : {}),
+          };
+          const { error: diagnosticSaveError } = await db.from("armex_zharf_video_jobs")
+            .update({ parameters: diagnosticParams, updated_at: new Date().toISOString() })
+            .eq("id", localJobId).eq("user_id", userId);
+          if (diagnosticSaveError) console.warn("Zharf submission rejection diagnostics could not be saved", {
+            localJobId, code: diagnosticSaveError.code || "unknown",
+          });
+        }
+        await refundJob(db, localJobId, "failed", providerError.code ? "provider_" + providerError.code : errorCode);
         if (isV2V) await removeInputVideo(db, userId, inputVideoPath);
         const paidOnly = response.status === 403 && /paid[_ -]?only/i.test(providerError.code + " " + providerError.message);
         const providerCreditCode = String(providerError.code || "").toLowerCase();
