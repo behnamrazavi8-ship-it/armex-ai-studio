@@ -10,7 +10,6 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "wan-3-0-image-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
-  "gemini-omni-flash-1-1-video-edit",
   "grok-imagine-video-edit",
   "flux-video-edit",
   "seedance-2-5-flash-text-to-video-basic",
