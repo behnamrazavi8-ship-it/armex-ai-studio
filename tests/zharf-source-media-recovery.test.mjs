@@ -38,6 +38,7 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
   assert.match(html, /id="zharf-i2v-processing-overlay"/);
   assert.match(i2v, /const setMediaProcessing = \(config, active/);
   assert.match(i2v, /const pending = readPending\(session\.user\.id, "i2v"\)/);
+  assert.match(i2v, /جزئیات خطا: /);
   assert.match(i2v, /withTimeout\(callArmexApi/);
   assert.match(i2v, /const matchingPending = pending\?\.requestId/);
   assert.match(i2v, /\?action=zharf_video_recent/);
