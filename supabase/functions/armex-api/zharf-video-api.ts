@@ -13,23 +13,6 @@ import {
 
 const BASE_URL = "https://platform.zharf.ai/v1";
 const BUCKET = "lokal-zharf-videos";
-const buildV2VProviderPrompt = (model: string, prompt: string) => {
-  const persian = /[\\u0600-\\u06FF]/.test(prompt);
-  const movementRequested = /(?:حرکت|راه\\s*بیفت|برود|بره|رانند|جلو\\s*بر|عقب\\s*بر|پرواز|\\bin motion\\b|\\bmove(?:s|d|ment|ing)?\\b|\\bdriv(?:e|es|en|ing)\\b|\\bwalk(?:s|ed|ing)?\\b|\\brun(?:s|ning)?\\b|\\bfly(?:ing)?\\b)/i.test(prompt);
-  const modelGuidance: Record<string, string> = {
-    "flux-video-edit": "Perform a genuine temporal video-to-video edit on the supplied clip. Do not return a still-image treatment, sharpening-only pass, resolution-only change, or near-identical clip. Preserve the original scene and change only what the instruction requests.",
-    "gemini-omni-flash-1-1-video-edit": "Use the supplied source clip as the temporal reference for every frame. Apply the requested edit consistently across the clip; do not treat the source as a single still image or return an unchanged enhancement.",
-    "grok-imagine-video-edit": "Apply the requested change visibly to the source video over time. Preserve all parts of the source video that the instruction does not ask to change."
-  };
-  const languageGuidance = persian
-    ? "The user's instruction below is written in Persian. Interpret its meaning accurately (translate internally if needed), then execute the requested visual change in the video. Do not replace the requested edit with generic enhancement."
-    : "Follow the user's instruction literally as a video edit, preserving the source clip's temporal continuity.";
-  const motionGuidance = movementRequested
-    ? "MOTION REQUIREMENT: animate the requested subject itself through the scene with clear, continuous displacement over multiple frames. If the subject is a vehicle, move the entire vehicle body along a visible path; wheel rotation and motion blur alone do not satisfy a request to move. Keep motion physically coherent and preserve the camera framing unless the instruction asks otherwise."
-    : "";
-  return [modelGuidance[model] || "Edit the supplied source video itself.", languageGuidance, motionGuidance, "USER INSTRUCTION:", prompt].filter(Boolean).join("\\n\\n");
-};
-
 const MAX_PROMPT_CHARS = 1800;
 
 const json = (data: Record<string, unknown>, status = 200, cors: HeadersInit = {}) =>
@@ -638,8 +621,7 @@ export async function handleZharfVideoApi(
   const requestId = validUuid(body.request_id) ? body.request_id : "";
   const model = typeof body.model === "string" ? body.model : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  const providerPrompt = ["flux-video-edit", "gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit"].includes(model)
-    ? buildV2VProviderPrompt(model, prompt) : prompt;
+  const providerPrompt = prompt;
   const duration = Number(body.duration_seconds);
   const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "";
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
