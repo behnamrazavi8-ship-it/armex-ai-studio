@@ -206,10 +206,17 @@ export const costFor = (pricing, duration, resolution = "") => {
 
 // Explicit, audited legacy tariff exception. Keep it centralized until Zharf's live tier
 // is confirmed to match the wallet-ledger amount; never duplicate this override elsewhere.
-export const providerCostForModel = (model, pricing, duration, resolution = "") =>
-  model === "longcat-distilled-text-to-video" && duration === 5
+export const providerCostForModel = (model, pricing, duration, resolution = "") => {
+  const baseCost = model === "longcat-distilled-text-to-video" && duration === 5
     ? 26_714
     : costFor(pricing, duration, resolution || MODEL_REQUEST_CONTRACTS[model]?.fixed_resolution || "");
+  // FLUX's live catalog underquotes the generation estimate. Apply a model-only
+  // 1.8x provider-cost safety factor before adding the standard 10,000 toman margin.
+  // The submit-time accepted-quote guard remains authoritative if Zharf estimates more.
+  return model === "flux-video-edit" && baseCost !== null
+    ? ceilDecimalProduct(baseCost, 18, 10)
+    : baseCost;
+};
 
 export const catalogFreshness = (root, now = Date.now()) => {
   const raw = typeof root?.prices_valid_until === "string" ? root.prices_valid_until : "";
