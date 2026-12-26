@@ -79,7 +79,7 @@ test("one shared parameter validator enforces the same catalog selection contrac
 test("fixed-resolution and provider payload rules are centralized by model", () => {
   assert.deepEqual(providerResolutionPayload("longcat-distilled-text-to-video", "720p", "t2v"), {});
   assert.deepEqual(providerResolutionPayload("wan-3-0-text-to-video", "720p", "t2v"), { resolution: "720p" });
-  assert.deepEqual(providerResolutionPayload("gemini-omni-flash-1-1-video-edit", "720p", "v2v"), { resolution: "720p" });
+  assert.deepEqual(providerResolutionPayload("grok-imagine-video-edit", "720p", "v2v"), { resolution: "720p" });
   assert.deepEqual(providerResolutionPayload("flux-video-edit", "وابسته به ویدئوی ورودی · حداکثر 720p", "v2v"), {});
   assert.equal(providerCostForModel("longcat-distilled-text-to-video", {
     media_price_by_resolution: [{ resolution: "720p", per_second_zharf: "0.001" }],
@@ -100,7 +100,7 @@ test("fixed-resolution and provider payload rules are centralized by model", () 
   assert.equal(validateVideoSelection(longcat, { duration_seconds: 10, resolution: "720p" }).ok, true);
   const catalog = normalizeVideoCatalog(fixture({
     data: [{
-      id: "gemini-omni-flash-1-1-video-edit",
+      id: "grok-imagine-video-edit",
       available: true,
       operations: ["video-to-video"],
       params: { resolution: ["720p"] },
@@ -109,7 +109,7 @@ test("fixed-resolution and provider payload rules are centralized by model", () 
   }));
   const result = buildPublicVideoCatalog(catalog);
   assert.equal(result.models[0].source_duration_min_seconds, null);
-  assert.equal(result.models[0].source_duration_max_seconds, 10);
+  assert.equal(result.models[0].source_duration_max_seconds, 8);
 });
 
 test("FLUX Video Edit uses source-derived resolution and per-second pricing", () => {
@@ -133,7 +133,6 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
 test("all three V2V edit models apply the same 1.8x supplier-cost safety factor", () => {
   const pricing = { media_unit: "second", per_unit: "0.001" };
   assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
-  assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("wan-3-0-text-to-video", pricing, 4), 4);
   assert.equal(providerCostForModel("kling-v4-flash-text-to-video", pricing, 4), 4);
