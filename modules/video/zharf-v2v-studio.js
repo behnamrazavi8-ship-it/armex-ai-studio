@@ -409,7 +409,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const maxBrowserPollMs = 15 * 60 * 1000;
     let checkedStatusOnce = false;
     const labels = {
-      processing: "در حال ویرایش ویدئو؛ وضعیت هر ۳۰ ثانیه بررسی می‌شود…",
+      processing: "در حال ویرایش ویدئو؛ وضعیت هر ۸ ثانیه بررسی می‌شود…",
       submission_unknown: "در حال بررسی وضعیت درخواست…",
       completed: "ویدئوی ویرایش‌شده در فضای خصوصی LOKAL ذخیره شد.",
       failed: "ویرایش ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
