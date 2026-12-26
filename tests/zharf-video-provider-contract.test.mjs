@@ -127,6 +127,10 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.doesNotMatch(api, /const ceilDecimalProduct\s*=/);
   assert.ok(catalogModule.includes("VIDEO_MARKUP_TOMAN = 10_000"));
   assert.ok(catalogModule.includes("include_unavailable=true"));
+  assert.match(catalogModule, /attempts = 3/);
+  assert.match(catalogModule, /response.status !== 429/);
+  assert.match(catalogModule, /300 \* \(attempt \+ 1\)/);
+  assert.match(api, /Zharf video live catalog preflight unavailable/);
   assert.ok(catalogModule.includes("prices_valid_until"));
   assert.ok(catalogModule.includes("media_price_by_duration"));
   assert.ok(catalogModule.includes("pricing?.media_unit"));
