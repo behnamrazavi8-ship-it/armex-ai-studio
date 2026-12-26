@@ -69,3 +69,12 @@ test("Terra prompt generation hides all pricing and approval UI while preserving
   assert.equal(html.includes('action:"generate",quote_token:quote.quote_token'), true);
   assert.equal(html.includes("تحلیل با موفقیت انجام شد"), true);
 });
+
+ 
+test("Terra Prompt Builder distinguishes reference-video editing and preserves source-video intent", () => {
+  assert.match(terra, /body\.operation_type === "reference_video_edit"/);
+  assert.match(terra, /operationType === "reference_video_edit"/);
+  assert.match(terra, /reference-video editing, not text-to-video generation/);
+  assert.match(terra, /Preserve the source video, subject identity, temporal continuity/);
+  assert.match(terra, /operationType,outputLanguage/);
+});
