@@ -365,8 +365,8 @@ test("Zharf worker preserves the accepted-quote cancellation reason after confir
 
 test("V2V tells the user when the provider estimate exceeded the accepted quote", async () => {
   const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
-  assert.match(studio, /تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر بود/);
-  assert.match(studio, /تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر است/);
+  assert.match(studio, /برآورد نهایی پردازش از مبلغ تأییدشده بیشتر بود/);
+  assert.match(studio, /برآورد نهایی پردازش از مبلغ تأییدشده بیشتر است/);
 });
 
 test("Zharf background worker claims jobs with an expiring lease and stores provider output server-side", async () => {
