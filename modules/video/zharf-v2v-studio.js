@@ -52,23 +52,28 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let durationSeconds = 0;
   let durationExact = 0;
 
-  const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
-  const setMediaProcessing = (active, percent = null, stage = "provider_check") => {
+  const progressStyle = document.createElement("style");
+  progressStyle.textContent = "@keyframes lokal-v2v-indeterminate{0%{background-position:100% 0}100%{background-position:-100% 0}}#zharf-v2v-status.is-progress-active::before{content:'';display:block;height:4px;width:100%;margin:0 0 10px;border-radius:20px;background:linear-gradient(90deg,rgba(77,184,216,.2),#4db8d8,#8ce5e6,#f0c98c,rgba(77,184,216,.2));background-size:200% 100%;animation:lokal-v2v-indeterminate 1.4s linear infinite}#zharf-v2v-preview.is-indeterminate #zharf-v2v-processing-overlay{animation:lokal-v2v-indeterminate 1.4s linear infinite}";
+  document.head.append(progressStyle);
+  const setMediaProcessing = (active, percent = null, _stage = "provider_check") => {
     const preview = $(ui.preview);
     const overlay = preview?.querySelector("#zharf-v2v-processing-overlay");
+    const status = $(ui.status);
     if (!preview || !overlay) return;
     preview.classList.toggle("is-processing", active);
-    preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
+    status?.classList.toggle("is-progress-active", active);
     if (!active) {
+      preview.classList.remove("is-indeterminate");
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
       return;
     }
     const value = Number(percent);
     const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
-    const reveal = hasRealProgress ? Math.min(99, value) : (stageReveal[stage] ?? 6);
-    preview.style.setProperty("--video-reveal", reveal + "%");
+    preview.classList.toggle("is-indeterminate", !hasRealProgress);
+    if (hasRealProgress) preview.style.setProperty("--video-reveal", Math.min(99, value) + "%");
+    else preview.style.removeProperty("--video-reveal");
   };
   // Only use a percentage actually reported by the server. Lifecycle stages
   // are not percentages; provider_processing must remain indeterminate.
