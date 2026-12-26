@@ -173,7 +173,7 @@ async function quote(body: Record<string, unknown>, cors: HeadersInit) {
       model_params: record(row.params) || {}, pricing_source: "live_zharf_model_catalog",
     }, 200, cors);
   } catch (error) {
-    console.error("Zharf quote unavailable", { code: error instanceof Error ? error.message : "unknown" });
+    console.warn("Zharf quote unavailable", { code: error instanceof Error ? error.message.slice(0, 100) : "unknown" });
     return fail("دریافت تعرفهٔ زندهٔ سامانه ممکن نشد؛ قیمت حدسی اعلام نمی‌شود.", 503, cors);
   }
 }
@@ -669,7 +669,13 @@ export async function handleZharfVideoApi(
     if (price === null || !Number.isSafeInteger(price)) return fail("تعرفهٔ این ترکیب در کاتالوگ سامانه مشخص نیست.", 503, cors);
     providerCost = price;
     modelRow = found;
-  } catch { return fail("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors); }
+  } catch (error) {
+    console.warn("Zharf video live catalog preflight unavailable", {
+      model, mode: isV2V ? "v2v" : isI2V ? "i2v" : "t2v",
+      code: error instanceof Error ? error.message.slice(0, 100) : "unknown",
+    });
+    return fail("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد.", 503, cors);
+  }
 
   // T2V must not call the provider collection endpoint: Zharf has returned 404 for
   // GET /video/generations, and there is no documented list/lookup API to recover an ID.
