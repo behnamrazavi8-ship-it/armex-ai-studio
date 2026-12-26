@@ -764,7 +764,7 @@ test("Zharf checks the exact API key's available balance before reserving custom
 test("FLUX Video Edit accepts the provider's documented missing params object while keeping pricing mandatory", () => {
   assert.match(catalogModule, /"flux-video-edit": \{ omit_resolution_parameter: true, allow_missing_params: true/);
   assert.match(catalogModule, /contract\?\.allow_missing_params !== true/);
-  assert.match(catalogModule, /if \(!objectRecord\(row\.params\) && contract\?\.allow_missing_params !== true\)/);
+  assert.match(catalogModule, /if \(\(!objectRecord\(row\.params\) && contract\?\.allow_missing_params !== true\)/);
 });
 
 test("V2V status polling preserves the accepted-quote rejection reason when refunding", () => {
