@@ -129,6 +129,7 @@ test("Zharf quotes use live catalog pricing and add exactly 10,000 toman", () =>
   assert.ok(catalogModule.includes("include_unavailable=true"));
   assert.match(catalogModule, /attempts = 3/);
   assert.match(catalogModule, /response.status !== 429/);
+  assert.match(catalogModule, /httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429/);
   assert.match(catalogModule, /300 \* \(attempt \+ 1\)/);
   assert.match(api, /Zharf video live catalog preflight unavailable/);
   assert.ok(catalogModule.includes("prices_valid_until"));
