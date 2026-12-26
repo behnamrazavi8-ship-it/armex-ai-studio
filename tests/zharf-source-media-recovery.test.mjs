@@ -44,7 +44,7 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
   assert.match(i2v, /\?action=zharf_video_recent/);
   assert.match(i2v, /سامانه در حال ساخت ویدئو است/);
 });
-test("I2V and V2V show one-way stage-based top-down progress without a looping scan", () => {
+test("I2V and V2V use real reported progress and an indeterminate top-down scan when the provider has no percentage", () => {
   assert.match(v2v, /const progressFromServerStage = \(job\) =>/);
   assert.match(v2v, /return null;/);
   assert.doesNotMatch(v2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
@@ -52,7 +52,8 @@ test("I2V and V2V show one-way stage-based top-down progress without a looping s
   assert.match(v2v, /setTimeout\(resolve, 8000\)/);
   assert.match(v2v, /پیشرفت واقعی/);
   assert.match(html, /transition:inset \.8s cubic-bezier/);
-  assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /@keyframes lokal-source-scan-down/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-visual[^}]*max-width:560px/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(i2v, /progressFromServerStage/);
