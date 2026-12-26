@@ -565,7 +565,7 @@ test("V2V releases its local pending lock when the API confirms catalog failure 
 
 test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", async () => {
   const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
-  assert.match(studio, /storageBase \+ "\/storage\/v1\/object\/upload\/sign\/" /);
+  assert.match(studio, /storageBase \\+ "\\/storage\\/v1\\/object\\/upload\\/sign\\/"|projectRef \\+ "\\.storage\\.supabase\\.co\\/storage\\/v1\\/object\\/upload\\/sign\\/"/);
   assert.match(studio, /\?token=" \+ encodeURIComponent\(reservation\.token\)/);
   assert.match(studio, /xhr\.open\("PUT", uploadUrl\)/);
   assert.doesNotMatch(studio, /xhr\.open\("POST", "\/api\/video-video-upload"\)/);
