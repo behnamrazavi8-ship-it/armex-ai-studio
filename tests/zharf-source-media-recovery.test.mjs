@@ -9,7 +9,7 @@ const [html, api, v2v, i2v] = await Promise.all([
   readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
 ]);
 test("Zharf recent recovery includes T2V, V2V, and I2V jobs while V2V sends prompt", () => {
-  assert.match(api, /model, prompt, video_url: videoUrl/);
+  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
   assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
   assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
   assert.match(i2v, /const t2vRecentJobs = recent\.jobs\.filter/);
