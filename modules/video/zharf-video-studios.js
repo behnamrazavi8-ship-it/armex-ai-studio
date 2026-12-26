@@ -455,7 +455,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             ? job.message
             : refundTerminal
             ? refundConfirmed
-              ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
+              ? (job.status === "canceled" ? "سرویس‌دهنده درخواست تولید را متوقف کرد؛ بازگشت اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
             : stageMessageWithProgress;
           if (type === "t2v") {
