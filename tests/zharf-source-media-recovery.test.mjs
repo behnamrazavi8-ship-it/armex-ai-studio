@@ -65,7 +65,7 @@ test("I2V and V2V use real reported progress and an indeterminate top-down scan 
   assert.match(v2v, /is-progress-active/);
   assert.match(v2v, /is-indeterminate/);
   assert.doesNotMatch(v2v, /provider_processing:22/);
-  assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(i2v, /: stageMessageWithProgress;/);
   assert.doesNotMatch(i2v, /: stageMessageWithProgress;\s*const statusMessage[\s\S]{0,80}: stageMessageWithProgress;/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
