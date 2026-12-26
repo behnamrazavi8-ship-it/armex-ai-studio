@@ -619,7 +619,7 @@ export async function handleZharfVideoApi(
   const requestId = validUuid(body.request_id) ? body.request_id : "";
   const model = typeof body.model === "string" ? body.model : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  const providerPrompt = model === "grok-imagine-video-edit" && /[\\u0600-\\u06FF]/.test(prompt)
+  const providerPrompt = model === "grok-imagine-video-edit" && /[\u0600-\u06FF]/.test(prompt)
     ? "Translate the following Persian video-editing instruction into English internally, then apply it visibly to the source video. For requested movement, create clear continuous motion over time rather than a static or nearly unchanged frame. Preserve all parts of the source video that the instruction does not ask to change. Persian instruction: " + prompt
     : prompt;
   const duration = Number(body.duration_seconds);
