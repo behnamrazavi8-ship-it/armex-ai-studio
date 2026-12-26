@@ -52,28 +52,23 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let durationSeconds = 0;
   let durationExact = 0;
 
-  const setMediaProcessing = (active, percent = null) => {
+  const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
+  const setMediaProcessing = (active, percent = null, stage = "provider_check") => {
     const preview = $(ui.preview);
     const overlay = preview?.querySelector("#zharf-v2v-processing-overlay");
     if (!preview || !overlay) return;
     preview.classList.toggle("is-processing", active);
-    preview.classList.toggle("is-indeterminate", active && percent == null);
+    preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
     if (!active) {
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
-      overlay.style.animation = "none";
-      void overlay.offsetWidth;
-      overlay.style.animation = "";
       return;
     }
     const value = Number(percent);
-    if (percent !== null && Number.isFinite(value) && value >= 0 && value <= 100) {
-      preview.classList.remove("is-indeterminate");
-      preview.style.setProperty("--video-reveal", Math.max(0, Math.min(99, value)) + "%");
-    } else {
-      preview.style.removeProperty("--video-reveal");
-    }
+    const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
+    const reveal = hasRealProgress ? Math.min(99, value) : (stageReveal[stage] ?? 6);
+    preview.style.setProperty("--video-reveal", reveal + "%");
   };
   // Only use a percentage actually reported by the server. Lifecycle stages
   // are not percentages; provider_processing must remain indeterminate.
@@ -347,7 +342,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     clearPending(session.user.id);
     setMediaProcessing(false);
     const amount = Number(job.reserved_toman || 0);
-    const message = job.error_code === "provider_rejected_400_video_required"
+    const message = job.status === "canceled"
+      ? "سرویس‌دهنده درخواست ویرایش را متوقف کرد؛ علت جزئی از پاسخ قابل‌دسترسی ژرف برنگشت و بازگشت اعتبار تأیید شد."
+      : job.error_code === "provider_rejected_400_video_required"
       ? "ژرف مدل قبلی را برای ویرایش محتوای ویدئو نپذیرفت؛ درخواست متوقف شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
       : "درخواست قبلی ناموفق شد؛ بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است.";
     setStatus(message, true);
@@ -376,7 +373,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             if (await finishConfirmedTerminal(match, session)) return;
             const restored = { ...pending, jobId: match.id, model: match.model };
             savePending(session.user.id, restored);
-            setMediaProcessing(true, progressFromServerStage(match));
+            setMediaProcessing(true, progressFromServerStage(match), match.progress_stage);
             setStatus("درخواست قبلی در سرور پیدا شد؛ وضعیت و خروجی همان درخواست در حال دریافت است.");
             const button = $(ui.button); if (button) button.disabled = true;
             await poll(match.id, session, pending.startedAt || pending.savedAt);
@@ -416,7 +413,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       submission_unknown: "در حال بررسی وضعیت درخواست…",
       completed: "ویدئوی ویرایش‌شده در فضای خصوصی LOKAL ذخیره شد.",
       failed: "ویرایش ویدئو ناموفق بود؛ اعتبار رزروشده بازگشت.",
-      canceled: "درخواست لغو شد و اعتبار رزروشده بازگشت.",
+      canceled: "سرویس‌دهنده درخواست ویرایش را متوقف کرد؛ اعتبار رزروشده بازگشت.",
       expired: "درخواست منقضی شد؛ اعتبار رزروشده بازگشت.",
       billing_review: "ویدئو آماده است اما تسویه نیازمند بررسی پشتیبانی است.",
     };
@@ -439,7 +436,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           }
           const mismatch = job.error_code === "provider_cost_exceeds_accepted_quote";
           const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
-          setMediaProcessing(!terminal, progressFromServerStage(job));
+          setMediaProcessing(!terminal, progressFromServerStage(job), job.progress_stage);
           const stageMessage = progressStageMessage(job);
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
