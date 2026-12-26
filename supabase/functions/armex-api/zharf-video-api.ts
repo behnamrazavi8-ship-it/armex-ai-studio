@@ -421,10 +421,13 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       .eq("transaction_type", "refund")
       .gt("amount", 0)
       .maybeSingle();
+    const terminalParams = record(local.parameters) || {};
+    const providerErrorMessage = typeof terminalParams._lokal_provider_error_message === "string"
+      ? terminalParams._lokal_provider_error_message.slice(0, 240) : null;
     return json({ success: true, job: {
       id: local.id, status: local.status, video_url: url, final_cost_toman: local.final_cost_toman,
       progress_stage: record(local.parameters)?._lokal_progress_stage || "completed", progress_percent: 100,
-      error_code: local.error_code, reserved_toman: local.reserved_toman,
+      error_code: local.error_code, error_message: providerErrorMessage, reserved_toman: local.reserved_toman,
       provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
       // A terminal status is not proof of a refund; only a committed positive refund ledger row is.
@@ -483,12 +486,23 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     }
     if (terminalStatus(status) && status !== "succeeded") {
       const terminal = status === "cancelled" ? "canceled" : status;
+      const details = providerErrorDetails(provider);
+      const terminalParams = { ...(record(local.parameters) || {}) };
+      if (details.message) terminalParams._lokal_provider_error_message = details.message;
+      if (details.code) terminalParams._lokal_provider_error_code = details.code;
+      if (details.message || details.code) {
+        const { error: diagnosticError } = await db.from("armex_zharf_video_jobs")
+          .update({ parameters: terminalParams, updated_at: new Date().toISOString() })
+          .eq("id", jobId).eq("user_id", userId);
+        if (diagnosticError) console.warn("Zharf provider failure details could not be saved", { jobId, code: diagnosticError.code || "unknown" });
+      }
       const terminalCode = local.error_code === "provider_cost_exceeds_accepted_quote"
-        ? local.error_code : terminal;
+        ? local.error_code : details.code ? "provider_" + details.code : terminal;
       await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminalCode);
       await cleanupInputVideo(db, userId, local);
       return json({ success: true, job: {
         id: jobId, status: terminal, refunded: true, error_code: terminalCode,
+        error_message: details.message || null,
         reserved_toman: local.reserved_toman,
         provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
         provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
