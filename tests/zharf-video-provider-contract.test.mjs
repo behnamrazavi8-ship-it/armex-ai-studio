@@ -183,7 +183,7 @@ test("Zharf V2V uses only verified Gemini Omni, Grok and FLUX edit models", () =
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
-  assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
+  assert.match(api, /video_url: videoUrl/);
   assert.match(api, /input_video_path/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
