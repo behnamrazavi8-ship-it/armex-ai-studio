@@ -213,7 +213,9 @@ export const providerCostForModel = (model, pricing, duration, resolution = "") 
   // FLUX's live catalog underquotes the generation estimate. Apply a model-only
   // 1.8x provider-cost safety factor before adding the standard 10,000 toman margin.
   // The submit-time accepted-quote guard remains authoritative if Zharf estimates more.
-  return model === "flux-video-edit" && baseCost !== null
+  return (model === "flux-video-edit" ||
+      model === "gemini-omni-flash-1-1-video-edit" ||
+      model === "grok-imagine-video-edit") && baseCost !== null
     ? ceilDecimalProduct(baseCost, 18, 10)
     : baseCost;
 };
