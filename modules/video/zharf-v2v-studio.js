@@ -354,7 +354,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     return true;
   };
   let pendingRecoveryActive = false;
-  const recoverPendingRequest = async (session, pending) => {
+  const recoverPendingRequest = async (session, pending, initialError = null) => {
     if (!pending?.requestId || pendingRecoveryActive) return;
     pendingRecoveryActive = true;
     const started = Date.now();
@@ -363,6 +363,20 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     // active+recent absence check can clear it immediately without another wait.
     const maxWait = 2 * 60 * 1000;
     const pendingSince = Number(pending.startedAt || pending.savedAt || 0);
+    const priorFailure = initialError ? {
+      message: String(initialError?.payload?.error || initialError?.message || "پاسخ ثبت درخواست نامشخص بود.").slice(0, 260),
+      status: Number.isFinite(Number(initialError?.status)) ? Number(initialError.status) : null,
+      code: String(initialError?.payload?.error_code || "").slice(0, 100) || null,
+    } : (pending.lastSubmissionError || null);
+    if (priorFailure && !pending.lastSubmissionError) {
+      pending.lastSubmissionError = priorFailure;
+      savePending(session.user.id, pending);
+    }
+    const submissionDetail = priorFailure
+      ? "خطای واقعی هنگام ثبت: " + priorFailure.message +
+        (priorFailure.status ? " · HTTP " + priorFailure.status : "") +
+        (priorFailure.code ? " · کد " + priorFailure.code : "") + ". "
+      : "خطای ثبت اولیه در حافظهٔ این مرورگر موجود نیست. ";
     try {
       while (Date.now() - started < maxWait) {
         try {
@@ -410,7 +424,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
               "اخیر: " + String(recent?.error || "پاسخ نامعتبر") + (recent?.status ? " (HTTP " + recent.status + ")" : "");
             setStatus("علت بازیابی هنوز خطای API است؛ " + activeDetail + "؛ " + recentDetail + "؛ شناسهٔ محلی …" + requestSuffix + "؛ " + ageLabel + ". رزرو و قفل حفظ شده‌اند.", true);
           } else {
-            setStatus("علت فعلی: سرور در دسترس است، اما درخواست محلی …" + requestSuffix + " در فهرست فعال (" +
+            setStatus(submissionDetail + "علت فعلی: سرور در دسترس است، اما درخواست محلی …" + requestSuffix + " در فهرست فعال (" +
               active.jobs.length.toLocaleString("fa-IR") + " مورد) و اخیر (" +
               recent.jobs.length.toLocaleString("fa-IR") + " مورد) پیدا نشد. این یعنی هنوز Job قابل‌ردیابی برای این شناسه ثبت نشده؛ از روی این پاسخ نمی‌توان خطای سرویس‌دهنده را نتیجه گرفت. " +
               ageLabel + "؛ برای جلوگیری از کسر دوباره، ثبت درخواست جدید تا تعیین تکلیف قفل شده است.");
@@ -605,7 +619,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         setMediaProcessing(true);
         setStatus("پاسخ ثبت درخواست هنوز قطعی نیست؛ بازیابی همان درخواست ادامه پیدا می‌کند. درخواست تکراری ارسال نکن.", true);
         button.disabled = true;
-        void recoverPendingRequest(session, unresolved);
+        void recoverPendingRequest(session, unresolved, error);
       } else {
         setMediaProcessing(false);
         setStatus(String(error?.payload?.error || error?.message || "ویرایش ویدئو ناموفق بود."), true);
