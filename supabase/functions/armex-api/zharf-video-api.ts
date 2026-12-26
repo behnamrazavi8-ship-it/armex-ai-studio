@@ -554,7 +554,9 @@ export async function handleZharfVideoApi(
         const params = record(row.parameters) || {};
         return {
           id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, prompt: row.prompt, status: row.status, created_at: row.created_at,
-          error_code: row.error_code || null, reserved_toman: Number(row.reserved_toman || 0),
+          error_code: row.error_code || null,
+          error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
+          reserved_toman: Number(row.reserved_toman || 0),
           provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
           progress_stage: params._lokal_progress_stage || null,
           duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
