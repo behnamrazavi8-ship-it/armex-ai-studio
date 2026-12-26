@@ -638,7 +638,8 @@ export async function handleZharfVideoApi(
   const requestId = validUuid(body.request_id) ? body.request_id : "";
   const model = typeof body.model === "string" ? body.model : "";
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  const providerPrompt = isV2V ? buildV2VProviderPrompt(model, prompt) : prompt;
+  const providerPrompt = ["flux-video-edit", "gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit"].includes(model)
+    ? buildV2VProviderPrompt(model, prompt) : prompt;
   const duration = Number(body.duration_seconds);
   const aspectRatio = typeof body.aspect_ratio === "string" ? body.aspect_ratio : "";
   const resolution = typeof body.resolution === "string" ? body.resolution : "";
