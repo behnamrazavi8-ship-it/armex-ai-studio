@@ -759,3 +759,17 @@ test("Zharf checks the exact API key's available balance before reserving custom
   assert.ok(balancePreflight.split('if (isV2V) await removeInputVideo').length - 1 >= 4,
     "V2V temporary uploads must be removed on every balance preflight rejection path");
 });
+
+
+test("FLUX Video Edit accepts the provider's documented missing params object while keeping pricing mandatory", () => {
+  assert.match(catalogModule, /"flux-video-edit": \{ omit_resolution_parameter: true, allow_missing_params: true/);
+  assert.match(catalogModule, /contract\?\.allow_missing_params !== true/);
+  assert.match(catalogModule, /if \(!objectRecord\(row\.params\) && contract\?\.allow_missing_params !== true\)/);
+});
+
+test("V2V status polling preserves the accepted-quote rejection reason when refunding", () => {
+  const terminal = api.slice(api.indexOf('if (terminalStatus(status) && status !== "succeeded")'), api.indexOf('await db.from("armex_zharf_video_jobs").update({ status: "processing"'));
+  assert.match(terminal, /const terminalCode = local\.error_code === "provider_cost_exceeds_accepted_quote"/);
+  assert.match(terminal, /refundJob\(db, jobId, terminal as "failed" \| "canceled" \| "expired", terminalCode\)/);
+  assert.match(terminal, /refunded: true, error_code: terminalCode/);
+});
