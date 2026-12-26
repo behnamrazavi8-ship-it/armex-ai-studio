@@ -62,8 +62,8 @@ test("I2V and V2V show one-way stage-based top-down progress without a looping s
   assert.match(i2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
   assert.match(v2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
   assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
-  assert.doesNotMatch(i2v, /: stageMessageWithProgress;/);
   assert.match(i2v, /: stageMessageWithProgress;/);
+  assert.doesNotMatch(i2v, /: stageMessageWithProgress;\s*const statusMessage[\s\S]{0,80}: stageMessageWithProgress;/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(v2v, /recoverPendingRequest/);
@@ -75,7 +75,7 @@ test("I2V and V2V show one-way stage-based top-down progress without a looping s
   assert.doesNotMatch(section, /id="zharf-i2v-progress"/);
 });
 
-// Regression coverage: V2V activity is visibly indeterminate until real server progress is reported.
+// Regression coverage: source previews reveal from top to bottom by actual lifecycle stage; no looping scan.
 
 test("V2V recent history returns signed private output links and renders saved completed jobs", () => {
   assert.match(api, /output_storage_path,output_mime_type/);
