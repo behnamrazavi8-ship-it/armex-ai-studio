@@ -360,6 +360,22 @@ async function reconcileUnknownSubmissions(db: SupabaseClient, userId: string, a
   }
 }
 
+function transientStatusResponse(local: Record<string, unknown>, cors: HeadersInit, message: string) {
+  const params = record(local.parameters) || {};
+  const rawProgress = params._lokal_progress_percent;
+  const progress = typeof rawProgress === "number" && Number.isFinite(rawProgress)
+    ? Math.max(0, Math.min(99, rawProgress))
+    : null;
+  return json({ success: true, job: {
+    id: local.id, status: local.status || "processing",
+    provider_job_confirmed: Boolean(local.provider_job_id),
+    progress_stage: params._lokal_progress_stage || "provider_processing",
+    progress_percent: progress,
+    transient_status_error: true,
+    message,
+  } }, 200, cors);
+}
+
 async function statusForUser(db: SupabaseClient, userId: string, jobId: string, apiKey: string, cors: HeadersInit) {
   if (!validUuid(jobId)) return fail("شناسهٔ درخواست معتبر نیست.", 400, cors);
   let { data: local, error } = await db.from("armex_zharf_video_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
@@ -437,9 +453,16 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     }
     const response = await providerRequest(apiKey, "/video/generations/" + encodeURIComponent(String(local.provider_job_id)), { method: "GET", signal: AbortSignal.timeout(15000) });
     const payload = await response.json().catch(() => null);
-    if (!response.ok) return fail("وضعیت درخواست از سامانه دریافت نشد.", 502, cors);
+    if (!response.ok) {
+      if (response.status === 408 || response.status === 429 || response.status >= 500) {
+        return transientStatusResponse(local, cors, "پاسخ موقت سرویس‌دهنده دریافت نشد؛ پیگیری همان Job ادامه دارد و رزرو اعتبار حفظ شده است.");
+      }
+      return fail("وضعیت درخواست از سامانه دریافت نشد.", 502, cors);
+    }
     const provider = providerData(payload);
-    if (!provider) return fail("پاسخ وضعیت سامانه معتبر نیست.", 502, cors);
+    if (!provider) {
+      return transientStatusResponse(local, cors, "پاسخ وضعیت سرویس‌دهنده موقتاً قابل‌خواندن نیست؛ پیگیری همان Job ادامه دارد.");
+    }
     const status = statusValue(provider.status);
     if (status === "succeeded") {
       const stored = await storeCompletedVideo(db, userId, local, provider);
@@ -479,8 +502,11 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
       provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
     } }, 200, cors);
   } catch (error) {
-    console.error("Zharf video status processing failed", { jobId, code: error instanceof Error ? error.message : "unknown" });
-    return fail("بررسی یا ذخیرهٔ خروجی ویدئو هنوز کامل نشد؛ درخواست و رزرو اعتبار حفظ شده است.", 503, cors);
+    console.warn("Zharf video status processing deferred", { jobId, code: error instanceof Error ? error.message : "unknown" });
+    // The background worker owns retrieval and settlement. A temporary status,
+    // storage, or settlement error must not turn a still-running paid Job into
+    // a terminal UI error; the browser will retry this same Job.
+    return transientStatusResponse(local, cors, "بررسی یا ذخیرهٔ خروجی موقتاً با خطا روبه‌رو شد؛ پیگیری همان Job ادامه دارد و رزرو اعتبار حفظ شده است.");
   }
 }
 
