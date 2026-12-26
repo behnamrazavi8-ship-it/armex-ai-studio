@@ -136,3 +136,13 @@ test("Prompt Builder distinguishes reference-video editing from image and text-t
  assert.match(handler, /operation_type:operationType/);
  assert.match(handler, /idea,mediaType,operationType/);
 });
+
+ 
+test("Simple Prompt Builder does not inject generic negative constraints and applies only explicit V2V style or ratio choices", async () => {
+ const html = await read("index.html");
+ const builder = html.slice(html.indexOf("function buildPrompt()"), html.indexOf("let currentPromptRecord"));
+ assert.doesNotMatch(builder, /Avoid visual clutter|distorted anatomy|watermarks|unwanted logos|نوشته‌های تصادفی|واترمارک/);
+ assert.match(html, /promptStyleExplicit=false,promptRatioExplicit=false/);
+ assert.match(builder, /promptStyleExplicit\?/);
+ assert.match(builder, /promptRatioExplicit\?/);
+});
