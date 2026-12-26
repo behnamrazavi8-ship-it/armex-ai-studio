@@ -258,27 +258,31 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   const uploadVideo = async (session, file) => {
     const reservation = await callArmexApi(session, "", { action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size });
     if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
-    setStatus("در حال ارسال ویدئو به فضای امن LOKAL…");
+    const storageBase = String(supabase.supabaseUrl || "").replace(/\\/+$/, "");
+    if (!storageBase) throw new Error("نشانی فضای ذخیره‌سازی در نشست برنامه موجود نیست.");
+    const encodedPath = reservation.path.split("/").map(encodeURIComponent).join("/");
+    const uploadUrl = storageBase + "/storage/v1/object/upload/sign/" +
+      encodeURIComponent(reservation.bucket) + "/" + encodedPath + "?token=" + encodeURIComponent(reservation.token);
+    setStatus("در حال ارسال مستقیم ویدئو به فضای امن LOKAL…");
     const response = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/video-video-upload"); xhr.timeout = 90000;
-      xhr.setRequestHeader("apikey", supabase.supabaseKey);
-      xhr.setRequestHeader("authorization", "Bearer " + session.access_token);
-      xhr.setRequestHeader("x-lokal-upload-bucket", reservation.bucket);
-      xhr.setRequestHeader("x-lokal-upload-path", reservation.path);
-      xhr.setRequestHeader("x-lokal-upload-token", reservation.token);
-      xhr.setRequestHeader("x-lokal-upload-size", String(file.size));
+      xhr.open("PUT", uploadUrl); xhr.timeout = 120000;
       xhr.setRequestHeader("content-type", file.type);
       xhr.upload.onprogress = (event) => { if (event.lengthComputable) setStatus("در حال ارسال ویدئو… " + Math.round(event.loaded / event.total * 100).toLocaleString("fa-IR") + "٪"); };
-      xhr.onload = () => { let payload = {}; try { payload = JSON.parse(xhr.responseText || "{}"); } catch {} resolve({ ok: xhr.status >= 200 && xhr.status < 300, payload }); };
-      xhr.onerror = () => reject(new Error("ارتباط هنگام آپلود قطع شد؛ فایل کامل ارسال نشد."));
-      xhr.ontimeout = () => reject(new Error("آپلود بیش از ۹۰ ثانیه طول کشید و متوقف شد؛ اتصال اینترنت را بررسی کن."));
+      xhr.onload = () => {
+        let payload = {};
+        try { payload = JSON.parse(xhr.responseText || "{}"); } catch {}
+        resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, payload });
+      };
+      xhr.onerror = () => reject(new Error("ارتباط مستقیم با فضای ذخیره‌سازی قطع شد؛ فایل کامل ارسال نشد."));
+      xhr.ontimeout = () => reject(new Error("آپلود بیش از ۱۲۰ ثانیه طول کشید و متوقف شد؛ اتصال اینترنت را بررسی کن."));
       xhr.onabort = () => reject(new Error("آپلود ویدئو لغو شد."));
       xhr.send(file);
     }).catch(async (error) => { await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {}); throw error; });
-    if (!response.ok || response.payload.success !== true || response.payload.uploaded !== true) {
+    if (!response.ok) {
       await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {});
-      throw new Error(response.payload.error || "آپلود امن ویدئو ناموفق بود.");
+      const detail = response.payload.message || response.payload.error || response.payload.error_description;
+      throw new Error(detail || "آپلود امن ویدئو ناموفق بود (HTTP " + response.status + ").");
     }
     setStatus("آپلود کامل شد؛ در حال ثبت درخواست ویرایش…");
     return reservation.path;
