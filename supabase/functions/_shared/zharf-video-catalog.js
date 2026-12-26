@@ -234,20 +234,35 @@ export const normalizeVideoCatalog = (payload, now = Date.now()) => {
   };
 };
 
-export const fetchZharfVideoCatalog = async ({ fetchImpl = fetch, timeoutMs = 12000 } = {}) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetchImpl(ZHARF_VIDEO_CATALOG_URL + "?include_unavailable=true", {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("CATALOG_UNAVAILABLE_HTTP_" + response.status);
-    const payload = await response.json();
-    return normalizeVideoCatalog(payload);
-  } finally {
-    clearTimeout(timer);
+export const fetchZharfVideoCatalog = async ({ fetchImpl = fetch, timeoutMs = 12000, attempts = 3 } = {}) => {
+  let lastError = null;
+  const maxAttempts = Math.max(1, Math.min(3, Number.isInteger(attempts) ? attempts : 3));
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchImpl(ZHARF_VIDEO_CATALOG_URL + "?include_unavailable=true", {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const error = new Error("CATALOG_UNAVAILABLE_HTTP_" + response.status);
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+      } else {
+        const payload = await response.json();
+        return normalizeVideoCatalog(payload);
+      }
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : "";
+      if (/CATALOG_SCHEMA_INVALID|CATALOG_PRICES_EXPIRED|CATALOG_PRICE_VALIDITY_UNKNOWN/.test(message)) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt + 1 < maxAttempts) await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
   }
+  throw lastError instanceof Error ? lastError : new Error("CATALOG_UNAVAILABLE");
 };
 
 export const requireFreshVideoCatalog = (catalog) => {
