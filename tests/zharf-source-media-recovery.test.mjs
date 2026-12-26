@@ -43,15 +43,15 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
   assert.match(i2v, /\?action=zharf_video_recent/);
   assert.match(i2v, /سامانه در حال ساخت ویدئو است/);
 });
-test("V2V shows honest server progress, a looping activity scan, and standard-size output", () => {
+test("I2V and V2V show one-way stage-based top-down progress without a looping scan", () => {
   assert.match(v2v, /const progressFromServerStage = \(job\) =>/);
   assert.match(v2v, /return null;/);
   assert.doesNotMatch(v2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(v2v, /progressStageMessage/);
   assert.match(v2v, /setTimeout\(resolve, 8000\)/);
   assert.match(v2v, /پیشرفت واقعی/);
-  assert.match(html, /\.v2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
-  assert.match(html, /@keyframes v2v-processing-scan/);
+  assert.match(html, /transition:inset \.8s cubic-bezier/);
+  assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-visual[^}]*max-width:560px/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(i2v, /progressFromServerStage/);
@@ -59,7 +59,11 @@ test("V2V shows honest server progress, a looping activity scan, and standard-si
   assert.doesNotMatch(i2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
-  assert.match(html, /\.zharf-i2v-source-preview\.is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(i2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
+  assert.match(v2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
+  assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.doesNotMatch(i2v, /: stageMessageWithProgress;/);
+  assert.match(i2v, /: stageMessageWithProgress;/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(v2v, /recoverPendingRequest/);
@@ -100,10 +104,12 @@ test("I2V and V2V keep saved videos in a dedicated panel below the unchanged gen
   assert.match(i2v, /zharf-saved-video-player/);
   assert.match(v2v, /zharf-saved-video-player/);
 });
-test("I2V and V2V processing scan moves only downward", () => {
-  assert.match(html, /animation:v2v-processing-scan 2\.4s ease-in-out infinite/);
-  assert.match(html, /@keyframes v2v-processing-scan\{from\{transform:translateY\(0\)\}to\{transform:translateY\(555%\)\}\}/);
-  assert.doesNotMatch(html, /v2v-processing-scan 2\.4s alternate/);
+test("I2V progress message fallback has no self-reference and canceled provider jobs are described accurately", () => {
+  assert.match(i2v, /: stageMessageWithProgress;/);
+  assert.doesNotMatch(i2v, /: stageMessageWithProgress;\s*const statusMessage[\s\S]{0,80}: stageMessageWithProgress;/);
+  assert.match(v2v, /سرویس‌دهنده درخواست ویرایش را متوقف کرد/);
+  assert.match(i2v, /سرویس‌دهنده درخواست تولید را متوقف کرد/);
+  assert.doesNotMatch(html, /v2v-processing-scan/);
 });
 test("Gemini and Grok V2V receive video_url while FLUX keeps its video field", () => {
   assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
