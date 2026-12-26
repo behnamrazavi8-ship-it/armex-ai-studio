@@ -86,27 +86,24 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       ? models.sort((a, b) => Number(b.id === "minimax-h3-hyper-text-to-video") - Number(a.id === "minimax-h3-hyper-text-to-video"))
       : models;
   };
-  const setMediaProcessing = (config, active, percent = null) => {
+  const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
+  const setMediaProcessing = (config, active, percent = null, stage = "provider_check") => {
     if (config !== studios.i2v) return;
     const preview = $(config.imagePreview);
     const overlay = preview?.querySelector("#zharf-i2v-processing-overlay");
     if (!preview || !overlay) return;
     preview.classList.toggle("is-processing", active);
-    preview.classList.toggle("is-indeterminate", active && percent == null);
+    preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
     if (!active) {
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
-      overlay.style.animation = "none";
-      void overlay.offsetWidth;
-      overlay.style.animation = "";
       return;
     }
     const value = Number(percent);
-    if (percent !== null && Number.isFinite(value) && value >= 0 && value <= 100) {
-      preview.classList.remove("is-indeterminate");
-      preview.style.setProperty("--video-reveal", Math.max(0, Math.min(99, value)) + "%");
-    } else preview.style.removeProperty("--video-reveal");
+    const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
+    const reveal = hasRealProgress ? Math.min(99, value) : (stageReveal[stage] ?? 6);
+    preview.style.setProperty("--video-reveal", reveal + "%");
   };
   const setStatus = (config, message, error = false) => {
     const target = $(config.status);
@@ -381,7 +378,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         if (match?.id) {
           const restored = { ...pending, jobId: match.id };
           savePending(session.user.id, type, restored);
-          setMediaProcessing(config, true, progressFromServerStage(match));
+          setMediaProcessing(config, true, progressFromServerStage(match), match.progress_stage);
           setStatus(config, "درخواست قبلی در سرور پیدا شد؛ همان Job در حال پیگیری است.");
           await poll(config, match.id, session, type, pending.startedAt || pending.savedAt);
           return;
@@ -403,7 +400,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       submission_unknown:"در حال بررسی ثبت یا لغو همان درخواست سامانه؛ رزرو اولیه حفظ شده است…",
       completed:"ویدئو آماده و در فضای خصوصی LOKAL ذخیره شد.",
       failed:"ساخت ویدئو ناموفق شد.",
-      canceled:"درخواست لغو شد.",
+      canceled:"سرویس‌دهنده درخواست تولید را متوقف کرد؛ اعتبار رزروشده بازگشت.",
       expired:"درخواست منقضی شد.",
       billing_review:"ویدئو ساخته شد اما تسویه نیازمند بررسی پشتیبانی است.",
     };
@@ -448,19 +445,19 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const stageMessage = progressLabels[job.progress_stage] || labels[job.status] || "وضعیت: "+String(job.status || "نامشخص");
           if (type === "i2v") {
             const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
-            setMediaProcessing(config, !terminal, progressFromServerStage(job));
+            setMediaProcessing(config, !terminal, progressFromServerStage(job), job.progress_stage);
           }
           const reportedProgress = progressFromServerStage(job);
           const stageMessageWithProgress = job.progress_stage === "provider_processing" && reportedProgress !== null
             ? stageMessage + " · پیشرفت واقعی " + Math.round(reportedProgress).toLocaleString("fa-IR") + "٪"
-            : stageMessageWithProgress;
+            : stageMessage;
           const statusMessage = job.needs_manual_review === true && job.message
             ? job.message
             : refundTerminal
             ? refundConfirmed
               ? (job.status === "canceled" ? "درخواست لغو شد؛ اعتبار در کیف پول تأیید شد." : "ساخت ویدئو ناموفق بود؛ اعتبار در کیف پول تأیید شد.")
               : "درخواست به وضعیت نهایی رسید، اما بازگشت اعتبار هنوز تأیید نشده است؛ رزرو حفظ شده و بررسی ادامه دارد."
-            : stageMessage;
+            : stageMessageWithProgress;
           if (type === "t2v") {
             renderGenerationProgress(config, job.progress_stage, job.status, mismatch
               ? "درخواست در حال بررسی است."
