@@ -263,7 +263,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   const uploadVideo = async (session, file) => {
     const reservation = await callArmexApi(session, "", { action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size });
     if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
-    const projectUrl = String(supabase.supabaseUrl || "").replace(/\\/+$/, "");
+    const projectUrl = String(supabase.supabaseUrl || "").replace(/\/+$/, "");
     let projectRef = "";
     try {
       const host = new URL(projectUrl).hostname;
