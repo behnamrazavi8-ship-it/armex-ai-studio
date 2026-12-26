@@ -774,8 +774,8 @@ test("V2V status polling preserves the accepted-quote rejection reason when refu
   assert.match(terminal, /refunded: true, error_code: terminalCode/);
 });
 
-test("FLUX V2V applies a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
-  assert.match(catalogModule, /model === "flux-video-edit" && baseCost !== null/);
+test("all V2V edit models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
+  assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "gemini-omni-flash-1-1-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
   assert.match(catalogModule, /ceilDecimalProduct\(baseCost, 18, 10\)/);
   assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
   assert.match(api, /provider_cost_exceeds_accepted_quote/);
