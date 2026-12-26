@@ -537,6 +537,15 @@ test("V2V stale local recovery locks are released only after active and recent s
   assert.match(studio, /ageMs >= 15 \* 60 \* 1000/);
   assert.match(studio, /clearPending\(session\.user\.id\)/);
 });
+test("V2V releases its local pending lock when the API confirms catalog failure before paid submission", async () => {
+  const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studio, /catalogRejectedBeforeSubmission = Number\(error\?\.status\) === 503/);
+  assert.match(studio, /کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد/);
+  assert.match(studio, /if \(catalogRejectedBeforeSubmission\) \{[\s\S]*?clearPending\(session\?\.user\?\.id \|\| ""\)/);
+  assert.match(studio, /action: "zharf_video_delete_upload"/);
+  assert.match(studio, /button\.disabled = false;\s*return;/);
+});
+
 test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", async () => {
   const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(studio, /storageBase \+ "\/storage\/v1\/object\/upload\/sign\/" /);
