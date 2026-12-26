@@ -18,10 +18,10 @@ function safeCode(value: unknown) {
 }
 function safeProviderMessage(value: unknown) {
   if (typeof value !== "string") return "";
-  return value.replace(/https?:\\/\\/\\S+/gi, "[link]")
-    .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-    .replace(/(api[_-]?key|token|secret)\\s*[:=]\\s*[^,\\s]+/gi, "$1=[redacted]")
-    .replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+  return value.replace(/https?:\S+/gi, "[link]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/(api[_-]?key|token|secret)\s*[:=]\s*[^,\s]+/gi, "$1=[redacted]")
+    .replace(/[\r\n\t]+/g, " ").slice(0, 240);
 }
 function hasVideoSignature(bytes: Uint8Array, mime: string) {
   if (mime === "video/mp4") {
