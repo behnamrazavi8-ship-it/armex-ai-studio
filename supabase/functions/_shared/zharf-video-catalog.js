@@ -96,7 +96,7 @@ export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
 export const MODEL_REQUEST_CONTRACTS = Object.freeze({
   "longcat-distilled-text-to-video": { fixed_resolution: "720p", omit_resolution_parameter: true },
-  "flux-video-edit": { omit_resolution_parameter: true, display_resolution: "وابسته به ویدئوی ورودی · حداکثر 720p" },
+  "flux-video-edit": { omit_resolution_parameter: true, allow_missing_params: true, display_resolution: "وابسته به ویدئوی ورودی · حداکثر 720p" },
 });
 
 export const providerResolutionPayload = (modelId, resolution, modality) => {
@@ -282,7 +282,10 @@ export const findAvailableVideoModel = (catalog, modelId) => {
   if (row.available !== true) {
     throw new Error(row.available === false ? "MODEL_UNAVAILABLE" : "MODEL_AVAILABILITY_UNKNOWN");
   }
-  if (!objectRecord(row.params) || !objectRecord(row.pricing)) throw new Error("MODEL_SCHEMA_INCOMPLETE");
+  const contract = MODEL_REQUEST_CONTRACTS[modelId];
+  if ((!objectRecord(row.params) && contract?.allow_missing_params !== true) || !objectRecord(row.pricing)) {
+    throw new Error("MODEL_SCHEMA_INCOMPLETE");
+  }
   return row;
 };
 
