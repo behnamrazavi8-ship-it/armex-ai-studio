@@ -603,6 +603,25 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
         clearPending(session?.user?.id || "");
         try { await loadCatalog(); renderPrice(); } catch { /* retain the explicit no-reservation warning */ }
       }
+      // The API emits this exact message only before any paid request or wallet reservation.
+      // Clear the local recovery lock and remove the uploaded source so the user can retry
+      // after Zharf's live catalog becomes available again.
+      const catalogRejectedBeforeSubmission = Number(error?.status) === 503 &&
+        String(error?.message || "").includes("کاتالوگ زندهٔ سامانه در دسترس نیست؛ درخواست پولی ارسال نشد");
+      if (catalogRejectedBeforeSubmission) {
+        const rejectedPending = readPending(session?.user?.id || "");
+        clearPending(session?.user?.id || "");
+        if (rejectedPending?.inputVideoPath) {
+          await callArmexApi(session, "", {
+            action: "zharf_video_delete_upload",
+            input_video_path: rejectedPending.inputVideoPath,
+          }).catch(() => {});
+        }
+        setMediaProcessing(false);
+        setStatus(String(error?.message || "کاتالوگ ژرف موقتاً در دسترس نیست؛ هیچ اعتباری کسر نشده است."), true);
+        button.disabled = false;
+        return;
+      }
       const unresolved = readPending(session?.user?.id || "");
       if (unresolved && !unresolved.jobId) {
         let recovered = null;
