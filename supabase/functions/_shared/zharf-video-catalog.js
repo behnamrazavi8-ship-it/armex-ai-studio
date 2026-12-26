@@ -106,6 +106,30 @@ export const providerResolutionPayload = (modelId, resolution, modality) => {
   return { resolution };
 };
 
+/**
+ * Build the exact V2V body accepted by each Zharf model adapter.
+ * FLUX Video Edit follows the BFL contract (video + prompt only).
+ * Gemini Omni and the already-used Grok adapter accept video_url.
+ * Never send UI-only duration/audio fields unless the model contract exposes them.
+ */
+export const buildV2VProviderPayload = ({
+  modelId, prompt, videoUrl, resolution, audio, includeAudio = false,
+}) => {
+  if (!V2V_MODEL_IDS.has(modelId)) throw new Error("V2V_MODEL_CONTRACT_UNSUPPORTED");
+  if (typeof prompt !== "string" || !prompt.trim() || typeof videoUrl !== "string" ||
+      !/^https:\/\//i.test(videoUrl)) throw new Error("V2V_PROVIDER_INPUT_INVALID");
+  const base = { model: modelId, prompt };
+  if (modelId === "flux-video-edit") {
+    return { ...base, video: videoUrl };
+  }
+  return {
+    ...base,
+    video_url: videoUrl,
+    ...providerResolutionPayload(modelId, resolution, "v2v"),
+    ...(includeAudio ? { audio: audio !== false } : {}),
+  };
+};
+
 export const MODEL_DURATION_BOUNDS = Object.freeze({
   "longcat-distilled-text-to-video": { min: 5, max: 30 },
   "longcat-distilled-image-to-video": { min: 5, max: 30 },
