@@ -82,7 +82,6 @@ export const formatParam = (params, key) => {
 };
 
 export const V2V_MODEL_IDS = new Set([
-  "gemini-omni-flash-1-1-video-edit",
   "grok-imagine-video-edit",
   "flux-video-edit",
 ]);
