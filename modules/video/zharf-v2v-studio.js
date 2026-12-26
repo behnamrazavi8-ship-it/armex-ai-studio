@@ -358,7 +358,8 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       : job.error_code === "provider_rejected_400_video_required"
       ? "ژرف مدل قبلی را برای ویرایش محتوای ویدئو نپذیرفت؛ درخواست متوقف شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
       : "درخواست قبلی ناموفق شد؛ بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است.";
-    setStatus(message, true);
+    const detailedMessage = job.error_message ? message + " جزئیات سرویس‌دهنده: " + String(job.error_message).slice(0, 240) : message;
+    setStatus(detailedMessage, true);
     const button = $(ui.button);
     if (button) button.disabled = false;
     await loadWalletBalance?.(session);
@@ -500,7 +501,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             ? job.message
             : mismatch
               ? mismatchMessage
-              : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) + (job.error_code ? " · " + job.error_code : ""));
+              : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) +
+                (job.error_code ? " · " + job.error_code : "") +
+                (job.error_message ? " · جزئیات ژرف: " + String(job.error_message).slice(0, 240) : ""));
           if (job.status === "completed" || job.status === "billing_review") {
             showOutput(job);
             await loadRecentHistory(session).catch((historyError) => console.warn("V2V saved history refresh deferred", historyError));
