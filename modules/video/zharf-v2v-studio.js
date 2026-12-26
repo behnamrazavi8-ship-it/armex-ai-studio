@@ -358,7 +358,11 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     if (!pending?.requestId || pendingRecoveryActive) return;
     pendingRecoveryActive = true;
     const started = Date.now();
-    const maxWait = 15 * 60 * 1000;
+    // Keep recovery bounded when the server endpoints are unavailable. If the
+    // pending marker itself is already older than 15 minutes, a successful
+    // active+recent absence check can clear it immediately without another wait.
+    const maxWait = 2 * 60 * 1000;
+    const pendingSince = Number(pending.startedAt || pending.savedAt || 0);
     try {
       while (Date.now() - started < maxWait) {
         try {
@@ -379,7 +383,6 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             await poll(match.id, session, pending.startedAt || pending.savedAt);
             return;
           }
-          const pendingSince = Number(pending.startedAt || pending.savedAt || 0);
           const confirmedAbsent = active?.success === true && Array.isArray(active.jobs)
             && recent?.success === true && Array.isArray(recent.jobs)
             && !active.jobs.some((job) => job.request_id === pending.requestId)
@@ -429,6 +432,12 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           if (!result.success || !result.job) throw new Error(result.error || "وضعیت ویدئو دریافت نشد.");
           const job = result.job;
           checkedStatusOnce = true;
+          if (job.transient_status_error === true) {
+            setMediaProcessing(true, progressFromServerStage(job), job.progress_stage);
+            setStatus(job.message || "پاسخ موقت سرویس‌دهنده دریافت نشد؛ پیگیری همان Job ادامه دارد و اعتبار دوباره رزرو نمی‌شود.", false);
+            await new Promise((resolve) => setTimeout(resolve, 8000));
+            continue;
+          }
           if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
             setMediaProcessing(false);
             setStatus(job.message || "درخواست V2V بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ درخواست تازه‌ای ارسال نکن.", true);
@@ -455,7 +464,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             return;
           }
         } catch (error) {
-          setStatus(String(error?.message || "بررسی وضعیت ناموفق بود؛ رزرو اعتبار حفظ شده است."), true);
+          setStatus(String(error?.message || "بررسی وضعیت موقتاً ناموفق بود؛ پیگیری همان درخواست ادامه دارد و رزرو اعتبار حفظ شده است."), false);
         }
         await new Promise((resolve) => setTimeout(resolve, 8000));
       }
