@@ -17,10 +17,11 @@ test("selected live video models are explicitly allow-listed and retain their in
 });
 
 test("V2V IDs are classified without requiring a provider catalog row in the API", () => {
-  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+  for (const id of ["grok-imagine-video-edit", "flux-video-edit"]) {
     assert.ok(catalogModule.includes(`"${id}"`));
   }
   assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
+  assert.doesNotMatch(catalogModule, /"gemini-omni-flash-1-1-video-edit"/);
   assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
 });
 
