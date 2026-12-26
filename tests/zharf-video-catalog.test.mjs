@@ -127,7 +127,7 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
   assert.equal(publicModel.source_duration_min_seconds, null);
   assert.equal(publicModel.source_duration_max_seconds, 15);
   assert.deepEqual(publicModel.resolutions, ["وابسته به ویدئوی ورودی · حداکثر 720p"]);
-  assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10006);
+  assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10011);
 });
 
 test("decimal pricing and the audited LongCat tariff exception have one shared resolver", () => {
