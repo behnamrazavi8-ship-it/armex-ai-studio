@@ -107,7 +107,7 @@ export const providerResolutionPayload = (modelId, resolution, modality) => {
 /**
  * Build the exact V2V body accepted by each Zharf model adapter.
  * FLUX Video Edit follows the BFL contract (video + prompt only).
- * Gemini Omni and the already-used Grok adapter accept video_url.
+ * The active Grok adapter accepts video_url; Gemini is temporarily disabled.
  * Never send UI-only duration/audio fields unless the model contract exposes them.
  */
 export const buildV2VProviderPayload = ({
