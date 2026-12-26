@@ -76,7 +76,7 @@ CONSTRAINTS AND UNCERTAINTY
 - Keep Semantic IR provider-neutral. The separate generation_prompt is a user-facing, production-ready creative instruction, not a raw translation or a dump of JSON fields.
 
 PROMPT ENRICHMENT
-- Turn the user's idea and validated Semantic IR into a coherent, visually actionable prompt. Prefer concise, information-dense wording; do not pad to a target word count. Prompt length must follow the complexity of the request, not a fixed range. For video, include only explicitly requested action and timing, and do not invent a sequence.
+- Turn the user's idea and validated Semantic IR into a coherent, visually actionable prompt. Prefer concise, information-dense wording; do not pad to a target word count. Prompt length must follow the complexity of the request, not a fixed range. For video, include only explicitly requested action and timing, and do not invent a sequence. When operation is reference_video_edit, write an editing instruction for the supplied source video, not a text-to-video scene-generation prompt or an image description. Preserve source identity, temporal continuity, camera, framing, background, and all unrequested content; change only what the original user instruction explicitly requests. Never invent or substitute an action, subject, movement, or effect.
 - Organize the prompt naturally: primary subjects and their exact attributes; their stated relationship; setting and time/weather; requested visual style; composition/output framing when supplied; lighting/material/detail guidance only when supported by the request; then strict preservation and exclusion requirements.
 - Add execution clarity and restrained creative completion where useful, but do not turn visual-actionability advice into unrelated scene content. A chosen object state or ordinary visual treatment is acceptable if it preserves the idea; do not create extra props, a different support structure, enclosure, background, or staging that changes the concept.
 - Treat requested visual_style and aspect_ratio as real instructions. Reflect them in Semantic IR and generation_prompt. Do not silently ignore them.
@@ -272,6 +272,7 @@ Deno.serve(async (request: Request) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return reply({success:false,error:"A valid request_id is required"},400,headers);
   if (body.image_base64 || body.image_url || body.image_urls) return reply({success:false,error:"GPT-6.1 Terra Prompt Factory currently accepts text only"},415,headers);
   const media = ["image","video","audio","design"].includes(String(body.media_type)) ? String(body.media_type) : "image";
+  const operationType = body.operation_type === "reference_video_edit" && media === "video" ? "reference_video_edit" : "create";
   const outputLanguage = body.output_language === "fa" ? "fa" : "en";
   const action = body.action === "generate" ? "generate" : body.action === "quote" ? "quote" : "";
   if (!action) return reply({success:false,error:"Unsupported action"},400,headers);
@@ -286,12 +287,13 @@ Deno.serve(async (request: Request) => {
   const ratio = typeof body.aspect_ratio === "string" ? body.aspect_ratio.trim().slice(0,80) : "";
   const userText = [
     "Requested media type: " + media,
+    "Requested operation: " + (operationType === "reference_video_edit" ? "edit the supplied reference video" : "create new content"),
     "Requested output language for generation_prompt: " + (outputLanguage === "fa" ? "Persian" : "English"),
     supplied ? "Requested visual style: " + supplied : "",
     ratio ? "Requested aspect ratio / framing: " + ratio : "",
     "User request:\n" + prompt
   ].filter(Boolean).join("\n\n");
-  const fingerprint = JSON.stringify({prompt,media,outputLanguage,visualStyle:supplied,aspectRatio:ratio});
+  const fingerprint = JSON.stringify({prompt,media,operationType,outputLanguage,visualStyle:supplied,aspectRatio:ratio});
   const promptHashBytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(fingerprint));
   const promptHash = Array.from(new Uint8Array(promptHashBytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
 
@@ -356,11 +358,17 @@ Deno.serve(async (request: Request) => {
       "Preserve every subject, identity, attribute, relationship, quantity, action, environment detail and explicit constraint.",
       "Use professional visual craft to make the prompt concrete and coherent, but do not add story facts, props, people, architecture, locations, actions, logos, text or effects that materially change the concept.",
       "Use the original request as source of truth if it conflicts with the IR.",
+      ...(operationType === "reference_video_edit" ? [
+        "This is reference-video editing, not text-to-video generation. The output must directly instruct an editor model to modify the supplied source video according to the user request.",
+        "Preserve the source video, subject identity, temporal continuity, camera, framing, background, and all unrequested properties. Make only changes explicitly requested by the user.",
+        "Do not replace the user action with a different action, describe a new scene, or add object-specific rules. Preserve the user original instruction as a clearly identifiable instruction in the final prompt."
+      ] : []),
       "Write only the final prompt in the requested output language. No JSON, headings or commentary."
     ].join("\n");
     const synthesisUser = [
       "Original user request:\n"+prompt,
       "Requested medium: "+media,
+      "Requested operation: "+(operationType==="reference_video_edit"?"reference-video editing":"new content creation"),
       "Requested output language: "+(outputLanguage==="fa"?"Persian":"English"),
       supplied ? "User-selected visual style: "+supplied : "",
       ratio ? "User-selected aspect ratio: "+ratio : "",
