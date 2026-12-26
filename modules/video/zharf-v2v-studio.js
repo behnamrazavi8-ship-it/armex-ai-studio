@@ -263,34 +263,103 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   const uploadVideo = async (session, file) => {
     const reservation = await callArmexApi(session, "", { action: "zharf_video_upload", mime_type: file.type, size_bytes: file.size });
     if (!reservation.success || !reservation.path || !reservation.token || !reservation.bucket) throw new Error(reservation.error || "مجوز آپلود امن ویدئو دریافت نشد.");
-    const storageBase = String(supabase.supabaseUrl || "").replace(/\/+$/, "");
-    if (!storageBase) throw new Error("نشانی فضای ذخیره‌سازی در نشست برنامه موجود نیست.");
-    const encodedPath = reservation.path.split("/").map(encodeURIComponent).join("/");
-    const uploadUrl = storageBase + "/storage/v1/object/upload/sign/" +
-      encodeURIComponent(reservation.bucket) + "/" + encodedPath + "?token=" + encodeURIComponent(reservation.token);
-    setStatus("در حال ارسال مستقیم ویدئو به فضای امن LOKAL…");
-    const response = await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", uploadUrl); xhr.timeout = 120000;
-      xhr.setRequestHeader("content-type", file.type);
-      xhr.upload.onprogress = (event) => { if (event.lengthComputable) setStatus("در حال ارسال ویدئو… " + Math.round(event.loaded / event.total * 100).toLocaleString("fa-IR") + "٪"); };
-      xhr.onload = () => {
-        let payload = {};
-        try { payload = JSON.parse(xhr.responseText || "{}"); } catch {}
-        resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, payload });
-      };
-      xhr.onerror = () => reject(new Error("ارتباط مستقیم با فضای ذخیره‌سازی قطع شد؛ فایل کامل ارسال نشد."));
-      xhr.ontimeout = () => reject(new Error("آپلود بیش از ۱۲۰ ثانیه طول کشید و متوقف شد؛ اتصال اینترنت را بررسی کن."));
-      xhr.onabort = () => reject(new Error("آپلود ویدئو لغو شد."));
-      xhr.send(file);
-    }).catch(async (error) => { await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {}); throw error; });
-    if (!response.ok) {
+    const projectUrl = String(supabase.supabaseUrl || "").replace(/\\/+$/, "");
+    let projectRef = "";
+    try {
+      const host = new URL(projectUrl).hostname;
+      projectRef = host.endsWith(".supabase.co") ? host.slice(0, -".supabase.co".length) : "";
+    } catch {}
+    if (!projectRef) throw new Error("نشانی مستقیم فضای ذخیره‌سازی قابل تشخیص نیست.");
+    // Supabase recommends the direct Storage hostname plus TUS for large or
+    // unstable-network uploads. The signed token keeps the existing server-
+    // authorized, one-file/one-path upload boundary; no service key reaches the browser.
+    const endpoint = "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable";
+    const encodeMetadata = (value) => btoa(String(value));
+    const tusHeaders = { "Tus-Resumable": "1.0.0" };
+    const request = async (url, options, timeoutMs = 60000) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal, cache: "no-store" });
+      } finally { clearTimeout(timer); }
+    };
+    const cleanup = async () => {
       await callArmexApi(session, "", { action: "zharf_video_delete_upload", input_video_path: reservation.path }).catch(() => {});
-      const detail = response.payload.message || response.payload.error || response.payload.error_description;
-      throw new Error(detail || "آپلود امن ویدئو ناموفق بود (HTTP " + response.status + ").");
+    };
+    setStatus("در حال ایجاد اتصال امن و آماده‌سازی آپلود قطعه‌ای…");
+    let uploadUrl = "";
+    try {
+      const create = await request(endpoint, {
+        method: "POST",
+        headers: {
+          ...tusHeaders,
+          "Upload-Length": String(file.size),
+          "Upload-Metadata": [
+            "bucketName " + encodeMetadata(reservation.bucket),
+            "objectName " + encodeMetadata(reservation.path),
+            "contentType " + encodeMetadata(file.type),
+          ].join(","),
+          "x-signature": reservation.token,
+        },
+      }, 45000);
+      if (create.status !== 201) {
+        const detail = await create.text().catch(() => "");
+        throw new Error("ایجاد نشست آپلود قطعه‌ای ناموفق بود (HTTP " + create.status + ")" + (detail ? " · " + detail.slice(0, 180) : ""));
+      }
+      const location = create.headers.get("Location");
+      if (!location) throw new Error("نشانی نشست آپلود از Storage دریافت نشد.");
+      uploadUrl = new URL(location, endpoint).toString();
+      if (new URL(uploadUrl).origin !== new URL(endpoint).origin) throw new Error("نشانی آپلود Storage معتبر نیست.");
+      let offset = 0;
+      const chunkSize = 6 * 1024 * 1024;
+      let retries = 0;
+      while (offset < file.size) {
+        const end = Math.min(offset + chunkSize, file.size);
+        setStatus("در حال ارسال امن ویدئو… " + Math.floor(offset / file.size * 100).toLocaleString("fa-IR") + "٪ · بخش " + (Math.floor(offset / chunkSize) + 1).toLocaleString("fa-IR"));
+        try {
+          const patch = await request(uploadUrl, {
+            method: "PATCH",
+            headers: { ...tusHeaders, "Upload-Offset": String(offset), "Content-Type": "application/offset+octet-stream" },
+            body: file.slice(offset, end),
+          }, 90000);
+          if (patch.status !== 204) {
+            const detail = await patch.text().catch(() => "");
+            if (patch.status === 409 || patch.status >= 500) throw new Error("پاسخ موقت Storage هنگام ارسال قطعه: HTTP " + patch.status + (detail ? " · " + detail.slice(0, 120) : ""));
+            throw new Error("Storage قطعهٔ ویدئو را نپذیرفت (HTTP " + patch.status + ")" + (detail ? " · " + detail.slice(0, 180) : ""));
+          }
+          const confirmed = Number(patch.headers.get("Upload-Offset"));
+          if (!Number.isSafeInteger(confirmed) || confirmed <= offset || confirmed > file.size) throw new Error("موقعیت تأییدشدهٔ آپلود از Storage معتبر نیست.");
+          offset = confirmed;
+          retries = 0;
+          setStatus("ارسال ویدئو تأیید شد · " + Math.floor(offset / file.size * 100).toLocaleString("fa-IR") + "٪");
+        } catch (error) {
+          if (retries >= 5) throw error;
+          // Recover the server-confirmed offset before retrying; never resend
+          // an already accepted chunk or claim progress that Storage has not confirmed.
+          try {
+            const head = await request(uploadUrl, { method: "HEAD", headers: tusHeaders }, 30000);
+            if (head.ok) {
+              const confirmed = Number(head.headers.get("Upload-Offset"));
+              if (Number.isSafeInteger(confirmed) && confirmed >= 0 && confirmed <= file.size) {
+                offset = confirmed;
+                if (offset >= file.size) break;
+              }
+            }
+          } catch {}
+          retries += 1;
+          const delay = Math.min(15000, 1500 * (2 ** (retries - 1)));
+          setStatus("ارتباط آپلود ناپایدار شد؛ ادامه از آخرین بخش تأییدشده تا " + Math.ceil(delay / 1000).toLocaleString("fa-IR") + " ثانیهٔ دیگر…");
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+      if (offset !== file.size) throw new Error("آپلود کامل توسط Storage تأیید نشد.");
+      setStatus("آپلود کامل و توسط Storage تأیید شد؛ در حال ثبت درخواست ویرایش…");
+      return reservation.path;
+    } catch (error) {
+      await cleanup();
+      if (error?.name === "AbortError") throw new Error("ارتباط با Storage بیش از زمان مجاز پاسخ نداد؛ فایل ناقص پاک‌سازی شد.");
+      throw error;
     }
-    setStatus("آپلود کامل شد؛ در حال ثبت درخواست ویرایش…");
-    return reservation.path;
   };
   const renderRecentHistory = (jobs) => {
     const list = $(ui.savedVideos);
