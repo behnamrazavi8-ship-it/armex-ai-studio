@@ -87,7 +87,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       : models;
   };
   const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
-  let i2vProcessingStartedAt = 0;
+  let i2vProviderProcessingStartedAt = 0;
   const setMediaProcessing = (config, active, percent = null, stage = "provider_check") => {
     if (config !== studios.i2v) return;
     const preview = $(config.imagePreview);
@@ -97,19 +97,25 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
     if (!active) {
-      i2vProcessingStartedAt = 0;
+      i2vProviderProcessingStartedAt = 0;
+      overlay.style.removeProperty("transition");
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
       return;
     }
-    if (!i2vProcessingStartedAt) i2vProcessingStartedAt = Date.now();
     const value = Number(percent);
     const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
     // Use real server progress whenever available. While the provider only
     // reports "processing", advance the visual reveal slowly and cap it before
     // the download stages; this is a visual activity cue, not a claimed percent.
-    const elapsed = Math.max(0, Date.now() - i2vProcessingStartedAt);
+    if (stage === "provider_processing" && !i2vProviderProcessingStartedAt) {
+      i2vProviderProcessingStartedAt = Date.now();
+    }
+    const elapsed = i2vProviderProcessingStartedAt
+      ? Math.max(0, Date.now() - i2vProviderProcessingStartedAt)
+      : 0;
     const processingReveal = 22 + Math.min(34, elapsed / (180 * 1000) * 34);
+    overlay.style.transition = stage === "provider_processing" ? "inset 8s linear" : "";
     const reveal = hasRealProgress
       ? Math.min(99, value)
       : stage === "provider_processing"
