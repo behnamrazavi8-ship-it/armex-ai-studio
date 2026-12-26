@@ -572,9 +572,9 @@ test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", 
 });
 
 test("Zharf provider error parser accepts localized provider messages", () => {
-  assert.match(api, /error\\?\\.message_fa/);
-  assert.match(api, /root\\?\\.message_fa/);
-  assert.match(api, /_lokal_provider_error_message: providerError.message/);
+  assert.ok(api.includes("error?.message_fa"));
+  assert.ok(api.includes("root?.message_fa"));
+  assert.ok(api.includes("_lokal_provider_error_message: providerError.message"));
 });
 
 test("V2V prompt guidance covers Persian instructions and real subject movement for all supported models", () => {
