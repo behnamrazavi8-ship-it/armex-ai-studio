@@ -577,20 +577,15 @@ test("Zharf provider error parser accepts localized provider messages", () => {
   assert.ok(api.includes("_lokal_provider_error_message: providerError.message"));
 });
 
-test("V2V prompt guidance covers Persian instructions and real subject movement for all supported models", () => {
-  assert.match(api, /buildV2VProviderPrompt/);
-  assert.match(api, /flux-video-edit.*Perform a genuine temporal video-to-video edit/s);
-  assert.match(api, /gemini-omni-flash-1-1-video-edit.*Use the supplied source clip as the temporal reference/s);
-  assert.match(api, /MOTION REQUIREMENT: animate the requested subject itself through the scene/);
-  assert.match(api, /wheel rotation and motion blur alone do not satisfy a request to move/);
-  assert.match(api, /Interpret its meaning accurately/);
+test("V2V sends the user prompt unchanged and uses a separate payload contract per model", () => {
+  assert.match(api, /const providerPrompt = prompt;/);
+  assert.match(api, /buildV2VProviderPayload\(/);
+  assert.doesNotMatch(api, /buildV2VProviderPrompt|MOTION REQUIREMENT|wheel rotation and motion blur/);
+  assert.match(catalogModule, /modelId === "flux-video-edit"[\s\S]*?return \{ \.\.\.base, video: videoUrl \}/);
+  assert.match(catalogModule, /video_url: videoUrl/);
+  assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);
+  assert.match(api, /includeAudio: modelSupportsAudio && model !== "flux-video-edit"/);
 });
-
-test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
-  assert.match(api, /video_url: videoUrl/);
-  assert.doesNotMatch(api, /\{ video: videoUrl \}/);
-  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-});;
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
   assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
