@@ -692,7 +692,6 @@ test("I2V and V2V duration bounds are read from the canonical model contracts", 
   assert.match(catalogModule, /"kling-v4-flash-image-to-video": \{ min: 3, max: 20 \}/);
   assert.match(catalogModule, /"seedance-2-5-flash-image-to-video-basic": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /"minimax-h3-hyper-image-to-video": \{ min: 4, max: 15 \}/);
-  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(api, /validateVideoSelection\(found/);
 });
 
@@ -783,7 +782,7 @@ test("V2V status polling preserves the accepted-quote rejection reason when refu
   assert.match(terminal, /refunded: true, error_code: terminalCode/);
 });
 
-test("all V2V edit models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
+test("enabled Grok and FLUX V2V models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
   assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
   assert.match(catalogModule, /ceilDecimalProduct\(baseCost, 18, 10\)/);
   assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
