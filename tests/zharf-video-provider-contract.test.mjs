@@ -807,12 +807,13 @@ test("V2V processing uses an indeterminate activity bar instead of synthetic pro
   assert.doesNotMatch(v2v, /provider_processing:22/);
 });
 
-test("Grok V2V adds Persian interpretation guidance without changing the saved original prompt or adding a translation API", () => {
-  assert.match(api, /model === "grok-imagine-video-edit" && \/\[\\u0600-\\u06FF\]\/\.test\(prompt\)/);
-  assert.match(api, /Translate the following Persian video-editing instruction into English internally/);
+test("all V2V models apply Persian interpretation and subject-motion guidance without changing the saved original prompt", () => {
+  assert.match(api, /buildV2VProviderPrompt/);
+  assert.match(api, /The user's instruction below is written in Persian/);
+  assert.match(api, /MOTION REQUIREMENT: animate the requested subject itself through the scene/);
   assert.match(api, /p_prompt: prompt/);
   assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-  assert.doesNotMatch(api, /translation_api|translate\.googleapis|deepl/i);
+  assert.doesNotMatch(api, /translation API|translatePrompt\\(/i);
 });
 
 test("V2V provider terminal failures persist sanitized diagnostic messages and return them to the UI", async () => {
