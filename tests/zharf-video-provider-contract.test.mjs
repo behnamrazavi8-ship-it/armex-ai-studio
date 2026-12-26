@@ -572,9 +572,9 @@ test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", 
 });
 
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
-  assert.match(api, /\{ video_url: videoUrl \}/);
+  assert.match(api, /video_url: videoUrl/);
   assert.doesNotMatch(api, /\{ video: videoUrl \}/);
-  assert.match(api, /prompt, \.\.\.\{ video_url: videoUrl \}/);
+  assert.match(api, /prompt, video_url: videoUrl/);
 });;
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
