@@ -87,6 +87,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       : models;
   };
   const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
+  let i2vProcessingStartedAt = 0;
   const setMediaProcessing = (config, active, percent = null, stage = "provider_check") => {
     if (config !== studios.i2v) return;
     const preview = $(config.imagePreview);
@@ -96,13 +97,24 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
     if (!active) {
+      i2vProcessingStartedAt = 0;
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
       return;
     }
+    if (!i2vProcessingStartedAt) i2vProcessingStartedAt = Date.now();
     const value = Number(percent);
     const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
-    const reveal = hasRealProgress ? Math.min(99, value) : (stageReveal[stage] ?? 6);
+    // Use real server progress whenever available. While the provider only
+    // reports "processing", advance the visual reveal slowly and cap it before
+    // the download stages; this is a visual activity cue, not a claimed percent.
+    const elapsed = Math.max(0, Date.now() - i2vProcessingStartedAt);
+    const processingReveal = 22 + Math.min(34, elapsed / (180 * 1000) * 34);
+    const reveal = hasRealProgress
+      ? Math.min(99, value)
+      : stage === "provider_processing"
+        ? Math.max(stageReveal.provider_processing, processingReveal)
+        : (stageReveal[stage] ?? 6);
     preview.style.setProperty("--video-reveal", reveal + "%");
   };
   const setStatus = (config, message, error = false) => {
@@ -432,6 +444,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           const job = result.job;
           renderProviderCost(config, job);
           checkedStatusOnce = true;
+          if (job.transient_status_error === true) {
+            if (type === "i2v") setMediaProcessing(config, true, progressFromServerStage(job), job.progress_stage);
+            setStatus(config, job.message || "پاسخ موقت سرویس‌دهنده دریافت نشد؛ پیگیری همان درخواست ادامه دارد و اعتبار دوباره رزرو نمی‌شود.", false);
+            await new Promise((resolve) => setTimeout(resolve, 8000));
+            continue;
+          }
           if (job.needs_manual_review === true && job.provider_job_confirmed === false) {
             const reviewMessage = job.message || "درخواست بیش از زمان مجاز بلاتکلیف مانده و نیازمند بررسی دستی است؛ رزرو محفوظ است و درخواست تازه‌ای ارسال نکن.";
             setMediaProcessing(config, false);
@@ -497,7 +515,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
             if (panel) panel.hidden = false;
             if (detail) detail.textContent = errorMessage + " · رزرو اعتبار حفظ شده است.";
             setStatus(config, "", true);
-          } else setStatus(config, errorMessage, true);
+          } else setStatus(config, errorMessage, type === "i2v" ? false : true);
         }
         await new Promise((resolve) => setTimeout(resolve, 8000));
       }
