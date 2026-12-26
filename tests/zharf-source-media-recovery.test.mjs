@@ -9,7 +9,7 @@ const [html, api, v2v, i2v] = await Promise.all([
   readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
 ]);
 test("Zharf recent recovery includes T2V, V2V, and I2V jobs while V2V sends prompt", () => {
-  assert.match(api, /model, prompt, \.\.\.\(model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}\)/);
+  assert.match(api, /model, prompt, video_url: videoUrl/);
   assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
   assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
   assert.match(i2v, /const t2vRecentJobs = recent\.jobs\.filter/);
@@ -112,8 +112,9 @@ test("I2V progress message fallback has no self-reference and canceled provider 
   assert.match(i2v, /سرویس‌دهنده درخواست تولید را متوقف کرد/);
   assert.doesNotMatch(html, /v2v-processing-scan/);
 });
-test("Gemini and Grok V2V receive video_url while FLUX keeps its video field", () => {
-  assert.match(api, /model === "flux-video-edit" \? \{ video: videoUrl \} : \{ video_url: videoUrl \}/);
+test("Gemini, Grok, and FLUX V2V all send the provider-required video_url field", () => {
+  assert.match(api, /model, prompt, video_url: videoUrl/);
+  assert.doesNotMatch(api, /\\{ video: videoUrl \\}/);
 });
 
 test("reopening I2V and V2V clears only the transient result slot; saved history remains in its own panel", () => {
