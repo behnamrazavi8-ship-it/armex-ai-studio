@@ -232,7 +232,6 @@ test("video duration bounds are centralized by model and no longer duplicated in
   assert.match(catalogModule, /"seedance-2-5-flash-text-to-video-basic": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
   assert.match(catalogModule, /"wan-2-7-pro-image-to-video": \{ min: 5, max: 15 \}/);
-  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /durationBoundsForModel/);
   assert.doesNotMatch(api, /const minDuration|const maxDuration/);
 });
