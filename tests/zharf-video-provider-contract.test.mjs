@@ -807,13 +807,11 @@ test("V2V processing uses an indeterminate activity bar instead of synthetic pro
   assert.doesNotMatch(v2v, /provider_processing:22/);
 });
 
-test("all V2V models apply Persian interpretation and subject-motion guidance without changing the saved original prompt", () => {
-  assert.match(api, /buildV2VProviderPrompt/);
-  assert.match(api, /The user's instruction below is written in Persian/);
-  assert.match(api, /MOTION REQUIREMENT: animate the requested subject itself through the scene/);
+test("V2V forwards the user's original instruction without model-specific hardcoded task prompts", () => {
+  assert.match(api, /const providerPrompt = prompt;/);
   assert.match(api, /p_prompt: prompt/);
   assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-  assert.equal(api.includes("translatePrompt("), false);
+  assert.equal(api.includes("buildV2VProviderPrompt"), false);
 });
 
 test("V2V provider terminal failures persist sanitized diagnostic messages and return them to the UI", async () => {
