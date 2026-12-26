@@ -16,6 +16,13 @@ function json(body: Record<string, unknown>, status = 200) {
 function safeCode(value: unknown) {
   return typeof value === "string" ? value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 80) : "provider_error";
 }
+function safeProviderMessage(value: unknown) {
+  if (typeof value !== "string") return "";
+  return value.replace(/https?:\\/\\/\\S+/gi, "[link]")
+    .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+    .replace(/(api[_-]?key|token|secret)\\s*[:=]\\s*[^,\\s]+/gi, "$1=[redacted]")
+    .replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+}
 function hasVideoSignature(bytes: Uint8Array, mime: string) {
   if (mime === "video/mp4") {
     return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp";
@@ -94,9 +101,21 @@ async function processOne(db: any, apiKey: string) {
     const status = String(provider?.status || "unknown").toLowerCase();
     if (["failed", "error", "canceled", "cancelled", "expired"].includes(status)) {
       const terminal: "failed" | "canceled" | "expired" = status === "cancelled" || status === "canceled" ? "canceled" : status === "expired" ? "expired" : "failed";
+      const providerError = provider?.error && typeof provider.error === "object" ? provider.error : provider;
+      const providerCode = safeCode(providerError?.code || provider?.error_code || terminal);
+      const providerMessage = safeProviderMessage(providerError?.message || provider?.message || provider?.detail);
       const terminalCode = job.error_code === "provider_cost_exceeds_accepted_quote"
-        ? "provider_cost_exceeds_accepted_quote"
-        : safeCode(provider?.error?.code || terminal);
+        ? "provider_cost_exceeds_accepted_quote" : "provider_" + providerCode;
+      if (providerMessage || providerCode !== terminal) {
+        const parameters = job?.parameters && typeof job.parameters === "object" && !Array.isArray(job.parameters)
+          ? { ...job.parameters } : {};
+        if (providerMessage) parameters._lokal_provider_error_message = providerMessage;
+        if (providerCode !== terminal) parameters._lokal_provider_error_code = providerCode;
+        const { error: diagnosticError } = await db.from("armex_zharf_video_jobs")
+          .update({ parameters, updated_at: new Date().toISOString() })
+          .eq("id", id).eq("worker_lease_token", token);
+        if (diagnosticError) console.warn("Zharf provider failure details could not be saved", { jobId: id, code: diagnosticError.code || "unknown" });
+      }
       await failAndRefund(db, id, terminal, terminalCode);
       await cleanupInput(db, job);
       return { worked: true, status: terminal, refunded: true };
