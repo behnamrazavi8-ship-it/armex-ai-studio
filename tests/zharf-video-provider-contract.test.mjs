@@ -179,14 +179,13 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 });
 
 
-test("Zharf V2V uses only verified Gemini Omni, Grok and FLUX edit models", () => {
-  assert.match(catalogModule, /gemini-omni-flash-1-1-video-edit/);
+test("Zharf V2V temporarily enables only Grok and FLUX edit models", () => {
+  assert.doesNotMatch(catalogModule, /gemini-omni-flash-1-1-video-edit/);
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.match(api, /input_video_path/);
-  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
   assert.ok(catalogModule.includes('"flux-video-edit": { min: 1, max: 15 }'));
   assert.match(api, /validateVideoSelection\(found/);
@@ -786,7 +785,7 @@ test("V2V status polling preserves the accepted-quote rejection reason when refu
 });
 
 test("all V2V edit models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
-  assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "gemini-omni-flash-1-1-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
+  assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
   assert.match(catalogModule, /ceilDecimalProduct\(baseCost, 18, 10\)/);
   assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
   assert.match(api, /provider_cost_exceeds_accepted_quote/);
