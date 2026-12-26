@@ -94,7 +94,10 @@ async function processOne(db: any, apiKey: string) {
     const status = String(provider?.status || "unknown").toLowerCase();
     if (["failed", "error", "canceled", "cancelled", "expired"].includes(status)) {
       const terminal: "failed" | "canceled" | "expired" = status === "cancelled" || status === "canceled" ? "canceled" : status === "expired" ? "expired" : "failed";
-      await failAndRefund(db, id, terminal, safeCode(provider?.error?.code || terminal));
+      const terminalCode = job.error_code === "provider_cost_exceeds_accepted_quote"
+        ? "provider_cost_exceeds_accepted_quote"
+        : safeCode(provider?.error?.code || terminal);
+      await failAndRefund(db, id, terminal, terminalCode);
       await cleanupInput(db, job);
       return { worked: true, status: terminal, refunded: true };
     }

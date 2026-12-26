@@ -346,7 +346,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     clearPending(session.user.id);
     setMediaProcessing(false);
     const amount = Number(job.reserved_toman || 0);
-    const message = job.status === "canceled"
+    const message = job.error_code === "provider_cost_exceeds_accepted_quote"
+      ? "تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر بود؛ برای جلوگیری از کسر اعتبار اضافه، درخواست لغو شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
+      : job.status === "canceled"
       ? "سرویس‌دهنده درخواست ویرایش را متوقف کرد؛ علت جزئی از پاسخ قابل‌دسترسی ژرف برنگشت و بازگشت اعتبار تأیید شد."
       : job.error_code === "provider_rejected_400_video_required"
       ? "ژرف مدل قبلی را برای ویرایش محتوای ویدئو نپذیرفت؛ درخواست متوقف شد و بازگشت " + format(amount) + " تومان به کیف پول تأیید شده است."
@@ -486,10 +488,13 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const terminal = ["completed", "failed", "canceled", "expired", "billing_review"].includes(job.status);
           setMediaProcessing(!terminal, progressFromServerStage(job), job.progress_stage);
           const stageMessage = progressStageMessage(job);
+          const mismatchMessage = ["failed", "canceled", "expired"].includes(job.status)
+            ? "تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر بود؛ درخواست متوقف شد و بازگشت " + format(Number(job.reserved_toman || 0)) + " تومان به کیف پول تأیید شده است."
+            : "تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر است؛ درخواست در حال لغو امن است و رزرو تا تأیید وضعیت نهایی حفظ می‌شود.";
           setStatus(job.needs_manual_review === true && job.message
             ? job.message
             : mismatch
-              ? "درخواست در حال بررسی است."
+              ? mismatchMessage
               : (stageMessage || labels[job.status] || "وضعیت: " + String(job.status || "نامشخص")) + (job.error_code ? " · " + job.error_code : ""));
           if (job.status === "completed" || job.status === "billing_review") {
             showOutput(job);

@@ -357,6 +357,18 @@ test("Zharf migration keeps the agreed 10,000 toman default", async () => {
 });
 
 
+test("Zharf worker preserves the accepted-quote cancellation reason after confirming provider cancellation", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /job\.error_code === "provider_cost_exceeds_accepted_quote"\s*\? "provider_cost_exceeds_accepted_quote"/);
+  assert.match(worker, /await failAndRefund\(db, id, terminal, terminalCode\)/);
+});
+
+test("V2V tells the user when the provider estimate exceeded the accepted quote", async () => {
+  const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(studio, /تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر بود/);
+  assert.match(studio, /تخمین هزینهٔ ژرف از مبلغ تأییدشده بیشتر است/);
+});
+
 test("Zharf background worker claims jobs with an expiring lease and stores provider output server-side", async () => {
   const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
   const migration = await readFile(new URL("../supabase/migrations/20261211170000_lokal_zharf_video_worker_leases.sql", import.meta.url), "utf8");
