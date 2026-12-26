@@ -130,8 +130,8 @@ test("Prompt Builder distinguishes reference-video editing from image and text-t
  const html = await read("index.html");
  assert.match(html, /option value="video_edit">ویرایش ویدئوی مرجع/);
  assert.match(html, /if\(type===.video_edit.\)/);
- assert.match(html, /operationType:type===['\"]video_edit['\"]\\?['\"]reference_video_edit['\"]:['\"]create['\"]/);
- assert.match(html, /mediaType:type===['\"]video_edit['\"]\\?['\"]video['\"]:type/);
+ assert.match(html, /operationType:type===['"]video_edit['"]\?['"]reference_video_edit['"]:['"]create['"]/);
+ assert.match(html, /mediaType:type===['"]video_edit['"]\?['"]video['"]:type/);
  const handler = html.slice(html.indexOf("window.addEventListener(\"lokal:generate-ai-prompt\""));
  assert.match(handler, /operation_type:operationType/);
  assert.match(handler, /idea,mediaType,operationType/);
