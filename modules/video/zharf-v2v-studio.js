@@ -383,19 +383,38 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
             await poll(match.id, session, pending.startedAt || pending.savedAt);
             return;
           }
-          const confirmedAbsent = active?.success === true && Array.isArray(active.jobs)
-            && recent?.success === true && Array.isArray(recent.jobs)
-            && !active.jobs.some((job) => job.request_id === pending.requestId)
+          const activeOk = active?.success === true && Array.isArray(active.jobs);
+          const recentOk = recent?.success === true && Array.isArray(recent.jobs);
+          const recentMatch = recentOk
+            ? recent.jobs.find((job) => job.request_id === pending.requestId && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model))
+            : null;
+          const confirmedAbsent = activeOk && recentOk && !recentMatch
             && !recent.jobs.some((job) => job.request_id === pending.requestId);
-          if (confirmedAbsent && pendingSince > 0 && Date.now() - pendingSince >= 15 * 60 * 1000) {
+          const ageMs = pendingSince > 0 ? Math.max(0, Date.now() - pendingSince) : null;
+          const ageLabel = ageMs === null
+            ? "زمان شروع درخواست در حافظهٔ مرورگر ثبت نشده"
+            : Math.floor(ageMs / 60000).toLocaleString("fa-IR") + " دقیقه از ثبت محلی گذشته";
+          if (confirmedAbsent && ageMs !== null && ageMs >= 15 * 60 * 1000) {
             clearPending(session.user.id);
             setMediaProcessing(false);
             const button = $(ui.button); if (button) button.disabled = false;
-            setStatus("درخواست قبلی پس از بررسی دوباره در فهرست درخواست‌های فعال و اخیر سرور پیدا نشد؛ قفل محلی پاک شد. اکنون می‌توانی درخواست را دوباره ثبت کنی.");
+            setStatus("علت مشخص شد: سرور با موفقیت پاسخ داد، اما این شناسه در فهرست درخواست‌های فعال و اخیر وجود ندارد. پس از گذشت ۱۵ دقیقه، قفل محلی پاک شد؛ هیچ درخواست تازه‌ای در این مرحله ارسال نشد.");
             await loadWalletBalance?.(session);
             return;
           }
-          setStatus("در حال جست‌وجوی همان درخواست در سرور؛ درخواست جدید ارسال نمی‌شود و اعتبار دوباره رزرو نخواهد شد.");
+          const requestSuffix = String(pending.requestId || "").slice(-8);
+          if (!activeOk || !recentOk) {
+            const activeDetail = activeOk ? "فعال: پاسخ سالم، " + active.jobs.length + " مورد" :
+              "فعال: " + String(active?.error || "پاسخ نامعتبر") + (active?.status ? " (HTTP " + active.status + ")" : "");
+            const recentDetail = recentOk ? "اخیر: پاسخ سالم، " + recent.jobs.length + " مورد" :
+              "اخیر: " + String(recent?.error || "پاسخ نامعتبر") + (recent?.status ? " (HTTP " + recent.status + ")" : "");
+            setStatus("علت بازیابی هنوز خطای API است؛ " + activeDetail + "؛ " + recentDetail + "؛ شناسهٔ محلی …" + requestSuffix + "؛ " + ageLabel + ". رزرو و قفل حفظ شده‌اند.", true);
+          } else {
+            setStatus("علت فعلی: سرور در دسترس است، اما درخواست محلی …" + requestSuffix + " در فهرست فعال (" +
+              active.jobs.length.toLocaleString("fa-IR") + " مورد) و اخیر (" +
+              recent.jobs.length.toLocaleString("fa-IR") + " مورد) پیدا نشد. این یعنی هنوز Job قابل‌ردیابی برای این شناسه ثبت نشده؛ از روی این پاسخ نمی‌توان خطای سرویس‌دهنده را نتیجه گرفت. " +
+              ageLabel + "؛ برای جلوگیری از کسر دوباره، ثبت درخواست جدید تا تعیین تکلیف قفل شده است.");
+          }
         } catch (error) {
           setStatus(String(error?.message || "ارتباط با سرور برای بازیابی همان درخواست برقرار نشد؛ تلاش مجدد ادامه دارد."), true);
         }
