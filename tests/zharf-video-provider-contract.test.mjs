@@ -529,10 +529,12 @@ test("Zharf T2V never relies on the unsupported provider collection endpoint for
 test("V2V stale local recovery locks are released only after active and recent server checks confirm absence", async () => {
   const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   assert.match(studio, /Promise\.all\(\[\s*callArmexApi\(session, "\?action=zharf_video_active"\),\s*callArmexApi\(session, "\?action=zharf_video_recent"\)/);
-  assert.match(studio, /const confirmedAbsent = active\?\.success === true/);
+  assert.match(studio, /const activeOk = active\?\.success === true && Array\.isArray\(active\.jobs\)/);
+  assert.match(studio, /const recentOk = recent\?\.success === true && Array\.isArray\(recent\.jobs\)/);
+  assert.match(studio, /const confirmedAbsent = activeOk && recentOk/);
   assert.match(studio, /!active\.jobs\.some\(\(job\) => job\.request_id === pending\.requestId\)/);
   assert.match(studio, /!recent\.jobs\.some\(\(job\) => job\.request_id === pending\.requestId\)/);
-  assert.match(studio, /Date\.now\(\) - pendingSince >= 15 \* 60 \* 1000/);
+  assert.match(studio, /ageMs >= 15 \* 60 \* 1000/);
   assert.match(studio, /clearPending\(session\.user\.id\)/);
 });
 test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
