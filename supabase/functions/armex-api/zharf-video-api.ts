@@ -483,10 +483,12 @@ async function statusForUser(db: SupabaseClient, userId: string, jobId: string, 
     }
     if (terminalStatus(status) && status !== "succeeded") {
       const terminal = status === "cancelled" ? "canceled" : status;
-      await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminal);
+      const terminalCode = local.error_code === "provider_cost_exceeds_accepted_quote"
+        ? local.error_code : terminal;
+      await refundJob(db, jobId, terminal as "failed" | "canceled" | "expired", terminalCode);
       await cleanupInputVideo(db, userId, local);
       return json({ success: true, job: {
-        id: jobId, status: terminal, refunded: true, error_code: local.error_code,
+        id: jobId, status: terminal, refunded: true, error_code: terminalCode,
         reserved_toman: local.reserved_toman,
         provider_estimated_cost_toman: local.provider_estimated_cost_zharf === null ? null : ceilDecimalProduct(local.provider_estimated_cost_zharf, 1000),
         provider_max_cost_toman: local.provider_max_cost_zharf === null ? null : ceilDecimalProduct(local.provider_max_cost_zharf, 1000),
