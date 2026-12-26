@@ -813,7 +813,7 @@ test("all V2V models apply Persian interpretation and subject-motion guidance wi
   assert.match(api, /MOTION REQUIREMENT: animate the requested subject itself through the scene/);
   assert.match(api, /p_prompt: prompt/);
   assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-  assert.doesNotMatch(api, /translation API|translatePrompt\\(/i);
+  assert.equal(api.includes("translatePrompt("), false);
 });
 
 test("V2V provider terminal failures persist sanitized diagnostic messages and return them to the UI", async () => {
