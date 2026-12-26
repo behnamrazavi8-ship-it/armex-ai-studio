@@ -134,7 +134,6 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
   "longcat-image-to-video": { min: 5, max: 30 },
   "wan-3-0-text-to-video": { min: 2, max: 30 },
   "wan-3-0-image-to-video": { min: 2, max: 30 },
-  "gemini-omni-flash-1-1-video-edit": { min: 1, max: 10 },
   "grok-imagine-video-edit": { min: 1, max: 8 },
   "flux-video-edit": { min: 1, max: 15 },
   "seedance-2-5-flash-text-to-video-basic": { min: 4, max: 30 },
@@ -147,7 +146,6 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
 });
 
 export const V2V_SOURCE_DURATION_BOUNDS = Object.freeze({
-  "gemini-omni-flash-1-1-video-edit": { min: null, max: 10 },
   "grok-imagine-video-edit": { min: null, max: 8 },
   "flux-video-edit": { min: null, max: 15 },
 });
@@ -236,7 +234,6 @@ export const providerCostForModel = (model, pricing, duration, resolution = "") 
   // Apply a model-only 1.8x provider-cost safety factor to FLUX, Gemini, and Grok
   // before the standard 10,000 toman margin. The accepted-quote guard remains authoritative.
   return (model === "flux-video-edit" ||
-      model === "gemini-omni-flash-1-1-video-edit" ||
       model === "grok-imagine-video-edit") && baseCost !== null
     ? ceilDecimalProduct(baseCost, 18, 10)
     : baseCost;
