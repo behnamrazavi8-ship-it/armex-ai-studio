@@ -781,3 +781,31 @@ test("all V2V edit models apply a model-only 1.8x supplier-estimate safety facto
   assert.match(api, /provider_cost_exceeds_accepted_quote/);
   assert.match(api, /estimatedProviderCostToman > acceptedProviderCostToman/);
 });
+
+
+test("V2V processing uses an indeterminate activity bar instead of synthetic progress percentages", async () => {
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(v2v, /lokal-v2v-indeterminate/);
+  assert.match(v2v, /is-progress-active/);
+  assert.match(v2v, /preview\.classList\.toggle\("is-indeterminate", !hasRealProgress\)/);
+  assert.match(v2v, /else preview\.style\.removeProperty\("--video-reveal"\)/);
+  assert.doesNotMatch(v2v, /provider_processing:22/);
+});
+
+test("Grok V2V adds Persian interpretation guidance without changing the saved original prompt or adding a translation API", () => {
+  assert.match(api, /model === "grok-imagine-video-edit" && \/\[\\u0600-\\u06FF\]\/\.test\(prompt\)/);
+  assert.match(api, /Translate the following Persian video-editing instruction into English internally/);
+  assert.match(api, /p_prompt: prompt/);
+  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
+  assert.doesNotMatch(api, /translation_api|translate\.googleapis|deepl/i);
+});
+
+test("V2V provider terminal failures persist sanitized diagnostic messages and return them to the UI", async () => {
+  const worker = await readFile(new URL("../supabase/functions/zharf-video-worker/index.ts", import.meta.url), "utf8");
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(worker, /safeProviderMessage/);
+  assert.match(worker, /_lokal_provider_error_message/);
+  assert.match(api, /_lokal_provider_error_message/);
+  assert.match(api, /error_message: typeof params\._lokal_provider_error_message/);
+  assert.match(v2v, /جزئیات ژرف/);
+});
