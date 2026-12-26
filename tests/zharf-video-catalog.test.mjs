@@ -130,6 +130,15 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
   assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10011);
 });
 
+test("all three V2V edit models apply the same 1.8x supplier-cost safety factor", () => {
+  const pricing = { media_unit: "second", per_unit: "0.001" };
+  assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
+  assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 8);
+  assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
+  assert.equal(providerCostForModel("wan-3-0-text-to-video", pricing, 4), 4);
+  assert.equal(providerCostForModel("kling-v4-flash-text-to-video", pricing, 4), 4);
+});
+
 test("decimal pricing and the audited LongCat tariff exception have one shared resolver", () => {
   assert.equal(costFor({ media_unit: "second", per_unit: "0.001" }, 5), 5);
   assert.equal(providerCostForModel("longcat-distilled-text-to-video", {}, 5), 26714);
