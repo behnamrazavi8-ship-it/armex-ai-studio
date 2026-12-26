@@ -406,7 +406,9 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
           const recentMatch = recentOk
             ? recent.jobs.find((job) => job.request_id === pending.requestId && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model))
             : null;
-          const confirmedAbsent = activeOk && recentOk && !recentMatch
+          const confirmedAbsent = activeOk && recentOk
+            && !active.jobs.some((job) => job.request_id === pending.requestId)
+            && !recentMatch
             && !recent.jobs.some((job) => job.request_id === pending.requestId);
           const ageMs = pendingSince > 0 ? Math.max(0, Date.now() - pendingSince) : null;
           const ageLabel = ageMs === null
