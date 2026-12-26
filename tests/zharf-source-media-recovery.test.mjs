@@ -113,7 +113,7 @@ test("I2V progress message fallback has no self-reference and canceled provider 
   assert.doesNotMatch(html, /v2v-processing-scan/);
 });
 test("Gemini, Grok, and FLUX V2V all send the provider-required video_url field", () => {
-  assert.match(api, /model, prompt, video_url: videoUrl/);
+  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
   assert.doesNotMatch(api, /\\{ video: videoUrl \\}/);
 });
 
