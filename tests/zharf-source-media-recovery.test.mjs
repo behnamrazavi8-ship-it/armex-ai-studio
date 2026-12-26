@@ -115,9 +115,12 @@ test("I2V progress message fallback has no self-reference and canceled provider 
   assert.match(i2v, /سرویس‌دهنده درخواست تولید را متوقف کرد/);
   assert.doesNotMatch(html, /v2v-processing-scan/);
 });
-test("Gemini, Grok, and FLUX V2V all send the provider-required video_url field", () => {
-  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-  assert.doesNotMatch(api, /\\{ video: videoUrl \\}/);
+test("V2V provider payload uses each model documented source-video field", async () => {
+  const catalog = await readFile(new URL("../supabase/functions/_shared/zharf-video-catalog.js", root), "utf8");
+  assert.match(api, /buildV2VProviderPayload\(/);
+  assert.match(catalog, /modelId === "flux-video-edit"[\s\S]*?return \{ \.\.\.base, video: videoUrl \}/);
+  assert.match(catalog, /video_url: videoUrl/);
+  assert.match(api, /const providerPrompt = prompt;/);
 });
 
 test("reopening I2V and V2V clears only the transient result slot; saved history remains in its own panel", () => {
