@@ -1427,7 +1427,7 @@ const handle = async (request: Request): Promise<Response> => {
   let videoAttachment: Record<string, unknown> | null = null;
   if (attachmentIds.length) {
     const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
-      .select("id,conversation_id,storage_path,mime_type,original_filename,status")
+      .select("id,conversation_id,storage_path,mime_type,original_filename,status,size_bytes")
       .in("id", attachmentIds as string[]).eq("user_id", userId).eq("conversation_id", conversationId)
       .eq("status", "ready");
     if (attachmentError || !attachments || attachments.length !== attachmentIds.length) {
@@ -1525,7 +1525,7 @@ const handle = async (request: Request): Promise<Response> => {
       debitCompleted = true;
     }
 
-    const userContent = imageSignedUrls.length
+    const userContent = imageDataUrls.length
       ? [
           ...imageDataUrls.map((imageDataUrl) => ({ type: "image_url", image_url: { url: imageDataUrl } })),
           { type: "text", text: message },
