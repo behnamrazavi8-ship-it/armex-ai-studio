@@ -155,8 +155,8 @@ test("Prompt Factory can initialize on route entry and exposes a visible base-bu
  assert.match(module, /data-prompt-factory-init-error/);
  assert.match(module, /existingLayout\?\.contains\(builder\)/);
  assert.match(html, /if\(target==='prompt'\)window\.lokalInitPromptLab\?\.\(\)/);
- assert.match(html, /prompt-lab\.js\?v=3/);
- assert.match(html, /prompt-lab\.css\?v=3/);
+ assert.match(html, /prompt-lab\.js\?v=4/);
+ assert.match(html, /prompt-lab\.css\?v=4/);
 });
 
 
