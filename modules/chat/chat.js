@@ -160,11 +160,6 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   #chat-attachment-preview{border-color:rgba(255,190,135,.28);background:rgba(9,16,23,.54);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
   .chat-attachment-history{border-color:rgba(255,190,135,.22);background:rgba(10,18,25,.34);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
   .chat-history-drawer{background:rgba(7,12,18,.84);-webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%)}
-  @media(max-width:760px){
-   body.lokal-chat-active #page-chat{top:0!important;bottom:0!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;padding-bottom:0!important}
-   body.lokal-chat-active #page-chat .chat-compose-box{position:fixed!important;left:10px!important;right:10px!important;bottom:calc(var(--lokal-chat-keyboard-inset,0px) + env(safe-area-inset-bottom,0px) + 8px)!important;z-index:30!important;width:auto!important;margin:0!important}
-   body.lokal-chat-active #page-chat .chat-transcript{padding-bottom:150px!important}
-  }
 
   #chat-attachment-preview.chat-selected-images{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;max-height:54px;overscroll-behavior-x:contain}
   .chat-selected-attachment{flex:0 0 auto;padding:3px}
