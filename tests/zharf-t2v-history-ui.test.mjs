@@ -34,5 +34,7 @@ test("saved Zharf video history includes completed outputs beyond 30 days and pr
   assert.match(history, /\.gte\("created_at", since\)/);
   assert.match(history, /\.in\("status", \["submitting", "submission_unknown", "processing", "failed", "canceled", "expired"\]\)/);
   assert.match(history, /uniqueRows/);
+  assert.match(history, /mode: kind/);
+  assert.doesNotMatch(history, /\.slice\(0, 50\)/);
   assert.doesNotMatch(history.slice(history.indexOf("savedResult"), history.indexOf("recentResult")), /\.gte\("created_at", since\)/);
 });
