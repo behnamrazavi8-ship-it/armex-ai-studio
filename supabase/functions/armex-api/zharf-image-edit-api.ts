@@ -14,12 +14,12 @@ const fail = (error: string, status: number, cors: HeadersInit) => json({ succes
 const validUuid = (v: unknown): v is string => typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
-const MODELS: Record<string, { name: string; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number; billingProviderZharf?: number; billingInputImagesIncluded?: number; quality?: string }> = {
-  "muse-image-edit": { name: "Muse Image (image-to-image)", providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
-  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)", providerZharf: 7.5636, inputImageZharf: 0.011999, inputImagesIncluded: 0, billingProviderZharf: 10.83, billingInputImagesIncluded: 1 },
-  "grok-imagine-edit": { name: "Grok Imagine — Edit", providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
-  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
-  "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)", providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
+const MODELS: Record<string, { name: string; quality?: string }> = {
+  "muse-image-edit": { name: "Muse Image (image-to-image)" },
+  "seedream-v5-5-edit": { name: "Seedream V5.5 (image-to-image)" },
+  "grok-imagine-edit": { name: "Grok Imagine — Edit" },
+  "gpt-image-2-5-sunburst-edit": { name: "GPT Image 2.5 Sunburst (image-to-image)", quality: "low" },
+  "minimax-h3-image-edit": { name: "MiniMax H3 Image (image-to-image)" },
 };
 function imageBytes(value: string): Uint8Array {
   const clean = value.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
@@ -35,7 +35,7 @@ function imageType(bytes: Uint8Array): { mime: string; ext: string } {
   if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return { mime: "image/webp", ext: "webp" };
   throw new Error("IMAGE_OUTPUT_SIGNATURE_INVALID");
 }
-async function resolveModel(apiKey: string, alias: string): Promise<Row> {
+async function resolveModel(apiKey: string, alias: string): Promise<{ row: Row; providerZharf: number; inputImageZharf: number; inputImagesIncluded: number }> {
   const config = MODELS[alias];
   if (!config) throw new Error("IMAGE_EDIT_MODEL_NOT_CONFIGURED");
   const response = await fetch(BASE + "/models", {
@@ -56,23 +56,17 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
     ? tiers.find((item) => String(item.resolution || "") === "1K" &&
         String(item.quality || "") === config.quality && String(item.unit || "") === "image")
     : null;
-  const catalogPrice = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
-  const catalogInputImage = Number(pricing.input_image ?? 0);
-  const catalogImagesIncluded = Number(pricing.input_images_included ?? 0);
-  // Validate against the same current tariff used by the billing calculation.
-  // Some models retain a legacy providerZharf value while billingProviderZharf
-  // and billingInputImagesIncluded already contain the approved live tariff.
-  const expectedProviderZharf = config.billingProviderZharf ?? config.providerZharf;
-  const expectedImagesIncluded = config.billingInputImagesIncluded ?? config.inputImagesIncluded;
-  if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(catalogPrice) ||
-      Math.abs(catalogPrice - expectedProviderZharf) > 0.001 ||
-      !Number.isFinite(catalogInputImage) || catalogInputImage < 0 ||
-      Math.abs(catalogInputImage - config.inputImageZharf) > 0.000001 ||
-      catalogImagesIncluded !== expectedImagesIncluded) {
-    throw new Error("IMAGE_EDIT_TARIFF_CHANGED");
+  const providerZharf = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
+  const inputImageZharf = Number(pricing.input_image ?? 0);
+  const inputImagesIncluded = Number(pricing.input_images_included ?? 0);
+  if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(providerZharf) || providerZharf <= 0 ||
+      !Number.isFinite(inputImageZharf) || inputImageZharf < 0 ||
+      !Number.isInteger(inputImagesIncluded) || inputImagesIncluded < 0) {
+    throw new Error("IMAGE_EDIT_LIVE_TARIFF_INVALID");
   }
-  return row;
+  return { row, providerZharf, inputImageZharf, inputImagesIncluded };
 }
+
 async function spendableBalance(apiKey: string): Promise<number> {
   const response = await fetch(BASE + "/balance", {
     headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
@@ -110,17 +104,15 @@ export async function handleZharfImageEditApi(
     }
     const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
     if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
+    let live: Awaited<ReturnType<typeof resolveModel>>;
     let available: number;
     try {
-      await resolveModel(apiKey, alias);
-      available = await spendableBalance(apiKey);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "provider_preflight_failed";
-      if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ این مدل تا بررسی تعرفه متوقف شد.", 409, cors);
+      [live, available] = await Promise.all([resolveModel(apiKey, alias), spendableBalance(apiKey)]);
+    } catch {
       return fail("تعرفه زنده یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست.", 503, cors);
     }
-    const providerCostZharf = (config.billingProviderZharf ?? config.providerZharf) +
-      Math.max(0, inputCount - (config.billingInputImagesIncluded ?? config.inputImagesIncluded)) * config.inputImageZharf;
+    const providerCostZharf = live.providerZharf +
+      Math.max(0, inputCount - live.inputImagesIncluded) * live.inputImageZharf;
     if (available + 1e-9 < providerCostZharf) return fail("اعتبار قابل‌مصرف سرویس‌دهنده برای این ویرایش کافی نیست.", 402, cors);
     return json({
       success: true, model: alias, input_count: inputCount,
@@ -156,17 +148,16 @@ export async function handleZharfImageEditApi(
   }
   const apiKey = Deno.env.get("ZHARF_API_KEY")?.trim();
   if (!apiKey) return fail("اتصال امن سرویس تصویر روی سرور تنظیم نشده است.", 503, cors);
-  let providerModel: Row;
+  let resolved: Awaited<ReturnType<typeof resolveModel>>;
   let available: number;
   try {
-    [providerModel, available] = await Promise.all([resolveModel(apiKey, alias), spendableBalance(apiKey)]);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "provider_preflight_failed";
-    if (message === "IMAGE_EDIT_TARIFF_CHANGED") return fail("تعرفه سرویس‌دهنده تغییر کرده است؛ برای جلوگیری از کسر مبلغ نامعتبر، این مدل فعلاً متوقف شد.", 409, cors);
-    return fail("مدل یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 503, cors);
+    [resolved, available] = await Promise.all([resolveModel(apiKey, alias), spendableBalance(apiKey)]);
+  } catch {
+    return fail("تعرفه زنده یا اعتبار قابل‌مصرف سرویس‌دهنده قابل تأیید نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 503, cors);
   }
-  const providerCostZharf = (config.billingProviderZharf ?? config.providerZharf) +
-    Math.max(0, attachmentIds.length - (config.billingInputImagesIncluded ?? config.inputImagesIncluded)) * config.inputImageZharf;
+  const providerModel = resolved.row;
+  const providerCostZharf = resolved.providerZharf +
+    Math.max(0, attachmentIds.length - resolved.inputImagesIncluded) * resolved.inputImageZharf;
   if (available + 1e-9 < providerCostZharf) {
     return fail("اعتبار قابل‌مصرف کلید سرویس‌دهنده برای این ویرایش کافی نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 402, cors);
   }
