@@ -555,23 +555,20 @@ export async function handleZharfVideoApi(
         .limit(50),
     ]);
     if (savedResult.error || recentResult.error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
-    const uniqueRows = new Map(
-      [...(savedResult.data || []), ...(recentResult.data || [])]
-        .map((row: Record<string, unknown>) => [String(row.id), row]),
-    );
-    const rows = [...uniqueRows.values()].sort((a: any, b: any) =>
+    const uniqueRows = new Map<string, Record<string, unknown>>();
+    for (const row of [...(savedResult.data || []), ...(recentResult.data || [])]) {
+      uniqueRows.set(String(row.id), row as Record<string, unknown>);
+    }
+    const rows = [...uniqueRows.values()].sort((a, b) =>
       Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")),
     );
-    const jobs = (rows || []).filter((row: Record<string, unknown>) => {
-      const kind = modelType(String(row.model || ""));
-      return kind === "t2v" || kind === "v2v" || kind === "i2v";
-    })
-      // Return the full bounded recent window: failed/ambiguous attempts must not evict older completed outputs.
-      .slice(0, 50)
-      .map((row: Record<string, unknown>) => {
+    const jobs = rows.map((row: Record<string, unknown>) => {
+        const model = String(row.model || "");
+        const kind = modelType(model);
+        if (kind !== "t2v" && kind !== "v2v" && kind !== "i2v") return null;
         const params = record(row.parameters) || {};
         return {
-          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, prompt: row.prompt, status: row.status, created_at: row.created_at,
+          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, mode: kind, prompt: row.prompt, status: row.status, created_at: row.created_at,
           error_code: row.error_code || null,
           error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
           reserved_toman: Number(row.reserved_toman || 0),
@@ -582,7 +579,7 @@ export async function handleZharfVideoApi(
           resolution: typeof params.resolution === "string" ? params.resolution : null,
           output_storage_path: typeof row.output_storage_path === "string" ? row.output_storage_path : null,
         };
-      });
+      }).filter((job): job is Record<string, unknown> => job !== null);
     const jobsWithVideo = await Promise.all(jobs.map(async (job: Record<string, unknown>) => {
       if (!["completed", "billing_review"].includes(String(job.status)) || typeof job.output_storage_path !== "string") {
         return { ...job, video_url: null };
