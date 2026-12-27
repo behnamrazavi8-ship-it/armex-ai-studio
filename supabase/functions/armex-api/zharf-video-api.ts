@@ -537,14 +537,31 @@ export async function handleZharfVideoApi(
 
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,request_id,provider_job_id,model,prompt,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman,output_storage_path,output_mime_type")
-      .eq("user_id", userId)
-      .gte("created_at", since)
-      .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
+    const fields = "id,request_id,provider_job_id,model,prompt,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman,output_storage_path,output_mime_type";
+    // Saved outputs are a permanent user history, not a 30-day activity feed.
+    // Query completed jobs independently so recent failed/ambiguous attempts
+    // cannot push older successful videos out of the result window.
+    const [savedResult, recentResult] = await Promise.all([
+      db.from("armex_zharf_video_jobs").select(fields)
+        .eq("user_id", userId)
+        .in("status", ["completed", "billing_review"])
+        .order("created_at", { ascending: false })
+        .limit(500),
+      db.from("armex_zharf_video_jobs").select(fields)
+        .eq("user_id", userId)
+        .gte("created_at", since)
+        .in("status", ["submitting", "submission_unknown", "processing", "failed", "canceled", "expired"])
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
+    if (savedResult.error || recentResult.error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
+    const uniqueRows = new Map(
+      [...(savedResult.data || []), ...(recentResult.data || [])]
+        .map((row: Record<string, unknown>) => [String(row.id), row]),
+    );
+    const rows = [...uniqueRows.values()].sort((a: any, b: any) =>
+      Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")),
+    );
     const jobs = (rows || []).filter((row: Record<string, unknown>) => {
       const kind = modelType(String(row.model || ""));
       return kind === "t2v" || kind === "v2v" || kind === "i2v";
