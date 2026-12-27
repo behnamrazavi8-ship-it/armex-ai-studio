@@ -18,6 +18,8 @@ test("quote and actual edit reservation both use the same live catalog tariff pl
   assert.match(api, /const providerCostZharf = resolved\.providerZharf/);
   assert.match(api, /price_toman: ceilToman\(providerCostZharf\) \+ 5000/);
   assert.match(api, /const finalToman = ceilToman\(providerCostZharf\) \+ 5000/);
+  assert.match(api, /expectedPriceToman !== finalToman/);
+  assert.match(ui, /expected_price_toman: liveEditQuote/);
 });
 
 test("image editor fetches an authenticated live quote and never displays stale hard-coded model prices", () => {
