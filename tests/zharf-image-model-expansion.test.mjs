@@ -85,7 +85,9 @@ test("five paid edit models remain available and free FLUX editing is retired", 
   assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_URL/);
   assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_REDIRECT/);
   assert.match(editApi, /IMAGE_EDIT_ARTIFACT_MIME_INVALID/);
-  assert.match(editor, /Math\.max\(0, inputCount - rate\.inputImagesIncluded\) \* rate\.inputImageZharf/);
+  assert.match(editor, /liveEditQuote = Number\(quote\.price_toman\)/);
+  assert.match(editor, /input_count: inputCount/);
+  assert.match(editor, /expected_price_toman: liveEditQuote/);
   assert.match(editor, /action: "zharf_image_edit"/);
   assert.match(editor, /const paid = true/);
   assert.doesNotMatch(editor, /value="flux-free"/);
