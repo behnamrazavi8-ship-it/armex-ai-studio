@@ -62,7 +62,9 @@ test("I2V and V2V use real reported progress and an indeterminate top-down scan 
   assert.doesNotMatch(i2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
-  assert.match(i2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
+  assert.match(i2v, /preview\.classList\.toggle\("is-indeterminate", active && !hasRealProgress\)/);
+  assert.match(i2v, /A provider stage is not a percentage/);
+  assert.doesNotMatch(i2v, /processingReveal|i2vProviderProcessingStartedAt|stageReveal/);
   assert.match(v2v, /is-progress-active/);
   assert.match(v2v, /is-indeterminate/);
   assert.doesNotMatch(v2v, /provider_processing:22/);
