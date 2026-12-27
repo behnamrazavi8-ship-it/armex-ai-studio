@@ -572,6 +572,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       const result = await callArmexApi(session, "", {
         action: "zharf_image_edit",
         request_id: requestId, prompt, model: selectedModel,
+        expected_price_toman: liveEditQuote,
         conversation_id: conversationId, attachment_ids: pending.attachment_ids,
       });
       if (result.job?.id) {
