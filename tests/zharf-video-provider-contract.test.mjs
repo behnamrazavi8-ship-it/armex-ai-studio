@@ -590,7 +590,8 @@ test("V2V sends the user prompt unchanged and uses a separate payload contract p
   assert.match(api, /const providerPrompt = prompt;/);
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.doesNotMatch(api, /buildV2VProviderPrompt|MOTION REQUIREMENT|wheel rotation and motion blur/);
-  assert.match(catalogModule, /modelId === "flux-video-edit" \\|\\| modelId === "gemini-omni-flash-1-1-video-edit"/);
+  assert.ok(catalogModule.includes('modelId === "flux-video-edit" || modelId === "gemini-omni-flash-1-1-video-edit"'));
+  assert.match(catalogModule, /video: videoUrl/);
   assert.match(catalogModule, /video: videoUrl/);
   assert.match(catalogModule, /video_url: videoUrl/);
   assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);

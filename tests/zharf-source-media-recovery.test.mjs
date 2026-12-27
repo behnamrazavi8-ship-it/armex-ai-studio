@@ -126,7 +126,8 @@ test("I2V progress message fallback has no self-reference and canceled provider 
 test("V2V provider payload uses each model documented source-video field", async () => {
   const catalog = await readFile(new URL("supabase/functions/_shared/zharf-video-catalog.js", root), "utf8");
   assert.match(api, /buildV2VProviderPayload\(/);
-  assert.match(catalog, /modelId === "flux-video-edit" \\|\\| modelId === "gemini-omni-flash-1-1-video-edit"/);
+  assert.ok(catalog.includes('modelId === "flux-video-edit" || modelId === "gemini-omni-flash-1-1-video-edit"'));
+  assert.match(catalog, /video: videoUrl/);
   assert.match(catalog, /video: videoUrl/);
   assert.match(catalog, /video_url: videoUrl/);
   assert.match(api, /const providerPrompt = prompt;/);
