@@ -1313,7 +1313,7 @@ const handle = async (request: Request): Promise<Response> => {
     return fail("One to three valid image attachments are supported", 400, cors);
   }
 
-  const model = typeof body.model === "string" && body.model.trim()
+  let model = typeof body.model === "string" && body.model.trim()
     ? body.model.trim()
     : DEFAULT_MODEL;
   if (!modelsAllowed.includes(model)) {
@@ -1454,6 +1454,33 @@ const handle = async (request: Request): Promise<Response> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  // Zharf exposes the live model input modalities without authentication.
+  // Never send an image to a text-only model or silently claim it was inspected.
+  if (imageSignedUrls.length) {
+    try {
+      const modelCatalogResponse = await fetch(ZHARF_URL + "/models", { signal: controller.signal });
+      if (!modelCatalogResponse.ok) {
+        clearTimeout(timeout);
+        return fail("امکان بررسی پشتیبانی تصویری مدل از ژرف فراهم نشد؛ تصویر ارسال نشد و هیچ هزینه‌ای برای مدل ایجاد نشد.", 503, cors);
+      }
+      const modelCatalog = await modelCatalogResponse.json();
+      const modelInfo = Array.isArray(modelCatalog?.data)
+        ? modelCatalog.data.find((item: Record<string, unknown>) => item?.id === model)
+        : null;
+      const inputModalities = Array.isArray(modelInfo?.input_modalities) ? modelInfo.input_modalities : [];
+      const features = Array.isArray(modelInfo?.features) ? modelInfo.features : [];
+      const supportsImages = inputModalities.includes("image") || features.includes("vision") || features.includes("image");
+      if (!supportsImages) {
+        clearTimeout(timeout);
+        return fail("مدل انتخاب‌شده ورودی تصویر را پشتیبانی نمی‌کند. برای ارسال عکس، مدل Gemma 4 E2B را انتخاب کن؛ تصویر هنوز به مدل فرستاده نشده است.", 400, cors);
+      }
+    } catch (error) {
+      clearTimeout(timeout);
+      console.error("Could not verify Zharf chat vision capability", { model, error: String(error) });
+      return fail("بررسی قابلیت دریافت تصویر در ژرف ناموفق بود؛ تصویر ارسال نشد و هیچ درخواست تولیدی اجرا نشد.", 503, cors);
+    }
+  }
+
   let debitCompleted = false;
   try {
     // Smart Chat and Prompt Lab are free (chatCreditCost = 0).
@@ -1477,8 +1504,8 @@ const handle = async (request: Request): Promise<Response> => {
 
     const userContent = imageSignedUrls.length
       ? [
-          { type: "text", text: message },
           ...imageSignedUrls.map((imageSignedUrl) => ({ type: "image_url", image_url: { url: imageSignedUrl } })),
+          { type: "text", text: message },
         ]
       : videoAttachment
       ? message + String.fromCharCode(10, 10) + "[The user attached a video file named " + String(videoAttachment.original_filename) + ". The video is securely stored but video understanding/editing is not available in this release. Do not claim to have viewed or edited it.]"

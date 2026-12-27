@@ -34,19 +34,33 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  const releaseChatViewport=()=>{
   document.body.classList.remove("lokal-chat-active","lokal-prompt-active");
   document.documentElement.classList.remove("lokal-chat-active");
+  for(const property of ["--lokal-chat-vv-top","--lokal-chat-vv-height","--lokal-chat-keyboard-inset"])document.documentElement.style.removeProperty(property);
   for(const node of [document.documentElement,document.body]){node.style.removeProperty("overflow");node.style.removeProperty("overflow-y");node.style.removeProperty("position");node.style.removeProperty("top");node.style.removeProperty("height");node.style.removeProperty("touch-action");}
   closeHistoryDrawer();
  };
  window.addEventListener("lokal:show-public-home",releaseChatViewport);
+ const scrollChatToBottom=()=>{
+  if(!chatTranscript)return;
+  requestAnimationFrame(()=>{
+   chatTranscript.scrollTop=chatTranscript.scrollHeight;
+   requestAnimationFrame(()=>{chatTranscript.scrollTop=chatTranscript.scrollHeight});
+  });
+ };
  const syncChatVisualViewport=()=>{
   if(!document.body.classList.contains("lokal-chat-active"))return;
+  const root=document.documentElement;
   const viewport=window.visualViewport;
+  const viewportTop=viewport?Math.max(0,Math.round(viewport.offsetTop)):0;
+  const viewportHeight=viewport?Math.max(1,Math.round(viewport.height)):window.innerHeight;
   const keyboardInset=viewport?Math.max(0,Math.round(window.innerHeight-(viewport.height+viewport.offsetTop))):0;
-  document.documentElement.style.setProperty("--lokal-chat-keyboard-inset",keyboardInset+"px");
+  root.style.setProperty("--lokal-chat-vv-top",viewportTop+"px");
+  root.style.setProperty("--lokal-chat-vv-height",viewportHeight+"px");
+  root.style.setProperty("--lokal-chat-keyboard-inset",keyboardInset+"px");
  };
- window.visualViewport?.addEventListener("resize",syncChatVisualViewport);
+ window.visualViewport?.addEventListener("resize",()=>{syncChatVisualViewport();scrollChatToBottom()});
  window.visualViewport?.addEventListener("scroll",syncChatVisualViewport);
- window.addEventListener("resize",syncChatVisualViewport);
+ window.addEventListener("resize",()=>{syncChatVisualViewport();scrollChatToBottom()});
+ window.addEventListener("lokal:open-chat",()=>requestAnimationFrame(()=>{syncChatVisualViewport();scrollChatToBottom()}));
  chatInput?.addEventListener("focus",()=>requestAnimationFrame(syncChatVisualViewport));
  chatInput?.addEventListener("blur",()=>requestAnimationFrame(syncChatVisualViewport));
  let activeChatConversationId=null;
@@ -198,6 +212,23 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    .chat-model-picker select{width:clamp(82px,27vw,104px);max-width:104px}
    #chat-history-toggle,#chat-attach,#chat-send{padding:5px 5px;font-size:9px}
   }
+  /* Use the live visual viewport as the chat's actual height. The composer remains
+     in the conversation flex layout, so the transcript never scrolls behind it. */
+  @media(max-width:760px){
+   html.lokal-chat-active,body.lokal-chat-active{height:100%;overflow:hidden!important;overscroll-behavior:none}
+   body.lokal-chat-active #page-chat{
+    position:fixed!important;inset-inline:0!important;top:var(--lokal-chat-vv-top,0px)!important;
+    bottom:auto!important;width:100vw!important;height:var(--lokal-chat-vv-height,100dvh)!important;
+    min-height:0!important;max-height:var(--lokal-chat-vv-height,100dvh)!important;
+    overflow:hidden!important;display:flex!important;flex-direction:column!important;padding:0 0 env(safe-area-inset-bottom,0px)!important
+   }
+   body.lokal-chat-active #page-chat>.welcome,body.lokal-chat-active #page-chat>.notice{display:none!important}
+   body.lokal-chat-active #page-chat .chat-workspace{display:flex!important;flex:1 1 auto;min-height:0;height:100%;overflow:hidden}
+   body.lokal-chat-active #page-chat .chat-conversation{display:flex;flex:1 1 auto;min-height:0;height:100%;overflow:hidden;gap:8px;padding:10px}
+   body.lokal-chat-active #page-chat .chat-transcript{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:12px 4px 16px!important;scroll-padding-bottom:16px}
+   body.lokal-chat-active #page-chat .chat-compose-box{position:relative!important;inset:auto!important;width:100%!important;margin:0!important;flex:0 0 auto!important;z-index:auto!important}
+   body.lokal-chat-active #page-chat .chat-live-status{flex:0 0 auto}
+  }
 
  `;
  const previousStyle=document.getElementById(style.id);
@@ -274,7 +305,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    image.src=imageUrl;image.alt=item.original_filename||"تصویر پیوست‌شده";
    image.loading="lazy";bubble.append(image);
   });
-  chatTranscript.append(bubble);chatTranscript.scrollTop=chatTranscript.scrollHeight;return bubble;
+  chatTranscript.append(bubble);scrollChatToBottom();return bubble;
  };
  const renderAttachmentHistory=(attachments=[])=>{
   const ready=(attachments||[]).filter(item=>item?.signed_url&&String(item.mime_type||"").startsWith("image/"));
@@ -300,6 +331,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
    addChatMessage(item.role,item.content,linked);
   });
   renderAttachmentHistory((attachments||[]).filter(file=>!file.message_id));
+  scrollChatToBottom();
  };
  const renderSelectedImage=()=>{
   if(!attachmentPreview)return;
@@ -322,9 +354,10 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   selectedImageFiles.splice(index,1);selectedImageUrls.splice(index,1);uploadedAttachments.splice(index,1);
   renderSelectedImage();setChatStatus(selectedImageFiles.length?("تصویر حذف شد؛ "+selectedImageFiles.length+" تصویر باقی مانده است."): "تصویر انتخاب‌شده حذف شد.");
  });
- const clearSelectedImage=()=>{
+ const clearSelectedImage=({preserveUploadedAttachments=false}={})=>{
   activeObjectUrls.forEach(url=>URL.revokeObjectURL(url));activeObjectUrls=[];
-  selectedImageFiles=[];selectedImageUrls=[];uploadedAttachments=[];
+  selectedImageFiles=[];selectedImageUrls=[];
+  if(!preserveUploadedAttachments)uploadedAttachments=[];
   if(attachmentInput)attachmentInput.value="";
   renderSelectedImage();
  };
@@ -484,8 +517,9 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
   try{
    await ensureSecureApi(session);
    const wantsImageEdit=isImageEditRequest(typedMessage);
-   const attachments=selectedImageFiles.length?await uploadSelectedImages(session):[];
+   const attachments=selectedImageFiles.length?await uploadSelectedImages(session):uploadedAttachments.filter(Boolean);
    attachments.forEach(item=>{const imageUrl=item?.signed_url||item?.preview_url;if(!imageUrl||!String(item.mime_type||"").startsWith("image/"))return;const image=document.createElement("img");image.className="chat-message-attachment";image.src=imageUrl;image.alt=item.original_filename||"تصویر پیوست‌شده";image.loading="lazy";optimisticBubble.append(image)});
+   if(attachments.length){clearSelectedImage({preserveUploadedAttachments:true});scrollChatToBottom();}
    const imageForEdit=attachments.length?attachments:(Array.isArray(lastImageContext)?lastImageContext:lastImageContext?[lastImageContext]:[]);
    if(wantsImageEdit&&!imageForEdit.length){
     addChatMessage("assistant","حتماً؛ عکس یا عکس‌ها رو هم بفرست تا ویرایششون کنم.");
@@ -583,7 +617,7 @@ export function initSmartChat({ supabase, callArmexApi, loadWalletBalance, ensur
  }));
  supabase.auth.onAuthStateChange((event,session)=>{
   if(event==="SIGNED_IN"&&session)void loadChatHistoryList(session);
-  if(event==="SIGNED_OUT"){document.body.classList.remove("lokal-chat-active");activeChatConversationId=null;lastImageContext=[];window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];window.LOKAL_PROMPT_REFERENCE_CONVERSATION_ID="";window.LOKAL_PROMPT_REFERENCE_IMAGE=null;clearSelectedImage();chatHistoryList?.replaceChildren();renderChatHistory([]);setChatStatus("")}
+  if(event==="SIGNED_OUT"){document.body.classList.remove("lokal-chat-active");document.documentElement.classList.remove("lokal-chat-active");activeChatConversationId=null;lastImageContext=[];window.LOKAL_PROMPT_REFERENCE_IMAGE_URL="";window.LOKAL_PROMPT_REFERENCE_IMAGE_URLS=[];window.LOKAL_PROMPT_REFERENCE_ATTACHMENT_IDS=[];window.LOKAL_PROMPT_REFERENCE_CONVERSATION_ID="";window.LOKAL_PROMPT_REFERENCE_IMAGE=null;clearSelectedImage();chatHistoryList?.replaceChildren();renderChatHistory([]);setChatStatus("")}
  });
  // Always render the initial empty state so the transcript is not blank on first visit.
   renderChatHistory([]);
