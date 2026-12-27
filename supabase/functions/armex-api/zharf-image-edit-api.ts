@@ -59,11 +59,16 @@ async function resolveModel(apiKey: string, alias: string): Promise<Row> {
   const catalogPrice = config.quality ? Number(selectedTier?.zharf) : Number(pricing.per_unit);
   const catalogInputImage = Number(pricing.input_image ?? 0);
   const catalogImagesIncluded = Number(pricing.input_images_included ?? 0);
+  // Validate against the same current tariff used by the billing calculation.
+  // Some models retain a legacy providerZharf value while billingProviderZharf
+  // and billingInputImagesIncluded already contain the approved live tariff.
+  const expectedProviderZharf = config.billingProviderZharf ?? config.providerZharf;
+  const expectedImagesIncluded = config.billingInputImagesIncluded ?? config.inputImagesIncluded;
   if (String(pricing.media_unit || "") !== "image" || !Number.isFinite(catalogPrice) ||
-      Math.abs(catalogPrice - config.providerZharf) > 0.001 ||
+      Math.abs(catalogPrice - expectedProviderZharf) > 0.001 ||
       !Number.isFinite(catalogInputImage) || catalogInputImage < 0 ||
       Math.abs(catalogInputImage - config.inputImageZharf) > 0.000001 ||
-      catalogImagesIncluded !== config.inputImagesIncluded) {
+      catalogImagesIncluded !== expectedImagesIncluded) {
     throw new Error("IMAGE_EDIT_TARIFF_CHANGED");
   }
   return row;
