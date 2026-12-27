@@ -271,7 +271,7 @@ jobs:
           node --input-type=module --check < modules/audio/audio-pricing.js
 
       - name: Test new Zharf image generation and editing models
-        run: node --test tests/zharf-image-model-expansion.test.mjs
+        run: node --test tests/zharf-image-model-expansion.test.mjs tests/zharf-image-edit-tariff-guard.test.mjs
 
       - name: Test public video tariff catalog and UI
         run: node --test tests/video-pricing-ui.test.mjs
