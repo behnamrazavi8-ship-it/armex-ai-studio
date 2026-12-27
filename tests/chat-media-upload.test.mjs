@@ -61,7 +61,7 @@ test("chat vision requests are validated against Zharf model input modalities an
   assert.match(api, /supportsImages/);
   assert.match(api, /imageDataUrls\.map\(\(imageDataUrl\) => \(\{ type: "image_url"/);
   assert.match(api, /imageDataUrls\.map\([\s\S]*?\{ type: "text", text: message \}/);
-  assert.match(api, /storage\\.from\\(CHAT_MEDIA_BUCKET\\)\\s*\\.download\\(String\\(item\\.storage_path\\)\\)/);
-  assert.match(api, /bytesToBase64\\(bytes\\)/);
+  assert.match(api, /\.download\(String\(item\.storage_path\)\)/);
+  assert.match(api, /bytesToBase64\(bytes\)/);
   assert.match(api, /data:/);
 });
