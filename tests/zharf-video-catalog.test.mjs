@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ALLOWED_VIDEO_MODELS,
   buildPublicVideoCatalog,
   catalogFreshness,
   costFor,
@@ -10,6 +11,7 @@ import {
   providerCostForModel,
   providerResolutionPayload,
   validateVideoSelection,
+  modelType,
 } from "../supabase/functions/_shared/zharf-video-catalog.js";
 
 const future = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -157,4 +159,13 @@ test("public catalog publishes only available models and adds the configured mar
   assert.deepEqual(result.models.map((row) => row.id), ["wan-3-0-text-to-video"]);
   assert.equal(result.models[0].durations[0].price_toman, 10002);
   assert.equal(result.models[0].available, true);
+});
+
+test("retired Gemini and Seedance V2V IDs remain classifiable for saved history but cannot be submitted as active models", () => {
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit"]) {
+    assert.equal(modelType(id), "v2v");
+    assert.equal(ALLOWED_VIDEO_MODELS.has(id), false);
+  }
+  assert.equal(modelType("grok-imagine-video-edit"), "v2v");
+  assert.equal(ALLOWED_VIDEO_MODELS.has("grok-imagine-video-edit"), true);
 });

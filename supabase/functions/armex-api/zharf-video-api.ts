@@ -537,48 +537,62 @@ export async function handleZharfVideoApi(
 
   if (action === "zharf_video_recent") {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: rows, error } = await db.from("armex_zharf_video_jobs")
-      .select("id,request_id,provider_job_id,model,prompt,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman,output_storage_path,output_mime_type")
-      .eq("user_id", userId)
-      .gte("created_at", since)
-      .in("status", ["submitting", "submission_unknown", "processing", "completed", "billing_review", "failed", "canceled", "expired"])
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
-    const jobs = (rows || []).filter((row: Record<string, unknown>) => {
-      const kind = modelType(String(row.model || ""));
-      return kind === "t2v" || kind === "v2v" || kind === "i2v";
-    })
-      // Return the full bounded recent window: failed/ambiguous attempts must not evict older completed outputs.
-      .slice(0, 50)
-      .map((row: Record<string, unknown>) => {
-        const params = record(row.parameters) || {};
-        return {
-          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, prompt: row.prompt, status: row.status, created_at: row.created_at,
-          error_code: row.error_code || null,
-          error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
-          reserved_toman: Number(row.reserved_toman || 0),
-          provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
-          progress_stage: params._lokal_progress_stage || null,
-          duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
-          aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
-          resolution: typeof params.resolution === "string" ? params.resolution : null,
-          output_storage_path: typeof row.output_storage_path === "string" ? row.output_storage_path : null,
-        };
-      });
-    const jobsWithVideo = await Promise.all(jobs.map(async (job: Record<string, unknown>) => {
+    const fields = "id,request_id,provider_job_id,model,prompt,status,created_at,parameters,error_code,reserved_toman,provider_cost_zharf,final_cost_toman,output_storage_path,output_mime_type";
+    // Saved outputs are a permanent user history, not a 30-day activity feed.
+    // Query completed jobs independently so recent failed/ambiguous attempts
+    // cannot push older successful videos out of the result window.
+    const [savedResult, recentResult] = await Promise.all([
+      db.from("armex_zharf_video_jobs").select(fields)
+        .eq("user_id", userId)
+        .in("status", ["completed", "billing_review"])
+        .order("created_at", { ascending: false })
+        .limit(500),
+      db.from("armex_zharf_video_jobs").select(fields)
+        .eq("user_id", userId)
+        .gte("created_at", since)
+        .in("status", ["submitting", "submission_unknown", "processing", "failed", "canceled", "expired"])
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
+    if (savedResult.error || recentResult.error) return fail("بازیابی نتیجهٔ قبلی سامانه ممکن نشد.", 503, cors);
+    const uniqueRows = new Map<string, Record<string, unknown>>();
+    for (const row of [...(savedResult.data || []), ...(recentResult.data || [])]) {
+      uniqueRows.set(String(row.id), row as Record<string, unknown>);
+    }
+    const rows = [...uniqueRows.values()].sort((a, b) =>
+      Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")),
+    );
+    const jobs = rows.flatMap((row: Record<string, unknown>) => {
+      const model = String(row.model || "");
+      const kind = modelType(model);
+      if (kind !== "t2v" && kind !== "v2v" && kind !== "i2v") return [];
+      const params = record(row.parameters) || {};
+      return [{
+        id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, mode: kind, prompt: row.prompt, status: row.status, created_at: row.created_at,
+        error_code: row.error_code || null,
+        error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
+        reserved_toman: Number(row.reserved_toman || 0),
+        provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
+        progress_stage: params._lokal_progress_stage || null,
+        duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
+        aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
+        resolution: typeof params.resolution === "string" ? params.resolution : null,
+        output_storage_path: typeof row.output_storage_path === "string" ? row.output_storage_path : null,
+      }];
+    });
+    const jobsWithVideo = await Promise.all(jobs.map(async (job) => {
       if (!["completed", "billing_review"].includes(String(job.status)) || typeof job.output_storage_path !== "string") {
         return { ...job, video_url: null };
       }
       const signed = await db.storage.from(BUCKET).createSignedUrl(job.output_storage_path, 3600);
       return { ...job, video_url: signed.error ? null : signed.data?.signedUrl || null };
     }));
-    const refundKeys = jobsWithVideo.map((job: Record<string, unknown>) => "zharf_video_refund:" + String(job.id));
+    const refundKeys = jobsWithVideo.map((job) => "zharf_video_refund:" + String(job.id));
     const { data: refundRows, error: refundError } = refundKeys.length
       ? await db.from("armex_credit_transactions").select("idempotency_key").in("idempotency_key", refundKeys)
       : { data: [], error: null };
     const refunded = new Set((refundRows || []).map((row: Record<string, unknown>) => String(row.idempotency_key || "")));
-    const jobsWithRefund = jobsWithVideo.map((job: Record<string, unknown>) => ({
+    const jobsWithRefund = jobsWithVideo.map((job) => ({
       ...job,
       refund_confirmed: refundError ? null : refunded.has("zharf_video_refund:" + String(job.id)),
     }));

@@ -86,42 +86,30 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       ? models.sort((a, b) => Number(b.id === "minimax-h3-hyper-text-to-video") - Number(a.id === "minimax-h3-hyper-text-to-video"))
       : models;
   };
-  const stageReveal = { provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 };
-  let i2vProviderProcessingStartedAt = 0;
-  const setMediaProcessing = (config, active, percent = null, stage = "provider_check") => {
+  const setMediaProcessing = (config, active, percent = null, _stage = "provider_check") => {
     if (config !== studios.i2v) return;
     const preview = $(config.imagePreview);
     const overlay = preview?.querySelector("#zharf-i2v-processing-overlay");
     if (!preview || !overlay) return;
     preview.classList.toggle("is-processing", active);
-    preview.classList.remove("is-indeterminate");
     overlay.hidden = !active;
+    const value = Number(percent);
+    const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
+    preview.classList.toggle("is-indeterminate", active && !hasRealProgress);
+    overlay.style.removeProperty("transition");
     if (!active) {
-      i2vProviderProcessingStartedAt = 0;
-      overlay.style.removeProperty("transition");
       preview.style.removeProperty("--video-reveal");
       overlay.style.removeProperty("--video-reveal");
       return;
     }
-    const value = Number(percent);
-    const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
-    // Use real server progress whenever available. While the provider only
-    // reports "processing", advance the visual reveal slowly and cap it before
-    // the download stages; this is a visual activity cue, not a claimed percent.
-    if (stage === "provider_processing" && !i2vProviderProcessingStartedAt) {
-      i2vProviderProcessingStartedAt = Date.now();
+    // A provider stage is not a percentage. Scan the entire image until the
+    // provider reports a real numeric progress value; never synthesize progress.
+    if (hasRealProgress) {
+      preview.style.setProperty("--video-reveal", Math.min(99, value) + "%");
+    } else {
+      preview.style.removeProperty("--video-reveal");
+      overlay.style.removeProperty("--video-reveal");
     }
-    const elapsed = i2vProviderProcessingStartedAt
-      ? Math.max(0, Date.now() - i2vProviderProcessingStartedAt)
-      : 0;
-    const processingReveal = 22 + Math.min(34, elapsed / (180 * 1000) * 34);
-    overlay.style.transition = stage === "provider_processing" ? "inset 8s linear" : "";
-    const reveal = hasRealProgress
-      ? Math.min(99, value)
-      : stage === "provider_processing"
-        ? Math.max(stageReveal.provider_processing, processingReveal)
-        : (stageReveal[stage] ?? 6);
-    preview.style.setProperty("--video-reveal", reveal + "%");
   };
   const setStatus = (config, message, error = false) => {
     const target = $(config.status);

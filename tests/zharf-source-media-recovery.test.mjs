@@ -2,17 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
-const [html, api, v2v, i2v] = await Promise.all([
+const [html, api, v2v, i2v, catalog] = await Promise.all([
   readFile(new URL("index.html", root), "utf8"),
   readFile(new URL("supabase/functions/armex-api/zharf-video-api.ts", root), "utf8"),
   readFile(new URL("modules/video/zharf-v2v-studio.js", root), "utf8"),
   readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
+  readFile(new URL("supabase/functions/_shared/zharf-video-catalog.js", root), "utf8"),
 ]);
 test("Zharf recent recovery includes T2V, V2V, and I2V jobs while V2V sends prompt", () => {
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.match(api, /const providerPrompt = prompt;/);
   assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
-  assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
+  assert.match(api, /if \(kind !== "t2v" && kind !== "v2v" && kind !== "i2v"\) return \[\]/);
   assert.match(i2v, /const t2vRecentJobs = recent\.jobs\.filter/);
   assert.match(i2v, /const imageJobs = recent\.jobs\.filter/);
   assert.match(i2v, /const matchingPending = pending\?\.requestId/);
@@ -62,7 +63,9 @@ test("I2V and V2V use real reported progress and an indeterminate top-down scan 
   assert.doesNotMatch(i2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
   assert.match(i2v, /renderSavedVideoHistory\(config, imageJobs\)/);
-  assert.match(i2v, /const stageReveal = \{ provider_check:6, submitting:6, provider_processing:22, provider_ready:62, downloading:78, saving:91, finalizing:97 \}/);
+  assert.match(i2v, /preview\.classList\.toggle\("is-indeterminate", active && !hasRealProgress\)/);
+  assert.match(i2v, /A provider stage is not a percentage/);
+  assert.doesNotMatch(i2v, /processingReveal|i2vProviderProcessingStartedAt|stageReveal/);
   assert.match(v2v, /is-progress-active/);
   assert.match(v2v, /is-indeterminate/);
   assert.doesNotMatch(v2v, /provider_processing:22/);
@@ -88,6 +91,9 @@ test("V2V recent history returns signed private output links and renders saved c
   assert.match(api, /video_url: signed\.error \? null : signed\.data\?\.signedUrl \|\| null/);
   assert.match(api, /prompt: row\.prompt/);
   assert.match(v2v, /const renderRecentHistory = \(jobs\) =>/);
+  assert.match(v2v, /job\.mode === "v2v"/);
+  assert.match(api, /mode: kind/);
+  assert.match(catalog, /HISTORICAL_V2V_MODEL_IDS/);
   assert.match(v2v, /const loadRecentHistory = async \(session\) =>/);
   assert.match(v2v, /await loadRecentHistory\(session\)/);
   assert.match(html, /ویدئوهای ذخیره‌شده/);

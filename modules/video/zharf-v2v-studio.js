@@ -307,7 +307,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     const list = $(ui.savedVideos);
     if (!list) return;
     const saved = (Array.isArray(jobs) ? jobs : []).filter((job) =>
-      ["completed", "billing_review"].includes(job.status) && VERIFIED_PROMPT_EDIT_MODEL_IDS.has(job.model)
+      ["completed", "billing_review"].includes(job.status) && job.mode === "v2v"
     );
     list.replaceChildren();
     if (!saved.length) {
