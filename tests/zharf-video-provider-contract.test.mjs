@@ -21,7 +21,9 @@ test("V2V IDs are classified without requiring a provider catalog row in the API
     assert.ok(catalogModule.includes(`"${id}"`));
   }
   assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
-  assert.doesNotMatch(catalogModule, /"gemini-omni-flash-1-1-video-edit"/);
+  const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
+  assert.doesNotMatch(activeV2V, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(catalogModule, /HISTORICAL_V2V_MODEL_IDS/);
   assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
 });
 
@@ -180,7 +182,9 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 
 
 test("Zharf V2V temporarily enables only Grok and FLUX edit models", () => {
-  assert.doesNotMatch(catalogModule, /gemini-omni-flash-1-1-video-edit/);
+  const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
+  assert.doesNotMatch(activeV2V, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(catalogModule, /HISTORICAL_V2V_MODEL_IDS/);
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
@@ -267,7 +271,11 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(api, /action === "zharf_video_recent"/);
-  assert.match(api, /\.slice\(0, 50\)/); // completed outputs must not be evicted by newer failed/ambiguous jobs
+  const recent = api.slice(api.indexOf('if (action === "zharf_video_recent")'), api.indexOf('if (action === "zharf_video_active")'));
+  assert.match(recent, /savedResult, recentResult/);
+  assert.match(recent, /\.in\("status", \["completed", "billing_review"\]\)/);
+  assert.match(recent, /\.limit\(500\)/);
+  assert.doesNotMatch(recent, /\.slice\(0, 50\)/); // completed outputs are fetched independently of recent failures
   assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
   assert.match(api, /request_id: row\.request_id/);
   assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
