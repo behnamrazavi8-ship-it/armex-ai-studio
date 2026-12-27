@@ -158,6 +158,11 @@ export async function handleZharfImageEditApi(
   const providerModel = resolved.row;
   const providerCostZharf = resolved.providerZharf +
     Math.max(0, attachmentIds.length - resolved.inputImagesIncluded) * resolved.inputImageZharf;
+  const finalToman = ceilToman(providerCostZharf) + 5000;
+  const expectedPriceToman = Number(body.expected_price_toman);
+  if (!Number.isSafeInteger(expectedPriceToman) || expectedPriceToman !== finalToman) {
+    return fail("تعرفه زنده ژرف از زمان استعلام تغییر کرده است؛ قیمت را دوباره دریافت کن. هیچ اعتباری رزرو نشد.", 409, cors);
+  }
   if (available + 1e-9 < providerCostZharf) {
     return fail("اعتبار قابل‌مصرف کلید سرویس‌دهنده برای این ویرایش کافی نیست؛ هیچ اعتباری از کیف پول رزرو نشد.", 402, cors);
   }
@@ -194,7 +199,6 @@ export async function handleZharfImageEditApi(
     }
     inputPaths.push(path);
   }
-  const finalToman = ceilToman(providerCostZharf) + 5000;
   const { data: reservation, error: reserveError } = await db.rpc("armex_enqueue_zharf_image_edit", {
     p_user_id: userId, p_request_id: requestId, p_prompt: prompt, p_model: alias,
     p_input_storage_paths: inputPaths, p_reserved_toman: finalToman,
