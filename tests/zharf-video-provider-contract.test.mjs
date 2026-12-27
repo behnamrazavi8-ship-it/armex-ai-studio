@@ -191,6 +191,7 @@ test("Zharf V2V enables catalog-verified Gemini, Grok and FLUX edit models", () 
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.match(api, /input_video_path/);
+  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
   assert.ok(catalogModule.includes('"flux-video-edit": { min: 1, max: 15 }'));
   assert.match(api, /validateVideoSelection\(found/);
@@ -589,7 +590,8 @@ test("V2V sends the user prompt unchanged and uses a separate payload contract p
   assert.match(api, /const providerPrompt = prompt;/);
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.doesNotMatch(api, /buildV2VProviderPrompt|MOTION REQUIREMENT|wheel rotation and motion blur/);
-  assert.match(catalogModule, /modelId === "flux-video-edit"[\s\S]*?return \{ \.\.\.base, video: videoUrl \}/);
+  assert.match(catalogModule, /modelId === "flux-video-edit" \\|\\| modelId === "gemini-omni-flash-1-1-video-edit"/);
+  assert.match(catalogModule, /video: videoUrl/);
   assert.match(catalogModule, /video_url: videoUrl/);
   assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);
   assert.match(api, /includeAudio: modelSupportsAudio && model !== "flux-video-edit"/);
