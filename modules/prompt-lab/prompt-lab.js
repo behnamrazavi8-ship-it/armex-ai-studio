@@ -5,6 +5,9 @@ export function initPromptLab(){
  const builder=document.getElementById("prompt-builder");
  if(!page||!builder||page.dataset.promptFactoryUi==="v2"||page.dataset.promptFactoryUi==="initializing")return false;
  page.dataset.promptFactoryUi="initializing";
+ page.setAttribute("aria-busy","true");
+ builder.hidden=false;
+ builder.removeAttribute("aria-hidden");
  try{
   const welcome=page.querySelector(".welcome");
   const title=welcome?.querySelector("h1");
@@ -65,6 +68,9 @@ export function initPromptLab(){
    if(status&&detail.usage)status.textContent="تحلیل معنایی با موفقیت انجام شد. این مرحله از اعتبار کیف پول یا اعتبار تولید رسانه کم نمی‌کند.";
   });
   renderRecent();
+  builder.hidden=false;
+  builder.style.removeProperty("display");
+  page.removeAttribute("aria-busy");
   page.dataset.promptFactoryUi="v2";
   return true;
  }catch(error){
@@ -74,6 +80,11 @@ export function initPromptLab(){
   existingLayout?.remove();
   page.querySelector(".prompt-factory-shell")?.remove();
   page.dataset.promptFactoryUi="error";
+  page.removeAttribute("aria-busy");
+  page.hidden=false;
+  builder.hidden=false;
+  builder.style.setProperty("display","block","important");
+  builder.style.setProperty("visibility","visible","important");
   let note=page.querySelector("[data-prompt-factory-init-error]");
   if(!note){note=document.createElement("p");note.dataset.promptFactoryInitError="true";note.className="notice";page.prepend(note);}
   note.textContent="کارگاه پرامپت در بارگذاری اولیه با خطا روبه‌رو شد؛ محتوای سازنده پایه در دسترس است. صفحه را یک‌بار دوباره باز کن.";
@@ -83,4 +94,8 @@ export function initPromptLab(){
 
 window.lokalInitPromptLab=initPromptLab;
 window.addEventListener("lokal:open-prompt",()=>initPromptLab());
+window.addEventListener("lokal:show-workspace",event=>{if(event.detail?.page==="prompt")initPromptLab()});
+// Module loading can finish after a user has already opened the route. Retry once
+// the browser has completed parsing so the static Prompt Builder is never left blank.
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>initPromptLab(),{once:true});
 initPromptLab();
