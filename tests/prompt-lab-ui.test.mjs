@@ -39,13 +39,14 @@ test("Semantic Prompt Intelligence prioritizes explicit scene constraints over s
  assert.match(source, /Do not infer a season, weather, location, or background from the subject alone/);
 });
 
-test("Prompt Lab routes only to the dedicated Staging Zharf Terra endpoint", async () => {
+test("Prompt Lab routes to the dedicated Zharf Terra endpoint for the current environment", async () => {
  const html = await read("index.html");
  const config = await read("lokal-config.js");
  assert.match(html, /config\.supabaseUrl/);
  assert.match(html, /config\.supabaseAnonKey/);
  assert.match(config, /supabaseUrl:\s*"https:\/\/znendbwkmcldttugvwnr\.supabase\.co"/);
- assert.match(config, /promptWorkshopSupabaseUrl:\s*"https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
+ assert.match(config, /productionPromptWorkshopHost = \["lokal-ai\.net", "www\.lokal-ai\.net"\]/);
+ assert.match(config, /promptWorkshopSupabaseUrl: productionPromptWorkshopHost \? "https:\/\/znendbwkmcldttugvwnr\.supabase\.co" : "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
  assert.match(html, /const selectedModel="zharf-terra"/);
  assert.match(html, /promptWorkshopSupabaseUrl[\s\S]*?slug:"prompt-understanding-terra"/);
  const activePrompt = html.slice(html.indexOf('window.addEventListener("lokal:generate-ai-prompt"')).replace(/\/\*[\s\S]*?\*\//g, "");

@@ -287,7 +287,7 @@ export async function handleAlphaVideoApi(
       if (!validUuid(jobId)) return fail("شناسه درخواست معتبر نیست.", 400, cors);
       query = query.eq("id", jobId);
     } else {
-      query = query.order("created_at", { ascending: false }).limit(20);
+      query = query.order("created_at", { ascending: false }).limit(500);
     }
     const { data, error } = await query;
     if (error) {

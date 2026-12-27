@@ -21,8 +21,10 @@ test("GPT-6.1 Terra is the only Prompt Lab inference model and is free to the us
   assert.match(html, /رایگان برای کاربر/);
 });
 
-test("Terra runs only through the dedicated Prompt Workshop Staging endpoint", () => {
-  assert.match(config, /promptWorkshopSupabaseUrl: "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
+test("Terra routes production domains to Production and Preview domains to Staging", () => {
+  assert.match(config, /productionPromptWorkshopHost = \["lokal-ai\.net", "www\.lokal-ai\.net"\]/);
+  assert.match(config, /promptWorkshopSupabaseUrl: productionPromptWorkshopHost \? "https:\/\/znendbwkmcldttugvwnr\.supabase\.co" : "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
+  assert.match(config, /promptWorkshopSupabaseAnonKey: productionPromptWorkshopHost \?/);
   assert.match(html, /url:config\.promptWorkshopSupabaseUrl,key:config\.promptWorkshopSupabaseAnonKey,slug:"prompt-understanding-terra"/);
   assert.match(terra, /PRODUCTION_SUPABASE_URL/);
   assert.match(terra, /SUPABASE_URL/);

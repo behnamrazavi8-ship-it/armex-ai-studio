@@ -631,7 +631,7 @@
   });
   if(pageElement)pageElement.hidden=false;
   if(target==='prompt')window.lokalInitPromptLab?.();
-  $('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===target));
+  $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===target));
   const dockHome=$('.mobile-nav [data-open-workspace]');if(dockHome)dockHome.classList.toggle('active',target==='home');
   if(options.history!==false&&workspaceRoot&&!workspaceRoot.hidden){
    history.pushState({...history.state,lokalWorkspacePage:target},'',location.pathname+location.search+'#workspace-'+target);
@@ -1375,7 +1375,7 @@ else{
    import("./modules/image-editor/image-editor.js?v=lokal-image-editor-12").then(({initImageEditor})=>initImageEditor({supabase,callArmexApi,apiBaseUrl:config.supabaseUrl,apiKey:config.supabaseAnonKey})),
    import("./modules/video/video-studio.js?v=alpha-wan22-9").then(({initVideoStudio})=>initVideoStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/video/zharf-video-studios.js?v=lokal-i2v-history-alltime-4").then(({initZharfVideoStudios})=>initZharfVideoStudios({supabase,callArmexApi,loadWalletBalance})),
-   import("./modules/video/zharf-v2v-studio.js?v=lokal-v2v-gemini-video-field-4").then(({initZharfV2VStudio})=>initZharfV2VStudio({supabase,callArmexApi,loadWalletBalance})),
+   import("./modules/video/zharf-v2v-studio.js?v=lokal-v2v-retired-gemini-history-5").then(({initZharfV2VStudio})=>initZharfV2VStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/audio/sound-studio.js?v=zharf-audio-api-connected-1").then(({initSoundStudio})=>initSoundStudio({supabase,callArmexApi,loadWalletBalance})),
    import("./modules/wallet/wallet.js?v=wallet-receipt-submit-2").then(({initWalletPayments})=>initWalletPayments({supabase,callArmexApi,loadWalletBalance}))
   ]);
@@ -1389,7 +1389,7 @@ else{
 </script>
 <script type="module" src="./modules/prompt-lab/prompt-lab.js?v=5"></script>
 <script type="module" src="./modules/image-editor/public-image-pricing.js?v=1"></script>
-<script type="module" src="./modules/video/video-pricing.js?v=gemini-grok-flux-v2v-1"></script>
+<script type="module" src="./modules/video/video-pricing.js?v=grok-flux-v2v-2"></script>
 <script type="module" src="./modules/audio/audio-pricing.js?v=zharf-audio-compact-2"></script>
 </body>
 </html>
