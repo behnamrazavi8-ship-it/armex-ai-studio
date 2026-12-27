@@ -32,7 +32,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <label class="ie-label" for="ie-prompt">۲. دقیقاً چه تغییری می‌خواهی؟</label>
           <textarea id="ie-prompt" class="textarea ie-prompt" maxlength="1600" placeholder="مثلاً: پس‌زمینه را کاملاً سفید کن، نور و سایه طبیعی بماند و تمام جزئیات سوژه بدون تغییر حفظ شود."></textarea>
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
-          <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش · ۱۰٬۰۴۳ تومان</button>
+          <button class="btn ie-submit" id="ie-submit" type="button" disabled>در حال استعلام تعرفه…</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
           <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="ie-progress-head"><b>روند ویرایش تصویر</b><small id="ie-progress-stage">مرحله ۱ از ۳</small></div><div class="ie-progress-steps"><span data-ie-step="1">۱ · بارگذاری امن</span><span data-ie-step="2">۲ · پردازش هوش مصنوعی</span><span data-ie-step="3">۳ · آماده‌سازی خروجی</span></div><div class="ie-progress-track"><i id="ie-progress-fill"></i></div><small class="ie-progress-note" id="ie-progress-note">در حال آماده‌سازی…</small></div>
         </div>
