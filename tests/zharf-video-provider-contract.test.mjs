@@ -17,12 +17,12 @@ test("selected live video models are explicitly allow-listed and retain their in
 });
 
 test("V2V IDs are classified without requiring a provider catalog row in the API", () => {
-  for (const id of ["grok-imagine-video-edit", "flux-video-edit"]) {
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
     assert.ok(catalogModule.includes(`"${id}"`));
   }
   assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
   const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
-  assert.doesNotMatch(activeV2V, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(activeV2V, /gemini-omni-flash-1-1-video-edit/);
   assert.match(catalogModule, /HISTORICAL_V2V_MODEL_IDS/);
   assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
 });
@@ -181,10 +181,11 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 });
 
 
-test("Zharf V2V temporarily enables only Grok and FLUX edit models", () => {
+test("Zharf V2V enables catalog-verified Gemini, Grok and FLUX edit models", () => {
   const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
-  assert.doesNotMatch(activeV2V, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(activeV2V, /gemini-omni-flash-1-1-video-edit/);
   assert.match(catalogModule, /HISTORICAL_V2V_MODEL_IDS/);
+  assert.match(catalogModule, /gemini-omni-flash-1-1-video-edit/);
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
@@ -791,7 +792,7 @@ test("V2V status polling preserves the accepted-quote rejection reason when refu
   assert.match(terminal, /refunded: true, error_code: terminalCode/);
 });
 
-test("enabled Grok and FLUX V2V models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
+test("enabled Gemini, Grok and FLUX V2V models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
   assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
   assert.match(catalogModule, /ceilDecimalProduct\(baseCost, 18, 10\)/);
   assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);

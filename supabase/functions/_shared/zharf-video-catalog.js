@@ -10,6 +10,7 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "wan-3-0-image-to-video",
   "longcat-distilled-image-to-video",
   "longcat-image-to-video",
+  "gemini-omni-flash-1-1-video-edit",
   "grok-imagine-video-edit",
   "flux-video-edit",
   "seedance-2-5-flash-text-to-video-basic",
@@ -82,6 +83,7 @@ export const formatParam = (params, key) => {
 };
 
 export const V2V_MODEL_IDS = new Set([
+  "gemini-omni-flash-1-1-video-edit",
   "grok-imagine-video-edit",
   "flux-video-edit",
 ]);
@@ -89,7 +91,6 @@ export const V2V_MODEL_IDS = new Set([
 // Retired models remain classifiable for displaying already-saved user outputs.
 // They are deliberately not added to ALLOWED_VIDEO_MODELS or V2V_MODEL_IDS.
 export const HISTORICAL_V2V_MODEL_IDS = new Set([
-  "gemini-omni-flash-1-1-video-edit",
   "seedance-2-5-video-edit",
 ]);
 
@@ -114,8 +115,7 @@ export const providerResolutionPayload = (modelId, resolution, modality) => {
 
 /**
  * Build the exact V2V body accepted by each Zharf model adapter.
- * FLUX Video Edit follows the BFL contract (video + prompt only).
- * The active Grok adapter accepts video_url; Gemini is temporarily disabled.
+ * Gemini and FLUX declare the source field as "video"; Grok declares "video_url".
  * Never send UI-only duration/audio fields unless the model contract exposes them.
  */
 export const buildV2VProviderPayload = ({
@@ -125,8 +125,13 @@ export const buildV2VProviderPayload = ({
   if (typeof prompt !== "string" || !prompt.trim() || typeof videoUrl !== "string" ||
       !/^https:\/\//i.test(videoUrl)) throw new Error("V2V_PROVIDER_INPUT_INVALID");
   const base = { model: modelId, prompt };
-  if (modelId === "flux-video-edit") {
-    return { ...base, video: videoUrl };
+  if (modelId === "flux-video-edit" || modelId === "gemini-omni-flash-1-1-video-edit") {
+    return {
+      ...base,
+      video: videoUrl,
+      ...providerResolutionPayload(modelId, resolution, "v2v"),
+      ...(includeAudio ? { audio: audio !== false } : {}),
+    };
   }
   return {
     ...base,
@@ -154,6 +159,7 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
 });
 
 export const V2V_SOURCE_DURATION_BOUNDS = Object.freeze({
+  "gemini-omni-flash-1-1-video-edit": { min: null, max: 10 },
   "grok-imagine-video-edit": { min: null, max: 8 },
   "flux-video-edit": { min: null, max: 15 },
 });
@@ -242,6 +248,7 @@ export const providerCostForModel = (model, pricing, duration, resolution = "") 
   // Apply a model-only 1.8x provider-cost safety factor to FLUX, Gemini, and Grok
   // before the standard 10,000 toman margin. The accepted-quote guard remains authoritative.
   return (model === "flux-video-edit" ||
+      model === "gemini-omni-flash-1-1-video-edit" ||
       model === "grok-imagine-video-edit") && baseCost !== null
     ? ceilDecimalProduct(baseCost, 18, 10)
     : baseCost;

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ALLOWED_VIDEO_MODELS,
+  V2V_MODEL_IDS,
+  buildV2VProviderPayload,
   buildPublicVideoCatalog,
   catalogFreshness,
   costFor,
@@ -135,6 +137,7 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
 test("all three V2V edit models apply the same 1.8x supplier-cost safety factor", () => {
   const pricing = { media_unit: "second", per_unit: "0.001" };
   assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
+  assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("wan-3-0-text-to-video", pricing, 4), 4);
   assert.equal(providerCostForModel("kling-v4-flash-text-to-video", pricing, 4), 4);
@@ -161,11 +164,18 @@ test("public catalog publishes only available models and adds the configured mar
   assert.equal(result.models[0].available, true);
 });
 
-test("retired Gemini and Seedance V2V IDs remain classifiable for saved history but cannot be submitted as active models", () => {
-  for (const id of ["gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit"]) {
-    assert.equal(modelType(id), "v2v");
-    assert.equal(ALLOWED_VIDEO_MODELS.has(id), false);
-  }
+test("Gemini V2V is active on its catalog-declared video field while retired Seedance remains history-only", () => {
+  const gemini = "gemini-omni-flash-1-1-video-edit";
+  assert.equal(modelType(gemini), "v2v");
+  assert.equal(ALLOWED_VIDEO_MODELS.has(gemini), true);
+  assert.equal(V2V_MODEL_IDS.has(gemini), true);
+  assert.deepEqual(buildV2VProviderPayload({
+    modelId: gemini, prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
+  }), {
+    model: gemini, prompt: "Edit the source video", video: "https://storage.example/source.mp4", resolution: "720p",
+  });
+  assert.equal(modelType("seedance-2-5-video-edit"), "v2v");
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-5-video-edit"), false);
   assert.equal(modelType("grok-imagine-video-edit"), "v2v");
   assert.equal(ALLOWED_VIDEO_MODELS.has("grok-imagine-video-edit"), true);
 });
