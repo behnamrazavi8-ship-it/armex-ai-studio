@@ -18,7 +18,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
           <select id="ie-model" class="input ie-model-select">
             
-            <option value="muse-image-edit" selected>Muse Image · ۱۰٬۰۴۳ تومان</option>
+            <option value="muse-image-edit" selected>Muse Image</option>
             <option value="seedream-v5-5-edit">Seedream V5.5 Edit</option>
             <option value="grok-imagine-edit">Grok Imagine Edit</option>
             <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit</option>
