@@ -155,8 +155,8 @@ test("Prompt Factory can initialize on route entry and exposes a visible base-bu
  assert.match(module, /data-prompt-factory-init-error/);
  assert.match(module, /existingLayout\?\.contains\(builder\)/);
  assert.match(html, /if\(target==='prompt'\)window\.lokalInitPromptLab\?\.\(\)/);
- assert.match(html, /prompt-lab\.js\?v=4/);
- assert.match(html, /prompt-lab\.css\?v=4/);
+ assert.match(html, /prompt-lab\.js\?v=5/);
+ assert.match(html, /prompt-lab\.css\?v=5/);
 });
 
 
@@ -169,4 +169,20 @@ test("Prompt Factory keeps the base builder visible when enhancement initializat
  assert.match(module, /lokal:show-workspace/);
  assert.match(css, /#page-prompt\.active\{display:block!important/);
  assert.match(css, /#page-prompt\.active #prompt-builder\{display:block!important/);
+});
+
+
+test("Prompt Factory transfers its generated prompt to all three Zharf video studios without starting generation", async () => {
+ const module = await read("modules/prompt-lab/prompt-lab.js");
+ const html = await read("index.html");
+ for (const [id, page, target] of [["factory-send-t2v", "text-to-video", "#zharf-t2v-prompt"], ["factory-send-i2v", "image-to-video", "#zharf-i2v-prompt"], ["factory-send-v2v", "video-to-video", "#zharf-v2v-prompt"]]) {
+  assert.ok(module.includes(id));
+  assert.ok(module.includes('sendToVideoStudio("' + page + '","' + target + '"'));
+ }
+ assert.ok(module.includes('target.dispatchEvent(new Event("input",{bubbles:true}))'));
+ assert.match(module, /پیش از تولید، تصویر مرجع را انتخاب کن/);
+ assert.match(module, /پیش از ویرایش، ویدئوی مرجع را بارگذاری کن/);
+ assert.doesNotMatch(module, /zharf-t2v-generate|zharf-i2v-generate|zharf-v2v-generate/);
+ assert.ok(html.includes("prompt-lab.js?v=5"));
+ assert.ok(html.includes("prompt-lab.css?v=5"));
 });
