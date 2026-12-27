@@ -18,13 +18,13 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <label class="ie-label" for="ie-model">مدل ویرایش تصویر</label>
           <select id="ie-model" class="input ie-model-select">
             
-            <option value="muse-image-edit" selected>Muse Image · ۱۰٬۰۴۳ تومان</option>
-            <option value="seedream-v5-5-edit">Seedream V5.5 Edit · ۱۵٬۸۳۰ تومان</option>
-            <option value="grok-imagine-edit">Grok Imagine Edit · ۱۲٬۵۶۶ تومان</option>
-            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit · ۱۵٬۰۸۵ تومان</option>
-            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit · ۲۰٬۱۲۸ تومان</option>
+            <option value="muse-image-edit" selected>Muse Image</option>
+            <option value="seedream-v5-5-edit">Seedream V5.5 Edit</option>
+            <option value="grok-imagine-edit">Grok Imagine Edit</option>
+            <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit</option>
+            <option value="minimax-h3-image-edit">MiniMax H3 Image Edit</option>
           </select>
-          <div class="ie-preserve" id="ie-model-price">هزینه ویرایش با مدل Muse Image: ۱۰٬۰۴۳ تومان.</div>
+          <div class="ie-preserve" id="ie-model-price">در حال دریافت تعرفه زنده ژرف…</div>
           <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
           <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
             <span class="ie-upload-icon">＋</span><b>ارسال هم‌زمان تا ۳ تصویر</b><small>JPG، PNG یا WebP · انتخاب چند عکس در یک مرحله</small>
@@ -32,7 +32,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <label class="ie-label" for="ie-prompt">۲. دقیقاً چه تغییری می‌خواهی؟</label>
           <textarea id="ie-prompt" class="textarea ie-prompt" maxlength="1600" placeholder="مثلاً: پس‌زمینه را کاملاً سفید کن، نور و سایه طبیعی بماند و تمام جزئیات سوژه بدون تغییر حفظ شود."></textarea>
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
-          <button class="btn ie-submit" id="ie-submit" type="button" disabled>شروع ویرایش · ۱۰٬۰۴۳ تومان</button>
+          <button class="btn ie-submit" id="ie-submit" type="button" disabled>در حال استعلام تعرفه…</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
           <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="ie-progress-head"><b>روند ویرایش تصویر</b><small id="ie-progress-stage">مرحله ۱ از ۳</small></div><div class="ie-progress-steps"><span data-ie-step="1">۱ · بارگذاری امن</span><span data-ie-step="2">۲ · پردازش هوش مصنوعی</span><span data-ie-step="3">۳ · آماده‌سازی خروجی</span></div><div class="ie-progress-track"><i id="ie-progress-fill"></i></div><small class="ie-progress-note" id="ie-progress-note">در حال آماده‌سازی…</small></div>
         </div>
@@ -230,20 +230,10 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     if (meter) meter.style.width = "0%";
     refreshButton();
   };
-  const EDIT_MODEL_RATES = {
-    "muse-image-edit": { providerZharf: 5.0424, inputImageZharf: 0, inputImagesIncluded: 0 },
-    "seedream-v5-5-edit": { providerZharf: 10.83, inputImageZharf: 0.011999, inputImagesIncluded: 1 },
-    "grok-imagine-edit": { providerZharf: 7.5636, inputImageZharf: 0.0023, inputImagesIncluded: 0 },
-    "gpt-image-2-5-sunburst-edit": { providerZharf: 10.0848, inputImageZharf: 0.00966, inputImagesIncluded: 1, quality: "low" },
-    "minimax-h3-image-edit": { providerZharf: 15.1272, inputImageZharf: 0.019374, inputImagesIncluded: 1 },
-  };
-  const editModelPrice = (model, inputCount) => {
-    const rate = EDIT_MODEL_RATES[model];
-    if (!rate) return 0;
-    const providerCost = rate.providerZharf +
-      Math.max(0, inputCount - rate.inputImagesIncluded) * rate.inputImageZharf;
-    return Math.ceil(providerCost * 1000 - 1e-9) + 5000;
-  };
+  let liveEditQuote = null;
+  let quoteSequence = 0;
+  let quotedModel = "";
+  let quotedInputCount = 0;
   const EDIT_MODEL_LABELS = {
     "muse-image-edit": "Muse Image",
     "seedream-v5-5-edit": "Seedream V5.5 Edit",
@@ -252,16 +242,44 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     "minimax-h3-image-edit": "MiniMax H3 Image Edit",
   };
   const formatToman = (value) => Number(value).toLocaleString("fa-IR");
-  const updateSelectedModel = () => {
+  const updateSelectedModel = async () => {
+    const sequence = ++quoteSequence;
+    const model = modelSelect?.value || "muse-image-edit";
     const inputCount = Math.max(1, selectedFiles.length);
-    const price = editModelPrice(modelSelect?.value || "muse-image-edit", inputCount);
-    if (modelPrice) modelPrice.textContent = "هزینه نهایی با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
-    if (submit) submit.textContent = "شروع ویرایش · " + formatToman(price) + " تومان";
-    if (modelFootnote) modelFootnote.textContent = "مدل فعال: " + (EDIT_MODEL_LABELS[modelSelect?.value] || MODEL_LABEL) + " · هزینه نهایی این درخواست با " + inputCount + " تصویر مرجع: " + formatToman(price) + " تومان.";
+    quotedModel = "";
+    quotedInputCount = 0;
+    liveEditQuote = null;
+    if (modelPrice) modelPrice.textContent = "در حال دریافت تعرفه زنده ژرف…";
+    if (submit) submit.textContent = "در حال استعلام تعرفه…";
+    refreshButton();
+    try {
+      const session = await getSession();
+      if (!session) throw new Error("برای مشاهده تعرفه زنده وارد حساب شو.");
+      const quote = await callArmexApi(session, "", {
+        action: "zharf_image_edit_quote", model, input_count: inputCount,
+      });
+      if (sequence !== quoteSequence) return;
+      if (!quote?.success || !Number.isFinite(Number(quote.price_toman))) {
+        throw new Error(quote?.error || "تعرفه زنده این مدل در دسترس نیست.");
+      }
+      liveEditQuote = Number(quote.price_toman);
+      quotedModel = model;
+      quotedInputCount = inputCount;
+      if (modelPrice) modelPrice.textContent = "هزینه نهایی با " + inputCount + " تصویر مرجع: " + formatToman(liveEditQuote) + " تومان.";
+      if (submit) submit.textContent = "شروع ویرایش · " + formatToman(liveEditQuote) + " تومان";
+      if (modelFootnote) modelFootnote.textContent = "مدل فعال: " + (EDIT_MODEL_LABELS[model] || MODEL_LABEL) + " · تعرفه زنده ژرف با حاشیه مصوب ۵٬۰۰۰ تومان.";
+    } catch (error) {
+      if (sequence !== quoteSequence) return;
+      if (modelPrice) modelPrice.textContent = error?.message || "تعرفه زنده قابل دریافت نیست.";
+      if (submit) submit.textContent = "تعرفه در دسترس نیست";
+    }
     refreshButton();
   };
   const refreshButton = () => {
-    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim();
+    const currentModel = modelSelect?.value || "muse-image-edit";
+    const currentCount = Math.max(1, selectedFiles.length);
+    submit.disabled = !hasSession || activeJob || !selectedFiles.length || !promptInput.value.trim() ||
+      !liveEditQuote || quotedModel !== currentModel || quotedInputCount !== currentCount;
   };
   modelSelect?.addEventListener("change", updateSelectedModel);
   const makePreview = (files) => {
@@ -523,9 +541,10 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
     selectedFiles = files; actions.hidden = true; currentOutputUrl = ""; currentOutputUrls = [];
     makePreview(selectedFiles);
     say(files.length ? (files.length + " تصویر آماده است. دستور ویرایش را بنویس.") : "برای شروع تا سه تصویر انتخاب کن.");
-    refreshButton();
+    updateSelectedModel();
   });
   promptInput.addEventListener("input", refreshButton);
+  updateSelectedModel();
   submit.addEventListener("click", async () => {
     if (activeJob) return;
     const session = await getSession();
@@ -553,6 +572,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       const result = await callArmexApi(session, "", {
         action: "zharf_image_edit",
         request_id: requestId, prompt, model: selectedModel,
+        expected_price_toman: liveEditQuote,
         conversation_id: conversationId, attachment_ids: pending.attachment_ids,
       });
       if (result.job?.id) {

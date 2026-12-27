@@ -118,13 +118,17 @@ test("paid Zharf Image Editor server accepts the standard RFC 4122 UUID layout",
 });
 
 
-test("Seedream V5.5 Edit reserves observed provider cost plus the fixed 5,000 toman margin", async () => {
+test("paid Zharf Image Editor uses live catalog tariffs and reserves the same quote plus the fixed 5,000 toman margin", async () => {
   const zharfEditApi = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
   const editor = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
-  assert.match(zharfEditApi, /providerZharf: 7\.5636[\s\S]*billingProviderZharf: 10\.83, billingInputImagesIncluded: 1/);
-  assert.match(zharfEditApi, /config\.billingProviderZharf \?\? config\.providerZharf/);
+  assert.match(zharfEditApi, /BASE \+ "\/models"/);
+  assert.match(zharfEditApi, /const providerZharf = config\.quality \? Number\(selectedTier\?\.zharf\) : Number\(pricing\.per_unit\)/);
+  assert.match(zharfEditApi, /const inputImageZharf = Number\(pricing\.input_image \?\? 0\)/);
+  assert.match(zharfEditApi, /const inputImagesIncluded = Number\(pricing\.input_images_included \?\? 0\)/);
   assert.match(zharfEditApi, /ceilToman\(providerCostZharf\) \+ 5000/);
-  assert.match(editor, /"seedream-v5-5-edit": \{ providerZharf: 10\.83, inputImageZharf: 0\.011999, inputImagesIncluded: 1 \}/);
-  assert.match(editor, /Seedream V5\.5 Edit · ۱۵٬۸۳۰ تومان/);
-  assert.match(editor, /"muse-image-edit": \{ providerZharf: 5\.0424, inputImageZharf: 0, inputImagesIncluded: 0 \}/);
+  assert.match(zharfEditApi, /expectedPriceToman !== finalToman/);
+  assert.match(editor, /action: "zharf_image_edit_quote"/);
+  assert.match(editor, /liveEditQuote = Number\(quote\.price_toman\)/);
+  assert.match(editor, /expected_price_toman: liveEditQuote/);
+  assert.doesNotMatch(editor, /۱۰٬۰۴۳ تومان|۱۵٬۸۳۰ تومان|۱۲٬۵۶۶ تومان|۱۵٬۰۸۵ تومان|۲۰٬۱۲۸ تومان/);
 });

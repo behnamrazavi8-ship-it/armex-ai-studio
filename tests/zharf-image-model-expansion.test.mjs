@@ -57,23 +57,27 @@ test("five paid edit models remain available and free FLUX editing is retired", 
     ["gpt-image-2-5-sunburst-edit", "GPT Image 2.5 Sunburst (image-to-image)", 10.0848, 15085],
     ["minimax-h3-image-edit", "MiniMax H3 Image (image-to-image)", 15.1272, 20128],
   ];
-  for (const [id, name, provider, finalPrice] of expected) {
+  for (const [id, name] of expected) {
     assert.ok(editApi.includes(JSON.stringify(id)));
     assert.ok(editApi.includes(JSON.stringify(name)));
-    assert.ok(editApi.includes("providerZharf: " + provider));
     assert.ok(editor.includes('value="' + id + '"'));
-    assert.ok(editor.includes(finalPrice.toLocaleString("fa-IR")));
   }
+  assert.match(editApi, /const MODELS: Record<string, \{ name: string; quality\?: string \}>/);
+  assert.match(editApi, /BASE \+ "\/models"/);
+  assert.match(editApi, /const providerZharf = config\.quality \? Number\(selectedTier\?\.zharf\) : Number\(pricing\.per_unit\)/);
+  assert.match(editApi, /const inputImageZharf = Number\(pricing\.input_image \?\? 0\)/);
+  assert.match(editApi, /const inputImagesIncluded = Number\(pricing\.input_images_included \?\? 0\)/);
+  assert.match(editor, /action: "zharf_image_edit_quote"/);
+  assert.doesNotMatch(editor, /۱۰٬۰۴۳ تومان|۱۵٬۸۳۰ تومان|۱۲٬۵۶۶ تومان|۱۵٬۰۸۵ تومان|۲۰٬۱۲۸ تومان/);
   assert.match(editApi, /BASE \+ "\/images\/edits"/);
   assert.match(editApi, /armex_enqueue_zharf_image_edit/);
   assert.match(editApi, /armex_complete_zharf_image_edit/);
   assert.match(editApi, /armex_fail_zharf_image_edit/);
   assert.match(editApi, /const finalToman = ceilToman\(providerCostZharf\) \+ 5000/);
-  assert.match(editApi, /\(config\.billingProviderZharf \?\? config\.providerZharf\)/);
-  assert.match(editApi, /attachmentIds\.length - \(config\.billingInputImagesIncluded \?\? config\.inputImagesIncluded\)/);
-  assert.match(editApi, /"seedream-v5-5-edit": \{[^}]*billingProviderZharf: 10\.83, billingInputImagesIncluded: 1/s);
-  assert.match(editor, /"seedream-v5-5-edit": \{ providerZharf: 10\.83, inputImageZharf: 0\.011999, inputImagesIncluded: 1 \}/);
-  assert.match(editApi, /catalogInputImage/);
+  assert.match(editApi, /resolved\.providerZharf/);
+  assert.match(editApi, /resolved\.inputImagesIncluded/);
+  assert.match(editApi, /resolved\.inputImageZharf/);
+  assert.match(editApi, /catalogInputImage|inputImageZharf/);
   assert.match(editApi, /selectedTier/);
   assert.match(editApi, /form\.set\("quality", config\.quality\)/);
   assert.match(editApi, /form\.set\("response_format", "b64_json"\)/);
@@ -81,7 +85,9 @@ test("five paid edit models remain available and free FLUX editing is retired", 
   assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_URL/);
   assert.match(editApi, /UNTRUSTED_IMAGE_EDIT_ARTIFACT_REDIRECT/);
   assert.match(editApi, /IMAGE_EDIT_ARTIFACT_MIME_INVALID/);
-  assert.match(editor, /Math\.max\(0, inputCount - rate\.inputImagesIncluded\) \* rate\.inputImageZharf/);
+  assert.match(editor, /liveEditQuote = Number\(quote\.price_toman\)/);
+  assert.match(editor, /input_count: inputCount/);
+  assert.match(editor, /expected_price_toman: liveEditQuote/);
   assert.match(editor, /action: "zharf_image_edit"/);
   assert.match(editor, /const paid = true/);
   assert.doesNotMatch(editor, /value="flux-free"/);
