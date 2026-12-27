@@ -1457,10 +1457,10 @@ const handle = async (request: Request): Promise<Response> => {
         const { data: blob, error } = await db.storage.from(CHAT_MEDIA_BUCKET)
           .download(String(item.storage_path));
         if (error || !blob || blob.size <= 0 || blob.size > CHAT_MEDIA_MAX_IMAGE_BYTES) {
-          return { error: true as const };
+          return null;
         }
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        if (bytes.length !== Number(item.size_bytes)) return { error: true as const };
+        if (bytes.length !== Number(item.size_bytes)) return null;
         return "data:" + mimeType + ";base64," + bytesToBase64(bytes);
       }));
       if (imageDownloads.some((item) => item === null)) {
