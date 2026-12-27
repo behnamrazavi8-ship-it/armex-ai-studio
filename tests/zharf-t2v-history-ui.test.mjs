@@ -24,3 +24,15 @@ test("newly completed T2V jobs refresh the saved-video panel", async () => {
   const studio = await read("modules/video/zharf-video-studios.js");
   assert.match(studio, /type === "i2v" \|\| type === "t2v"\) await refreshSavedVideoHistory\(config, session\)/);
 });
+
+test("saved Zharf video history includes completed outputs beyond 30 days and protects them from recent failures", async () => {
+  const api = await read("supabase/functions/armex-api/zharf-video-api.ts");
+  const history = api.slice(api.indexOf('if (action === "zharf_video_recent")'), api.indexOf('if (action === "zharf_video_active")'));
+  assert.match(history, /savedResult, recentResult/);
+  assert.match(history, /\.in\("status", \["completed", "billing_review"\]\)/);
+  assert.match(history, /\.limit\(500\)/);
+  assert.match(history, /\.gte\("created_at", since\)/);
+  assert.match(history, /\.in\("status", \["submitting", "submission_unknown", "processing", "failed", "canceled", "expired"\]\)/);
+  assert.match(history, /uniqueRows/);
+  assert.doesNotMatch(history.slice(history.indexOf("savedResult"), history.indexOf("recentResult")), /\.gte\("created_at", since\)/);
+});
