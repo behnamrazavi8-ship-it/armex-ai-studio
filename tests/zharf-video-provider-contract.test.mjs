@@ -276,7 +276,7 @@ test("Zharf T2V restores the exact unresolved job and blocks duplicate generatio
   assert.match(recent, /\.in\("status", \["completed", "billing_review"\]\)/);
   assert.match(recent, /\.limit\(500\)/);
   assert.doesNotMatch(recent, /\.slice\(0, 50\)/); // completed outputs are fetched independently of recent failures
-  assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
+  assert.match(recent, /if \(kind !== "t2v" && kind !== "v2v" && kind !== "i2v"\) return \[\]/);
   assert.match(api, /request_id: row\.request_id/);
   assert.match(api, /provider_job_confirmed: Boolean\(row\.provider_job_id\)/);
   assert.match(api, /needs_manual_review: needsManualReview/);
