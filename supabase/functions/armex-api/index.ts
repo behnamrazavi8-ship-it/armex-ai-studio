@@ -402,6 +402,15 @@ const getImageJobStatus = async (
 
 const CHAT_MEDIA_BUCKET = "lokal-chat-media";
 const CHAT_MEDIA_MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+const bytesToBase64 = (bytes: Uint8Array): string => {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+};
 const CHAT_MEDIA_MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const CHAT_MEDIA_TYPES: Record<string, { extension: string; kind: "image" | "video" }> = {
   "image/jpeg": { extension: "jpg", kind: "image" },
@@ -1313,7 +1322,7 @@ const handle = async (request: Request): Promise<Response> => {
     return fail("One to three valid image attachments are supported", 400, cors);
   }
 
-  const model = typeof body.model === "string" && body.model.trim()
+  let model = typeof body.model === "string" && body.model.trim()
     ? body.model.trim()
     : DEFAULT_MODEL;
   if (!modelsAllowed.includes(model)) {
@@ -1414,11 +1423,11 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const verifiedAttachments: Array<Record<string, unknown>> = [];
-  const imageSignedUrls: string[] = [];
+  const imageDataUrls: string[] = [];
   let videoAttachment: Record<string, unknown> | null = null;
   if (attachmentIds.length) {
     const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
-      .select("id,conversation_id,storage_path,mime_type,original_filename,status")
+      .select("id,conversation_id,storage_path,mime_type,original_filename,status,size_bytes")
       .in("id", attachmentIds as string[]).eq("user_id", userId).eq("conversation_id", conversationId)
       .eq("status", "ready");
     if (attachmentError || !attachments || attachments.length !== attachmentIds.length) {
@@ -1437,13 +1446,27 @@ const handle = async (request: Request): Promise<Response> => {
       return fail("Only images can be combined in one chat message", 400, cors);
     }
     if (imageAttachments.length) {
-      const signedResults = await Promise.all(imageAttachments.map((item) =>
-        db.storage.from(CHAT_MEDIA_BUCKET).createSignedUrl(String(item.storage_path), 300)
-      ));
-      if (signedResults.some((item) => item.error || !item.data?.signedUrl)) {
-        return fail("Could not prepare all images for the AI model", 503, cors);
+      // Zharf's vision gateway accepts data: and s3:// image URLs, but rejects
+      // Supabase signed https:// URLs. Download through the authenticated
+      // Supabase client and send a data URL without making private media public.
+      const imageDownloads = await Promise.all(imageAttachments.map(async (item) => {
+        const mimeType = String(item.mime_type || "").toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+          return null;
+        }
+        const { data: blob, error } = await db.storage.from(CHAT_MEDIA_BUCKET)
+          .download(String(item.storage_path));
+        if (error || !blob || blob.size <= 0 || blob.size > CHAT_MEDIA_MAX_IMAGE_BYTES) {
+          return null;
+        }
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (bytes.length !== Number(item.size_bytes)) return null;
+        return "data:" + mimeType + ";base64," + bytesToBase64(bytes);
+      }));
+      if (imageDownloads.some((item) => item === null)) {
+        return fail("دریافت امن تصویر برای ارسال به مدل ناموفق بود؛ تصویر ارسال نشد.", 503, cors);
       }
-      imageSignedUrls.push(...signedResults.map((item) => item.data!.signedUrl));
+      imageDataUrls.push(...imageDownloads.filter((item): item is string => item !== null));
     } else {
       videoAttachment = verifiedAttachments[0];
     }
@@ -1453,6 +1476,33 @@ const handle = async (request: Request): Promise<Response> => {
   const estimatedInputTokens = Math.max(1, Math.ceil(promptChars / 3));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  // Zharf exposes the live model input modalities without authentication.
+  // Never send an image to a text-only model or silently claim it was inspected.
+  if (imageDataUrls.length) {
+    try {
+      const modelCatalogResponse = await fetch(ZHARF_URL + "/models", { signal: controller.signal });
+      if (!modelCatalogResponse.ok) {
+        clearTimeout(timeout);
+        return fail("امکان بررسی پشتیبانی تصویری مدل از ژرف فراهم نشد؛ تصویر ارسال نشد و هیچ هزینه‌ای برای مدل ایجاد نشد.", 503, cors);
+      }
+      const modelCatalog = await modelCatalogResponse.json();
+      const modelInfo = Array.isArray(modelCatalog?.data)
+        ? modelCatalog.data.find((item: Record<string, unknown>) => item?.id === model)
+        : null;
+      const inputModalities = Array.isArray(modelInfo?.input_modalities) ? modelInfo.input_modalities : [];
+      const features = Array.isArray(modelInfo?.features) ? modelInfo.features : [];
+      const supportsImages = inputModalities.includes("image") || features.includes("vision") || features.includes("image");
+      if (!supportsImages) {
+        clearTimeout(timeout);
+        return fail("مدل انتخاب‌شده ورودی تصویر را پشتیبانی نمی‌کند. برای ارسال عکس، مدل Gemma 4 E2B را انتخاب کن؛ تصویر هنوز به مدل فرستاده نشده است.", 400, cors);
+      }
+    } catch (error) {
+      clearTimeout(timeout);
+      console.error("Could not verify Zharf chat vision capability", { model, error: String(error) });
+      return fail("بررسی قابلیت دریافت تصویر در ژرف ناموفق بود؛ تصویر ارسال نشد و هیچ درخواست تولیدی اجرا نشد.", 503, cors);
+    }
+  }
 
   let debitCompleted = false;
   try {
@@ -1475,10 +1525,10 @@ const handle = async (request: Request): Promise<Response> => {
       debitCompleted = true;
     }
 
-    const userContent = imageSignedUrls.length
+    const userContent = imageDataUrls.length
       ? [
+          ...imageDataUrls.map((imageDataUrl) => ({ type: "image_url", image_url: { url: imageDataUrl } })),
           { type: "text", text: message },
-          ...imageSignedUrls.map((imageSignedUrl) => ({ type: "image_url", image_url: { url: imageSignedUrl } })),
         ]
       : videoAttachment
       ? message + String.fromCharCode(10, 10) + "[The user attached a video file named " + String(videoAttachment.original_filename) + ". The video is securely stored but video understanding/editing is not available in this release. Do not claim to have viewed or edited it.]"

@@ -37,5 +37,34 @@ test("chat composer is compact and the chat header has no icon or dashboard-exit
 });
 
 test("chat module cache key changes so clients receive the latest chat UI and sender", () => {
-  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-7/);
+  assert.match(app, /chat\.js\?v=lokal-smart-chat-image-rewrite-8/);
+});
+
+test("chat sends only completed attachments and removes their composer previews while retaining retryable uploads", () => {
+  assert.match(chat, /uploadedAttachments\.filter\(Boolean\)/);
+  assert.match(chat, /clearSelectedImage\(\{preserveUploadedAttachments:true\}\)/);
+  assert.match(chat, /payload\.attachment_ids=attachments\.map\(item=>item\.id\)/);
+  assert.match(chat, /optimisticBubble\.append\(image\)/);
+});
+test("chat viewport follows the visual viewport and keeps the composer in the transcript flex layout", () => {
+  assert.match(chat, /--lokal-chat-vv-top/);
+  assert.match(chat, /--lokal-chat-vv-height/);
+  assert.match(chat, /scrollChatToBottom/);
+  assert.match(chat, /chat-compose-box\{position:relative!important;inset:auto!important/);
+  assert.doesNotMatch(chat, /chat-compose-box\{position:fixed!important;left:10px!important/);
+  assert.match(app, /document\.documentElement\.classList\.toggle\('lokal-chat-active',target==='chat'\)/);
+});
+test("chat vision requests are validated against Zharf model input modalities and send image parts before text", async () => {
+  const api = await readFile(new URL("../supabase/functions/armex-api/index.ts", import.meta.url), "utf8");
+  assert.match(api, /ZHARF_URL\s*\+\s*"\/models"/);
+  assert.match(api, /input_modalities/);
+  assert.match(api, /supportsImages/);
+  assert.match(api, /imageDataUrls\.map\(\(imageDataUrl\) => \(\{ type: "image_url"/);
+  assert.match(api, /imageDataUrls\.map\([\s\S]*?\{ type: "text", text: message \}/);
+  assert.match(api, /\.download\(String\(item\.storage_path\)\)/);
+  assert.match(api, /\.select\("id,conversation_id,storage_path,mime_type,original_filename,status,size_bytes"\)/);
+  assert.match(api, /const userContent = imageDataUrls\.length/);
+  assert.doesNotMatch(api, /imageSignedUrls/);
+  assert.match(api, /bytesToBase64\(bytes\)/);
+  assert.match(api, /data:/);
 });

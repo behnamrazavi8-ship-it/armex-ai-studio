@@ -146,3 +146,15 @@ test("Simple Prompt Builder does not inject generic negative constraints and app
  assert.match(builder, /promptStyleExplicit\?/);
  assert.match(builder, /promptRatioExplicit\?/);
 });
+
+test("Prompt Factory can initialize on route entry and exposes a visible base-builder fallback on failure", async () => {
+ const module = await read("modules/prompt-lab/prompt-lab.js");
+ const html = await read("index.html");
+ assert.match(module, /window\.lokalInitPromptLab=initPromptLab/);
+ assert.match(module, /lokal:open-prompt/);
+ assert.match(module, /data-prompt-factory-init-error/);
+ assert.match(module, /existingLayout\?\.contains\(builder\)/);
+ assert.match(html, /if\(target==='prompt'\)window\.lokalInitPromptLab\?\.\(\)/);
+ assert.match(html, /prompt-lab\.js\?v=2/);
+ assert.match(html, /prompt-lab\.css\?v=2/);
+});
