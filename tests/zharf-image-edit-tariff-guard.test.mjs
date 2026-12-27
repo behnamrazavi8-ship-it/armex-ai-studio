@@ -44,7 +44,10 @@ test("public image-edit tariffs are live, use the same 5000 toman margin, and ne
     assert.ok(html.includes('data-image-edit-price="' + model + '"'));
   }
   assert.match(html, /public-image-pricing\.js\?v=1/);
-  assert.doesNotMatch(html, /<b>۱۰٬۰۴۳ تومان<\/b>|<b>۱۵٬۸۳۰ تومان<\/b>|<b>۱۲٬۵۶۶ تومان<\/b>|<b>۱۵٬۰۸۵ تومان<\/b>|<b>۲۰٬۱۲۸ تومان<\/b>/);
+  const editStart = html.indexOf("<strong>ویرایش تصویر</strong>");
+  const editEnd = html.indexOf("</p>", editStart);
+  const editSection = html.slice(editStart, editEnd);
+  assert.doesNotMatch(editSection, /۱۰٬۰۴۳ تومان|۱۵٬۸۳۰ تومان|۱۲٬۵۶۶ تومان|۱۵٬۰۸۵ تومان|۲۰٬۱۲۸ تومان/);
 });
 
 test("public image-edit quote endpoint calculates live final prices without authentication or generation", async () => {

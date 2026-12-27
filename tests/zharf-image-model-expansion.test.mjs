@@ -120,8 +120,11 @@ test("homepage has one unified image tariff summary and studios contain no dupli
   assert.match(pricing, /image-tariff-options/);
   assert.match(html, /با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫/);
   assert.match(html, /lokal-topup-message/);
-  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۱۲٬۵۶۴", "۱۵٬۰۸۵", "۱۵٬۸۳۰", "۱۲٬۵۶۶", "۱۵٬۰۸۵", "۲۰٬۱۲۸"]) {
-    assert.ok(pricing.includes(price), "missing homepage tariff " + price);
+  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۱۲٬۵۶۴", "۱۵٬۰۸۵"]) {
+    assert.ok(pricing.includes(price), "missing static image-generation tariff " + price);
+  }
+  for (const model of ["muse-image-edit", "seedream-v5-5-edit", "grok-imagine-edit", "gpt-image-2-5-sunburst-edit", "minimax-h3-image-edit"]) {
+    assert.ok(pricing.includes('data-image-edit-price="' + model + '"'), "missing live image-edit tariff " + model);
   }
   const imagePageStart = html.indexOf('id="page-image"');
   const imagePageEnd = html.indexOf('id="page-video"', imagePageStart);
