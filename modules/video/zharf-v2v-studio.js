@@ -53,7 +53,7 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   let durationExact = 0;
 
   const progressStyle = document.createElement("style");
-  progressStyle.textContent = "@keyframes lokal-v2v-indeterminate{0%{background-position:100% 0}100%{background-position:-100% 0}}#zharf-v2v-status.is-progress-active::before{content:'';display:block;height:4px;width:100%;margin:0 0 10px;border-radius:20px;background:linear-gradient(90deg,rgba(77,184,216,.2),#4db8d8,#8ce5e6,#f0c98c,rgba(77,184,216,.2));background-size:200% 100%;animation:lokal-v2v-indeterminate 1.4s linear infinite}#zharf-v2v-preview.is-indeterminate #zharf-v2v-processing-overlay{animation:lokal-v2v-indeterminate 1.4s linear infinite}";
+  progressStyle.textContent = "@keyframes lokal-v2v-indeterminate{0%{background-position:100% 0}100%{background-position:-100% 0}}#zharf-v2v-status.is-progress-active::before{content:'';display:block;height:4px;width:100%;margin:0 0 10px;border-radius:20px;background:linear-gradient(90deg,rgba(77,184,216,.2),#4db8d8,#8ce5e6,#f0c98c,rgba(77,184,216,.2));background-size:200% 100%;animation:lokal-v2v-indeterminate 1.4s linear infinite}";
   document.head.append(progressStyle);
   const setMediaProcessing = (active, percent = null, _stage = "provider_check") => {
     const preview = $(ui.preview);
@@ -131,7 +131,6 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   // Allow only catalog-verified prompt-driven V2V models.
   // Seedance 2.5 Video Edit is an upscaling model, not prompt-driven content editing.
   const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([
-    "gemini-omni-flash-1-1-video-edit",
     "grok-imagine-video-edit",
     "flux-video-edit",
   ]);

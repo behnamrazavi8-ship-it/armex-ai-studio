@@ -9,7 +9,8 @@ const [html, api, v2v, i2v] = await Promise.all([
   readFile(new URL("modules/video/zharf-video-studios.js", root), "utf8"),
 ]);
 test("Zharf recent recovery includes T2V, V2V, and I2V jobs while V2V sends prompt", () => {
-  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
+  assert.match(api, /buildV2VProviderPayload\(/);
+  assert.match(api, /const providerPrompt = prompt;/);
   assert.doesNotMatch(api, /model, message: prompt, video: videoUrl/);
   assert.match(api, /return kind === "t2v" \|\| kind === "v2v" \|\| kind === "i2v";/);
   assert.match(i2v, /const t2vRecentJobs = recent\.jobs\.filter/);
@@ -44,7 +45,7 @@ test("I2V shows the source image and prevents duplicate pending submissions", ()
   assert.match(i2v, /\?action=zharf_video_recent/);
   assert.match(i2v, /سامانه در حال ساخت ویدئو است/);
 });
-test("I2V and V2V show one-way stage-based top-down progress without a looping scan", () => {
+test("I2V and V2V use real reported progress and an indeterminate top-down scan when the provider has no percentage", () => {
   assert.match(v2v, /const progressFromServerStage = \(job\) =>/);
   assert.match(v2v, /return null;/);
   assert.doesNotMatch(v2v, /provider_processing:\s*45|provider_ready:\s*68|downloading:\s*82/);
@@ -52,7 +53,8 @@ test("I2V and V2V show one-way stage-based top-down progress without a looping s
   assert.match(v2v, /setTimeout\(resolve, 8000\)/);
   assert.match(v2v, /پیشرفت واقعی/);
   assert.match(html, /transition:inset \.8s cubic-bezier/);
-  assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /@keyframes lokal-source-scan-down/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-visual[^}]*max-width:560px/);
   assert.match(html, /#page-video-to-video \.zharf-video-output-player[^}]*max-height:min\(52vh,360px\)/);
   assert.match(i2v, /progressFromServerStage/);
@@ -64,7 +66,7 @@ test("I2V and V2V show one-way stage-based top-down progress without a looping s
   assert.match(v2v, /is-progress-active/);
   assert.match(v2v, /is-indeterminate/);
   assert.doesNotMatch(v2v, /provider_processing:22/);
-  assert.doesNotMatch(html, /v2v-processing-scan|is-indeterminate \.zharf-media-processing-overlay::after/);
+  assert.match(html, /is-indeterminate \.zharf-media-processing-overlay::after/);
   assert.match(i2v, /: stageMessageWithProgress;/);
   assert.doesNotMatch(i2v, /: stageMessageWithProgress;\s*const statusMessage[\s\S]{0,80}: stageMessageWithProgress;/);
   assert.match(html, /#page-image-to-video \.zharf-video-output-player[^}]*object-fit:contain/);
@@ -114,9 +116,12 @@ test("I2V progress message fallback has no self-reference and canceled provider 
   assert.match(i2v, /سرویس‌دهنده درخواست تولید را متوقف کرد/);
   assert.doesNotMatch(html, /v2v-processing-scan/);
 });
-test("Gemini, Grok, and FLUX V2V all send the provider-required video_url field", () => {
-  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-  assert.doesNotMatch(api, /\\{ video: videoUrl \\}/);
+test("V2V provider payload uses each model documented source-video field", async () => {
+  const catalog = await readFile(new URL("supabase/functions/_shared/zharf-video-catalog.js", root), "utf8");
+  assert.match(api, /buildV2VProviderPayload\(/);
+  assert.match(catalog, /modelId === "flux-video-edit"[\s\S]*?return \{ \.\.\.base, video: videoUrl \}/);
+  assert.match(catalog, /video_url: videoUrl/);
+  assert.match(api, /const providerPrompt = prompt;/);
 });
 
 test("reopening I2V and V2V clears only the transient result slot; saved history remains in its own panel", () => {

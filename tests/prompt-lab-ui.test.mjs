@@ -124,3 +124,25 @@ test("Unknown synchronous Zharf image submissions stop the fake progress loop wi
  assert.match(unknownBranch, /return null/);
  assert.doesNotMatch(unknownBranch, /removeItem\(pendingImageJobKey/);
 });
+
+ 
+test("Prompt Builder distinguishes reference-video editing from image and text-to-video creation", async () => {
+ const html = await read("index.html");
+ assert.match(html, /option value="video_edit">ویرایش ویدئوی مرجع/);
+ assert.match(html, /if\(type===.video_edit.\)/);
+ assert.match(html, /operationType:type===['"]video_edit['"]\?['"]reference_video_edit['"]:['"]create['"]/);
+ assert.match(html, /mediaType:type===['"]video_edit['"]\?['"]video['"]:type/);
+ const handler = html.slice(html.indexOf("window.addEventListener(\"lokal:generate-ai-prompt\""));
+ assert.match(handler, /operation_type:operationType/);
+ assert.match(handler, /idea,mediaType,operationType/);
+});
+
+ 
+test("Simple Prompt Builder does not inject generic negative constraints and applies only explicit V2V style or ratio choices", async () => {
+ const html = await read("index.html");
+ const builder = html.slice(html.indexOf("function buildPrompt()"), html.indexOf("let currentPromptRecord"));
+ assert.doesNotMatch(builder, /Avoid visual clutter|distorted anatomy|watermarks|unwanted logos|نوشته‌های تصادفی|واترمارک/);
+ assert.match(html, /promptStyleExplicit=false,promptRatioExplicit=false/);
+ assert.match(builder, /promptStyleExplicit\?/);
+ assert.match(builder, /promptRatioExplicit\?/);
+});

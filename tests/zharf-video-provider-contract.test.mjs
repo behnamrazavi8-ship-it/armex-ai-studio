@@ -17,10 +17,11 @@ test("selected live video models are explicitly allow-listed and retain their in
 });
 
 test("V2V IDs are classified without requiring a provider catalog row in the API", () => {
-  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+  for (const id of ["grok-imagine-video-edit", "flux-video-edit"]) {
     assert.ok(catalogModule.includes(`"${id}"`));
   }
   assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
+  assert.doesNotMatch(catalogModule, /"gemini-omni-flash-1-1-video-edit"/);
   assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
 });
 
@@ -178,14 +179,13 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 });
 
 
-test("Zharf V2V uses only verified Gemini Omni, Grok and FLUX edit models", () => {
-  assert.match(catalogModule, /gemini-omni-flash-1-1-video-edit/);
+test("Zharf V2V temporarily enables only Grok and FLUX edit models", () => {
+  assert.doesNotMatch(catalogModule, /gemini-omni-flash-1-1-video-edit/);
   assert.match(catalogModule, /grok-imagine-video-edit/);
   assert.match(catalogModule, /flux-video-edit/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-5-video-edit/);
-  assert.match(api, /video_url: videoUrl/);
+  assert.match(api, /buildV2VProviderPayload\(/);
   assert.match(api, /input_video_path/);
-  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
   assert.ok(catalogModule.includes('"flux-video-edit": { min: 1, max: 15 }'));
   assert.match(api, /validateVideoSelection\(found/);
@@ -232,7 +232,6 @@ test("video duration bounds are centralized by model and no longer duplicated in
   assert.match(catalogModule, /"seedance-2-5-flash-text-to-video-basic": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
   assert.match(catalogModule, /"wan-2-7-pro-image-to-video": \{ min: 5, max: 15 \}/);
-  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(catalogModule, /durationBoundsForModel/);
   assert.doesNotMatch(api, /const minDuration|const maxDuration/);
 });
@@ -565,17 +564,27 @@ test("V2V releases its local pending lock when the API confirms catalog failure 
 
 test("Zharf V2V uploads source MP4 directly to its scoped Supabase signed URL", async () => {
   const studio = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
-  assert.match(studio, /storageBase \+ "\/storage\/v1\/object\/upload\/sign\/" /);
+  assert.ok(studio.includes('projectRef + ".storage.supabase.co/storage/v1/object/upload/sign/"') || studio.includes('storageBase + "/storage/v1/object/upload/sign/"'));
   assert.match(studio, /\?token=" \+ encodeURIComponent\(reservation\.token\)/);
   assert.match(studio, /xhr\.open\("PUT", uploadUrl\)/);
   assert.doesNotMatch(studio, /xhr\.open\("POST", "\/api\/video-video-upload"\)/);
 });
 
-test("Zharf V2V uses the model-specific source-video field required by the provider", () => {
-  assert.match(api, /video_url: videoUrl/);
-  assert.doesNotMatch(api, /\{ video: videoUrl \}/);
-  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-});;
+test("Zharf provider error parser accepts localized provider messages", () => {
+  assert.ok(api.includes("error?.message_fa"));
+  assert.ok(api.includes("root?.message_fa"));
+  assert.ok(api.includes("_lokal_provider_error_message: providerError.message"));
+});
+
+test("V2V sends the user prompt unchanged and uses a separate payload contract per model", () => {
+  assert.match(api, /const providerPrompt = prompt;/);
+  assert.match(api, /buildV2VProviderPayload\(/);
+  assert.doesNotMatch(api, /buildV2VProviderPrompt|MOTION REQUIREMENT|wheel rotation and motion blur/);
+  assert.match(catalogModule, /modelId === "flux-video-edit"[\s\S]*?return \{ \.\.\.base, video: videoUrl \}/);
+  assert.match(catalogModule, /video_url: videoUrl/);
+  assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);
+  assert.match(api, /includeAudio: modelSupportsAudio && model !== "flux-video-edit"/);
+});
 
 test("Zharf reconciliation includes stale submitting jobs and matches older requests one-to-one", () => {
   assert.match(api, /\.in\("status", \["submitting", "submission_unknown"\]\)/);
@@ -637,7 +646,7 @@ test("catalog-supported T2V models send the selected resolution except fixed-res
   assert.match(api, /providerResolutionPayload\(model, resolution, isT2V \? "t2v" : "i2v"\)/);
   assert.match(catalogModule, /"longcat-distilled-text-to-video": \{ fixed_resolution: "720p", omit_resolution_parameter: true \}/);
   assert.match(catalogModule, /providerResolutionPayload/);
-  assert.match(api, /providerResolutionPayload\(model, resolution, "v2v"\)/);
+  assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);
   assert.match(api, /providerCostForModel\(model, pricing \|\| \{\}, duration, resolution\)/);
 });
 
@@ -683,7 +692,6 @@ test("I2V and V2V duration bounds are read from the canonical model contracts", 
   assert.match(catalogModule, /"kling-v4-flash-image-to-video": \{ min: 3, max: 20 \}/);
   assert.match(catalogModule, /"seedance-2-5-flash-image-to-video-basic": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /"minimax-h3-hyper-image-to-video": \{ min: 4, max: 15 \}/);
-  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: 1, max: 10 \}/);
   assert.match(api, /validateVideoSelection\(found/);
 });
 
@@ -774,8 +782,8 @@ test("V2V status polling preserves the accepted-quote rejection reason when refu
   assert.match(terminal, /refunded: true, error_code: terminalCode/);
 });
 
-test("all V2V edit models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
-  assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "gemini-omni-flash-1-1-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
+test("enabled Grok and FLUX V2V models apply a model-only 1.8x supplier-estimate safety factor before the standard margin", () => {
+  assert.match(catalogModule, /model === "flux-video-edit" \|\|[\s\S]*model === "grok-imagine-video-edit"/);
   assert.match(catalogModule, /ceilDecimalProduct\(baseCost, 18, 10\)/);
   assert.match(catalogModule, /VIDEO_MARKUP_TOMAN = 10_000/);
   assert.match(api, /provider_cost_exceeds_accepted_quote/);
@@ -792,12 +800,11 @@ test("V2V processing uses an indeterminate activity bar instead of synthetic pro
   assert.doesNotMatch(v2v, /provider_processing:22/);
 });
 
-test("Grok V2V adds Persian interpretation guidance without changing the saved original prompt or adding a translation API", () => {
-  assert.match(api, /model === "grok-imagine-video-edit" && \/\[\\u0600-\\u06FF\]\/\.test\(prompt\)/);
-  assert.match(api, /Translate the following Persian video-editing instruction into English internally/);
+test("V2V forwards the user's original instruction without model-specific hardcoded task prompts", () => {
+  assert.match(api, /const providerPrompt = prompt;/);
   assert.match(api, /p_prompt: prompt/);
-  assert.match(api, /prompt: providerPrompt, video_url: videoUrl/);
-  assert.doesNotMatch(api, /translation_api|translate\.googleapis|deepl/i);
+  assert.match(api, /modelId: model, prompt: providerPrompt, videoUrl, resolution, audio/);
+  assert.equal(api.includes("buildV2VProviderPrompt"), false);
 });
 
 test("V2V provider terminal failures persist sanitized diagnostic messages and return them to the UI", async () => {
