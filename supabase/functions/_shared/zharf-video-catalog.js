@@ -12,7 +12,7 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "longcat-image-to-video",
   "grok-imagine-video-edit",
   "flux-video-edit",
-  "seedance-2-5-flash-text-to-video-basic"
+  "seedance-2-5-flash-text-to-video-basic",
   "seedance-2-5-flash-image-to-video-basic",
   "kling-v4-flash-text-to-video",
   "kling-v4-flash-image-to-video",
