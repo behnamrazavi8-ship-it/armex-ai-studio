@@ -165,8 +165,21 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     }
     if (bar) bar.style.width = complete ? "100%" : hasPercent ? numericPercent + "%" : "";
     const awaitingProviderConfirmation = status === "submission_unknown" || status === "submitting";
-    panel.hidden = failed || complete || awaitingProviderConfirmation;
-    panel.classList.toggle("is-active", !failed && !complete && !awaitingProviderConfirmation);
+    const progressActive = !failed && !complete && !awaitingProviderConfirmation;
+    const processingVideo = panel.querySelector(".zharf-generation-video");
+    if (processingVideo) {
+      if (progressActive) {
+        if (processingVideo.paused) {
+          const playback = processingVideo.play();
+          if (playback && typeof playback.catch === "function") playback.catch(() => {});
+        }
+      } else {
+        processingVideo.pause();
+        try { processingVideo.currentTime = 0; } catch {}
+      }
+    }
+    panel.hidden = !progressActive;
+    panel.classList.toggle("is-active", progressActive);
     panel.dataset.stage = stageName;
     panel.setAttribute("aria-label", message);
     panel.setAttribute("aria-hidden", String(failed || complete));
@@ -325,10 +338,12 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     });
   };
   const renderSavedVideoHistory = (config, jobs) => {
-    const list = $(config === studios.i2v ? "#zharf-i2v-history-list" : "");
+    const isT2V = config === studios.t2v;
+    const list = $(isT2V ? "#zharf-t2v-history-list" : "#zharf-i2v-history-list");
     if (!list) return;
+    const modelFamily = isT2V ? "text-to-video" : "image-to-video";
     const saved = (Array.isArray(jobs) ? jobs : []).filter((job) =>
-      String(job.model || "").includes("image-to-video") &&
+      String(job.model || "").includes(modelFamily) &&
       ["completed", "billing_review"].includes(job.status)
     );
     list.replaceChildren();
@@ -370,7 +385,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
       const recent = await callArmexApi(session, "?action=zharf_video_recent");
       if (recent?.success && Array.isArray(recent.jobs)) renderSavedVideoHistory(config, recent.jobs);
     } catch (error) {
-      console.warn("I2V saved video history refresh deferred", error);
+      console.warn("Zharf saved video history refresh deferred", error);
     }
   };
   const progressFromServerStage = (job) => {
@@ -495,7 +510,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
           if (job.status === "completed" || job.status === "billing_review") {
             if (job.video_url) {
               showOutput(config, job);
-              if (type === "i2v") await refreshSavedVideoHistory(config, session);
+              if (type === "i2v" || type === "t2v") await refreshSavedVideoHistory(config, session);
               completedWithoutUrlAttempts = 0;
             } else {
               completedWithoutUrlAttempts++;
@@ -721,6 +736,7 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         const recent = await callArmexApi(session, "?action=zharf_video_recent");
         if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
         const t2vRecentJobs = recent.jobs.filter((job) => String(job.model || "").includes("text-to-video"));
+        renderSavedVideoHistory(config, t2vRecentJobs);
         const completedJobs = t2vRecentJobs.filter((job) => ["completed", "billing_review"].includes(job.status));
         let restoredCount = 0;
         for (const previous of completedJobs) {
