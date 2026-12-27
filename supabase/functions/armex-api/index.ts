@@ -402,6 +402,15 @@ const getImageJobStatus = async (
 
 const CHAT_MEDIA_BUCKET = "lokal-chat-media";
 const CHAT_MEDIA_MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+const bytesToBase64 = (bytes: Uint8Array): string => {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+};
 const CHAT_MEDIA_MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const CHAT_MEDIA_TYPES: Record<string, { extension: string; kind: "image" | "video" }> = {
   "image/jpeg": { extension: "jpg", kind: "image" },
@@ -1414,7 +1423,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
 
   const verifiedAttachments: Array<Record<string, unknown>> = [];
-  const imageSignedUrls: string[] = [];
+  const imageDataUrls: string[] = [];
   let videoAttachment: Record<string, unknown> | null = null;
   if (attachmentIds.length) {
     const { data: attachments, error: attachmentError } = await db.from("armex_chat_attachments")
@@ -1437,13 +1446,27 @@ const handle = async (request: Request): Promise<Response> => {
       return fail("Only images can be combined in one chat message", 400, cors);
     }
     if (imageAttachments.length) {
-      const signedResults = await Promise.all(imageAttachments.map((item) =>
-        db.storage.from(CHAT_MEDIA_BUCKET).createSignedUrl(String(item.storage_path), 300)
-      ));
-      if (signedResults.some((item) => item.error || !item.data?.signedUrl)) {
-        return fail("Could not prepare all images for the AI model", 503, cors);
+      // Zharf's vision gateway accepts data: and s3:// image URLs, but rejects
+      // Supabase signed https:// URLs. Download through the authenticated
+      // Supabase client and send a data URL without making private media public.
+      const imageDownloads = await Promise.all(imageAttachments.map(async (item) => {
+        const mimeType = String(item.mime_type || "").toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+          return { error: true as const };
+        }
+        const { data: blob, error } = await db.storage.from(CHAT_MEDIA_BUCKET)
+          .download(String(item.storage_path));
+        if (error || !blob || blob.size <= 0 || blob.size > CHAT_MEDIA_MAX_IMAGE_BYTES) {
+          return { error: true as const };
+        }
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (bytes.length !== Number(item.size_bytes)) return { error: true as const };
+        return { error: false as const, dataUrl: "data:" + mimeType + ";base64," + bytesToBase64(bytes) };
+      }));
+      if (imageDownloads.some((item) => item.error)) {
+        return fail("دریافت امن تصویر برای ارسال به مدل ناموفق بود؛ تصویر ارسال نشد.", 503, cors);
       }
-      imageSignedUrls.push(...signedResults.map((item) => item.data!.signedUrl));
+      imageDataUrls.push(...imageDownloads.map((item) => item.dataUrl));
     } else {
       videoAttachment = verifiedAttachments[0];
     }
@@ -1456,7 +1479,7 @@ const handle = async (request: Request): Promise<Response> => {
 
   // Zharf exposes the live model input modalities without authentication.
   // Never send an image to a text-only model or silently claim it was inspected.
-  if (imageSignedUrls.length) {
+  if (imageDataUrls.length) {
     try {
       const modelCatalogResponse = await fetch(ZHARF_URL + "/models", { signal: controller.signal });
       if (!modelCatalogResponse.ok) {
@@ -1504,7 +1527,7 @@ const handle = async (request: Request): Promise<Response> => {
 
     const userContent = imageSignedUrls.length
       ? [
-          ...imageSignedUrls.map((imageSignedUrl) => ({ type: "image_url", image_url: { url: imageSignedUrl } })),
+          ...imageDataUrls.map((imageDataUrl) => ({ type: "image_url", image_url: { url: imageDataUrl } })),
           { type: "text", text: message },
         ]
       : videoAttachment
