@@ -49,9 +49,10 @@ test("Prompt Workshop uses Zharf Terra only and disables free GLM and GPT-4o-min
   assert.match(productionEndpoint, /410, cors/);
 });
 
-test("browser config contains only the Staging public key, never the Cloudflare token", () => {
-  assert.match(config, /promptWorkshopSupabaseUrl: "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
-  assert.match(config, /promptWorkshopSupabaseAnonKey: "sb_publishable_/);
+test("browser config routes Terra to Production or Staging using public publishable keys only", () => {
+  assert.match(config, /productionPromptWorkshopHost = \["lokal-ai\.net", "www\.lokal-ai\.net"\]/);
+  assert.match(config, /promptWorkshopSupabaseUrl: productionPromptWorkshopHost \? "https:\/\/znendbwkmcldttugvwnr\.supabase\.co" : "https:\/\/pismnyrbbdrreugpxjcj\.supabase\.co"/);
+  assert.match(config, /promptWorkshopSupabaseAnonKey: productionPromptWorkshopHost \? "sb_publishable_/);
   assert.doesNotMatch(config, /PROMPT_WORKSHOP_CLOUDFLARE_API_TOKEN|CLOUDFLARE_API_TOKEN/);
   assert.match(config, /supabaseUrl: "https:\/\/znendbwkmcldttugvwnr\.supabase\.co"/);
 });
