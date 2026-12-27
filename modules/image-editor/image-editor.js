@@ -24,7 +24,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
             <option value="gpt-image-2-5-sunburst-edit">GPT Image 2.5 Sunburst Edit</option>
             <option value="minimax-h3-image-edit">MiniMax H3 Image Edit</option>
           </select>
-          <div class="ie-preserve" id="ie-model-price">هزینه ویرایش با مدل Muse Image: ۱۰٬۰۴۳ تومان.</div>
+          <div class="ie-preserve" id="ie-model-price">در حال دریافت تعرفه زنده ژرف…</div>
           <label class="ie-label" for="ie-file">۱. تصاویر مرجع (حداکثر ۳ عکس)</label>
           <label class="ie-upload" id="ie-upload" for="ie-file"><input id="ie-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
             <span class="ie-upload-icon">＋</span><b>ارسال هم‌زمان تا ۳ تصویر</b><small>JPG، PNG یا WebP · انتخاب چند عکس در یک مرحله</small>
