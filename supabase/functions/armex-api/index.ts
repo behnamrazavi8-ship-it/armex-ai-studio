@@ -1452,7 +1452,7 @@ const handle = async (request: Request): Promise<Response> => {
       const imageDownloads = await Promise.all(imageAttachments.map(async (item) => {
         const mimeType = String(item.mime_type || "").toLowerCase();
         if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
-          return { error: true as const };
+          return null;
         }
         const { data: blob, error } = await db.storage.from(CHAT_MEDIA_BUCKET)
           .download(String(item.storage_path));
@@ -1461,12 +1461,12 @@ const handle = async (request: Request): Promise<Response> => {
         }
         const bytes = new Uint8Array(await blob.arrayBuffer());
         if (bytes.length !== Number(item.size_bytes)) return { error: true as const };
-        return { error: false as const, dataUrl: "data:" + mimeType + ";base64," + bytesToBase64(bytes) };
+        return "data:" + mimeType + ";base64," + bytesToBase64(bytes);
       }));
-      if (imageDownloads.some((item) => item.error)) {
+      if (imageDownloads.some((item) => item === null)) {
         return fail("دریافت امن تصویر برای ارسال به مدل ناموفق بود؛ تصویر ارسال نشد.", 503, cors);
       }
-      imageDataUrls.push(...imageDownloads.map((item) => item.dataUrl));
+      imageDataUrls.push(...imageDownloads.filter((item): item is string => item !== null));
     } else {
       videoAttachment = verifiedAttachments[0];
     }
