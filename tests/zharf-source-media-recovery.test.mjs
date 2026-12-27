@@ -90,6 +90,9 @@ test("V2V recent history returns signed private output links and renders saved c
   assert.match(api, /video_url: signed\.error \? null : signed\.data\?\.signedUrl \|\| null/);
   assert.match(api, /prompt: row\.prompt/);
   assert.match(v2v, /const renderRecentHistory = \(jobs\) =>/);
+  assert.match(v2v, /job\.mode === "v2v"/);
+  assert.match(api, /mode: kind/);
+  assert.match(api, /HISTORICAL_V2V_MODEL_IDS/);
   assert.match(v2v, /const loadRecentHistory = async \(session\) =>/);
   assert.match(v2v, /await loadRecentHistory\(session\)/);
   assert.match(html, /ویدئوهای ذخیره‌شده/);
