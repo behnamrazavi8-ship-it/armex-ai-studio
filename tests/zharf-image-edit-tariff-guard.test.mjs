@@ -27,5 +27,5 @@ test("image editor fetches an authenticated live quote and never displays stale 
   assert.match(ui, /liveEditQuote = Number\(quote\.price_toman\)/);
   assert.match(ui, /quotedModel !== currentModel \|\| quotedInputCount !== currentCount/);
   assert.doesNotMatch(ui, /const EDIT_MODEL_RATES =/);
-  assert.doesNotMatch(ui, /Muse Image · ۱۰٬۰۴۳ تومان/);
+  assert.doesNotMatch(ui, /۱۰٬۰۴۳ تومان/);
 });
