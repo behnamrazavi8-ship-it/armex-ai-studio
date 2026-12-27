@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ALLOWED_VIDEO_MODELS,
   V2V_MODEL_IDS,
+  HISTORICAL_V2V_MODEL_IDS,
   buildV2VProviderPayload,
   buildPublicVideoCatalog,
   catalogFreshness,
@@ -134,11 +135,11 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
   assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10011);
 });
 
-test("all three V2V edit models apply the same 1.8x supplier-cost safety factor", () => {
+test("active FLUX and Grok V2V models apply the 1.8x supplier-cost safety factor; retired Gemini does not", () => {
   const pricing = { media_unit: "second", per_unit: "0.001" };
   assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
-  assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
+  assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 4);
   assert.equal(providerCostForModel("wan-3-0-text-to-video", pricing, 4), 4);
   assert.equal(providerCostForModel("kling-v4-flash-text-to-video", pricing, 4), 4);
 });
@@ -164,16 +165,15 @@ test("public catalog publishes only available models and adds the configured mar
   assert.equal(result.models[0].available, true);
 });
 
-test("Gemini V2V is active on its catalog-declared video field while retired Seedance remains history-only", () => {
+test("Gemini V2V is retired from generation but remains classifiable for old saved history", () => {
   const gemini = "gemini-omni-flash-1-1-video-edit";
   assert.equal(modelType(gemini), "v2v");
-  assert.equal(ALLOWED_VIDEO_MODELS.has(gemini), true);
-  assert.equal(V2V_MODEL_IDS.has(gemini), true);
-  assert.deepEqual(buildV2VProviderPayload({
+  assert.equal(ALLOWED_VIDEO_MODELS.has(gemini), false);
+  assert.equal(V2V_MODEL_IDS.has(gemini), false);
+  assert.equal(HISTORICAL_V2V_MODEL_IDS.has(gemini), true);
+  assert.throws(() => buildV2VProviderPayload({
     modelId: gemini, prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
-  }), {
-    model: gemini, prompt: "Edit the source video", video: "https://storage.example/source.mp4", resolution: "720p",
-  });
+  }), /V2V_MODEL_CONTRACT_UNSUPPORTED/);
   assert.equal(modelType("seedance-2-5-video-edit"), "v2v");
   assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-5-video-edit"), false);
   assert.equal(modelType("grok-imagine-video-edit"), "v2v");
