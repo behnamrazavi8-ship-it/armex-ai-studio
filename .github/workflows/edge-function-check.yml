@@ -281,6 +281,7 @@ jobs:
           node --check functions/api/video-pricing.js
           node --input-type=module --check < modules/video/video-pricing.js
           node --input-type=module --check < modules/video/zharf-video-studios.js
+          node --test tests/zharf-t2v-history-ui.test.mjs
 
       - name: Test card-to-card wallet receipt contracts
         run: node --test tests/payment-card-transfer.test.mjs
