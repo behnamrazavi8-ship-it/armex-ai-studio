@@ -3,17 +3,27 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const api = await readFile(new URL("../supabase/functions/armex-api/zharf-image-edit-api.ts", import.meta.url), "utf8");
+const ui = await readFile(new URL("../modules/image-editor/image-editor.js", import.meta.url), "utf8");
 
-test("Seedream V5.5 preflight validates the live provider tariff against the tariff used for billing", () => {
-  assert.match(api, /billingProviderZharf:\s*10\.83/);
-  assert.match(api, /billingInputImagesIncluded:\s*1/);
-  assert.match(api, /const expectedProviderZharf = config\.billingProviderZharf \?\? config\.providerZharf/);
-  assert.match(api, /const expectedImagesIncluded = config\.billingInputImagesIncluded \?\? config\.inputImagesIncluded/);
-  assert.match(api, /Math\.abs\(catalogPrice - expectedProviderZharf\)/);
-  assert.match(api, /catalogImagesIncluded !== expectedImagesIncluded/);
+test("image edit pricing is resolved from the live Zharf catalog rather than stale hard-coded rates", () => {
+  assert.match(api, /const providerZharf = config\.quality \? Number\(selectedTier\?\.zharf\) : Number\(pricing\.per_unit\)/);
+  assert.match(api, /const inputImageZharf = Number\(pricing\.input_image \?\? 0\)/);
+  assert.match(api, /const inputImagesIncluded = Number\(pricing\.input_images_included \?\? 0\)/);
+  assert.match(api, /return \{ row, providerZharf, inputImageZharf, inputImagesIncluded \}/);
+  assert.doesNotMatch(api, /IMAGE_EDIT_TARIFF_CHANGED/);
 });
 
-test("Seedream V5.5 user quote still derives the final price from the approved billing tariff plus fixed margin", () => {
-  assert.match(api, /const providerCostZharf = \(config\.billingProviderZharf \?\? config\.providerZharf\)/);
+test("quote and actual edit reservation both use the same live catalog tariff plus the fixed 5000 toman margin", () => {
+  assert.match(api, /const providerCostZharf = live\.providerZharf/);
+  assert.match(api, /const providerCostZharf = resolved\.providerZharf/);
   assert.match(api, /price_toman: ceilToman\(providerCostZharf\) \+ 5000/);
+  assert.match(api, /const finalToman = ceilToman\(providerCostZharf\) \+ 5000/);
+});
+
+test("image editor fetches an authenticated live quote and never displays stale hard-coded model prices", () => {
+  assert.match(ui, /action: "zharf_image_edit_quote", model, input_count: inputCount/);
+  assert.match(ui, /liveEditQuote = Number\(quote\.price_toman\)/);
+  assert.match(ui, /quotedModel !== currentModel \|\| quotedInputCount !== currentCount/);
+  assert.doesNotMatch(ui, /const EDIT_MODEL_RATES =/);
+  assert.doesNotMatch(ui, /Muse Image · ۱۰٬۰۴۳ تومان/);
 });
