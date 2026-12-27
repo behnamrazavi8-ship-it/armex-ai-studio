@@ -562,24 +562,24 @@ export async function handleZharfVideoApi(
     const rows = [...uniqueRows.values()].sort((a, b) =>
       Date.parse(String(b.created_at || "")) - Date.parse(String(a.created_at || "")),
     );
-    const jobs = rows.map((row: Record<string, unknown>) => {
-        const model = String(row.model || "");
-        const kind = modelType(model);
-        if (kind !== "t2v" && kind !== "v2v" && kind !== "i2v") return null;
-        const params = record(row.parameters) || {};
-        return {
-          id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, mode: kind, prompt: row.prompt, status: row.status, created_at: row.created_at,
-          error_code: row.error_code || null,
-          error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
-          reserved_toman: Number(row.reserved_toman || 0),
-          provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
-          progress_stage: params._lokal_progress_stage || null,
-          duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
-          aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
-          resolution: typeof params.resolution === "string" ? params.resolution : null,
-          output_storage_path: typeof row.output_storage_path === "string" ? row.output_storage_path : null,
-        };
-      }).filter((job): job is Record<string, unknown> => job !== null);
+    const jobs = rows.flatMap((row: Record<string, unknown>) => {
+      const model = String(row.model || "");
+      const kind = modelType(model);
+      if (kind !== "t2v" && kind !== "v2v" && kind !== "i2v") return [];
+      const params = record(row.parameters) || {};
+      return [{
+        id: row.id, request_id: row.request_id, provider_job_confirmed: Boolean(row.provider_job_id), model: row.model, mode: kind, prompt: row.prompt, status: row.status, created_at: row.created_at,
+        error_code: row.error_code || null,
+        error_message: typeof params._lokal_provider_error_message === "string" ? params._lokal_provider_error_message.slice(0, 240) : null,
+        reserved_toman: Number(row.reserved_toman || 0),
+        provider_cost_zharf: row.provider_cost_zharf ?? null, final_cost_toman: row.final_cost_toman ?? null,
+        progress_stage: params._lokal_progress_stage || null,
+        duration_seconds: Number.isFinite(Number(params.duration_seconds)) ? Number(params.duration_seconds) : null,
+        aspect_ratio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
+        resolution: typeof params.resolution === "string" ? params.resolution : null,
+        output_storage_path: typeof row.output_storage_path === "string" ? row.output_storage_path : null,
+      }];
+    });
     const jobsWithVideo = await Promise.all(jobs.map(async (job: Record<string, unknown>) => {
       if (!["completed", "billing_review"].includes(String(job.status)) || typeof job.output_storage_path !== "string") {
         return { ...job, video_url: null };
