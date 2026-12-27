@@ -165,8 +165,21 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     }
     if (bar) bar.style.width = complete ? "100%" : hasPercent ? numericPercent + "%" : "";
     const awaitingProviderConfirmation = status === "submission_unknown" || status === "submitting";
-    panel.hidden = failed || complete || awaitingProviderConfirmation;
-    panel.classList.toggle("is-active", !failed && !complete && !awaitingProviderConfirmation);
+    const progressActive = !failed && !complete && !awaitingProviderConfirmation;
+    const processingVideo = panel.querySelector(".zharf-generation-video");
+    if (processingVideo) {
+      if (progressActive) {
+        if (processingVideo.paused) {
+          const playback = processingVideo.play();
+          if (playback && typeof playback.catch === "function") playback.catch(() => {});
+        }
+      } else {
+        processingVideo.pause();
+        try { processingVideo.currentTime = 0; } catch {}
+      }
+    }
+    panel.hidden = !progressActive;
+    panel.classList.toggle("is-active", progressActive);
     panel.dataset.stage = stageName;
     panel.setAttribute("aria-label", message);
     panel.setAttribute("aria-hidden", String(failed || complete));
