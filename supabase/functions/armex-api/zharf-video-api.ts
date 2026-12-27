@@ -580,19 +580,19 @@ export async function handleZharfVideoApi(
         output_storage_path: typeof row.output_storage_path === "string" ? row.output_storage_path : null,
       }];
     });
-    const jobsWithVideo = await Promise.all(jobs.map(async (job: Record<string, unknown>) => {
+    const jobsWithVideo = await Promise.all(jobs.map(async (job) => {
       if (!["completed", "billing_review"].includes(String(job.status)) || typeof job.output_storage_path !== "string") {
         return { ...job, video_url: null };
       }
       const signed = await db.storage.from(BUCKET).createSignedUrl(job.output_storage_path, 3600);
       return { ...job, video_url: signed.error ? null : signed.data?.signedUrl || null };
     }));
-    const refundKeys = jobsWithVideo.map((job: Record<string, unknown>) => "zharf_video_refund:" + String(job.id));
+    const refundKeys = jobsWithVideo.map((job) => "zharf_video_refund:" + String(job.id));
     const { data: refundRows, error: refundError } = refundKeys.length
       ? await db.from("armex_credit_transactions").select("idempotency_key").in("idempotency_key", refundKeys)
       : { data: [], error: null };
     const refunded = new Set((refundRows || []).map((row: Record<string, unknown>) => String(row.idempotency_key || "")));
-    const jobsWithRefund = jobsWithVideo.map((job: Record<string, unknown>) => ({
+    const jobsWithRefund = jobsWithVideo.map((job) => ({
       ...job,
       refund_confirmed: refundError ? null : refunded.has("zharf_video_refund:" + String(job.id)),
     }));
