@@ -743,6 +743,14 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
       if (session) {
         try { await loadRecentHistory(session); } catch (historyError) { setStatus(String(historyError?.message || "بازیابی تاریخچهٔ ویدئوها ناموفق بود."), true); }
         const pending = readPending(session.user.id);
+        const pendingStartedAt = Date.parse(String(pending?.startedAt || pending?.savedAt || ""));
+        const pendingAgeMs = Number.isFinite(pendingStartedAt) ? Date.now() - pendingStartedAt : Infinity;
+        if (pending?.requestId && pendingAgeMs > 15 * 60 * 1000) {
+          const button = $(ui.button); if (button) button.disabled = true;
+          setMediaProcessing(false);
+          setStatus("یک نشانگر درخواست قدیمی در این مرورگر باقی مانده، اما بررسی خودکار آن متوقف شد. برای جلوگیری از ارسال یا کسر اعتبار تکراری، تا تعیین تکلیف همان شناسه درخواست تازه ثبت نمی‌شود.");
+          return;
+        }
         let pendingJobId = pending?.jobId || "";
         if (!pendingJobId) {
           let active = null;

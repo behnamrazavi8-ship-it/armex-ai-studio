@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const [html, video, v2v, promptCss] = await Promise.all([
+  readFile("index.html", "utf8"),
+  readFile("modules/video/zharf-video-studios.js", "utf8"),
+  readFile("modules/video/zharf-v2v-studio.js", "utf8"),
+  readFile("modules/prompt-lab/prompt-lab.css", "utf8"),
+]);
+
+test("studio navigation blurs stale editable focus so Android keyboard does not open on entry", () => {
+  assert.match(html, /focused\.matches\?\.\('input,textarea,select,\[contenteditable="true"\]'\)/);
+  assert.match(html, /focused\.blur\(\)/);
+});
+
+test("I2V resumes only the exact locally pending request, never an unrelated historical active job", () => {
+  assert.match(video, /const matchingPending = pending\?\.requestId/);
+  assert.match(video, /pending\?\.requestId && pendingAgeMs <= 15 \* 60 \* 1000 && matchingPending\?\.id/);
+  assert.doesNotMatch(video, /const previous = pending\?\.requestId \? matchingPending : \(latestActive \|\| latestTerminal\)/);
+  assert.match(video, /بررسی خودکار متوقف شد/);
+});
+
+test("I2V and T2V never display 100 percent before server completion", () => {
+  assert.match(video, /const ceiling = job\?\.status === "completed" \|\| job\?\.status === "billing_review" \? 100 : 99/);
+});
+
+test("T2V historical videos are rendered only in the dedicated saved-videos panel", () => {
+  assert.match(video, /Completed outputs belong only in the dedicated saved-videos panel/);
+  assert.doesNotMatch(video, /showOutput\(config, restored\.job, previous\)/);
+});
+
+test("V2V does not automatically retry reconciliation for stale browser-only pending markers", () => {
+  assert.match(v2v, /pendingAgeMs > 15 \* 60 \* 1000/);
+  assert.match(v2v, /بررسی خودکار آن متوقف شد/);
+});
+
+test("Prompt Factory containers remain fluid and cannot impose a narrow fixed width", () => {
+  assert.match(promptCss, /\.prompt-factory-shell[^\n]*width:100%/);
+  assert.match(promptCss, /\.prompt-factory-layout\{grid-template-columns:minmax\(0,1fr\)\}/);
+});
