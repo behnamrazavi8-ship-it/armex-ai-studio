@@ -53,3 +53,11 @@ test("Prompt Factory mobile layout resets the outer workspace grid, not only inn
   assert.match(promptCss, /grid-template-columns:minmax\(0,1fr\)!important/);
   assert.match(promptCss, /body\.lokal-prompt-active #workspace-app \.main/);
 });
+
+
+test("Prompt Factory recent-project cards cannot force horizontal overflow on mobile", () => {
+  assert.match(promptCss, /#page-prompt \.factory-recent-item\{[\s\S]*?min-width:0/);
+  assert.match(promptCss, /#page-prompt \.factory-recent-item\{[\s\S]*?overflow:hidden/);
+  assert.match(promptCss, /#page-prompt \.factory-recent-item span\{[\s\S]*?white-space:normal/);
+  assert.match(promptCss, /overflow-wrap:anywhere/);
+});
