@@ -21,3 +21,8 @@ body.lokal-prompt-active .mobile-nav [data-open-workspace]{display:none!importan
 #page-prompt.active #prompt-builder{display:block!important;visibility:visible!important;opacity:1!important;min-height:240px}
 #page-prompt.active .prompt-factory-layout{display:grid!important;visibility:visible!important}
 #page-prompt [data-prompt-factory-init-error]{display:block!important;visibility:visible!important}
+
+/* Keep the Prompt Factory fluid when mobile browsers change their visual viewport. */
+#page-prompt,.prompt-factory-shell,.prompt-factory-layout,.prompt-factory-main,.prompt-factory-side{width:100%;max-width:100%;min-width:0}
+#page-prompt .panel,#page-prompt .field-row,#page-prompt .workspace-actions{min-width:0}
+@media(max-width:900px){.prompt-factory-layout{grid-template-columns:minmax(0,1fr)}.prompt-factory-side{grid-template-columns:minmax(0,1fr)}}
