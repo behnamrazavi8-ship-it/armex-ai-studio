@@ -55,6 +55,7 @@ const asStrings = (value: unknown): string[] => {
   }
   return typeof value === "string" ? [value] : [];
 };
+// Keep model selection aligned with the public catalog; generic audio-input chat models are not STT jobs.
 const taskMatches = (row: Row, task: Task) => {
   const text = [row.id, row.name, row.description, ...asStrings(row.operations)].join(" ").toLowerCase();
   if (task === "tts") return /text.?to.?speech|speech.?synthesis|\btts\b|seed audio/.test(text);
