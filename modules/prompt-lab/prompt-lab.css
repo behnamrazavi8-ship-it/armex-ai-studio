@@ -26,3 +26,35 @@ body.lokal-prompt-active .mobile-nav [data-open-workspace]{display:none!importan
 #page-prompt,.prompt-factory-shell,.prompt-factory-layout,.prompt-factory-main,.prompt-factory-side{width:100%;max-width:100%;min-width:0}
 #page-prompt .panel,#page-prompt .field-row,#page-prompt .workspace-actions{min-width:0}
 @media(max-width:900px){.prompt-factory-layout{grid-template-columns:minmax(0,1fr)}.prompt-factory-side{grid-template-columns:minmax(0,1fr)}}
+
+/* Prompt Factory: reset the outer dashboard grid as well as its inner columns.
+   The hidden sidebar must not leave its 245px grid track on narrow Android viewports. */
+body.lokal-prompt-active #workspace-app .app-layout{
+ display:block!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ padding:16px 13px calc(88px + env(safe-area-inset-bottom))!important;
+ margin:0!important;
+}
+body.lokal-prompt-active #workspace-app .main,
+body.lokal-prompt-active #page-prompt,
+body.lokal-prompt-active #page-prompt>*,
+body.lokal-prompt-active #page-prompt .prompt-factory-shell,
+body.lokal-prompt-active #page-prompt .prompt-factory-layout,
+body.lokal-prompt-active #page-prompt .prompt-factory-main,
+body.lokal-prompt-active #page-prompt .prompt-factory-side{
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ box-sizing:border-box!important;
+}
+body.lokal-prompt-active #workspace-app .sidebar{display:none!important}
+body.lokal-prompt-active #page-prompt .prompt-factory-layout{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+}
+body.lokal-prompt-active #page-prompt .prompt-factory-side{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+}

@@ -39,3 +39,17 @@ test("Prompt Factory containers remain fluid and cannot impose a narrow fixed wi
   assert.match(promptCss, /\.prompt-factory-shell[^\n]*width:100%/);
   assert.match(promptCss, /\.prompt-factory-layout\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
+
+test("Android keyboard opens only after a direct press on an editable field", () => {
+  assert.match(html, /document\.addEventListener\('pointerdown'/);
+  assert.match(html, /lastEditablePointerDownAt/);
+  assert.match(html, /document\.addEventListener\('focusin'/);
+  assert.match(html, /if\(!directlyTapped&&!keyboardNavigation\)/);
+  assert.match(html, /target\.blur\(\)/);
+});
+
+test("Prompt Factory mobile layout resets the outer workspace grid, not only inner panels", () => {
+  assert.match(promptCss, /body\.lokal-prompt-active #workspace-app \.app-layout\{[\s\S]*?display:block!important/);
+  assert.match(promptCss, /grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(promptCss, /body\.lokal-prompt-active #workspace-app \.main/);
+});

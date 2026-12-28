@@ -607,6 +607,27 @@
  const writeProjects=p=>{try{localStorage.setItem(storeKey,JSON.stringify(p));return true}catch{return false}};
  const workspacePages=new Set(['home','prompt','projects','account','image','video','image-to-video','video-to-video','text-to-video','sound-studio','chat','support','image-editor','wallet']);
  const workspaceRoot=document.getElementById('workspace-app');
+ // Text fields may receive restored/programmatic focus when a studio route mounts.
+ // Only a direct pointer press on the editable field (or keyboard Tab navigation)
+ // is allowed to open the mobile keyboard.
+ let lastEditablePointerDownAt=0,lastKeyboardTabAt=0;
+ document.addEventListener('pointerdown',event=>{
+  const target=event.target instanceof Element?event.target.closest('input:not([type="file"]):not([type="button"]):not([type="submit"]),textarea,[contenteditable="true"]'):null;
+  if(target&&!target.disabled&&!target.readOnly)lastEditablePointerDownAt=performance.now();
+ },true);
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Tab')lastKeyboardTabAt=performance.now();
+ },true);
+ document.addEventListener('focusin',event=>{
+  const target=event.target;
+  if(!(target instanceof HTMLElement)||!target.matches('input:not([type="file"]):not([type="button"]):not([type="submit"]),textarea,[contenteditable="true"]'))return;
+  const now=performance.now();
+  const directlyTapped=now-lastEditablePointerDownAt<1500;
+  const keyboardNavigation=now-lastKeyboardTabAt<1500;
+  if(!directlyTapped&&!keyboardNavigation){
+   requestAnimationFrame(()=>{if(document.activeElement===target)target.blur();});
+  }
+ },true);
  function showPage(name,options={}){
   const target=workspacePages.has(name)?name:'home';
   // Android keyboards open only after an explicit tap in an editable field.
