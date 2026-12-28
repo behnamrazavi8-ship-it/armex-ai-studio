@@ -1,15 +1,4 @@
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
-// Parse provider decimal rates exactly before converting them to whole toman.
-const ceilDecimalProduct = (value, multiplier) => {
-  const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
-  if (!match || !Number.isSafeInteger(multiplier) || multiplier < 0) return null;
-  let digits = BigInt(match[2] + (match[3] || ""));
-  let scale = (match[3] || "").length - Number(match[4] || 0);
-  if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
-  const top = digits * BigInt(multiplier), bottom = 10n ** BigInt(scale);
-  const result = (top + bottom - 1n) / bottom;
-  return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
-};
 const modelLabel = (model) => model.type === "i2v" ? "مدل تصویر به ویدئو" : model.type === "v2v" ? "مدل ویدئو به ویدئو" : "مدل متن به ویدئو";
 
 function appendDurationRows(container, prices) {
