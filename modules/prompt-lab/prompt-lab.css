@@ -58,3 +58,32 @@ body.lokal-prompt-active #page-prompt .prompt-factory-side{
  display:grid!important;
  grid-template-columns:minmax(0,1fr)!important;
 }
+
+
+/* Recent projects: prevent long Persian/Latin labels from expanding the
+   grid track beyond the Prompt Factory card on narrow mobile screens. */
+#page-prompt .prompt-factory-side,
+#page-prompt .factory-side-card,
+#page-prompt .factory-recent,
+#page-prompt .factory-recent-item{
+ min-width:0;
+ max-width:100%;
+ box-sizing:border-box;
+}
+#page-prompt .factory-recent-item{
+ width:100%;
+ overflow:hidden;
+}
+#page-prompt .factory-recent-item strong,
+#page-prompt .factory-recent-item span{
+ max-width:100%;
+ overflow-wrap:anywhere;
+ word-break:break-word;
+}
+#page-prompt .factory-recent-item span{
+ white-space:normal;
+ line-height:1.7;
+}
+#page-prompt .factory-recent-item strong{
+ white-space:normal;
+}
