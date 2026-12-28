@@ -186,6 +186,6 @@ test("Prompt Factory transfers its generated prompt to all three Zharf video stu
  assert.match(module, /پیش از تولید، تصویر مرجع را انتخاب کن/);
  assert.match(module, /پیش از ویرایش، ویدئوی مرجع را بارگذاری کن/);
  assert.doesNotMatch(module, /zharf-t2v-generate|zharf-i2v-generate|zharf-v2v-generate/);
- assert.ok(html.includes("prompt-lab.js?v=5"));
- assert.ok(html.includes("prompt-lab.css?v=5"));
+ assert.ok(html.includes("prompt-lab.js?v=6"));
+ assert.ok(html.includes("prompt-lab.css?v=6"));
 });
