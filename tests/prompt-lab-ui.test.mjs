@@ -6,6 +6,7 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  const html = await read("index.html");
  const module = await read("modules/prompt-lab/prompt-lab.js");
  const css = await read("modules/prompt-lab/prompt-lab.css");
+ const headers = await read("_headers");
  assert.match(html, /modules\/prompt-lab\/prompt-lab\.js/);
  assert.match(html, /modules\/prompt-lab\/prompt-lab\.css/);
  assert.match(module, /Semantic IR/);
@@ -16,6 +17,7 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  assert.match(html, /promptReferenceImageButton" type="button" disabled/);
  assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
  assert.match(css, /prompt-factory-layout/);
+ assert.match(headers, /Cache-Control: no-cache, no-store, must-revalidate/);
 });
 test("Prompt Factory disables reference-image forwarding while Terra is text-only", async () => {
  const html = await read("index.html");
@@ -156,8 +158,8 @@ test("Prompt Factory can initialize on route entry and exposes a visible base-bu
  assert.match(module, /data-prompt-factory-init-error/);
  assert.match(module, /existingLayout\?\.contains\(builder\)/);
  assert.match(html, /if\(target==='prompt'\)window\.lokalInitPromptLab\?\.\(\)/);
- assert.match(html, /prompt-lab\.js\?v=5/);
- assert.match(html, /prompt-lab\.css\?v=5/);
+ assert.match(html, /prompt-lab\.js\?v=6/);
+ assert.match(html, /prompt-lab\.css\?v=6/);
 });
 
 
@@ -184,6 +186,6 @@ test("Prompt Factory transfers its generated prompt to all three Zharf video stu
  assert.match(module, /پیش از تولید، تصویر مرجع را انتخاب کن/);
  assert.match(module, /پیش از ویرایش، ویدئوی مرجع را بارگذاری کن/);
  assert.doesNotMatch(module, /zharf-t2v-generate|zharf-i2v-generate|zharf-v2v-generate/);
- assert.ok(html.includes("prompt-lab.js?v=5"));
- assert.ok(html.includes("prompt-lab.css?v=5"));
+ assert.ok(html.includes("prompt-lab.js?v=6"));
+ assert.ok(html.includes("prompt-lab.css?v=6"));
 });
