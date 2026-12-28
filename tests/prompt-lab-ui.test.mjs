@@ -6,6 +6,7 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  const html = await read("index.html");
  const module = await read("modules/prompt-lab/prompt-lab.js");
  const css = await read("modules/prompt-lab/prompt-lab.css");
+ const headers = await read("_headers");
  assert.match(html, /modules\/prompt-lab\/prompt-lab\.js/);
  assert.match(html, /modules\/prompt-lab\/prompt-lab\.css/);
  assert.match(module, /Semantic IR/);
@@ -16,6 +17,7 @@ test("Prompt Factory is a dedicated workspace enhancement on the existing Prompt
  assert.match(html, /promptReferenceImageButton" type="button" disabled/);
  assert.doesNotMatch(html, /requestBody\.image_urls|requestBody\.image_url|requestBody\.image_base64/);
  assert.match(css, /prompt-factory-layout/);
+ assert.match(headers, /Cache-Control: no-cache, no-store, must-revalidate/);
 });
 test("Prompt Factory disables reference-image forwarding while Terra is text-only", async () => {
  const html = await read("index.html");
