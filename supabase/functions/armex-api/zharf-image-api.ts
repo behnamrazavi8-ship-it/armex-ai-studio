@@ -19,6 +19,7 @@ const ceilToman = (zharf: number) => Math.ceil(zharf * 1000 - 1e-9);
 // Keep quality-specific provider prices aligned with the catalog values
 // established during the tariff review; the same values drive quotes,
 // reservations, and the spendability preflight.
+// These exact rates are fail-closed against the live Zharf catalog; the 5,000 toman margin is applied after provider cost.
 const GPT_PRICES: Record<string, Record<string, number>> = {
   "1K": { low: 5.1056, medium: 17.8696, high: 66.3726 },
   "2K": { low: 7.6584, medium: 33.1863, high: 127.6396 },
