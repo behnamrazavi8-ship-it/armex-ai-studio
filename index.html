@@ -609,6 +609,13 @@
  const workspaceRoot=document.getElementById('workspace-app');
  function showPage(name,options={}){
   const target=workspacePages.has(name)?name:'home';
+  // Android keyboards open only after an explicit tap in an editable field.
+  // Clear focus carried over from a previous studio before switching routes.
+  const focused=document.activeElement;
+  if(focused && focused!==document.body && focused!==document.documentElement &&
+     (focused.matches?.('input,textarea,select,[contenteditable="true"]') || focused.isContentEditable)){
+   focused.blur();
+  }
   if(target!=='home'&&workspaceRoot?.dataset.authenticated!=='true'){window.dispatchEvent(new CustomEvent('lokal:require-auth',{detail:{page:target}}));return;}
   if(target!=='home'&&workspaceRoot?.hidden){window.dispatchEvent(new CustomEvent('lokal:show-workspace',{detail:{page:target}}));return;}
   // Apply chat viewport mode even when navigation resolves to the already-active page.
