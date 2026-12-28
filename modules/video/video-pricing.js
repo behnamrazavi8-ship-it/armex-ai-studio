@@ -1,4 +1,5 @@
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
+// Parse provider decimal rates exactly before converting them to whole toman.
 const ceilDecimalProduct = (value, multiplier) => {
   const match = String(value).trim().toLowerCase().match(/^([+]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
   if (!match || !Number.isSafeInteger(multiplier) || multiplier < 0) return null;
