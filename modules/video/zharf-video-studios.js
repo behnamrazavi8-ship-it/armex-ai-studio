@@ -725,19 +725,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی درخواست قبلی سامانه ناموفق بود.");
         const t2vRecentJobs = recent.jobs.filter((job) => String(job.model || "").includes("text-to-video"));
         renderSavedVideoHistory(config, t2vRecentJobs);
+        // Completed outputs belong only in the dedicated saved-videos panel.
+        // Restoring them into the live output area duplicated every T2V history item.
         const completedJobs = t2vRecentJobs.filter((job) => ["completed", "billing_review"].includes(job.status));
-        let restoredCount = 0;
-        for (const previous of completedJobs) {
-          try {
-            const restored = await callArmexApi(session, "?action=zharf_video_status&job_id=" + encodeURIComponent(previous.id));
-            if (restored?.success && restored.job?.video_url) {
-              showOutput(config, restored.job, previous);
-              restoredCount++;
-            }
-          } catch {
-            // One expired signed URL or unavailable historical item must not hide the remaining videos.
-          }
-        }
+        const restoredCount = completedJobs.length;
         // Only provider-confirmed processing jobs are eligible for automatic browser polling.
         // Ambiguous "submitting"/"submission_unknown" rows have no verified provider ID;
         // reopening must not submit or retry them. After 15 minutes, a new paid request
@@ -855,32 +846,33 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
         setStatus(config, "کاتالوگ ژرف دریافت شد؛ در حال بازیابی وضعیت و نتیجهٔ درخواست‌های تصویر‌به‌ویدئو…");
         const session = await currentSession();
         const pending = readPending(session.user.id, "i2v");
-        let previousJobId = pending?.jobId || "";
+        const pendingStartedAt = Date.parse(String(pending?.startedAt || pending?.savedAt || ""));
+        const pendingAgeMs = Number.isFinite(pendingStartedAt) ? Date.now() - pendingStartedAt : Infinity;
+        let previousJobId = "";
         let previousStartedAt = pending?.startedAt || pending?.savedAt || "";
         let matchingPendingFound = false;
-        if (!previousJobId || pending?.requestId) {
-          const recent = await callArmexApi(session, "?action=zharf_video_recent");
-          if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی نتیجهٔ قبلی تصویر‌به‌ویدئو ناموفق بود.");
-          const imageJobs = recent.jobs.filter((job) => String(job.model || "").includes("image-to-video"));
-          renderSavedVideoHistory(config, imageJobs);
-          const matchingPending = pending?.requestId
-            ? imageJobs.find((job) => job.request_id === pending.requestId)
-            : null;
-          matchingPendingFound = Boolean(matchingPending?.id);
-          const latestActive = imageJobs.find((job) => ["submitting", "submission_unknown", "processing"].includes(job.status));
-          const latestTerminal = imageJobs.find((job) => ["completed", "billing_review", "failed", "canceled", "expired"].includes(job.status));
-          const previous = pending?.requestId ? matchingPending : (latestActive || latestTerminal);
-          if (previous?.id) {
-            previousJobId = previous.id;
-            previousStartedAt = previous.created_at || previousStartedAt;
-            savePending(session.user.id, "i2v", {
-              ...(pending || {}),
-              requestId: previous.request_id || pending?.requestId,
-              jobId: previousJobId,
-              model: previous.model,
-              startedAt: previousStartedAt,
-            });
-          }
+        const recent = await callArmexApi(session, "?action=zharf_video_recent");
+        if (!recent?.success || !Array.isArray(recent.jobs)) throw new Error(recent?.error || "بازیابی نتیجهٔ قبلی تصویر‌به‌ویدئو ناموفق بود.");
+        const imageJobs = recent.jobs.filter((job) => String(job.model || "").includes("image-to-video"));
+        renderSavedVideoHistory(config, imageJobs);
+        // Never adopt an unrelated historical active job as this user's current request.
+        // Only a request ID persisted locally may be resumed.
+        const matchingPending = pending?.requestId
+          ? imageJobs.find((job) => job.request_id === pending.requestId)
+          : null;
+        matchingPendingFound = Boolean(matchingPending?.id);
+        if (pending?.requestId && pendingAgeMs <= 15 * 60 * 1000 && matchingPending?.id) {
+          previousJobId = matchingPending.id;
+          previousStartedAt = matchingPending.created_at || previousStartedAt;
+          savePending(session.user.id, "i2v", {
+            ...pending, jobId: previousJobId, model: matchingPending.model, startedAt: previousStartedAt,
+          });
+        } else if (pending?.requestId && pendingAgeMs > 15 * 60 * 1000 && !matchingPendingFound) {
+          const button = $(config.button); if (button) button.disabled = true;
+          setMediaProcessing(config, false);
+          const progress = $(config.progress); if (progress) progress.hidden = true;
+          setStatus(config, "یک نشانگر درخواست قدیمی در این مرورگر باقی مانده، اما درخواست متناظر در سوابق سرور پیدا نشد. بررسی خودکار متوقف شد و برای جلوگیری از کسر اعتبار تکراری، ثبت درخواست تازه قفل است.", false);
+          return;
         }
         if (previousJobId) {
           const button = $(config.button);
