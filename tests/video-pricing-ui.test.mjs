@@ -136,8 +136,8 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
 });
 
 test("video tariff renderer parses decimal provider rates with single-escaped digit tokens", () => {
-  assert.match(ui, /match\\(\\/\\^\\(\\[\\+\\]\\?\\)\\(\\\\d\\+\\)/);
-  assert.doesNotMatch(ui, /\\\\\\\\d/);
+  assert.ok(ui.includes("match(/^([+]?)(\\d+)"), "digit matcher must use a single regex escape");
+  assert.equal(ui.includes("match(/^([+]?)(\\\\d+)"), false, "double-escaped digit matcher is invalid");
 });
 
 test("Zharf user-facing tariff amounts never render fractional toman", async () => {
