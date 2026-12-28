@@ -1,3 +1,4 @@
+// The API is authoritative for video prices; this module only renders validated quotes.
 const format = (value) => Number(value).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
 const modelLabel = (model) => model.type === "i2v" ? "مدل تصویر به ویدئو" : model.type === "v2v" ? "مدل ویدئو به ویدئو" : "مدل متن به ویدئو";
 
