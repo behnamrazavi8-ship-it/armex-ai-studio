@@ -26,7 +26,7 @@ const classify = (row) => {
   const text = [id, row.name, row.description, operations].filter(Boolean).join(" ").toLowerCase();
   const tasks = new Set();
   if (/text.?to.?speech|speech.?synthesis|tts|synthesize/.test(text) || (output.includes("audio") && input.includes("text") && /speech|voice/.test(text))) tasks.add("tts");
-  if (/speech.?to.?text|transcri|automatic.?speech|\basr\b|whisper/.test(text) || (input.includes("audio") && output.includes("text") && !/music|effect/.test(text))) tasks.add("stt");
+  if (/speech.?to.?text|transcri|automatic.?speech|\bstt\b|\basr\b|whisper|parakeet/.test(text)) tasks.add("stt");
   if (/music.?generation|music.?gen|\bmusic\b/.test(text)) tasks.add("music");
   if (/sound.?effect|text.?to.?audio|audio.?generation|audio.?effect/.test(text)) tasks.add("effects");
   return [...tasks];
