@@ -58,7 +58,7 @@ const asStrings = (value: unknown): string[] => {
 const taskMatches = (row: Row, task: Task) => {
   const text = [row.id, row.name, row.description, ...asStrings(row.operations)].join(" ").toLowerCase();
   if (task === "tts") return /text.?to.?speech|speech.?synthesis|\btts\b|seed audio/.test(text);
-  if (task === "stt") return /speech.?to.?text|transcri|\basr\b|whisper|parakeet/.test(text);
+  if (task === "stt") return /speech.?to.?text|transcri|automatic.?speech|\\bstt\\b|\\basr\\b|whisper|parakeet/.test(text);
   if (task === "music") return /music/.test(text) && !/text.?to.?speech|speech.?synthesis/.test(text);
   return /sound.?effect|text.?to.?audio|audio.?generation|mmaudio/.test(text);
 };
