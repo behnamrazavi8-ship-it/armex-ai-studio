@@ -12,24 +12,24 @@ const index = await readFile(new URL("../supabase/functions/armex-api/index.ts",
 const migration = await readFile(new URL("../supabase/migrations/20261217110000_lokal_zharf_image_edit_models.sql", import.meta.url), "utf8");
 
 test("GPT Image 2 and FLUX 3 Klein use current live catalog prices", () => {
-  assert.match(imageApi, /"1K": \{ low: 5\.0424, medium: 17\.6484, high: 65\.5512 \}/);
-  assert.match(imageApi, /"2K": \{ low: 7\.5636, medium: 32\.7756, high: 126\.06 \}/);
-  assert.match(imageApi, /"4K": \{ low: 12\.606, medium: 52\.9452, high: 209\.2596 \}/);
-  assert.match(imageApi, /"768": 2\.017, "1K": 2\.2691, "1\.5K": 2\.7734, "2K": 3\.5297, "4K": 9\.0764/);
-  assert.match(html, /"gpt-image-2":\{"1K":\{low:5043,medium:17649,high:65552\}/);
-  assert.match(html, /"flux-3-klein":\{"768":2017,"1K":2270,"1\.5K":2774,"2K":3530,"4K":9077\}/);
-  for (const price of ["۱۰٬۰۴۳", "۲۲٬۶۴۹", "۷۰٬۵۵۲", "۱۲٬۵۶۴", "۳۷٬۷۷۶", "۱۳۱٬۰۶۰", "۱۷٬۶۰۶", "۵۷٬۹۴۶", "۲۱۴٬۲۶۰", "۷٬۰۱۷", "۷٬۲۷۰", "۷٬۷۷۴", "۸٬۵۳۰", "۱۴٬۰۷۷"]) {
+  assert.match(imageApi, /"1K": \{ low: 5\.1056, medium: 17\.8696, high: 66\.3726 \}/);
+  assert.match(imageApi, /"2K": \{ low: 7\.6584, medium: 33\.1863, high: 127\.6396 \}/);
+  assert.match(imageApi, /"4K": \{ low: 12\.764, medium: 53\.6087, high: 211\.8818 \}/);
+  assert.match(imageApi, /"768": 2\.0423, "1K": 2\.2976, "1\.5K": 2\.8081, "2K": 3\.574, "4K": 9\.1901/);
+  assert.match(html, /"gpt-image-2":\{"1K":\{low:5106,medium:17870,high:66373\}/);
+  assert.match(html, /"flux-3-klein":\{"768":2043,"1K":2298,"1\.5K":2809,"2K":3574,"4K":9191\}/);
+  for (const price of ["۱۰٬۱۰۶", "۲۲٬۸۷۰", "۷۱٬۳۷۳", "۱۲٬۶۵۹", "۳۸٬۱۸۷", "۱۳۲٬۶۴۰", "۱۷٬۷۶۴", "۵۸٬۶۰۹", "۲۱۶٬۸۸۲", "۷٬۰۴۳", "۷٬۲۹۸", "۷٬۸۰۹", "۸٬۵۷۴", "۱۴٬۱۹۱"]) {
     assert.ok(html.includes(price), "missing live image tariff " + price);
   }
 });
 
 test("five additional generation models have fixed 5,000 toman margin and live provider validation", () => {
   const expected = [
-    ["recraft-v4-1-flash", "Recraft V4.1 Flash", 1.7649, 6765],
-    ["seedream-5-0-flash", "Seedream 5.0 Flash", 4.5382, 9539],
-    ["qwen-image-2-1-turbo", "Qwen Image 2.1 Turbo", 5.0424, 10043],
-    ["gpt-image-2-5-sunburst", "GPT Image 2.5 Sunburst", 7.5636, 12564],
-    ["grok-imagine-image-2-0", "Grok Imagine Image 2.0", 10.0848, 15085],
+    ["recraft-v4-1-flash", "Recraft V4.1 Flash", 1.787, 6787],
+    ["seedream-5-0-flash", "Seedream 5.0 Flash", 4.5951, 9596],
+    ["qwen-image-2-1-turbo", "Qwen Image 2.1 Turbo", 5.1056, 10106],
+    ["gpt-image-2-5-sunburst", "GPT Image 2.5 Sunburst", 7.6584, 12659],
+    ["grok-imagine-image-2-0", "Grok Imagine Image 2.0", 10.2112, 15212],
   ];
   for (const [id, name, provider, finalPrice] of expected) {
     assert.ok(imageApi.includes(JSON.stringify(id)));
@@ -120,7 +120,7 @@ test("homepage has one unified image tariff summary and studios contain no dupli
   assert.match(pricing, /image-tariff-options/);
   assert.match(html, /با یک بار شارژ حساب به همه مدل ها دسترسی داشته باش💫/);
   assert.match(html, /lokal-topup-message/);
-  for (const price of ["۶٬۷۶۵", "۹٬۵۳۹", "۱۰٬۰۴۳", "۱۲٬۵۶۴", "۱۵٬۰۸۵"]) {
+  for (const price of ["۶٬۷۸۷", "۹٬۵۹۶", "۱۰٬۱۰۶", "۱۲٬۶۵۹", "۱۵٬۲۱۲"]) {
     assert.ok(pricing.includes(price), "missing static image-generation tariff " + price);
   }
   for (const model of ["muse-image-edit", "seedream-v5-5-edit", "grok-imagine-edit", "gpt-image-2-5-sunburst-edit", "minimax-h3-image-edit"]) {
