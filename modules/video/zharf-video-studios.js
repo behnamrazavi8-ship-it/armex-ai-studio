@@ -383,9 +383,10 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     const reported = job?.progress_percent;
     if (reported === null || reported === undefined || reported === "") return null;
     const value = Number(reported);
-    return Number.isFinite(value) && value >= 0 && value <= 100
-      ? value
-      : null;
+    if (!Number.isFinite(value) || value < 0 || value > 100) return null;
+    // Provider progress can reach 100 before LOKAL has downloaded and saved the MP4.
+    const ceiling = job?.status === "completed" || job?.status === "billing_review" ? 100 : 99;
+    return Math.min(ceiling, value);
   };
   const recoverPendingJob = async (config, session, type, pending) => {
     if (!pending?.requestId) return;
