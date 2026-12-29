@@ -44,7 +44,15 @@ const allowedOrigins = (): string[] => {
   return [...new Set([...configured, "https://preview.lokal-ai.net", "https://feat-lokal-popcorn-visual-on.armex-ai-studio.pages.dev", "https://feat-prompt-intelligence-pro.armex-ai-studio.pages.dev", "https://fix-payment-receipt-five-min.armex-ai-studio.pages.dev", "https://feat-payment-risk-email-aler.armex-ai-studio.pages.dev"])];
 };
 
-const isAllowedOrigin = (origin: string | null): boolean => Boolean(origin && allowedOrigins().includes(origin));
+const isAllowedOrigin = (origin: string | null): boolean => Boolean(
+  origin && (
+    allowedOrigins().includes(origin) ||
+    // Allow immutable Cloudflare Pages deployment URLs for this project only.
+    // Preview deployments use unique hash-based hostnames, so a static list
+    // cannot cover the active deployment without breaking direct uploads.
+    /^https:\/\/[a-z0-9-]+\.armex-ai-studio\.pages\.dev$/i.test(origin)
+  )
+);
 
 const corsFor = (origin: string | null): HeadersInit => {
   const accepted = isAllowedOrigin(origin) ? origin : "";
