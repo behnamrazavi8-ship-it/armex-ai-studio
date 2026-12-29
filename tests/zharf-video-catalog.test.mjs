@@ -136,11 +136,12 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
   assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10011);
 });
 
-test("active FLUX and Grok V2V models apply the 1.8x supplier-cost safety factor; retired Gemini does not", () => {
+test("only previously audited FLUX and Grok V2V adapters use the 1.8x supplier-cost safety factor", () => {
   const pricing = { media_unit: "second", per_unit: "0.001" };
   assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 4);
+  assert.equal(providerCostForModel("seedance-2-5-video-edit", pricing, 4), 4);
   assert.equal(providerCostForModel("wan-3-0-text-to-video", pricing, 4), 4);
   assert.equal(providerCostForModel("kling-v4-flash-text-to-video", pricing, 4), 4);
 });
