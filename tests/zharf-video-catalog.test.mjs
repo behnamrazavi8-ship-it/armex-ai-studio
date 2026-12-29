@@ -185,8 +185,9 @@ test("Gemini Omni and Seedance 2.5 V2V are active only with provider-declared vi
   assert.deepEqual(buildV2VProviderPayload({
     modelId: "grok-imagine-video-edit", prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
   }), { model: "grok-imagine-video-edit", prompt: "Edit the source video", video_url: "https://storage.example/source.mp4", resolution: "720p" });
-  assert.notEqual(modelType("seedance-2-6-edit-video-basic", { operations: ["text-to-video"] }), "v2v");
+  assert.equal(modelType("seedance-2-6-edit-video-basic", { operations: ["text-to-video"] }), "t2v");
   assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-6-edit-video-basic"), false);
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-6-text-to-video-basic"), true);
 });
 
 test("V2V source-duration contracts honor Gemini and Seedance input limits", () => {
@@ -211,4 +212,29 @@ test("V2V source-duration contracts honor Gemini and Seedance input limits", () 
   assert.deepEqual(publicModel.resolutions, ["480p", "720p", "1080p"]);
   assert.equal(publicModel.resolution_rates.find(x => x.resolution === "480p").prices_by_duration.find(x => x.duration_seconds === 4).price_toman, 151630);
   assert.equal(publicModel.resolution_rates.find(x => x.resolution === "720p").prices_by_duration.find(x => x.duration_seconds === 30).price_toman, 2509696);
+});
+test("Seedance 2.6 Text-to-Video exposes only its declared durations, resolutions and audio option", () => {
+  const id = "seedance-2-6-text-to-video-basic";
+  const catalog = normalizeVideoCatalog(fixture({ data: [{
+    id, available: true, operations: ["text-to-video"],
+    params: {
+      duration_seconds: { type: "integer", values: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30] },
+      resolution: { values: ["720p", "1080p", "4k"] },
+      aspect_ratio: { values: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"] },
+      audio: { values: [true, false] },
+    },
+    pricing: { media_unit: "second", per_unit: "77.8602", media_price_by_resolution: [
+      { resolution: "720p", per_second_zharf: "77.8602" },
+      { resolution: "1080p", per_second_zharf: "192.2253" },
+      { resolution: "4k", per_second_zharf: "310.1643" },
+    ] },
+  }] }));
+  const row = findAvailableVideoModel(catalog, id);
+  const publicModel = buildPublicVideoCatalog(catalog).models[0];
+  assert.equal(modelType(id, row), "t2v");
+  assert.deepEqual(publicModel.durations.map(x => x.duration_seconds), Array.from({ length: 27 }, (_, i) => i + 4));
+  assert.deepEqual(publicModel.resolutions, ["720p", "1080p", "4k"]);
+  assert.deepEqual(publicModel.audio_options, ["true", "false"]);
+  assert.equal(publicModel.resolution_rates[0].prices_by_duration[0].price_toman, 321441);
+  assert.equal(validateVideoSelection(row, { duration_seconds: 4, resolution: "720p", aspect_ratio: "16:9", audio: true }).ok, true);
 });
