@@ -131,7 +131,6 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
   // Allow only live provider-catalog models with a verified video-to-video operation.
   const VERIFIED_PROMPT_EDIT_MODEL_IDS = new Set([
     "gemini-omni-flash-1-1-video-edit",
-    "seedance-2-5-video-edit",
     "grok-imagine-video-edit",
     "flux-video-edit",
   ]);
