@@ -194,13 +194,14 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 });
 
 
-test("Zharf V2V exposes every live provider-declared edit model and rejects text-only Seedance 2.6 as V2V", () => {
+test("Zharf V2V exposes only Gemini Omni, Grok and FLUX; Seedance 2.5 Edit is retired", () => {
   const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
-  for (const id of ["gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
     assert.match(activeV2V, new RegExp(id));
   }
+  assert.doesNotMatch(activeV2V, /seedance-2-5-video-edit/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
-  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.doesNotMatch(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
   assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-6-edit-video-basic/);
   assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: null, max: 8 \}/);
   assert.ok(catalogModule.includes('"flux-video-edit": { min: null, max: 15 }'));
