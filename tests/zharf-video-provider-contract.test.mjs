@@ -17,7 +17,7 @@ test("selected live video models are explicitly allow-listed and retain their in
   assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
 });
 
-test("only provider-declared video-to-video models are active; Seedance 2.6 text-only edit is not V2V", () => {
+test("only provider-declared video-to-video models are active; Seedance 2.6 text-only edit is not V2V", async () => {
   for (const id of ["grok-imagine-video-edit", "flux-video-edit", "gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit"]) {
     assert.ok(catalogModule.includes(`"${id}"`), `missing active V2V model ${id}`);
   }
