@@ -19,6 +19,8 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "minimax-h3-hyper-text-to-video",
   "minimax-h3-hyper-image-to-video",
   "wan-2-7-pro-image-to-video",
+  "gemini-omni-flash-1-1-video-edit",
+  "seedance-2-5-video-edit",
 ]);
 
 export const objectRecord = (value) =>
@@ -84,14 +86,12 @@ export const formatParam = (params, key) => {
 export const V2V_MODEL_IDS = new Set([
   "grok-imagine-video-edit",
   "flux-video-edit",
-]);
-
-// Retired models remain classifiable for displaying already-saved user outputs.
-// They are deliberately not added to ALLOWED_VIDEO_MODELS or V2V_MODEL_IDS.
-export const HISTORICAL_V2V_MODEL_IDS = new Set([
   "gemini-omni-flash-1-1-video-edit",
   "seedance-2-5-video-edit",
 ]);
+
+// Retain this set for previously saved jobs whose provider model is no longer active.
+export const HISTORICAL_V2V_MODEL_IDS = new Set([]);
 
 export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
   : id.includes("text-to-video") ? "t2v"
@@ -114,7 +114,7 @@ export const providerResolutionPayload = (modelId, resolution, modality) => {
 
 /**
  * Build the exact V2V body accepted by each Zharf model adapter.
- * Gemini and FLUX declare the source field as "video"; Grok declares "video_url".
+ * Gemini, Seedance and FLUX declare the source field as "video"; Grok declares "video_url".
  * Never send UI-only duration/audio fields unless the model contract exposes them.
  */
 export const buildV2VProviderPayload = ({
@@ -124,7 +124,7 @@ export const buildV2VProviderPayload = ({
   if (typeof prompt !== "string" || !prompt.trim() || typeof videoUrl !== "string" ||
       !/^https:\/\//i.test(videoUrl)) throw new Error("V2V_PROVIDER_INPUT_INVALID");
   const base = { model: modelId, prompt };
-  if (modelId === "flux-video-edit") {
+  if (modelId !== "grok-imagine-video-edit") {
     return {
       ...base,
       video: videoUrl,
@@ -160,11 +160,13 @@ export const MODEL_DURATION_BOUNDS = Object.freeze({
 export const V2V_SOURCE_DURATION_BOUNDS = Object.freeze({
   "grok-imagine-video-edit": { min: null, max: 8 },
   "flux-video-edit": { min: null, max: 15 },
+  "gemini-omni-flash-1-1-video-edit": { min: null, max: 10 },
+  "seedance-2-5-video-edit": { min: 4, max: 30 },
 });
 
 export const durationBoundsForModel = (modelId, row = {}) => {
   const sourceBounds = V2V_SOURCE_DURATION_BOUNDS[modelId];
-  if (sourceBounds) return { min: 1, max: sourceBounds.max, values: [], source: "verified_v2v_source_duration" };
+  if (sourceBounds) return { min: sourceBounds.min ?? 1, max: sourceBounds.max, values: [], source: "verified_v2v_source_duration" };
   const params = objectRecord(row?.params) || {};
   const declared = numericValues(params.duration_seconds ?? params.duration);
   if (declared.length) return {
