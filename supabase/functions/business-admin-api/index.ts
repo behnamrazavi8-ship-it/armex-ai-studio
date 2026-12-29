@@ -52,7 +52,7 @@ Deno.serve(async (request: Request) => {
   if (authError || !user?.id) return fail("نشست ورود معتبر نیست یا منقضی شده است.", 401, cors.headers);
 
   const metadata = user.app_metadata || {};
-  const isOwner = metadata.lokal_owner === true || metadata.lokal_payment_admin === true;
+  const isOwner = metadata.lokal_owner === true;
   const isPartner = metadata.lokal_business_admin === true;
   if (!isOwner && !isPartner) return fail("دسترسی مدیر تجاری برای این حساب فعال نیست.", 403, cors.headers);
   const actorRole = isOwner ? "owner" : "business_admin";
