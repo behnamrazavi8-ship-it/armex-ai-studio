@@ -56,6 +56,9 @@ test("Zharf I2V and T2V use the documented server-side video API", () => {
   assert.match(api, /duration_seconds/);
   assert.match(api, /aspect_ratio/);
   assert.match(api, /resolution/);
+  assert.match(api, /providerResolutionPayload\(model, resolution, isT2V \? "t2v" : "i2v"\),[\s\S]{0,180}\.\.\.\(modelSupportsAudio \? \{ audio \} : \{\}\)/);
+  assert.ok((api.match(/\.\.\.\(modelSupportsAudio \? \{ audio \} : \{\}\)/g) || []).length >= 2,
+    "supported audio choices must be persisted and sent for both V2V and T2V/I2V");
 });
 
 test("video submission must match the exact price shown and accepted before any reservation", async () => {
