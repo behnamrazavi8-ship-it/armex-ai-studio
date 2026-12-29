@@ -98,7 +98,7 @@ $("refresh").addEventListener("click",async()=>{try{await loadDashboard();await 
 $("submit-request").addEventListener("click",async()=>{const model_key=$("model").value,proposed_price_toman=Number($("price").value),reason=$("reason").value.trim();if(!model_key||!Number.isSafeInteger(proposed_price_toman)||proposed_price_toman<=0||reason.length<5){setStatus($("request-status"),"مدل، قیمت معتبر و دلیل کافی را وارد کن.",true);return;}const button=$("submit-request");button.disabled=true;try{await api("submit_tariff_request","POST",{model_key,proposed_price_toman,reason});$("price").value="";$("reason").value="";setStatus($("request-status"),"پیشنهاد ثبت شد؛ قیمت فعال تغییر نکرده است.");await loadDashboard();}catch(e){setStatus($("request-status"),e.message,true);}finally{button.disabled=false;}});
 $("signout").addEventListener("click",async()=>{if(supabase)await supabase.auth.signOut();location.reload();});
 if(isProduction){setStatus(loginStatus,"این نسخهٔ پنل هنوز برای Production فعال نشده است؛ فقط Preview به Staging متصل است.",true);}
+resumeGoogleSession();
 </script>
 </body>
 </html>
-resumeGoogleSession();
