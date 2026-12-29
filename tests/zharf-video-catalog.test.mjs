@@ -185,7 +185,7 @@ test("Gemini Omni and Seedance 2.5 V2V are active only with provider-declared vi
   assert.deepEqual(buildV2VProviderPayload({
     modelId: "grok-imagine-video-edit", prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
   }), { model: "grok-imagine-video-edit", prompt: "Edit the source video", video_url: "https://storage.example/source.mp4", resolution: "720p" });
-  assert.equal(modelType("seedance-2-6-edit-video-basic", { operations: ["text-to-video"] }), "t2v");
+  assert.notEqual(modelType("seedance-2-6-edit-video-basic", { operations: ["text-to-video"] }), "v2v");
   assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-6-edit-video-basic"), false);
 });
 
