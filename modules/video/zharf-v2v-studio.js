@@ -63,6 +63,11 @@ export function initZharfV2VStudio({ supabase, callArmexApi, loadWalletBalance }
     preview.classList.toggle("is-processing", active);
     overlay.hidden = !active;
     status?.classList.toggle("is-progress-active", active);
+    const processingVideo = overlay.querySelector("video");
+    if (processingVideo) {
+      if (active) { const playback = processingVideo.play(); if (playback?.catch) playback.catch(() => {}); }
+      else { processingVideo.pause(); try { processingVideo.currentTime = 0; } catch {} }
+    }
     if (!active) {
       preview.classList.remove("is-indeterminate");
       preview.style.removeProperty("--video-reveal");
