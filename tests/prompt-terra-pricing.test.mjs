@@ -30,6 +30,8 @@ test("Terra routes production domains to Production and Preview domains to Stagi
   assert.match(terra, /Deno\.env\.get\("SUPABASE_URL"\)/);
   assert.match(terra, /PRODUCTION_SUPABASE_ANON_KEY/);
   assert.match(terra, /Deno\.env\.get\("SUPABASE_ANON_KEY"\)/);
+  assert.match(terra, /SUPABASE_PUBLISHABLE_KEYS/);
+  assert.match(terra, /SUPABASE_PUBLISHABLE_KEY/);
   assert.match(terra, /SUPABASE_SECRET_KEY/);
 });
 
