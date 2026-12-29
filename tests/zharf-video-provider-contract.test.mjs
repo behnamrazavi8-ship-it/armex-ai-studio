@@ -17,14 +17,21 @@ test("selected live video models are explicitly allow-listed and retain their in
   assert.match(catalogModule, /"minimax-h3-hyper-text-to-video": \{ min: 4, max: 15 \}/);
 });
 
-test("only current V2V models are active; Gemini is history-only", () => {
-  for (const id of ["grok-imagine-video-edit", "flux-video-edit"]) assert.ok(catalogModule.includes(`"${id}"`));
+test("only provider-declared video-to-video models are active; Seedance 2.6 text-only edit is not V2V", () => {
+  for (const id of ["grok-imagine-video-edit", "flux-video-edit", "gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit"]) {
+    assert.ok(catalogModule.includes(`"${id}"`), `missing active V2V model ${id}`);
+  }
   assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
   const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
-  assert.doesNotMatch(activeV2V, /gemini-omni-flash-1-1-video-edit/);
-  const historicalV2V = catalogModule.slice(catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"), catalogModule.indexOf("export const modelType"));
-  assert.match(historicalV2V, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(activeV2V, /gemini-omni-flash-1-1-video-edit/);
+  assert.match(activeV2V, /seedance-2-5-video-edit/);
+  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
+  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.match(catalogModule, /sourceBounds\.min \?\? 1/);
   assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
+  const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
+  assert.match(v2v, /"seedance-2-5-video-edit"/);
+  assert.doesNotMatch(v2v, /Seedance 2\.5 Video Edit is an upscaling model/);
 });
 
 test("Alpha saved-video history retrieves up to 500 records", () => {
