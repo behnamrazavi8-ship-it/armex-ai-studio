@@ -155,10 +155,17 @@ async function verifyUser(request: Request): Promise<string | null> {
   const auth = request.headers.get("Authorization") || "";
   const token = auth.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
-  // Prefer explicit Production bridge settings, but fall back to Supabase's project-scoped
-  // Edge Function defaults. This keeps the same function portable across Production and Preview.
+  // Prefer explicit bridge settings. Supabase's current runtime exposes publishable keys
+  // as a JSON map; older runtimes may still expose SUPABASE_ANON_KEY directly.
+  const publishableKey = (() => {
+    try {
+      const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+      return typeof keys?.default === "string" ? keys.default : "";
+    } catch { return ""; }
+  })();
   const url = (Deno.env.get("PRODUCTION_SUPABASE_URL") || Deno.env.get("SUPABASE_URL") || "").trim().replace(/\/$/, "");
-  const key = (Deno.env.get("PRODUCTION_SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_ANON_KEY") || "").trim();
+  const key = (Deno.env.get("PRODUCTION_SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_ANON_KEY") ||
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || publishableKey).trim();
   if (!url || !key) throw new Error("PRODUCTION_AUTH_BRIDGE_NOT_CONFIGURED");
   const res = await fetch(url + "/auth/v1/user", { headers: { apikey: key, Authorization: "Bearer " + token } });
   if (!res.ok) return null;
