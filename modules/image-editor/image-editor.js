@@ -34,7 +34,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
           <button class="btn ie-submit" id="ie-submit" type="button" disabled>در حال استعلام تعرفه…</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
-          <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><video src="https://github.com/user-attachments/assets/c4695850-b11d-48bf-83b2-c5623c49517e" autoplay muted loop playsinline preload="auto" aria-hidden="true" style="display:block;width:100%;max-height:520px;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:12px"></video></div>
+          <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="lokal-processing-frame"><video class="lokal-processing-clip" src="https://github.com/user-attachments/assets/c4695850-b11d-48bf-83b2-c5623c49517e" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video></div><div class="lokal-processing-track" aria-hidden="true"><i></i></div></div>
         </div>
         <div class="ie-result-panel">
           <div class="ie-label">۳. نتیجه و مقایسه</div>
@@ -81,6 +81,11 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       #page-image-editor .ie-submit:disabled{opacity:.45;cursor:not-allowed}
       #page-image-editor .ie-status{font-size:10px;line-height:1.9;color:#9bb9c1;min-height:24px;margin:10px 0 0}
       #page-image-editor .ie-progress{margin-top:12px;padding:13px;border:1px solid #28536a;border-radius:13px;background:linear-gradient(135deg,#10242e,#0b1720)}
+      #page-image-editor .ie-progress .lokal-processing-frame{width:100%;aspect-ratio:16/9;min-height:180px;overflow:hidden;border-radius:9px;background:#05090d}
+      #page-image-editor .ie-progress .lokal-processing-frame video{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+      #page-image-editor .ie-progress .lokal-processing-track{height:6px;margin-top:9px;border-radius:99px;background:#1a3039;overflow:hidden}
+      #page-image-editor .ie-progress .lokal-processing-track i{display:block;width:38%;height:100%;border-radius:99px;background:linear-gradient(90deg,#29d9ad,#48b7f2,#f0c98c);animation:ie-clip-progress 1.25s ease-in-out infinite}
+      @keyframes ie-clip-progress{0%{transform:translateX(0)}100%{transform:translateX(265%)}}
       #page-image-editor .ie-progress[hidden]{display:none}
       #page-image-editor .ie-progress-head{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:#e5f7f5;margin-bottom:10px}
       #page-image-editor .ie-progress-head small,#page-image-editor .ie-progress-note{color:#94b6bf;font-size:9px}
