@@ -9,7 +9,7 @@ const catalogModule = await readFile(new URL("../supabase/functions/_shared/zhar
 const alphaApi = await readFile(new URL("../supabase/functions/armex-api/alpha-video-api.ts", import.meta.url), "utf8");
 
 test("selected live video models are explicitly allow-listed and retain their input modalities", () => {
-  for (const id of ["seedance-2-5-flash-text-to-video-basic", "seedance-2-5-flash-image-to-video-basic", "kling-v4-flash-text-to-video", "kling-v4-flash-image-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video"]) {
+  for (const id of ["seedance-2-5-flash-text-to-video-basic", "seedance-2-5-flash-image-to-video-basic", "kling-v4-flash-text-to-video", "kling-v4-flash-image-to-video", "minimax-h3-hyper-text-to-video", "minimax-h3-hyper-image-to-video", "wan-2-7-pro-image-to-video", "seedance-2-6-text-to-video-basic"]) {
     assert.ok(catalogModule.includes(`"${id}"`), `shared catalog missing ${id}`);
   }
   assert.ok(catalogModule.includes("export const V2V_MODEL_IDS = new Set(["));
