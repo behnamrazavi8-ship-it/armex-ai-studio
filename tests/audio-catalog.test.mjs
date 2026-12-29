@@ -23,7 +23,12 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
         { id: "automatic-speech-recognition", name: "Automatic Speech Recognition", operations: ["automatic-speech-recognition"], pricing: { per_unit: 0.4, media_unit: "minute" } },
         { id: "multimodal-audio-chat", name: "Gemini Audio Chat", operations: ["chat-completion"], input_modalities: ["audio"], output_modalities: ["text"] },
         { id: "ace-step-1-5", name: "ACE-Step 1.5", operations: ["music-generation"], pricing: { media_price_by_duration: { "60": 7.7 } } },
-        { id: "mmaudio-v2", name: "MMAudio V2", operations: ["text-to-audio", "sound-effects"] },
+        { id: "stable-audio-25", name: "Stable Audio 2.5", description: "Stable Audio 2.5 audio generation.", operations: ["music"], pricing: { per_unit: 61.2671, media_unit: "job" } },
+        { id: "elevenlabs-sound-effects-v2", name: "ElevenLabs Sound Effects v2", description: "ElevenLabs sound-effect generation.", operations: ["music"], pricing: { per_unit: 0.5872, media_unit: "second" } },
+        { id: "mmaudio-v2-text-to-audio", name: "MMAudio V2 Text-to-Audio", description: "MMAudio V2 text-to-audio generation.", operations: ["music"], pricing: { per_unit: 0.2349, media_unit: "second" } },
+        { id: "sonilo-sound-effects-v1-0", name: "Sonilo V1.1 Sound Effects", description: "Generate licensed sound effects.", operations: ["music"], pricing: { per_unit: 0.5285, media_unit: "second" } },
+        { id: "elevenlabs-voice-changer", name: "ElevenLabs Voice Changer", description: "Re-record any speech in a different voice.", operations: ["music"] },
+        { id: "seed-audio-1-0", name: "Seed Audio 1.0", description: "Generate expressive multilingual speech and audio from text.", operations: ["music"], pricing: { per_unit: 0.734, media_unit: "second" } },
         { id: "text-only-chat", name: "Text Chat", operations: ["chat-completion"] }
       ]
     });
@@ -34,13 +39,15 @@ test("audio catalog groups live Zharf models into the four Sound Studio tools", 
     const result = await response.json();
     assert.equal(result.success, true);
     assert.equal(result.provider, "zharf");
-    assert.deepEqual(result.tasks.tts.map((model) => model.id), ["kokoro-tts"]);
+    assert.deepEqual(result.tasks.tts.map((model) => model.id), ["kokoro-tts", "seed-audio-1-0"]);
     assert.deepEqual(result.tasks.stt.map((model) => model.id), ["whisper-large-v3", "automatic-speech-recognition"]);
     assert.equal(result.tasks.stt[0].tariffs[0].provider_price_toman, 487);
-    assert.deepEqual(result.tasks.music.map((model) => model.id), ["ace-step-1-5"]);
+    assert.deepEqual(result.tasks.music.map((model) => model.id), ["ace-step-1-5", "stable-audio-25"]);
     assert.equal(result.tasks.music[0].tariffs[0].provider_price_toman, 7700);
     assert.equal(result.tasks.music[0].tariffs[0].final_price_toman, 17700);
-    assert.deepEqual(result.tasks.effects.map((model) => model.id), ["mmaudio-v2"]);
+    assert.deepEqual(result.tasks.effects.map((model) => model.id), ["elevenlabs-sound-effects-v2", "mmaudio-v2-text-to-audio", "sonilo-sound-effects-v1-0"]);
+    assert.equal(result.tasks.music.some((model) => result.tasks.effects.some((effect) => effect.id === model.id)), false);
+    assert.equal(result.models.some((model) => model.id === "elevenlabs-voice-changer"), false);
     assert.equal(result.tasks.tts[0].persian_support, "confirmed_by_catalog");
     assert.equal(result.request_markup_toman, 10000);
     assert.equal(result.tasks.tts[0].tariffs[0].provider_price_toman, 1000);
