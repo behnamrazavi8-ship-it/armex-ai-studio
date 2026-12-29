@@ -126,12 +126,14 @@ test("I2V progress message fallback has no self-reference and canceled provider 
 test("V2V provider payload uses only active models' documented source-video fields", async () => {
   const catalog = await readFile(new URL("supabase/functions/_shared/zharf-video-catalog.js", root), "utf8");
   assert.match(api, /buildV2VProviderPayload\(/);
-  assert.ok(catalog.includes('modelId === "flux-video-edit"'));
-  assert.doesNotMatch(catalog.slice(catalog.indexOf("export const V2V_MODEL_IDS"), catalog.indexOf("export const HISTORICAL_V2V_MODEL_IDS")), /gemini-omni-flash-1-1-video-edit/);
-  assert.match(catalog, /HISTORICAL_V2V_MODEL_IDS/);
-  assert.match(catalog, /gemini-omni-flash-1-1-video-edit/);
-  assert.match(catalog, /video: videoUrl/);
+  const activeV2V = catalog.slice(catalog.indexOf("export const V2V_MODEL_IDS"), catalog.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+    assert.ok(activeV2V.includes(`"${id}"`));
+  }
+  assert.doesNotMatch(activeV2V, /seedance-2-5-video-edit/);
   assert.match(catalog, /video_url: videoUrl/);
+  assert.doesNotMatch(catalog, /video: videoUrl/);
+  assert.match(catalog, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
   assert.match(api, /const providerPrompt = prompt;/);
 });
 

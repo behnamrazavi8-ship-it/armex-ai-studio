@@ -13,6 +13,7 @@ import {
   normalizeVideoCatalog,
   providerCostForModel,
   providerResolutionPayload,
+  durationBoundsForModel,
   validateVideoSelection,
   modelType,
 } from "../supabase/functions/_shared/zharf-video-catalog.js";
@@ -135,7 +136,7 @@ test("FLUX Video Edit uses source-derived resolution and per-second pricing", ()
   assert.equal(publicModel.resolution_rates[0].prices_by_duration.find((row) => row.duration_seconds === 6).price_toman, 10011);
 });
 
-test("active FLUX and Grok V2V models apply the 1.8x supplier-cost safety factor; retired Gemini does not", () => {
+test("only previously audited FLUX and Grok V2V adapters use the 1.8x supplier-cost safety factor", () => {
   const pricing = { media_unit: "second", per_unit: "0.001" };
   assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
@@ -165,17 +166,58 @@ test("public catalog publishes only available models and adds the configured mar
   assert.equal(result.models[0].available, true);
 });
 
-test("Gemini V2V is retired from generation but remains classifiable for old saved history", () => {
+test("Gemini Omni, Grok and FLUX V2V use the required video_url source field; Seedance 2.5 Edit is retired", () => {
   const gemini = "gemini-omni-flash-1-1-video-edit";
-  assert.equal(modelType(gemini), "v2v");
-  assert.equal(ALLOWED_VIDEO_MODELS.has(gemini), false);
-  assert.equal(V2V_MODEL_IDS.has(gemini), false);
-  assert.equal(HISTORICAL_V2V_MODEL_IDS.has(gemini), true);
-  assert.throws(() => buildV2VProviderPayload({
+  for (const id of [gemini, "grok-imagine-video-edit", "flux-video-edit"]) {
+    assert.equal(modelType(id), "v2v");
+    assert.equal(ALLOWED_VIDEO_MODELS.has(id), true);
+    assert.equal(V2V_MODEL_IDS.has(id), true);
+    assert.equal(HISTORICAL_V2V_MODEL_IDS.has(id), false);
+  }
+  assert.deepEqual(buildV2VProviderPayload({
     modelId: gemini, prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
-  }), /V2V_MODEL_CONTRACT_UNSUPPORTED/);
-  assert.equal(modelType("seedance-2-5-video-edit"), "v2v");
+  }), { model: gemini, prompt: "Edit the source video", video_url: "https://storage.example/source.mp4", resolution: "720p" });
+  assert.deepEqual(buildV2VProviderPayload({
+    modelId: "flux-video-edit", prompt: "Remove the sign", videoUrl: "https://storage.example/source.mp4", resolution: "720p", audio: false, includeAudio: true,
+  }), { model: "flux-video-edit", prompt: "Remove the sign", video_url: "https://storage.example/source.mp4", audio: false });
   assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-5-video-edit"), false);
-  assert.equal(modelType("grok-imagine-video-edit"), "v2v");
-  assert.equal(ALLOWED_VIDEO_MODELS.has("grok-imagine-video-edit"), true);
+  assert.equal(V2V_MODEL_IDS.has("seedance-2-5-video-edit"), false);
+  assert.deepEqual(buildV2VProviderPayload({
+    modelId: "grok-imagine-video-edit", prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
+  }), { model: "grok-imagine-video-edit", prompt: "Edit the source video", video_url: "https://storage.example/source.mp4", resolution: "720p" });
+  assert.equal(modelType("seedance-2-6-edit-video-basic", { operations: ["text-to-video"] }), "t2v");
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-6-edit-video-basic"), false);
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-6-text-to-video-basic"), true);
+});
+
+test("V2V source-duration contracts honor Gemini input limits", () => {
+  assert.deepEqual(durationBoundsForModel("gemini-omni-flash-1-1-video-edit"), {
+    min: 1, max: 10, values: [], source: "verified_v2v_source_duration",
+  });
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-5-video-edit"), false);
+});
+test("Seedance 2.6 Text-to-Video exposes only its declared durations, resolutions and audio option", () => {
+  const id = "seedance-2-6-text-to-video-basic";
+  const catalog = normalizeVideoCatalog(fixture({ data: [{
+    id, available: true, operations: ["text-to-video"],
+    params: {
+      duration_seconds: { type: "integer", values: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30] },
+      resolution: { values: ["720p", "1080p", "4k"] },
+      aspect_ratio: { values: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"] },
+      audio: { values: [true, false] },
+    },
+    pricing: { media_unit: "second", per_unit: "77.8602", media_price_by_resolution: [
+      { resolution: "720p", per_second_zharf: "77.8602" },
+      { resolution: "1080p", per_second_zharf: "192.2253" },
+      { resolution: "4k", per_second_zharf: "310.1643" },
+    ] },
+  }] }));
+  const row = findAvailableVideoModel(catalog, id);
+  const publicModel = buildPublicVideoCatalog(catalog).models[0];
+  assert.equal(modelType(id, row), "t2v");
+  assert.deepEqual(publicModel.durations.map(x => x.duration_seconds), Array.from({ length: 27 }, (_, i) => i + 4));
+  assert.deepEqual(publicModel.resolutions, ["720p", "1080p", "4k"]);
+  assert.deepEqual(publicModel.audio_options, ["true", "false"]);
+  assert.equal(publicModel.resolution_rates[0].prices_by_duration[0].price_toman, 321441);
+  assert.equal(validateVideoSelection(row, { duration_seconds: 4, resolution: "720p", aspect_ratio: "16:9", audio: true }).ok, true);
 });

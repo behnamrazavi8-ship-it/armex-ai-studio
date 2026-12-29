@@ -7,6 +7,7 @@ const dispatcher = await readFile("supabase/functions/armex-api/index.ts", "utf8
 const migration = await readFile("supabase/migrations/20261213071436_lokal_zharf_audio_studio.sql", "utf8");
 const diagnosticMigration = await readFile("supabase/migrations/20261219171249_lokal_zharf_audio_failure_details.sql", "utf8");
 const ui = await readFile("modules/audio/sound-studio.js", "utf8");
+const publicCatalog = await readFile("functions/api/audio-catalog.js", "utf8");
 const html = await readFile("index.html", "utf8");
 
 test("Zharf audio API exposes the four authenticated tasks and keeps provider credentials server-side", () => {
@@ -21,6 +22,21 @@ test("Zharf audio API exposes the four authenticated tasks and keeps provider cr
   assert.doesNotMatch(ui, /ZHARF_API_KEY|Authorization\s*:/);
   assert.match(ui, /action:"create_zharf_audio"/);
   assert.match(html, /initSoundStudio\(\{supabase,callArmexApi,loadWalletBalance\}\)/);
+});
+
+test("audio catalog and server validation agree on STT, TTS, music and sound-effect task boundaries", () => {
+  assert.ok(publicCatalog.includes("automatic.?speech"));
+  assert.ok(publicCatalog.includes("seed.?audio"));
+  assert.ok(publicCatalog.includes("effectModel"));
+  assert.ok(publicCatalog.includes("voiceChanger"));
+  assert.ok(api.includes("automatic.?speech"));
+  assert.ok(api.includes("seed.?audio"));
+  assert.ok(api.includes("effectModel"));
+  assert.ok(api.includes("voiceChanger"));
+  assert.ok(api.includes("!effectModel"));
+  assert.doesNotMatch(publicCatalog, /input\\.includes\\("audio"\\)\\s*&&\\s*output\\.includes\\("text"\\)/);
+  assert.ok(api.includes("\\bstt\\b"));
+  assert.ok(api.includes("parakeet"));
 });
 
 test("audio billing and storage are private, idempotent and isolated from video jobs", () => {

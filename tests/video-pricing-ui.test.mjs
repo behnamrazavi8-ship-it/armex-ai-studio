@@ -135,6 +135,8 @@ test("Zharf tariff and reservation paths round decimal provider costs to the sam
   assert.doesNotMatch(studio, /Math\.ceil\(rate\.provider_cost_per_second_toman/);
 });
 
+
+
 test("Zharf user-facing tariff amounts never render fractional toman", async () => {
   const studio = await readFile("modules/video/zharf-video-studios.js", "utf8");
   assert.match(studio, /maximumFractionDigits: 0/);
