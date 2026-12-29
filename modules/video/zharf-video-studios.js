@@ -93,6 +93,11 @@ export function initZharfVideoStudios({ supabase, callArmexApi, loadWalletBalanc
     if (!preview || !overlay) return;
     preview.classList.toggle("is-processing", active);
     overlay.hidden = !active;
+    const processingVideo = overlay.querySelector("video");
+    if (processingVideo) {
+      if (active) { const playback = processingVideo.play(); if (playback?.catch) playback.catch(() => {}); }
+      else { processingVideo.pause(); try { processingVideo.currentTime = 0; } catch {} }
+    }
     const value = Number(percent);
     const hasRealProgress = percent !== null && Number.isFinite(value) && value >= 0 && value <= 100;
     preview.classList.toggle("is-indeterminate", active && !hasRealProgress);
