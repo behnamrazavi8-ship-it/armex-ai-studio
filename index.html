@@ -1032,21 +1032,18 @@ else{
  const imageGenerationProgressStage=document.getElementById("imageGenerationProgressStage");
  const imageGenerationProgressFill=document.getElementById("imageGenerationProgressFill");
  const imageGenerationProgressNote=document.getElementById("imageGenerationProgressNote");
- const setImageProgress=(stage,note)=>{
+ const setImageProgress=()=>{
   if(!imageGenerationProgress)return;
-  const current=Math.max(1,Math.min(3,Number(stage)||1));
   imageGenerationProgress.hidden=false;
-  imageGenerationProgress.classList.toggle("is-busy",current<3);
-  if(imageGenerationProgressStage)imageGenerationProgressStage.textContent="مرحله "+current.toLocaleString("fa-IR")+" از ۳";
-  if(imageGenerationProgressNote)imageGenerationProgressNote.textContent=note||"در حال انجام…";
-  if(imageGenerationProgressFill)imageGenerationProgressFill.style.width=(current*33.333)+"%";
-  imageGenerationProgress.querySelectorAll("[data-image-step]").forEach(node=>{
-   const step=Number(node.dataset.imageStep||0);
-   node.classList.toggle("done",step<current);
-   node.classList.toggle("active",step===current);
-  });
+  const video=imageGenerationProgress.querySelector("video");
+  if(video&&video.paused){const playback=video.play();if(playback&&typeof playback.catch==="function")playback.catch(()=>{});}
  };
- const hideImageProgress=()=>{if(imageGenerationProgress){imageGenerationProgress.hidden=true;imageGenerationProgress.classList.remove("is-busy")}};
+ const hideImageProgress=()=>{
+  if(!imageGenerationProgress)return;
+  imageGenerationProgress.hidden=true;
+  const video=imageGenerationProgress.querySelector("video");
+  if(video){video.pause();try{video.currentTime=0}catch{}}
+ };
  const setImageStatus=(text,isError=false)=>{if(!imageStatus)return;imageStatus.textContent=text;imageStatus.classList.toggle("error",isError)};
  const renderImageCard=item=>{
   const card=document.createElement("article");card.className="image-gallery-card";
