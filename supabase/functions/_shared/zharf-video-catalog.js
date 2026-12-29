@@ -22,7 +22,6 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "gemini-omni-flash-1-1-video-edit",
   "seedance-2-5-video-edit",
   "seedance-2-6-text-to-video-basic",
-  "seedance-2-6-edit-video-basic",
 ]);
 
 export const objectRecord = (value) =>
