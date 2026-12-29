@@ -193,17 +193,16 @@ test("Zharf 4xx responses preserve safe provider error codes and explain paid-on
 });
 
 
-test("Zharf V2V exposes only Grok and FLUX for new jobs while preserving retired Gemini history", () => {
+test("Zharf V2V exposes every live provider-declared edit model and rejects text-only Seedance 2.6 as V2V", () => {
   const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
-  assert.doesNotMatch(activeV2V, /gemini-omni-flash-1-1-video-edit/);
-  assert.match(catalogModule, /HISTORICAL_V2V_MODEL_IDS/);
-  assert.match(catalogModule, /gemini-omni-flash-1-1-video-edit/);
-  assert.match(catalogModule, /grok-imagine-video-edit/);
-  assert.match(catalogModule, /flux-video-edit/);
-  assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /gemini-omni-flash-1-1-video-edit/);
-  assert.doesNotMatch(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min:/);
-  assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: 1, max: 8 \}/);
-  assert.ok(catalogModule.includes('"flux-video-edit": { min: 1, max: 15 }'));
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+    assert.match(activeV2V, new RegExp(id));
+  }
+  assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
+  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
+  assert.doesNotMatch(catalogModule.slice(catalogModule.indexOf("export const ALLOWED_VIDEO_MODELS"), catalogModule.indexOf("export const objectRecord")), /seedance-2-6-edit-video-basic/);
+  assert.match(catalogModule, /"grok-imagine-video-edit": \{ min: null, max: 8 \}/);
+  assert.ok(catalogModule.includes('"flux-video-edit": { min: null, max: 15 }'));
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.match(api, /input_video_path/);
   assert.match(api, /validateVideoSelection\(found/);
@@ -221,10 +220,10 @@ test("V2V sends the user prompt unchanged and uses a separate payload contract p
   assert.match(api, /const providerPrompt = prompt;/);
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.doesNotMatch(api, /buildV2VProviderPrompt|MOTION REQUIREMENT|wheel rotation and motion blur/);
-  assert.ok(catalogModule.includes('modelId === "flux-video-edit"'));
-  assert.match(catalogModule, /video: videoUrl/);
+  assert.ok(catalogModule.includes('modelId !== "grok-imagine-video-edit"'));
   assert.match(catalogModule, /video: videoUrl/);
   assert.match(catalogModule, /video_url: videoUrl/);
+  assert.match(catalogModule, /Gemini, Seedance and FLUX declare the source field as "video"/);
   assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);
   assert.match(api, /includeAudio: modelSupportsAudio && model !== "flux-video-edit"/);
 });
