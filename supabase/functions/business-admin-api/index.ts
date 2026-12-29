@@ -109,7 +109,7 @@ Deno.serve(async (request: Request) => {
           video_job_count: videos.count || 0,
         },
         transactions: recent,
-        data_scope: "staging_or_current_project",
+        data_scope: "current_project",
       }, 200, cors.headers);
     }
 
@@ -142,14 +142,14 @@ Deno.serve(async (request: Request) => {
       if (!modelKey || !Number.isSafeInteger(price) || price <= 0 || reason.length < 5) {
         return fail("مدل، قیمت تومانی معتبر و دلیل حداقل پنج‌نویسه‌ای وارد کن.", 400, cors.headers);
       }
+      const audited = await audit("tariff_request_submission_attempted", null, {
+        model_key: modelKey, proposed_price_toman: price,
+      });
+      if (!audited) return fail("ثبت گزارش ممیزی انجام نشد؛ درخواست ثبت نشد.", 503, cors.headers);
       const { data, error } = await db.from("lokal_business_tariff_requests").insert({
         model_key: modelKey, proposed_price_toman: price, reason, submitted_by: user.id,
       }).select("id,model_key,proposed_price_toman,reason,status,created_at").single();
       if (error || !data) return fail("ثبت درخواست تغییر تعرفه انجام نشد.", 503, cors.headers);
-      const audited = await audit("tariff_request_submitted", data.id, {
-        model_key: modelKey, proposed_price_toman: price,
-      });
-      if (!audited) return fail("درخواست ثبت شد اما ثبت گزارش ممیزی کامل نشد؛ برای بررسی با مالک تماس بگیر.", 503, cors.headers);
       return json({ success: true, request: data, message: "درخواست برای بررسی مالک ثبت شد؛ تعرفهٔ فعال هنوز تغییر نکرده است." }, 201, cors.headers);
     }
 
@@ -161,15 +161,13 @@ Deno.serve(async (request: Request) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) || !decision) {
         return fail("درخواست یا تصمیم بررسی معتبر نیست.", 400, cors.headers);
       }
+      const audited = await audit("tariff_request_review_attempted", requestId, { decision, review_note: note });
+      if (!audited) return fail("ثبت گزارش ممیزی انجام نشد؛ وضعیت درخواست تغییر نکرد.", 503, cors.headers);
       const { data, error } = await db.from("lokal_business_tariff_requests").update({
         status: decision, reviewed_by: user.id, review_note: note, reviewed_at: new Date().toISOString(),
       }).eq("id", requestId).eq("status", "pending")
         .select("id,model_key,proposed_price_toman,status,reviewed_at").maybeSingle();
       if (error || !data) return fail("درخواست پیدا نشد یا قبلاً بررسی شده است.", 409, cors.headers);
-      const audited = await audit("tariff_request_" + decision, requestId, {
-        model_key: data.model_key, proposed_price_toman: data.proposed_price_toman, review_note: note,
-      });
-      if (!audited) return fail("تصمیم ثبت شد اما گزارش ممیزی کامل نشد؛ وضعیت را دوباره بررسی کن.", 503, cors.headers);
       return json({ success: true, request: data, message: "تصمیم مالک ثبت شد. تغییر قیمت فعال نیازمند انتشار جداگانه است." }, 200, cors.headers);
     }
 
