@@ -163,6 +163,7 @@ test("Zharf image generation and paid editing return immediately and retain reco
   assert.match(editStatusApi, /stale_submission_no_provider_job_id/);
   assert.match(editor, /stale_submission_no_provider_job_id/);
   assert.match(imageApi, /status:"submitting"/);
+  assert.match(html, /const maxAttempts=120/);
   assert.match(editApi, /runtime\.waitUntil\(task\)/);
   assert.match(editApi, /markEditUnknown\(db, jobId, requestId, "submission_transport_unknown"\)/);
   assert.match(editApi, /markEditUnknown\(db, jobId, requestId, "provider_submission_unknown"\)/);

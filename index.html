@@ -1111,7 +1111,7 @@ else{
   if(!jobId)return;
   if(imageButton)imageButton.disabled=true;
   setImageProgress(2,provider==="zharf"?"در حال دریافت وضعیت تولید از ژرف…":"موتور تصویر در حال پردازش درخواست است…");
-  const maxAttempts=75;
+  const maxAttempts=120; // Keep polling beyond the 180s stale-submission threshold so the UI can report the real terminal state.
   try{
    for(let attempt=0;attempt<maxAttempts;attempt++){
     const action=provider==="zharf"?"zharf_image_status":"image_status";
