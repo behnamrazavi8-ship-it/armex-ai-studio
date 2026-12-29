@@ -18,19 +18,17 @@ test("selected live video models are explicitly allow-listed and retain their in
 });
 
 test("only provider-declared video-to-video models are active; Seedance 2.6 text-only edit is not V2V", async () => {
-  for (const id of ["grok-imagine-video-edit", "flux-video-edit", "gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit"]) {
+  for (const id of ["grok-imagine-video-edit", "flux-video-edit", "gemini-omni-flash-1-1-video-edit"]) {
     assert.ok(catalogModule.includes(`"${id}"`), `missing active V2V model ${id}`);
   }
   assert.ok(catalogModule.includes("V2V_MODEL_IDS.has(id)"));
   const activeV2V = catalogModule.slice(catalogModule.indexOf("export const V2V_MODEL_IDS"), catalogModule.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
   assert.match(activeV2V, /gemini-omni-flash-1-1-video-edit/);
-  assert.match(activeV2V, /seedance-2-5-video-edit/);
   assert.match(catalogModule, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
-  assert.match(catalogModule, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
   assert.match(catalogModule, /sourceBounds\.min \?\? 1/);
   assert.ok(api.includes('const isV2V = modelType(model) === "v2v"'));
   const v2v = await readFile(new URL("../modules/video/zharf-v2v-studio.js", import.meta.url), "utf8");
-  assert.match(v2v, /"seedance-2-5-video-edit"/);
+  assert.doesNotMatch(v2v, /"seedance-2-5-video-edit"/);
   assert.doesNotMatch(v2v, /Seedance 2\.5 Video Edit is an upscaling model/);
 });
 
@@ -223,10 +221,9 @@ test("V2V sends the user prompt unchanged and uses a separate payload contract p
   assert.match(api, /const providerPrompt = prompt;/);
   assert.match(api, /buildV2VProviderPayload\(/);
   assert.doesNotMatch(api, /buildV2VProviderPrompt|MOTION REQUIREMENT|wheel rotation and motion blur/);
-  assert.ok(catalogModule.includes('modelId !== "grok-imagine-video-edit"'));
-  assert.match(catalogModule, /video: videoUrl/);
   assert.match(catalogModule, /video_url: videoUrl/);
-  assert.match(catalogModule, /Gemini, Seedance and FLUX declare the source field as "video"/);
+  assert.doesNotMatch(catalogModule, /video: videoUrl/);
+  assert.match(catalogModule, /adapters require the source media under "video_url"/);
   assert.match(catalogModule, /providerResolutionPayload\(modelId, resolution, "v2v"\)/);
   assert.match(api, /includeAudio: modelSupportsAudio && model !== "flux-video-edit"/);
 });
