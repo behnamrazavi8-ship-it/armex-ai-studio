@@ -34,7 +34,7 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
           <div class="ie-preserve">راهنما: فقط تغییر موردنظر را بنویس و مشخص کن چه چیزهایی باید بدون تغییر بمانند.</div>
           <button class="btn ie-submit" id="ie-submit" type="button" disabled>در حال استعلام تعرفه…</button>
           <p class="ie-status" id="ie-status" role="status" aria-live="polite">برای شروع تا سه تصویر انتخاب کن.</p>
-          <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><div class="ie-progress-head"><b>روند ویرایش تصویر</b><small id="ie-progress-stage">مرحله ۱ از ۳</small></div><div class="ie-progress-steps"><span data-ie-step="1">۱ · بارگذاری امن</span><span data-ie-step="2">۲ · پردازش هوش مصنوعی</span><span data-ie-step="3">۳ · آماده‌سازی خروجی</span></div><div class="ie-progress-track"><i id="ie-progress-fill"></i></div><small class="ie-progress-note" id="ie-progress-note">در حال آماده‌سازی…</small></div>
+          <div class="ie-progress" id="ie-progress" hidden role="status" aria-live="polite"><video src="https://github.com/user-attachments/assets/c4695850-b11d-48bf-83b2-c5623c49517e" autoplay muted loop playsinline preload="auto" aria-hidden="true" style="display:block;width:100%;max-height:520px;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:12px"></video></div>
         </div>
         <div class="ie-result-panel">
           <div class="ie-label">۳. نتیجه و مقایسه</div>
@@ -118,18 +118,18 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
   const fileInput = $("ie-file"), sourcePreview = $("ie-source-preview"), promptInput = $("ie-prompt"), modelSelect = $("ie-model"), modelPrice = $("ie-model-price"), modelFootnote = $("ie-model-footnote");
   const submit = $("ie-submit"), status = $("ie-status"), quotaLabel = $("ie-quota-label");
   const progress = $("ie-progress"), progressStage = $("ie-progress-stage"), progressFill = $("ie-progress-fill"), progressNote = $("ie-progress-note");
-  const setProgress = (stage, note) => {
+  const setProgress = () => {
     if (!progress) return;
-    const current = Math.max(1, Math.min(3, Number(stage) || 1));
-    progress.hidden = false; progress.classList.toggle("is-busy", current < 3);
-    progressStage.textContent = "مرحله " + current.toLocaleString("fa-IR") + " از ۳";
-    progressNote.textContent = note || "در حال انجام…"; progressFill.style.width = (current * 33.333) + "%";
-    progress.querySelectorAll("[data-ie-step]").forEach((node) => {
-      const step = Number(node.dataset.ieStep || 0);
-      node.classList.toggle("done", step < current); node.classList.toggle("active", step === current);
-    });
+    progress.hidden = false;
+    const video = progress.querySelector("video");
+    if (video && video.paused) { const playback = video.play(); if (playback?.catch) playback.catch(() => {}); }
   };
-  const hideProgress = () => { if (progress) { progress.hidden = true; progress.classList.remove("is-busy"); } };
+  const hideProgress = () => {
+    if (!progress) return;
+    progress.hidden = true;
+    const video = progress.querySelector("video");
+    if (video) { video.pause(); try { video.currentTime = 0; } catch {} }
+  };
   const meter = $("ie-quota-meter"), comparison = $("ie-comparison"), actions = $("ie-result-actions");
   let selectedFiles = [], currentOutputUrl = "", currentOutputUrls = [], currentInputUrls = [], activeJob = false;
   let hasSession = false;
