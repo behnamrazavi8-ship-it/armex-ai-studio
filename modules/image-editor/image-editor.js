@@ -81,8 +81,9 @@ export function initImageEditor({ supabase, callArmexApi, apiBaseUrl, apiKey }) 
       #page-image-editor .ie-submit:disabled{opacity:.45;cursor:not-allowed}
       #page-image-editor .ie-status{font-size:10px;line-height:1.9;color:#9bb9c1;min-height:24px;margin:10px 0 0}
       #page-image-editor .ie-progress{margin-top:12px;padding:13px;border:1px solid #28536a;border-radius:13px;background:linear-gradient(135deg,#10242e,#0b1720)}
-      #page-image-editor .ie-progress .lokal-processing-frame{width:100%;aspect-ratio:16/9;min-height:180px;overflow:hidden;border-radius:9px;background:#05090d}
-      #page-image-editor .ie-progress .lokal-processing-frame video{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+      #page-image-editor .ie-progress .lokal-processing-frame{width:100%;height:min(68vh,680px);min-height:320px;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 50% 42%,#d8b3bf 0%,#b9a9b8 48%,#24333d 100%)}
+      #page-image-editor .ie-progress .lokal-processing-frame video{display:block;width:100%;height:100%;object-fit:contain;object-position:center;background:transparent}
+      @media(min-width:900px){#page-image-editor .ie-progress .lokal-processing-frame{height:min(72vh,720px);max-width:900px;margin-inline:auto}}
       #page-image-editor .ie-progress .lokal-processing-track{height:6px;margin-top:9px;border-radius:99px;background:#1a3039;overflow:hidden}
       #page-image-editor .ie-progress .lokal-processing-track i{display:block;width:38%;height:100%;border-radius:99px;background:linear-gradient(90deg,#29d9ad,#48b7f2,#f0c98c);animation:ie-clip-progress 1.25s ease-in-out infinite}
       @keyframes ie-clip-progress{0%{transform:translateX(0)}100%{transform:translateX(265%)}}
