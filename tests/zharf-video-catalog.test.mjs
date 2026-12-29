@@ -141,7 +141,6 @@ test("only previously audited FLUX and Grok V2V adapters use the 1.8x supplier-c
   assert.equal(providerCostForModel("flux-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("grok-imagine-video-edit", pricing, 4), 8);
   assert.equal(providerCostForModel("gemini-omni-flash-1-1-video-edit", pricing, 4), 4);
-  assert.equal(providerCostForModel("seedance-2-5-video-edit", pricing, 4), 4);
   assert.equal(providerCostForModel("wan-3-0-text-to-video", pricing, 4), 4);
   assert.equal(providerCostForModel("kling-v4-flash-text-to-video", pricing, 4), 4);
 });
@@ -167,10 +166,9 @@ test("public catalog publishes only available models and adds the configured mar
   assert.equal(result.models[0].available, true);
 });
 
-test("Gemini Omni and Seedance 2.5 V2V are active only with provider-declared video input", () => {
+test("Gemini Omni, Grok and FLUX V2V use the required video_url source field; Seedance 2.5 Edit is retired", () => {
   const gemini = "gemini-omni-flash-1-1-video-edit";
-  const seedance = "seedance-2-5-video-edit";
-  for (const id of [gemini, seedance, "grok-imagine-video-edit", "flux-video-edit"]) {
+  for (const id of [gemini, "grok-imagine-video-edit", "flux-video-edit"]) {
     assert.equal(modelType(id), "v2v");
     assert.equal(ALLOWED_VIDEO_MODELS.has(id), true);
     assert.equal(V2V_MODEL_IDS.has(id), true);
@@ -178,10 +176,12 @@ test("Gemini Omni and Seedance 2.5 V2V are active only with provider-declared vi
   }
   assert.deepEqual(buildV2VProviderPayload({
     modelId: gemini, prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
-  }), { model: gemini, prompt: "Edit the source video", video: "https://storage.example/source.mp4", resolution: "720p" });
+  }), { model: gemini, prompt: "Edit the source video", video_url: "https://storage.example/source.mp4", resolution: "720p" });
   assert.deepEqual(buildV2VProviderPayload({
-    modelId: seedance, prompt: "Remove the sign", videoUrl: "https://storage.example/source.mp4", resolution: "1080p", audio: false, includeAudio: true,
-  }), { model: seedance, prompt: "Remove the sign", video: "https://storage.example/source.mp4", resolution: "1080p", audio: false });
+    modelId: "flux-video-edit", prompt: "Remove the sign", videoUrl: "https://storage.example/source.mp4", resolution: "720p", audio: false, includeAudio: true,
+  }), { model: "flux-video-edit", prompt: "Remove the sign", video_url: "https://storage.example/source.mp4", audio: false });
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-5-video-edit"), false);
+  assert.equal(V2V_MODEL_IDS.has("seedance-2-5-video-edit"), false);
   assert.deepEqual(buildV2VProviderPayload({
     modelId: "grok-imagine-video-edit", prompt: "Edit the source video", videoUrl: "https://storage.example/source.mp4", resolution: "720p",
   }), { model: "grok-imagine-video-edit", prompt: "Edit the source video", video_url: "https://storage.example/source.mp4", resolution: "720p" });
@@ -190,28 +190,11 @@ test("Gemini Omni and Seedance 2.5 V2V are active only with provider-declared vi
   assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-6-text-to-video-basic"), true);
 });
 
-test("V2V source-duration contracts honor Gemini and Seedance input limits", () => {
+test("V2V source-duration contracts honor Gemini input limits", () => {
   assert.deepEqual(durationBoundsForModel("gemini-omni-flash-1-1-video-edit"), {
     min: 1, max: 10, values: [], source: "verified_v2v_source_duration",
   });
-  assert.deepEqual(durationBoundsForModel("seedance-2-5-video-edit"), {
-    min: 4, max: 30, values: [], source: "verified_v2v_source_duration",
-  });
-  const seedance = normalizeVideoCatalog(fixture({ data: [{
-    id: "seedance-2-5-video-edit", available: true, operations: ["video-to-video"],
-    params: { resolution: { values: ["480p", "720p", "1080p"] }, audio: { values: [true, false] } },
-    pricing: { media_unit: "second", per_unit: "83.3232", media_price_by_resolution: [
-      { resolution: "480p", per_second_zharf: "35.4073" },
-      { resolution: "720p", per_second_zharf: "83.3232" },
-      { resolution: "1080p", per_second_zharf: "200.5984" },
-    ] },
-  }] }));
-  const publicModel = buildPublicVideoCatalog(seedance).models[0];
-  assert.equal(publicModel.source_duration_min_seconds, 4);
-  assert.equal(publicModel.source_duration_max_seconds, 30);
-  assert.deepEqual(publicModel.resolutions, ["480p", "720p", "1080p"]);
-  assert.equal(publicModel.resolution_rates.find(x => x.resolution === "480p").prices_by_duration.find(x => x.duration_seconds === 4).price_toman, 151630);
-  assert.equal(publicModel.resolution_rates.find(x => x.resolution === "720p").prices_by_duration.find(x => x.duration_seconds === 30).price_toman, 2509696);
+  assert.equal(ALLOWED_VIDEO_MODELS.has("seedance-2-5-video-edit"), false);
 });
 test("Seedance 2.6 Text-to-Video exposes only its declared durations, resolutions and audio option", () => {
   const id = "seedance-2-6-text-to-video-basic";
