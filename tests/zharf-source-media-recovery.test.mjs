@@ -127,14 +127,13 @@ test("V2V provider payload uses only active models' documented source-video fiel
   const catalog = await readFile(new URL("supabase/functions/_shared/zharf-video-catalog.js", root), "utf8");
   assert.match(api, /buildV2VProviderPayload\(/);
   const activeV2V = catalog.slice(catalog.indexOf("export const V2V_MODEL_IDS"), catalog.indexOf("export const HISTORICAL_V2V_MODEL_IDS"));
-  for (const id of ["gemini-omni-flash-1-1-video-edit", "seedance-2-5-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
+  for (const id of ["gemini-omni-flash-1-1-video-edit", "grok-imagine-video-edit", "flux-video-edit"]) {
     assert.ok(activeV2V.includes(`"${id}"`));
   }
-  assert.ok(catalog.includes('modelId !== "grok-imagine-video-edit"'));
-  assert.match(catalog, /video: videoUrl/);
+  assert.doesNotMatch(activeV2V, /seedance-2-5-video-edit/);
   assert.match(catalog, /video_url: videoUrl/);
+  assert.doesNotMatch(catalog, /video: videoUrl/);
   assert.match(catalog, /"gemini-omni-flash-1-1-video-edit": \{ min: null, max: 10 \}/);
-  assert.match(catalog, /"seedance-2-5-video-edit": \{ min: 4, max: 30 \}/);
   assert.match(api, /const providerPrompt = prompt;/);
 });
 
