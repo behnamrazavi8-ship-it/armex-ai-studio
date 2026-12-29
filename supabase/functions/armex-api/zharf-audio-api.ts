@@ -58,10 +58,13 @@ const asStrings = (value: unknown): string[] => {
 // Keep model selection aligned with the public catalog; generic audio-input chat models are not STT jobs.
 const taskMatches = (row: Row, task: Task) => {
   const text = [row.id, row.name, row.description, ...asStrings(row.operations)].join(" ").toLowerCase();
-  if (task === "tts") return /text.?to.?speech|speech.?synthesis|\btts\b|seed audio/.test(text);
+  const speechModel = /text.?to.?speech|speech.?synthesis|\btts\b|synthesize|seed.?audio/.test(text);
+  const effectModel = /sound.?effect|text.?to.?audio|audio.?effect|mmaudio/.test(text);
+  const voiceChanger = /voice.?changer/.test(text);
+  if (task === "tts") return speechModel;
   if (task === "stt") return /speech.?to.?text|transcri|automatic.?speech|\bstt\b|\basr\b|whisper|parakeet/.test(text);
-  if (task === "music") return /music/.test(text) && !/text.?to.?speech|speech.?synthesis/.test(text);
-  return /sound.?effect|text.?to.?audio|audio.?generation|mmaudio/.test(text);
+  if (task === "music") return /music/.test(text) && !speechModel && !effectModel && !voiceChanger;
+  return effectModel || (/audio.?generation/.test(text) && !speechModel && !voiceChanger && !/music/.test(text));
 };
 async function getCatalog() {
   const response = await fetch(BASE + "/models", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
