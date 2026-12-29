@@ -791,7 +791,8 @@ export async function handleZharfVideoApi(
     ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
     ...(resolution ? { resolution } : {}),
     ...(isI2V ? { attachment_id: attachmentId } : {}),
-    ...(isV2V ? { input_video_path: inputVideoPath, ...(modelSupportsAudio ? { audio } : {}) } : {}),
+    ...(isV2V ? { input_video_path: inputVideoPath } : {}),
+    ...(modelSupportsAudio ? { audio } : {}),
   };
   const { data: reserved, error: reserveError } = await db.rpc("armex_reserve_zharf_video_job", {
     p_user_id: userId, p_request_id: requestId, p_model: model, p_prompt: prompt,
@@ -831,6 +832,7 @@ export async function handleZharfVideoApi(
           // The shared model request contract preserves fixed-resolution provider behavior.
           ...providerResolutionPayload(model, resolution, isT2V ? "t2v" : "i2v"),
           ...(isI2V ? { image_url: imageUrl } : {}),
+          ...(modelSupportsAudio ? { audio } : {}),
         }),
       signal: AbortSignal.timeout(30000),
     });
