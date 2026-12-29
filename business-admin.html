@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>مدیریت تجاری | LOKAL AI</title>
+<style>
+:root{color-scheme:dark;--bg:#090807;--panel:rgba(25,20,15,.68);--line:rgba(190,145,78,.25);--text:#f4eee5;--muted:#b6a895;--gold:#e4bd79;--bronze:#a8753f;--blue:#d6b77f;--red:#e58b91;--green:#9dc9a7}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 12% 0%,rgba(153,104,48,.23) 0,transparent 36%),radial-gradient(ellipse at 88% 18%,rgba(216,171,101,.12) 0,transparent 32%),radial-gradient(ellipse at 50% 100%,rgba(111,72,35,.14) 0,transparent 42%),linear-gradient(145deg,#080706 0%,#100d0a 52%,#090807 100%);background-attachment:fixed;color:var(--text);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+main{width:min(1180px,calc(100% - 28px));margin:28px auto 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.brand{font-weight:800;letter-spacing:1px;color:#e8c68f;text-shadow:0 0 22px rgba(224,176,103,.28)}
+.sub{color:var(--muted);font-size:12px;margin-top:6px}
+.panel{background:linear-gradient(135deg,rgba(39,30,21,.76),rgba(17,14,11,.72));border:1px solid rgba(193,148,83,.27);border-radius:20px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,230,190,.055),0 0 28px rgba(178,124,57,.055);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);margin:14px 0}
+.login{max-width:440px;margin:9vh auto}
+.field{display:grid;gap:7px;margin:13px 0}
+.field label{font-size:12px;color:#c9b89f}
+input,textarea,select{width:100%;border:1px solid rgba(177,137,83,.34);background:rgba(10,9,7,.72);color:var(--text);border-radius:12px;padding:12px;font:inherit;outline:none;box-shadow:inset 0 2px 8px rgba(0,0,0,.24);transition:border-color .2s,box-shadow .2s}
+input:focus,textarea:focus,select:focus{border-color:rgba(226,184,113,.75);box-shadow:0 0 0 3px rgba(205,157,86,.12),0 0 20px rgba(205,157,86,.08)}
+textarea{min-height:82px;resize:vertical}
+button{border:1px solid rgba(235,197,132,.62);background:linear-gradient(125deg,#d9b477 0%,#a97842 55%,#79532f 100%);color:#171009;padding:11px 17px;border-radius:12px;font-weight:800;cursor:pointer;box-shadow:0 6px 20px rgba(153,102,43,.2),inset 0 1px 0 rgba(255,245,220,.38);transition:transform .18s,filter .18s,box-shadow .18s}
+button:hover:not(:disabled){filter:brightness(1.09);transform:translateY(-1px);box-shadow:0 9px 24px rgba(172,119,53,.25),inset 0 1px 0 rgba(255,245,220,.42)}
+button.secondary{background:linear-gradient(135deg,rgba(71,54,34,.72),rgba(29,23,17,.8));color:#ead9bd;border-color:rgba(180,139,82,.35);box-shadow:inset 0 1px 0 rgba(255,235,205,.05)}
+button.danger{background:linear-gradient(135deg,#49252a,#2a1718);border-color:#875057;color:#ffd9dd}
+button:disabled{opacity:.55;cursor:wait}
+.muted{color:var(--muted)}.error{color:#ffc0c5}.success{color:var(--green)}.hidden{display:none!important}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.stat{padding:16px;border:1px solid rgba(183,139,78,.24);border-radius:16px;background:linear-gradient(145deg,rgba(52,39,25,.62),rgba(18,15,11,.72));box-shadow:inset 0 1px 0 rgba(255,230,190,.045),0 8px 24px rgba(0,0,0,.2);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.stat span{display:block;color:#b9a991;font-size:12px}
+.stat strong{display:block;font-size:25px;margin-top:10px;color:#e8c486;text-shadow:0 0 18px rgba(221,173,99,.2);font-variant-numeric:tabular-nums}
+.section-title{font-size:17px;margin:0 0 14px;color:#f0dfc4}
+.grid-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px}
+th,td{text-align:right;padding:11px 9px;border-bottom:1px solid rgba(177,137,83,.17);white-space:nowrap}
+th{color:#c3ad8c;font-weight:600;background:rgba(190,145,78,.055)}
+.price-list{display:grid;gap:8px}
+.price-row{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid rgba(179,137,80,.2);border-radius:12px;background:rgba(12,10,8,.35);font-size:12px}
+.price-row b{color:#e5c181;white-space:nowrap}
+.request{border:1px solid rgba(179,137,80,.23);border-radius:14px;padding:13px;margin:8px 0;background:rgba(12,10,8,.34)}
+.request-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pill{display:inline-block;border:1px solid rgba(197,157,98,.38);border-radius:99px;padding:4px 9px;color:#e3c99e;background:rgba(183,133,66,.09)}
+.note{font-size:12px;line-height:1.9;color:#b9aa96}
+.status{font-size:12px;min-height:20px;margin-top:12px}
+a{transition:color .2s}a:hover{color:#f1d29a!important}
+@media(max-width:850px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-two{grid-template-columns:1fr}.top{align-items:flex-start}}
+@media(max-width:480px){main{width:calc(100% - 18px);margin-top:16px}.panel{padding:14px;border-radius:16px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:21px}}
+
+/* Contrast pass: distinct surfaces and accents without changing layout or behavior */
+:root{
+ --bg:#07090d;--panel:rgba(18,20,25,.82);--line:rgba(205,164,103,.30);
+ --text:#f7f1e8;--muted:#b7b2aa;--gold:#f2ca82;--bronze:#bd8750;
+ --blue:#83c7df;--red:#ef9297;--green:#9bd4ad;
+}
+body{
+ background:
+  radial-gradient(ellipse at 8% 4%,rgba(190,126,56,.20),transparent 30%),
+  radial-gradient(ellipse at 94% 24%,rgba(54,116,145,.17),transparent 34%),
+  radial-gradient(ellipse at 50% 100%,rgba(119,78,43,.16),transparent 42%),
+  linear-gradient(145deg,#06080b 0%,#101116 48%,#08090c 100%);
+}
+.panel{
+ position:relative;
+ background:linear-gradient(145deg,rgba(34,31,29,.92),rgba(15,18,23,.91) 58%,rgba(20,18,16,.90));
+ border-color:rgba(195,153,95,.32);
+ box-shadow:0 18px 48px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,239,213,.09),inset 0 -1px 0 rgba(255,255,255,.025);
+}
+#dashboard > .panel:first-child{
+ background:linear-gradient(112deg,rgba(24,37,43,.96),rgba(26,27,31,.94) 56%,rgba(58,39,23,.94));
+ border-color:rgba(115,177,188,.42);
+ box-shadow:0 16px 42px rgba(0,0,0,.42),inset 4px 0 0 rgba(107,185,196,.65);
+}
+#dashboard > .panel:first-child h1{color:#f4d49b}
+.stats .stat{
+ min-height:112px;
+ position:relative;overflow:hidden;
+ background:linear-gradient(145deg,rgba(29,34,39,.96),rgba(16,19,23,.94));
+ border-color:rgba(133,151,157,.27);
+ box-shadow:0 10px 26px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.stats .stat::after{
+ content:"";position:absolute;inset:0 auto 0 0;width:4px;
+ background:var(--stat-accent,#d5aa68);opacity:.9;
+}
+.stats .stat:nth-child(1){--stat-accent:#d9aa62;background:linear-gradient(145deg,rgba(67,48,27,.88),rgba(22,20,18,.96));}
+.stats .stat:nth-child(2){--stat-accent:#72bfd0;background:linear-gradient(145deg,rgba(24,57,65,.82),rgba(16,22,26,.96));}
+.stats .stat:nth-child(3){--stat-accent:#a99add;background:linear-gradient(145deg,rgba(48,39,69,.82),rgba(19,19,27,.96));}
+.stats .stat:nth-child(4){--stat-accent:#d58d70;background:linear-gradient(145deg,rgba(67,39,32,.84),rgba(23,19,19,.96));}
+.stats .stat:nth-child(5){--stat-accent:#82bd91;background:linear-gradient(145deg,rgba(31,59,43,.84),rgba(17,23,20,.96));}
+.stat span{color:#d1cbc1}
+.stat strong{color:var(--stat-accent,#f0c77e);text-shadow:0 0 18px color-mix(in srgb,var(--stat-accent,#f0c77e) 35%,transparent)}
+#transactions{background:rgba(10,17,21,.38)}
+th{background:linear-gradient(90deg,rgba(49,70,75,.48),rgba(88,63,37,.38));color:#f0d7a8}
+td{border-bottom-color:rgba(130,166,167,.16)}
+.grid-two > .panel:first-child{
+ background:linear-gradient(145deg,rgba(25,43,47,.91),rgba(15,21,24,.94));
+ border-color:rgba(104,174,177,.34);
+}
+.grid-two > .panel:last-child{
+ background:linear-gradient(145deg,rgba(52,39,27,.92),rgba(24,20,17,.95));
+ border-color:rgba(211,164,94,.38);
+}
+.grid-two .section-title{color:#f3d49e}
+#prices .price-row{
+ background:linear-gradient(100deg,rgba(39,59,59,.58),rgba(16,22,24,.76));
+ border-color:rgba(105,174,169,.25);
+}
+#prices .price-row b{color:#a9dfca}
+#requests .request,#audit .request{
+ background:linear-gradient(120deg,rgba(61,46,31,.55),rgba(18,19,21,.72));
+ border-color:rgba(198,154,91,.30);
+}
+input,textarea,select{
+ background:linear-gradient(135deg,rgba(9,17,20,.94),rgba(18,17,16,.96));
+ border-color:rgba(112,174,181,.38);
+}
+input:focus,textarea:focus,select:focus{
+ border-color:rgba(124,204,211,.82);
+ box-shadow:0 0 0 3px rgba(91,177,187,.16),0 0 20px rgba(91,177,187,.10);
+}
+button:not(.secondary):not(.danger){
+ background:linear-gradient(120deg,#f0d39a 0%,#c18a4d 52%,#8d5b32 100%);
+}
+button.secondary{
+ background:linear-gradient(125deg,rgba(42,72,78,.92),rgba(23,34,39,.96));
+ border-color:rgba(116,187,195,.48);color:#d9f1ef;
+}
+button.danger{
+ background:linear-gradient(125deg,#73343b,#351d22);
+ border-color:#a65b65;color:#ffe1e3;
+}
+.pill{background:rgba(83,111,102,.20);border-color:rgba(133,191,164,.42);color:#bce4ce}
+@media(max-width:480px){
+ .stats .stat{min-height:108px}
+ .panel{box-shadow:0 12px 30px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07)}
+}
+
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div><div class="brand">LOKAL AI · BUSINESS CONTROL</div><div class="sub">پنل مدیریت تجاری با دسترسی محدود و ثبت رویدادها</div></div><div class="toolbar"><a href="/" style="color:var(--blue);font-size:12px;text-decoration:none">بازگشت به برنامه</a><button id="signout" class="secondary hidden">خروج</button></div></header>
+<section id="login" class="panel login">
+<h1 style="font-size:20px;margin-top:0">ورود مدیر تجاری</h1>
+<p class="note">این نسخهٔ آزمایشی به حساب Staging متصل است. ورود با حساب محیط آزمایشی انجام می‌شود و به نشست یا داده‌های Production دست نمی‌زند.</p>
+<div class="field"><label for="email">ایمیل حساب آزمایشی</label><input id="email" type="email" autocomplete="username" required></div>
+<div class="field"><label for="password">رمز عبور</label><input id="password" type="password" autocomplete="current-password" required></div>
+<button id="login-btn" style="width:100%">ورود با ایمیل و رمز</button><button id="google-login" class="secondary" style="width:100%;margin-top:10px">ورود با حساب Google</button><div id="login-status" class="status"></div>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel"><div class="toolbar" style="justify-content:space-between"><div><h1 style="font-size:20px;margin:0">داشبورد مدیریت</h1><div id="role-label" class="sub"></div></div><button id="refresh" class="secondary">به‌روزرسانی اطلاعات</button></div><div id="dashboard-status" class="status"></div></div>
+<div class="stats" id="stats">
+<div class="stat"><span>پروفایل‌های ثبت‌شده</span><strong id="s-users">—</strong></div>
+<div class="stat"><span>سفارش‌های پرداخت</span><strong id="s-transactions">—</strong></div>
+<div class="stat"><span>مصرف Smart Chat</span><strong id="s-chat">—</strong></div>
+<div class="stat"><span>درخواست‌های تصویر</span><strong id="s-images">—</strong></div>
+<div class="stat"><span>درخواست‌های ویدئو</span><strong id="s-videos">—</strong></div>
+</div>
+<div class="panel"><h2 class="section-title">تراکنش‌ها و سفارش‌های پرداخت</h2><p class="note">نمایش مبلغ پرداخت و وضعیت سفارش؛ هیچ موجودی، اعتبار قدیمی، هزینهٔ تأمین مدل یا حاشیهٔ سودی در این پنل ارائه نمی‌شود.</p><div class="table-wrap"><table><thead><tr><th>شناسه</th><th>کاربر</th><th>مبلغ</th><th>ارز</th><th>درگاه/روش</th><th>وضعیت</th><th>تاریخ</th></tr></thead><tbody id="transactions"><tr><td colspan="7" class="muted">در حال دریافت…</td></tr></tbody></table></div></div>
+<div class="grid-two">
+<section class="panel"><h2 class="section-title">تعرفه‌های فعال</h2><p class="note">قیمت‌های عمومی و نهایی نمایش داده می‌شوند. جزئیات هزینهٔ تأمین مدل‌ها در دسترس مدیر تجاری نیست.</p><div id="prices" class="price-list"><div class="muted">در حال دریافت تعرفه‌ها…</div></div></section>
+<section class="panel"><h2 class="section-title">پیشنهاد تغییر تعرفه</h2><p class="note">مدیر تجاری فقط پیشنهاد ثبت می‌کند. هیچ تغییری بدون بررسی و تأیید مالک روی قیمت فعال اعمال نمی‌شود.</p>
+<div class="field"><label for="model">مدل</label><select id="model"><option value="">در حال دریافت فهرست مدل‌ها…</option></select></div>
+<div class="field"><label for="price">قیمت پیشنهادی (تومان)</label><input id="price" type="number" min="1" step="1" inputmode="numeric" placeholder="مثلاً 25000"></div>
+<div class="field"><label for="reason">دلیل پیشنهاد</label><textarea id="reason" maxlength="1200" placeholder="دلیل و توضیح تغییر قیمت…"></textarea></div>
+<button id="submit-request">ارسال برای تأیید مالک</button><div id="request-status" class="status"></div>
+</section></div>
+<div class="grid-two">
+<section class="panel"><h2 class="section-title">درخواست‌های تغییر تعرفه</h2><div id="requests" class="muted">در حال دریافت…</div></section>
+<section id="audit-panel" class="panel hidden"><h2 class="section-title">گزارش رویدادهای مدیریتی</h2><div id="audit" class="muted">در حال دریافت…</div></section>
+</div>
+</section>
+</main>
+<script src="./lokal-config.js"></script>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const cfg=window.LOKAL_CONFIG||{};
+const isProduction=["lokal-ai.net","www.lokal-ai.net"].includes(location.hostname);
+const login=document.getElementById("login"),dashboard=document.getElementById("dashboard");
+const loginStatus=document.getElementById("login-status"),dashboardStatus=document.getElementById("dashboard-status");
+const $=id=>document.getElementById(id);
+let supabase=null,session=null,role="business_admin";
+if(!isProduction&&cfg.promptWorkshopSupabaseUrl&&cfg.promptWorkshopSupabaseAnonKey){supabase=createClient(cfg.promptWorkshopSupabaseUrl,cfg.promptWorkshopSupabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});}
+async function resumeGoogleSession(){if(!supabase||isProduction)return;try{const {data,error}=await supabase.auth.getSession();if(error)throw error;if(!data.session)return;session=data.session;await api("overview");login.classList.add("hidden");dashboard.classList.remove("hidden");$("signout").classList.remove("hidden");await loadPrices();await loadDashboard();}catch(e){setStatus(loginStatus,e.message||"تأیید نشست Google ناموفق بود.",true);if(supabase)await supabase.auth.signOut().catch(()=>{});}}
+const fmt=n=>Number(n||0).toLocaleString("fa-IR");
+const date=v=>v?new Date(v).toLocaleString("fa-IR"):"—";
+const statusLabel=v=>({paid:"پرداخت‌شده",approved:"تأییدشده",pending:"در انتظار بررسی",failed:"ناموفق",cancelled:"لغوشده",refunded:"بازپرداخت‌شده",rejected:"ردشده"}[v]||String(v||"—"));
+const setStatus=(node,message,error=false)=>{node.textContent=message;node.className="status "+(error?"error":"success")};
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function api(action,method="GET",payload=null){
+ const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)throw new Error("نشست آزمایشی در دسترس نیست؛ دوباره وارد شو.");
+ const url=cfg.promptWorkshopSupabaseUrl+"/functions/v1/business-admin-api"+(method==="GET"?"?action="+encodeURIComponent(action):"");
+ const response=await fetch(url,{method,headers:{apikey:cfg.promptWorkshopSupabaseAnonKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:method==="POST"?JSON.stringify({action,...payload}):undefined,cache:"no-store"});
+ const result=await response.json().catch(()=>({}));if(!response.ok||result.success!==true)throw new Error(result.error||"درخواست مدیریتی ناموفق بود.");return result;
+}
+async function loadPrices(){
+ const container=$("prices"),select=$("model");container.textContent="";select.innerHTML='<option value="">انتخاب مدل…</option>';
+ const entries=[];
+ for(const endpoint of ["/api/image-pricing","/api/video-pricing"]){
+  try{const response=await fetch(endpoint,{cache:"no-store"});const data=await response.json();if(!response.ok||data.success!==true)continue;
+   if(endpoint.includes("image"))for(const p of data.prices||[]){entries.push({key:p.model,label:p.name||p.model,price:p.price_toman,available:p.available===true});}
+   else for(const m of data.models||[]){const rates=[];for(const q of m.durations||[])rates.push(q);for(const r of m.resolution_rates||[])for(const q of r.prices_by_duration||[])rates.push(q);const vals=rates.map(x=>Number(x.price_toman)).filter(x=>Number.isFinite(x)&&x>0);entries.push({key:m.id||m.model,label:m.name||m.model,price:vals.length?Math.min(...vals):null,available:vals.length>0});}
+  }catch{}
+ }
+ for(const p of entries){const row=document.createElement("div");row.className="price-row";const name=document.createElement("span");name.textContent=p.label;const price=document.createElement("b");price.textContent=p.available?fmt(p.price)+" تومان":"فعلاً در دسترس نیست";row.append(name,price);container.append(row);if(p.key){const opt=document.createElement("option");opt.value=p.key;opt.textContent=p.label;select.append(opt);}}
+ if(!entries.length)container.textContent="تعرفهٔ زنده فعلاً در دسترس نیست.";
+}
+async function loadDashboard(){
+ setStatus(dashboardStatus,"در حال دریافت اطلاعات…");
+ const [overview,requests]=await Promise.all([api("overview"),api("tariff_requests")]);
+ const s=overview.stats||{};$("s-users").textContent=fmt(s.profile_count);$("s-transactions").textContent=fmt(s.transaction_count);$("s-chat").textContent=fmt(s.chat_usage_count);$("s-images").textContent=fmt(s.image_job_count);$("s-videos").textContent=fmt(s.video_job_count);
+ role=overview.role||role;$("role-label").textContent=role==="owner"?"دسترسی مالک":"دسترسی مدیر تجاری";
+ const tbody=$("transactions");tbody.innerHTML="";for(const t of overview.transactions||[]){const tr=document.createElement("tr");const amount=t.amount_toman!==null?fmt(t.amount_toman)+" تومان":fmt(t.amount)+" "+String(t.currency||"");const vals=[String(t.id||"").slice(0,8),String(t.user_id||"").slice(0,8),amount,t.currency||"—",t.provider||"—",statusLabel(t.status),date(t.created_at)];for(const v of vals){const td=document.createElement("td");td.textContent=v;tr.append(td);}tbody.append(tr);}
+ if(!tbody.children.length)tbody.innerHTML='<tr><td colspan="7" class="muted">در این محیط آزمایشی تراکنشی ثبت نشده است.</td></tr>';
+ renderRequests(requests.requests||[]);
+ if(role==="owner"){$("audit-panel").classList.remove("hidden");const a=await api("audit");$("audit").innerHTML=(a.events||[]).map(e=>'<div class="request"><div class="request-head"><b>'+esc(e.action)+'</b><span class="pill">'+esc(e.actor_role)+'</span></div><div class="note">'+esc(date(e.created_at))+'</div></div>').join("")||"رویدادی ثبت نشده است.";}
+ setStatus(dashboardStatus,"اطلاعات از Staging دریافت شد.");
+}
+function renderRequests(items){const root=$("requests");root.innerHTML="";if(!items.length){root.textContent="هنوز درخواستی ثبت نشده است.";return;}for(const r of items){const card=document.createElement("div");card.className="request";const head=document.createElement("div");head.className="request-head";const title=document.createElement("b");title.textContent=r.model_key;const badge=document.createElement("span");badge.className="pill";badge.textContent=statusLabel(r.status);head.append(title,badge);const details=document.createElement("div");details.className="note";details.textContent=fmt(r.proposed_price_toman)+" تومان · "+r.reason;card.append(head,details);if(role==="owner"&&r.status==="pending"){const actions=document.createElement("div");actions.className="actions";for(const [label,decision,cls] of [["تأیید پیشنهاد","approve",""],["رد پیشنهاد","reject","danger"]]){const btn=document.createElement("button");btn.className=cls||"secondary";btn.textContent=label;btn.addEventListener("click",async()=>{btn.disabled=true;try{await api("review_tariff_request","POST",{request_id:r.id,decision});await loadDashboard();}catch(e){setStatus(dashboardStatus,e.message,true);}finally{btn.disabled=false;}});actions.append(btn);}card.append(actions);}root.append(card);}}
+$("login-btn").addEventListener("click",async()=>{if(isProduction){setStatus(loginStatus,"نسخهٔ آزمایشی پنل فقط در Preview فعال است.",true);return;}if(!cfg.promptWorkshopSupabaseUrl||!cfg.promptWorkshopSupabaseAnonKey){setStatus(loginStatus,"تنظیمات اتصال Staging موجود نیست.",true);return;}const email=$("email").value.trim(),password=$("password").value;if(!email||!password){setStatus(loginStatus,"ایمیل و رمز عبور را وارد کن.",true);return;}$("login-btn").disabled=true;try{if(!supabase)supabase=createClient(cfg.promptWorkshopSupabaseUrl,cfg.promptWorkshopSupabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;session=data.session;const check=await api("overview");login.classList.add("hidden");dashboard.classList.remove("hidden");$("signout").classList.remove("hidden");await loadPrices();await loadDashboard();}catch(e){setStatus(loginStatus,e.message||"ورود ناموفق بود.",true);if(supabase)await supabase.auth.signOut().catch(()=>{});}finally{$("login-btn").disabled=false;}});
+$("google-login").addEventListener("click",async()=>{if(isProduction){setStatus(loginStatus,"این نسخهٔ پنل فقط در Preview فعال است.",true);return;}if(!supabase){setStatus(loginStatus,"تنظیمات اتصال Staging موجود نیست.",true);return;}const button=$("google-login");button.disabled=true;setStatus(loginStatus,"در حال انتقال به ورود امن Google…");try{const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:"select_account"}}});if(error)throw error;}catch(e){setStatus(loginStatus,e.message||"شروع ورود Google ناموفق بود.",true);button.disabled=false;}});
+$("refresh").addEventListener("click",async()=>{try{await loadDashboard();await loadPrices();}catch(e){setStatus(dashboardStatus,e.message,true);}});
+$("submit-request").addEventListener("click",async()=>{const model_key=$("model").value,proposed_price_toman=Number($("price").value),reason=$("reason").value.trim();if(!model_key||!Number.isSafeInteger(proposed_price_toman)||proposed_price_toman<=0||reason.length<5){setStatus($("request-status"),"مدل، قیمت معتبر و دلیل کافی را وارد کن.",true);return;}const button=$("submit-request");button.disabled=true;try{await api("submit_tariff_request","POST",{model_key,proposed_price_toman,reason});$("price").value="";$("reason").value="";setStatus($("request-status"),"پیشنهاد ثبت شد؛ قیمت فعال تغییر نکرده است.");await loadDashboard();}catch(e){setStatus($("request-status"),e.message,true);}finally{button.disabled=false;}});
+$("signout").addEventListener("click",async()=>{if(supabase)await supabase.auth.signOut();location.reload();});
+if(isProduction){setStatus(loginStatus,"این نسخهٔ پنل هنوز برای Production فعال نشده است؛ فقط Preview به Staging متصل است.",true);}
+resumeGoogleSession();
+</script>
+</body>
+</html>
