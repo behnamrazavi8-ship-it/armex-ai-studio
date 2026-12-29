@@ -25,10 +25,14 @@ const classify = (row) => {
   const output = strings(row.output_modalities || row.output).join(" ").toLowerCase();
   const text = [id, row.name, row.description, operations].filter(Boolean).join(" ").toLowerCase();
   const tasks = new Set();
-  if (/text.?to.?speech|speech.?synthesis|tts|synthesize/.test(text) || (output.includes("audio") && input.includes("text") && /speech|voice/.test(text))) tasks.add("tts");
+  const speechModel = /text.?to.?speech|speech.?synthesis|\btts\b|synthesize|seed.?audio/.test(text) ||
+    (output.includes("audio") && input.includes("text") && /speech|voice/.test(text));
+  const effectModel = /sound.?effect|text.?to.?audio|audio.?effect|mmaudio/.test(text);
+  const voiceChanger = /voice.?changer/.test(text);
+  if (speechModel) tasks.add("tts");
   if (/speech.?to.?text|transcri|automatic.?speech|\bstt\b|\basr\b|whisper|parakeet/.test(text)) tasks.add("stt");
-  if (/music.?generation|music.?gen|\bmusic\b/.test(text)) tasks.add("music");
-  if (/sound.?effect|text.?to.?audio|audio.?generation|audio.?effect/.test(text)) tasks.add("effects");
+  if (/music.?generation|music.?gen|\bmusic\b/.test(text) && !effectModel && !voiceChanger && !speechModel) tasks.add("music");
+  if (effectModel || (/audio.?generation/.test(text) && !voiceChanger && !speechModel && !/\bmusic\b/.test(text))) tasks.add("effects");
   return [...tasks];
 };
 const decimalProductCeil = (value, multiplier) => {
