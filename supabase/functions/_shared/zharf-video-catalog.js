@@ -21,6 +21,8 @@ export const ALLOWED_VIDEO_MODELS = new Set([
   "wan-2-7-pro-image-to-video",
   "gemini-omni-flash-1-1-video-edit",
   "seedance-2-5-video-edit",
+  "seedance-2-6-text-to-video-basic",
+  "seedance-2-6-edit-video-basic",
 ]);
 
 export const objectRecord = (value) =>
@@ -93,11 +95,14 @@ export const V2V_MODEL_IDS = new Set([
 // Retain this set for previously saved jobs whose provider model is no longer active.
 export const HISTORICAL_V2V_MODEL_IDS = new Set([]);
 
-export const modelType = (id, row = {}) => id.includes("image-to-video") ? "i2v"
-  : id.includes("text-to-video") ? "t2v"
-  : (V2V_MODEL_IDS.has(id) || HISTORICAL_V2V_MODEL_IDS.has(id) ||
-    (Array.isArray(row?.operations) && row.operations.includes("video-to-video"))) ? "v2v"
-  : null;
+export const modelType = (id, row = {}) => {
+  const operations = Array.isArray(row?.operations) ? row.operations.map(String) : [];
+  if (V2V_MODEL_IDS.has(id) || HISTORICAL_V2V_MODEL_IDS.has(id)) return "v2v";
+  if (operations.includes("video-to-video")) return null;
+  if (operations.includes("image-to-video")) return "i2v";
+  if (operations.includes("text-to-video")) return "t2v";
+  return id.includes("image-to-video") ? "i2v" : id.includes("text-to-video") ? "t2v" : null;
+};
 
 /** Fallback model contracts are centralized here and used only when the provider omits duration bounds. */
 export const MODEL_REQUEST_CONTRACTS = Object.freeze({
