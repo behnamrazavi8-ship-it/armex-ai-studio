@@ -24,10 +24,17 @@ test("Zharf audio API exposes the four authenticated tasks and keeps provider cr
   assert.match(html, /initSoundStudio\(\{supabase,callArmexApi,loadWalletBalance\}\)/);
 });
 
-test("STT catalog and server validation reject generic multimodal chat models", () => {
+test("audio catalog and server validation agree on STT, TTS, music and sound-effect task boundaries", () => {
   assert.ok(publicCatalog.includes("automatic.?speech"));
-  assert.doesNotMatch(publicCatalog, /input\\.includes\\("audio"\\)\\s*&&\\s*output\\.includes\\("text"\\)/);
+  assert.ok(publicCatalog.includes("seed.?audio"));
+  assert.ok(publicCatalog.includes("effectModel"));
+  assert.ok(publicCatalog.includes("voiceChanger"));
   assert.ok(api.includes("automatic.?speech"));
+  assert.ok(api.includes("seed.?audio"));
+  assert.ok(api.includes("effectModel"));
+  assert.ok(api.includes("voiceChanger"));
+  assert.ok(api.includes("!effectModel"));
+  assert.doesNotMatch(publicCatalog, /input\\.includes\\("audio"\\)\\s*&&\\s*output\\.includes\\("text"\\)/);
   assert.ok(api.includes("\\bstt\\b"));
   assert.ok(api.includes("parakeet"));
 });
